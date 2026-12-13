@@ -1,21 +1,21 @@
+// 캐릭터에게 지급할 선물 아이템을 관리한다.
 package l1j.server.server.datatables;
 
-import l1j.server.server.model.item.CDefinitionScript;
-
+import gnu.trove.map.TIntObjectMap;
+import gnu.trove.map.hash.TIntObjectHashMap;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.logging.Logger;
 
-import gnu.trove.map.TIntObjectMap;
-import gnu.trove.map.hash.TIntObjectHashMap;
+import l1j.server.server.model.item.CDefinitionScript;
 
 public class CharactersGiftItemTable {
 
 	private static final Logger _log = Logger.getLogger(CharactersGiftItemTable.class.getName());
 
 	private static volatile CharactersGiftItemTable _instance;
-	
+
 	private final TIntObjectMap<List<Item>> _itemList = new TIntObjectHashMap<>();
 
 	public static CharactersGiftItemTable getInstance() {
@@ -39,12 +39,12 @@ public class CharactersGiftItemTable {
 
 	private void loadItems() {
 		try (var rs = CDefinitionScript.open("levelup_quests_item")) {
-			
+
 			synchronized (_itemList) {
 				_itemList.clear();
 				while (rs.next()) {
 					int level = rs.getInt("level");
-					
+
 					Item item = new Item();
 					item.setType(rs.getInt("type"));
 					item.setItemName(rs.getString("item_name"));
@@ -53,7 +53,7 @@ public class CharactersGiftItemTable {
 					item.setEnchant(rs.getInt("enchant"));
 					item.setAttrLevel(rs.getInt("attrlevel"));
 					item.setBless(rs.getInt("bless"));
-					
+
 					List<Item> list = _itemList.get(level);
 					if (list == null) {
 						list = new ArrayList<>();

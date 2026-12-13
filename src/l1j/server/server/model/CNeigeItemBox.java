@@ -1,3 +1,4 @@
+// 보상 상자를 소모하고 캐릭터 직업에 맞는 아이템을 지급한다.
 package l1j.server.server.model;
 
 import java.util.logging.Level;
@@ -5,11 +6,10 @@ import java.util.logging.Logger;
 
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.model.inventory.CInventoryTransaction;
 
-/** Class-specific reward boxes: original box debit and reward grant share a receipt. */
 public final class CNeigeItemBox {
     private static final Logger LOG = Logger.getLogger(CNeigeItemBox.class.getName());
 

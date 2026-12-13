@@ -1,14 +1,14 @@
+// 일반 아이템과 운영자용 아이템을 생성한다.
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.datatables.CObjectDB;
-import l1j.server.server.model.inventory.CInventory;
-import l1j.server.server.model.item.enchant.AccessoryEnchantCap;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventory;
+import l1j.server.server.model.item.enchant.AccessoryEnchantCap;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 
-/** Legacy immediate grants, with world-object ownership cleaned on failed/merged inserts. */
 final class ItemCreationItems {
     private ItemCreationItems() {}
 
@@ -26,7 +26,6 @@ final class ItemCreationItems {
 
     private static boolean create(User pc, int itemId, int count,
             int enchantLevel, boolean explicitProperties) {
-        // No object is created for invalid quantities; none can be inserted.
         if (pc == null || count <= 0 || !AccessoryEnchantCap.canCreate(itemId, enchantLevel)) return false;
         final CItem item = CObjectDB.LoadItem().createItem(itemId);
         if (item == null) return false;
@@ -40,15 +39,10 @@ final class ItemCreationItems {
                 SC_ServerMessage.send(pc, 82);
                 return false;
             }
-            // storeItem may merge a stackable grant into an existing instance.
-            // In that case ItemTable's pre-registered temporary object is orphaned
-            // unless it is removed from CWorld.
             if (pc.getInventory().CreateOrAddItem(item) == null) return false;
             SC_ServerMessage.send(pc, 403, item.getLogName());
             return true;
         } finally {
-            // Keep the world object only when THIS new instance really entered
-            // inventory. On rejection, merge, or a failed insert, release it.
             if (pc.getInventory().GetByServerID(item.getId()) != item) {
                 CWorld.getInstance().removeObject(item);
             }

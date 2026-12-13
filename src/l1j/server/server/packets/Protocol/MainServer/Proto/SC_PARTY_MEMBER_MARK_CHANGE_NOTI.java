@@ -1,16 +1,9 @@
+// 파티원 표시 변경 정보를 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 
-/**
- * SC_PARTY_MEMBER_MARK_CHANGE_NOTI (0x0153) — 파티원 표식 변경
- *  1 member_id  2 mark
- */
 public final class SC_PARTY_MEMBER_MARK_CHANGE_NOTI extends ProtoPacket {
 
     private final int _memberId;
@@ -30,8 +23,6 @@ public final class SC_PARTY_MEMBER_MARK_CHANGE_NOTI extends ProtoPacket {
          .int32(2, _mark);
     }
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, int _memberId, int _mark) {
         w.int32(1, _memberId).int32(2, _mark);
     }

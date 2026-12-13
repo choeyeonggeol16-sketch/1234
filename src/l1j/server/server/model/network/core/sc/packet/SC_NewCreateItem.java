@@ -1,22 +1,22 @@
+// 퀘스트와 도감 등 화면별 알림 데이터를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 
 public final class SC_NewCreateItem {
 
 	public static final int 버프창 = 0x6e;
 	public static final int TAM_POINT = 0x01c2;
-	public static final int CASTLE_WAR_TIME_END = 0x44; // 아직 미사용
+	public static final int CASTLE_WAR_TIME_END = 0x44;
 	public static final int CASTLE_WAR_TIME = 0x4C;
 	public static final int CLAN_JOIN_MESSAGE = 0x43;
 	public static final int CLAN_JOIN_SETTING = 0x4D;
 	public static final int EMOTICON = 0x40;
 
-	/** 1020이후 새로운 패킷 **/
 	public static final int 사망패널티 = 0xCF;
 	public static final int 도감 = 0x30;
 	public static final int 퀘스트대화 = 0xb;
@@ -35,7 +35,6 @@ public final class SC_NewCreateItem {
 	public static final int 신규패킷11 = 0x76;
 	public static final int 신규패킷12 = 0x77;
 	public static final int 신규패킷13 = 0x07;
-	/** 1020이후 새로운 패킷 **/
 
 	public static final int[] hextable = { 0x80, 0x81, 0x82, 0x83, 0x84, 0x85,
 			0x86, 0x87, 0x88, 0x89, 0x8a, 0x8b, 0x8c, 0x8d, 0x8e, 0x8f, 0x90,
@@ -51,7 +50,7 @@ public final class SC_NewCreateItem {
 			0xf4, 0xf5, 0xf6, 0xf7, 0xf8, 0xf9, 0xfa, 0xfb, 0xfc, 0xfd, 0xfe,
 			0xff };
 
-	public static final String CHECK = 
+	public static final String CHECK =
 			"08 90 1c 10 d0 81 87 a5 05 18 80 a3 05 "
 					+ "20 01 28 03 32 43 08 17 12 3f 08 02 10 d3 61 18 "
 					+ "03 22 14 67 72 6f 77 74 68 20 63 72 79 73 74 61 "
@@ -276,7 +275,7 @@ public final class SC_NewCreateItem {
 			}
 			break;
 
-		case 신규패킷2: // 0x20
+		case 신규패킷2:
 			buffer.writeC(2);
 			buffer.writeC(8);
 			buffer.writeC(144);
@@ -295,7 +294,7 @@ public final class SC_NewCreateItem {
 			buffer.writeC(0);
 			break;
 
-		case 신규패킷3: // 0xe3
+		case 신규패킷3:
 			buffer.writeC(1);
 			buffer.writeC(8);
 			buffer.writeC(2);
@@ -314,7 +313,7 @@ public final class SC_NewCreateItem {
 			buffer.writeC(0);
 			break;
 
-		case 신규패킷4: // 0xe5
+		case 신규패킷4:
 			buffer.writeC(1);
 			buffer.writeC(8);
 			buffer.writeC(0x00);
@@ -328,7 +327,7 @@ public final class SC_NewCreateItem {
 			buffer.writeC(0);
 			break;
 
-		case 신규패킷5: // 0xe7
+		case 신규패킷5:
 			buffer.writeC(1);
 			buffer.writeC(0x0a);
 			buffer.writeC(0);
@@ -340,7 +339,7 @@ public final class SC_NewCreateItem {
 			buffer.writeC(0);
 			break;
 
-		case 신규패킷6: // 0xea
+		case 신규패킷6:
 			buffer.writeC(1);
 			buffer.writeC(8);
 			buffer.writeC(0x14);
@@ -358,7 +357,7 @@ public final class SC_NewCreateItem {
 			buffer.writeC(0x00);
 			break;
 
-		case 신규패킷7: // 0xe9
+		case 신규패킷7:
 			buffer.writeC(1);
 			buffer.writeC(8);
 			buffer.writeC(0);
@@ -366,7 +365,7 @@ public final class SC_NewCreateItem {
 			buffer.writeC(0x00);
 			break;
 
-		case 신규패킷8: // 0x2f
+		case 신규패킷8:
 			buffer.writeC(2);
 			buffer.writeC(8);
 			buffer.writeC(0);
@@ -376,7 +375,7 @@ public final class SC_NewCreateItem {
 			buffer.writeC(0x00);
 			break;
 
-		case 신규패킷10: // 0x7e
+		case 신규패킷10:
 			buffer.writeC(0);
 			buffer.writeC(8);
 			buffer.writeC(0);
@@ -386,7 +385,7 @@ public final class SC_NewCreateItem {
 			buffer.writeC(0x00);
 			break;
 
-		case 신규패킷11: // 0x77
+		case 신규패킷11:
 			buffer.writeC(0);
 			buffer.writeC(8);
 			buffer.writeC(0x00);
@@ -399,7 +398,7 @@ public final class SC_NewCreateItem {
 			buffer.writeC(0x00);
 			break;
 
-		case 신규패킷12: // 0x76
+		case 신규패킷12:
 			buffer.writeC(0);
 			buffer.writeC(8);
 			buffer.writeC(0x00);
@@ -423,7 +422,7 @@ public final class SC_NewCreateItem {
 			buffer.writeC(0);
 			break;
 
-		case 퀘스트2: // 0x09
+		case 퀘스트2:
 			buffer.writeC(2);
 			buffer.writeC(8);
 			buffer.writeC(0);
@@ -434,7 +433,7 @@ public final class SC_NewCreateItem {
 			buffer.writeC(0);
 			break;
 
-		case 퀘스트3: // 0x3e
+		case 퀘스트3:
 			buffer.writeC(1);
 			buffer.writeC(10);
 			buffer.writeC(38);
@@ -446,7 +445,7 @@ public final class SC_NewCreateItem {
 			buffer.writeC(0);
 			break;
 
-		case 퀘스트4: // 0x06
+		case 퀘스트4:
 			buffer.writeC(2);
 			buffer.writeC(10);
 			buffer.writeC(0);
@@ -488,7 +487,7 @@ public final class SC_NewCreateItem {
 		buffer.writeC(Opcodes.S_EXTENDED_PROTOBUF);
 		buffer.writeH(CASTLE_WAR_TIME);
 		buffer.writeC(0x08);
-		buffer.writeC(_warType); // 1: 수성, 2: 공성
+		buffer.writeC(_warType);
 		buffer.writeC(0x10);
 		if (_second > 0) {
 			buffer.writeBit(_second * 2);
@@ -597,9 +596,9 @@ public final class SC_NewCreateItem {
 
 		case CLAN_JOIN_SETTING:
 			buffer.writeD(0x10010801);
-			buffer.writeC(_subType); // 가입 설정
+			buffer.writeC(_subType);
 			buffer.writeC(0x18);
-			buffer.writeC(_objId); // 가입 유형
+			buffer.writeC(_objId);
 			buffer.writeD(0x00001422);
 			buffer.writeD(0x00);
 			buffer.writeD(0x00);
@@ -633,8 +632,6 @@ public final class SC_NewCreateItem {
 			}
 		}
 	}
-	
-	
 
     public static boolean sendTypeCk(User pc, int type, boolean ck) {
         if (pc == null) return false;
@@ -653,7 +650,6 @@ public final class SC_NewCreateItem {
             if (!committed) connection.abortDirectFrame(frame);
         }
     }
-
 
     private static CIOFrame beginFrame(CUserSocket socket, int capacity) {
         if (socket == null || !socket.isConnected()) return null;

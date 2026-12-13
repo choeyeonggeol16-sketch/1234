@@ -1,34 +1,14 @@
-/*
- * This program is free software; you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation; either version 2, or (at your option)
- * any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA
- * 02111-1307, USA.
- *
- * http://www.gnu.org/copyleft/gpl.html
- */
+// 플레이어의 성향에 맞는 대화문을 보여 주고 선택한 요청을 처리한다. (GPL 2 이상, 무보증. src/NOTICE.txt 참조)
 package l1j.server.server.model.Instance;
 
 import java.util.logging.Logger;
 
-import l1j.server.server.model.npc.dialog.NPCTalkDataTable;
-import l1j.server.server.model.npc.dialog.CNpcTalkData;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
+import l1j.server.server.model.npc.dialog.CNpcTalkData;
+import l1j.server.server.model.npc.dialog.NPCTalkDataTable;
 import l1j.server.server.templates.CNPCClassConst;
 
 public class CRequest extends CNPC {
-	/**
-	 * 
-	 */
 	private static final long serialVersionUID = 1L;
 	private static Logger _log = Logger.getLogger(CRequest.class
 			.getName());

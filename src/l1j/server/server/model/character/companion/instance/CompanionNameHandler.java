@@ -1,5 +1,5 @@
+// 사용하려는 펫 이름이 이미 등록됐는지 확인한다.
 package l1j.server.server.model.character.companion.instance;
-
 
 import l1j.server.DatabaseFactory;
 import l1j.server.server.shared.ObjectWrapper;

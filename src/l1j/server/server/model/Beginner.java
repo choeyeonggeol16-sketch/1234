@@ -1,21 +1,26 @@
+// 초보 캐릭터에게 시작 아이템과 기억 장소를 지급한다.
 package l1j.server.server.model;
 
-import l1j.server.server.model.item.CDefinitionScript;
-
-import l1j.server.server.datatables.CObjectDB;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.DatabaseFactory;
 import l1j.server.server.IdFactory;
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventory;
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.templates.CItemConstInfo;
-import l1j.server.server.model.inventory.CInventory;
 
 public class Beginner {
 
@@ -39,14 +44,14 @@ public class Beginner {
     }
     private record StartBookmark(String name, int x, int y, short map) {}
     public record OrbDefinition(int id, int num, String name, int x, int y, short map, int randomX, int randomY) {}
-    private final java.util.List<Starter> starters;
-    private final java.util.List<StartBookmark> bookmarks;
-    private final java.util.Map<Integer, java.util.List<OrbDefinition>> orbs;
+    private final List<Starter> starters;
+    private final List<StartBookmark> bookmarks;
+    private final Map<Integer, List<OrbDefinition>> orbs;
 
     private Beginner() {
-        var items = new java.util.ArrayList<Starter>();
-        var slots = new java.util.ArrayList<StartBookmark>();
-        var groups = new java.util.HashMap<Integer, java.util.List<OrbDefinition>>();
+        var items = new ArrayList<Starter>();
+        var slots = new ArrayList<StartBookmark>();
+        var groups = new HashMap<Integer, List<OrbDefinition>>();
         try (var rs = CDefinitionScript.open("beginner")) {
             while (rs.next()) items.add(new Starter(rs.getInt("item_id"), rs.getInt("count"),
                     rs.getInt("enchantlvl"), rs.getString("item_name"), rs.getInt("charge_count"),
@@ -57,31 +62,28 @@ public class Beginner {
                     rs.getInt("locy"), rs.getShort("mapid")));
         } catch (SQLException e) { throw new IllegalStateException("Cannot load beginner teleport definition", e); }
         try (var rs = CDefinitionScript.open("beginner_addteleport")) {
-            while (rs.next()) groups.computeIfAbsent(rs.getInt("item_obj_id"), k -> new java.util.ArrayList<>())
+            while (rs.next()) groups.computeIfAbsent(rs.getInt("item_obj_id"), k -> new ArrayList<>())
                     .add(new OrbDefinition(rs.getInt("id"), rs.getInt("num_id"), rs.getString("name"),
                             rs.getInt("locx"), rs.getInt("locy"), rs.getShort("mapid"),
                             rs.getInt("randomX"), rs.getInt("randomY")));
         } catch (SQLException e) { throw new IllegalStateException("Cannot load bookmark orb definition", e); }
         groups.replaceAll((id, rows) -> {
-            rows.sort(java.util.Comparator.comparingInt(OrbDefinition::num));
-            return java.util.List.copyOf(rows);
+            rows.sort(Comparator.comparingInt(OrbDefinition::num));
+            return List.copyOf(rows);
         });
-        starters = java.util.List.copyOf(items);
-        bookmarks = java.util.List.copyOf(slots);
-        orbs = java.util.Map.copyOf(groups);
+        starters = List.copyOf(items);
+        bookmarks = List.copyOf(slots);
+        orbs = Map.copyOf(groups);
     }
 
-    public java.util.List<OrbDefinition> orbDefinitions(int templateId) {
-        return orbs.getOrDefault(templateId, java.util.List.of());
+    public List<OrbDefinition> orbDefinitions(int templateId) {
+        return orbs.getOrDefault(templateId, List.of());
     }
-	
+
 	public static void reload() {
 		_instance = new Beginner();
 	}
 
-	/**
-	 * 접속 중인 캐릭터에게 초보자 아이템 지급 (인벤토리 즉시 지급)
-	 */
 	public int GiveItemToActivePc(User pc) {
 		if (pc == null) return 0;
 
@@ -96,7 +98,6 @@ public class Beginner {
 	if (temp == null) continue;
 
 	if (temp.isStackable()) {
-		// 겹쳐지는 아이템 (물약, 아데나 등) 처리
 		CItem item = CObjectDB.CreateItem(itemId);
 		if (item != null) {
 			try {
@@ -108,15 +109,12 @@ public class Beginner {
 					}
 				}
 			} finally {
-				// createItem() registers in CWorld before the inventory owns it.
-				// A rejection, failed insert, or stack merge must release that image.
 				if (pc.getInventory().GetByServerID(item.getId()) != item) {
 					CWorld.getInstance().removeObject(item);
 				}
 			}
 		}
 	} else {
-		// 안 겹쳐지는 장비 아이템 처리
 		for (int i = 0; i < count; i++) {
 			CItem item = CObjectDB.CreateItem(itemId);
 			if (item != null) {
@@ -141,9 +139,6 @@ public class Beginner {
         return 0;
 	}
 
-	/**
-	 * 캐릭터 북마크(기억 장소) 자동 등록
-	 */
 	public void writeBookmark(User pc) {
         if (pc == null || bookmarks.isEmpty()) return;
         try (Connection con = DatabaseFactory.getInstance().getConnection()) {
@@ -153,7 +148,6 @@ public class Beginner {
         }
     }
 
-    /** Same connection as character creation; a failure rolls back the entire character. */
     public void writeBookmark(Connection c, User pc) throws SQLException {
         if (pc == null || bookmarks.isEmpty()) return;
         String insertSql = "INSERT INTO character_teleport SET id=?,char_id=?,name=?,locx=?,locy=?,mapid=?,speed_id=?,num_id=?";
@@ -169,10 +163,7 @@ public class Beginner {
             }
         }
     }
-	
-	/**
-	 * DB 캐릭터 인벤토리(character_items)에 직접 초보자 아이템 적재 (오프라인 지급용 등)
-	 */
+
 	public int GiveItem(User pc) {
         if (pc == null) return 0;
         final String jobCode = getJobActivationCode(pc);
@@ -184,14 +175,12 @@ public class Beginner {
         return 0;
     }
 
-    /** Same connection as character creation; a failure rolls back the entire character. */
     public int GiveItem(Connection con, User pc) throws SQLException {
         if (pc == null) return 0;
         giveItemRows(con, pc, getJobActivationCode(pc));
         return 0;
     }
 
-    /** Caller owns the connection and transaction. */
     private void giveItemRows(Connection con, User pc, String jobCode) throws SQLException {
 		String insertSql = "INSERT INTO character_items SET id=?, item_id=?, char_id=?, item_name=?, count=?, is_equipped=?, enchantlvl=?, is_id=?, durability=?, charge_count=?, remaining_time=?, last_used=?, bless=?, attr_enchantlvl=?, special_enchant = 0";
         try (PreparedStatement pstm2 = con.prepareStatement(insertSql)) {
@@ -205,16 +194,15 @@ public class Beginner {
 					pstm2.setInt(3, pc.getId());
 					pstm2.setString(4, row.name());
 					pstm2.setInt(5, count);
-					
-					// 수련자 장비류 자동 착용 판정
-					if ((equipitem >= 22300 && equipitem <= 22311) || 
-						equipitem == 48 || equipitem == 120 || equipitem == 147 || 
+
+					if ((equipitem >= 22300 && equipitem <= 22311) ||
+						equipitem == 48 || equipitem == 120 || equipitem == 147 ||
 						equipitem == 156 || equipitem == 175) {
 						pstm2.setInt(6, 1);
 					} else {
 						pstm2.setInt(6, 0);
 					}
-					
+
 					pstm2.setInt(7, row.enchant());
 					pstm2.setInt(8, 1);
 					pstm2.setInt(9, 0);
@@ -223,15 +211,12 @@ public class Beginner {
 					pstm2.setTimestamp(12, null);
 					pstm2.setInt(13, row.bless());
 					pstm2.setInt(14, 0);
-					pstm2.addBatch(); // PreparedStatement 배치 처리 적용으로 DB 성능 극대화
+					pstm2.addBatch();
 				}
-				pstm2.executeBatch(); // 일괄 실행
+				pstm2.executeBatch();
 		}
     }
 
-	/**
-	 * 캐릭터 클래스별 활성화 코드 추출 헬퍼 메서드
-	 */
 	private String getJobActivationCode(User pc) {
 		if (pc.isCrown()) return "P";
 		if (pc.isKnight()) return "K";

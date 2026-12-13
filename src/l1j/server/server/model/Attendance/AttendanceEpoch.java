@@ -1,3 +1,4 @@
+// 출석 기록을 초기화할 기준 시점을 관리한다.
 package l1j.server.server.model.Attendance;
 
 import java.sql.Connection;
@@ -6,7 +7,6 @@ import java.sql.Timestamp;
 
 import l1j.server.server.storage.cached.CTransaction;
 
-/** The second startup row fences a manual reset independently of the daily calendar. */
 public final class AttendanceEpoch {
     static final long INITIAL = 946_684_800_000L;
     private static final int DAY_ROW = 1;

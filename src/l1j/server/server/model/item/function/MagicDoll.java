@@ -1,19 +1,20 @@
+// 소환 장소와 조건을 확인하고 마법인형을 불러낸다.
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.datatables.CObjectDB;
-import l1j.server.Config;
-import l1j.server.server.model.Instance.CMagicDoll;
-import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.item.doll.CDoll;
-import l1j.server.server.model.item.doll.SpriteDB;
-import l1j.server.server.model.Instance.CDollHandler;
-import l1j.server.server.model.inventory.CInventoryTransaction;
-import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 
+import l1j.server.Config;
+import l1j.server.server.datatables.CObjectDB;
+import l1j.server.server.model.Instance.CDollHandler;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CMagicDoll;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.item.doll.CDoll;
+import l1j.server.server.model.item.doll.SpriteDB;
+import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
+import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.templates.CNPCClassConst;
 
 public final class MagicDoll {
@@ -55,7 +56,7 @@ public final class MagicDoll {
 
         final int maxLevelExclusive = def.getMaxLevelExclusive();
         if (maxLevelExclusive > 0 && pc.getLevel() >= maxLevelExclusive) {
-            SC_SystemMessage.send(pc, 
+            SC_SystemMessage.send(pc,
                     "수련자 마법인형은 " + maxLevelExclusive + "레벨 이상 사용할 수 없습니다.");
             return;
         }
@@ -88,8 +89,6 @@ public final class MagicDoll {
             }
             tx.onFailure(() -> SC_SystemMessage.send(pc,
                     "마법인형 소환 재료를 저장하지 못했습니다."));
-            // Constructing a doll changes live world state. It must not happen
-            // until the crystal debit has committed and released its owner gate.
             tx.commitAfterInventoryRelease(() ->
                     CDollHandler.summon(pc, item, def, template, maxCount, sessionStamp));
         } catch (RuntimeException failure) {

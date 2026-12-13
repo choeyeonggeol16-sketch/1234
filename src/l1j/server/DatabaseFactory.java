@@ -1,5 +1,9 @@
+// 데이터베이스 연결 풀을 관리한다.
 package l1j.server;
 
+import com.zaxxer.hikari.HikariConfig;
+import com.zaxxer.hikari.HikariDataSource;
+import com.zaxxer.hikari.pool.HikariPool;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -19,16 +23,10 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import com.zaxxer.hikari.HikariConfig;
-import com.zaxxer.hikari.HikariDataSource;
-import com.zaxxer.hikari.pool.HikariPool;
 import l1j.server.diagnostics.CProfile;
 import l1j.server.diagnostics.CQueryStat;
 import l1j.server.server.model.network.core.execution.CIOShardContext;
 
-/**
- * HikariCP를 커넥션 풀로 사용하는 데이터베이스 팩토리 클래스
- */
 public class DatabaseFactory {
     private static final Logger LOGGER = Logger.getLogger(DatabaseFactory.class.getName());
 
@@ -38,11 +36,8 @@ public class DatabaseFactory {
 
     private static final DatabaseFactory INSTANCE = new DatabaseFactory();
 
-    // 조사 중에만 활성화. -Dl1j.jdbc.trace=false 로 재컴파일 없이 끌 수 있다.
     private static final boolean JDBC_TRACE = Boolean.parseBoolean(
             System.getProperty("l1j.jdbc.trace", "false"));
-    // 기본값은 호출 위치 + SQL 조합별 최초 1회 및 느린/실패 호출만 출력한다.
-    // -Dl1j.jdbc.trace.all=true 설정 시 모든 SQL 실행을 출력한다.
     private static final boolean JDBC_TRACE_ALL = Boolean.getBoolean("l1j.jdbc.trace.all");
     private static final long JDBC_SLOW_NS = Math.max(0L,
             Long.getLong("l1j.jdbc.trace.slowMs", 20L)) * 1_000_000L;
@@ -99,7 +94,6 @@ public class DatabaseFactory {
             config.setValidationTimeout(5000);
             configureDriverTimeouts(config, DatabaseConfig.DATABASE_URL);
 
-            // MySQL 5.7.18 서버사이드 프리페어의 BLOB 처리 크래시 우회 설정 유지.
             config.addDataSourceProperty("cachePrepStmts", "true");
             config.addDataSourceProperty("prepStmtCacheSize", "250");
             config.addDataSourceProperty("prepStmtCacheSqlLimit", "2048");
@@ -130,8 +124,6 @@ public class DatabaseFactory {
     private static void configureDriverTimeouts(HikariConfig config, String jdbcUrl) {
         if (!jdbcUrl.startsWith("jdbc:mysql:") && !jdbcUrl.startsWith("jdbc:mysql+srv:")
                 && !jdbcUrl.startsWith("jdbc:mariadb:")) return;
-        // Both drivers support milliseconds. Supply defaults only: driver
-        // precedence between URL settings and Properties is not portable.
         if (!containsUrlOption(jdbcUrl, "connectTimeout")) {
             config.addDataSourceProperty("connectTimeout", DatabaseConfig.DATABASE_CONNECT_TIMEOUT_MS);
         }
@@ -152,7 +144,6 @@ public class DatabaseFactory {
                 try {
                     if (name.equalsIgnoreCase(URLDecoder.decode(key, StandardCharsets.UTF_8))) return true;
                 } catch (IllegalArgumentException malformedKey) {
-                    // Leave unrelated URL validation to the configured driver.
                 }
             }
         }
@@ -243,7 +234,6 @@ public class DatabaseFactory {
                 throw new SQLException("HikariDataSource cannot honor a bounded checkout.");
             }
             if (acquired != 0) CProfile.End(CProfile.DB_WAIT, 0, acquired, 0);
-            // Sampling must never turn on the independent SQL text/tracing feature.
             final long sample = epoch != 0 && CQueryStat.TakeSample(epoch) ? epoch : 0;
             if (!JDBC_TRACE && sample == 0) return con;
 
@@ -257,8 +247,6 @@ public class DatabaseFactory {
             if (JDBC_TRACE) {
                 traceJdbc("CONNECTION", "getConnection()", System.nanoTime() - startNs, e);
             }
-            // A single outage can fail thousands of borrowers. Keep throwing to
-            // every caller while bounding synchronous stack traces from this site.
             long now = System.nanoTime();
             long next = nextAcquireFailureLog.get();
             if (now - next >= 0 && nextAcquireFailureLog.compareAndSet(next, now + ACQUIRE_LOG_INTERVAL_NS)) {
@@ -286,7 +274,6 @@ public class DatabaseFactory {
         void bind(PreparedStatement statement, int index) throws SQLException;
     }
 
-    /** Flush bounded JDBC batches in one transaction so a later failure rolls back the whole operation. */
     public static void executeBatch(String query, int count, BatchParameters parameters) throws SQLException {
         if (count == 0) return;
         final int batchSize = 1000;
@@ -320,7 +307,6 @@ public class DatabaseFactory {
         }
     }
 
-    /** An uncertain commit or rollback must never leave a reusable transaction. */
     public static void discardConnection(Connection connection) throws SQLException {
         if (Proxy.isProxyClass(connection.getClass())
                 && Proxy.getInvocationHandler(connection) instanceof ConnectionTrace trace) {
@@ -349,7 +335,6 @@ public class DatabaseFactory {
         close();
     }
 
-    // 실제 SQL 실행 지점에서 기록한다. 커넥션을 얻는 것과 SQL 실행은 다른 이벤트다.
     private static void traceJdbc(String operation, String sql, long ns, Throwable failure) {
         final Thread current = Thread.currentThread();
         final String thread = current.getName();
@@ -360,7 +345,6 @@ public class DatabaseFactory {
         boolean first = false;
 
         if (JDBC_LOGGED_SITES.containsKey(key)) {
-            // 중복 호출은 느린 쿼리/오류이거나 전체 추적 모드일 때만 아래서 출력한다.
         } else if (JDBC_LOGGED_SITES.size() < JDBC_MAX_SITES) {
             first = JDBC_LOGGED_SITES.putIfAbsent(key, Boolean.TRUE) == null;
         }

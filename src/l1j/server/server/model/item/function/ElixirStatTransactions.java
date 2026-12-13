@@ -1,20 +1,22 @@
+// 엘릭서 소모를 저장하고 캐릭터의 능력치를 올린다.
 package l1j.server.server.model.item.function;
-
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.network.core.sc.packet.SC_ActionUI2;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus2;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.packets.Protocol.MainServer.Proto.SC_CHAR_STAT;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.storage.cached.CUser.CharacterSnapshot;
-import l1j.server.server.packets.Protocol.MainServer.Proto.SC_CHAR_STAT;
 
 public final class ElixirStatTransactions {
     private static final Logger ITEM_USE2_LOG = CreatureItemActions.ITEM_USE2_LOG;
@@ -41,14 +43,12 @@ public final class ElixirStatTransactions {
         }
         final int nextCount = beforeCount + 1;
         try {
-            // The full character snapshot is ordered before the item receipt;
-            // it must not overwrite the new stat and ElixirStatus afterward.
             if (!CacheD.getInstance().saveCharacter(new CharacterSnapshot(pc))) {
                 SC_SystemMessage.send(pc, "다른 저장 처리가 끝난 뒤 다시 시도해 주세요.");
                 return;
             }
-            try (l1j.server.server.model.inventory.CInventoryTransaction tx =
-                    l1j.server.server.model.inventory.CInventoryTransaction.begin(pc, item.getId())) {
+            try (CInventoryTransaction tx =
+                    CInventoryTransaction.begin(pc, item.getId())) {
                 if (pc.getReturnStat() != 0 || pc.getLevel() != level
                         || pc.getElixirStats() != beforeCount || stat.value(pc) != beforeStat
                         || !tx.debit(item, 1)) return;
@@ -65,18 +65,18 @@ public final class ElixirStatTransactions {
                             SC_OwnCharStatus2.send(pc);
                     }
                     catch (RuntimeException noticeFailure) {
-                        ITEM_USE2_LOG.log(java.util.logging.Level.WARNING,
+                        ITEM_USE2_LOG.log(Level.WARNING,
                                 "Committed elixir stat notice failed", noticeFailure);
                     }
                     try { SC_ActionUI2.send(pc, SC_ActionUI2.Elixir, nextCount); }
                     catch (RuntimeException noticeFailure) {
-                        ITEM_USE2_LOG.log(java.util.logging.Level.WARNING,
+                        ITEM_USE2_LOG.log(Level.WARNING,
                                 "Committed elixir UI notice failed", noticeFailure);
                     }
                 });
             }
         } catch (RuntimeException failure) {
-            ITEM_USE2_LOG.log(java.util.logging.Level.WARNING,
+            ITEM_USE2_LOG.log(Level.WARNING,
                     "Elixir transaction prepare failed: " + pc.getId(), failure);
             SC_SystemMessage.send(pc, "엘릭서 사용을 처리하지 못했습니다.");
         }
@@ -137,8 +137,6 @@ public final class ElixirStatTransactions {
 
     private static final Stat[] STATS = Stat.values();
 
-    /** Publish all SQL-backed fields before acknowledging the inventory receipt.
-     * Character snapshots take the same lock and carry the published revision to CacheD. */
     static void applyCommittedStat(User pc, Stat stat, int beforeStat, int beforeCount) {
         pc.lockUserState();
         try {

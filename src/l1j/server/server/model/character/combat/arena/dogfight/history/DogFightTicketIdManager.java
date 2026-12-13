@@ -1,10 +1,11 @@
+// 투견 투표권의 아이템 번호를 할당하고 저장한다.
 package l1j.server.server.model.character.combat.arena.dogfight.history;
 
-import l1j.server.DatabaseFactory;
-import l1j.server.server.datatables.CObjectDB;
 import gnu.trove.set.hash.TIntHashSet;
 import java.util.logging.Logger;
 
+import l1j.server.DatabaseFactory;
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.character.combat.arena.dogfight.DogFightSettings;
 import l1j.server.server.templates.CItemConstInfo;
 import l1j.server.server.utils.CommonUtil;
@@ -13,7 +14,6 @@ public class DogFightTicketIdManager {
     private static final Logger _log = Logger.getLogger(DogFightTicketIdManager.class.getName());
 
     public static final int START_TICKET_ITEM_ID = 12_000_000;
-    /** 아이템이 저장될 수 있는 모든 테이블 — 서버 스키마에 맞게 조정 */
     private static final String[] ITEM_TABLES = {
             "character_items", "character_warehouse", "clan_warehouse", "character_special_warehouse", "character_elf_warehouse", "character_package_warehouse"
     };
@@ -36,11 +36,9 @@ public class DogFightTicketIdManager {
         }
         return m_instance;
     }
-  
+
     private volatile int m_item_id;
     private int m_boot_item_id;
-    // Published sets are never mutated. A newly reloaded catalog can use the
-    // last complete snapshot while the six ownership tables are being read.
     private volatile TIntHashSet m_historical;
 
     private DogFightTicketIdManager() {
@@ -74,20 +72,16 @@ public class DogFightTicketIdManager {
     }
 
     public synchronized CItemConstInfo ensure_template(int item_id){
-        // 1. 이미 템플릿이 있으면 그대로 반환
         CItemConstInfo existing = CObjectDB.LoadItem().getTemplate(item_id);
         if(existing != null){
             return existing;
         }
 
-        // 2. 티켓 대역인지 확인 — 아니면 절대 개입하지 않음
         if(!is_ticket_item_id(item_id)){
             _log.warning("[DogFight] 티켓 대역이 아닌 ID의 ensure 요청: " + item_id);
             return null;
         }
 
-        // 3. ★ 무한생성 방지 — DB에 실제로 이 티켓을 보유한 로우가 있는지 확인
-        //    (존재하지 않는 ID로 템플릿 몰래 만들어주면 가짜 티켓이 생기는 꼴)
         boolean exists = false;
         for (final String table : ITEM_TABLES) {
             try (var connection = DatabaseFactory.getInstance().getConnection();
@@ -104,12 +98,10 @@ public class DogFightTicketIdManager {
             }
         }
         if (!exists) {
-            // DB 어디에도 없음 → 이미 유실된/가짜 ID → 템플릿 만들어주지 않음
             _log.warning("[DogFight] DB에 존재하지 않는 티켓 ID 요청 — 복구 거부: " + item_id);
             return null;
         }
 
-        // 베이스 템플릿 확인
         final var catalog = CObjectDB.LoadItem();
         CItemConstInfo base = catalog.getTemplate(DogFightSettings.TICKET_ITEM_ID);
         if (base == null) {
@@ -117,13 +109,11 @@ public class DogFightTicketIdManager {
             return null;
         }
 
-        // 즉석 생성 + 등록
         CItemConstInfo restored = catalog.create_dogfight_ticket(base, item_id, GetTicketName(item_id));
         _log.info("[DogFight] 티켓 템플릿 즉석 복구: id=" + item_id);
         return restored;
     }
 
-    /** 유통 중인 티켓 id를 찾아 set에 수집 */
     private boolean collect_live_ids(TIntHashSet out) {
         boolean complete = true;
         for (final String table : ITEM_TABLES) {
@@ -145,15 +135,12 @@ public class DogFightTicketIdManager {
         return complete;
     }
 
-    // No singleton creation, SQL or manager lock here. Older IDs must
-    // have actual inventory/warehouse rows. This session can still be unsaved.
     public static boolean CanRestore(int id) {
         DogFightTicketIdManager manager = m_instance;
         if (manager == null || id < START_TICKET_ITEM_ID || id >= manager.m_item_id) return false;
         return id >= manager.m_boot_item_id || manager.m_historical.contains(id);
     }
 
-    // Preserve the legacy reload label. Live tickets use their own corner names.
     public static String GetTicketName(int id) {
         return "#" + ((id - START_TICKET_ITEM_ID) / 2 + 1) + "회차 투견티켓";
     }
@@ -198,8 +185,6 @@ public class DogFightTicketIdManager {
                 && !CObjectDB.LoadItem().getAllTemplates().containsKey(item_id);
     }
 
-    // Make the range visible only after the database accepted the new cursor.
-    // A failed batch must never escape to the shop or to inventory storage.
     private void PublishCursor(int next) {
         if (!do_update(next)) throw new TicketStorageException();
         m_item_id = next;

@@ -1,3 +1,4 @@
+// 독 감염 대상의 유효성과 면역 여부를 확인한다.
 package l1j.server.server.model.character.effect.poison;
 
 import java.util.logging.Level;
@@ -10,11 +11,6 @@ import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 
-/**
- * One target-owned poison lifetime. CIO owns deadlines; the existing PC
- * controller / NPC owner executes start, damage, phase changes and cure.
- * One effect instance is reused for every timer expiration.
- */
 public abstract class PoisonEffect implements CIOThreadCallback.WheelTask {
     private static final Logger LOG = Logger.getLogger(PoisonEffect.class.getName());
     protected static final long KEEP = -1L;
@@ -66,7 +62,6 @@ public abstract class PoisonEffect implements CIOThreadCallback.WheelTask {
         if (target instanceof User player) SC_ServerMessage.send(player, messageId);
     }
 
-    /** Reserve one poison slot before posting to the character owner. */
     protected final boolean install() {
         if (!isValidTarget(target) || !target.claimPoison(this)) return false;
         if (target instanceof User || target instanceof CNPC) {
@@ -77,7 +72,6 @@ public abstract class PoisonEffect implements CIOThreadCallback.WheelTask {
                 return false;
             }
         } else {
-            // Test/base-character objects have no PC/NPC execution owner.
             onOwner();
         }
         return target.getPoison() == this;
@@ -86,7 +80,6 @@ public abstract class PoisonEffect implements CIOThreadCallback.WheelTask {
     protected abstract long onApply();
     protected long onTick() { return KEEP; }
     protected abstract void onCure();
-
 
     @Override
     public final void run() {
@@ -98,7 +91,6 @@ public abstract class PoisonEffect implements CIOThreadCallback.WheelTask {
         }
         if (!CIOThreadCallback.getInstance().postPoisonOnOwner(this)
                 && !CIOThreadCallback.getInstance().schedulePoisonTick(this, 50L)) {
-            // No owner remains to execute cleanup; never keep a poison reserved.
             stopped = true;
             target.clearPoisonIfSame(this);
         }
@@ -114,7 +106,6 @@ public abstract class PoisonEffect implements CIOThreadCallback.WheelTask {
         if (target == npc) onOwner();
     }
 
-    /** Invoked by the existing character owner, or by an ownerless test object. */
     public final void onOwner() {
         if (stopped || target.getPoison() != this) return;
         if (CCreature.isStaleEffectTarget(target, sessionStamp)) {
@@ -165,7 +156,6 @@ public abstract class PoisonEffect implements CIOThreadCallback.WheelTask {
         return stopped || target.getPoison() != this;
     }
 
-    /** Cure is posted to the same owner sequence as infection and damage. */
     public final void cure() {
         if (isCancelled() || cureRequested) return;
         cureRequested = true;

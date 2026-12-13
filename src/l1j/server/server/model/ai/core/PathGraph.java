@@ -1,11 +1,8 @@
+// 미리 계산한 경로의 노드와 연결 관계를 구역별 배열에 보관한다.
 package l1j.server.server.model.ai.core;
 
 import java.util.Arrays;
 
-/**
- * PathMaker가 미리 컴파일한 정적 PathNode 그래프.
- * 런타임 hot path에서는 객체 노드/컬렉션을 사용하지 않고 flat array만 읽는다.
- */
 final class PathGraph {
     final int mapId;
     final int baseX;

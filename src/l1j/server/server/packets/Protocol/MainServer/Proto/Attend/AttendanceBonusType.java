@@ -1,5 +1,5 @@
+// 출석 보상의 종류를 구분한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto.Attend;
-
 
 public enum AttendanceBonusType{
 	UseItem(1),

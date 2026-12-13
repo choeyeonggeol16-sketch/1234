@@ -1,9 +1,10 @@
+// 함정의 효과와 발동 조건에 필요한 설정값을 읽어 보관한다.
 package l1j.server.server.model.world.trap;
-
-import l1j.server.server.model.item.CDefinitionScript;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+
+import l1j.server.server.model.item.CDefinitionScript;
 
 record CWorldTrapInfo(int id, String type, int gfxId, boolean detectable, int base, int dice,
         int diceCount, String poisonType, int poisonDelay, int poisonTime, int poisonDamage,

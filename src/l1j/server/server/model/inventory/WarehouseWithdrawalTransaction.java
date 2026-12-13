@@ -1,30 +1,35 @@
+// 창고에서 꺼낼 아이템과 소지품 변경을 한 거래로 처리한다.
 package l1j.server.server.model.inventory;
 
+import java.util.concurrent.RejectedExecutionException;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
 import l1j.server.Config;
-import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.warehouse.SupplementaryService;
 import l1j.server.server.model.inventory.warehouse.Warehouse;
-import l1j.server.server.model.item.ItemTime;
 import l1j.server.server.model.item.CItemId;
+import l1j.server.server.model.item.ItemTime;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.storage.CacheD;
 
-/** Warehouse withdrawal batch execution; SQL commit precedes owner replay. */
 final class WarehouseWithdrawalTransaction {
     private WarehouseWithdrawalTransaction() {}
 
-    /** One durable receipt for a selected warehouse withdrawal. */
     static boolean RequestBatch(CInventory ownerInventory, int[] ids, int[] counts,
             Warehouse source, int feeItemId, int feeEach, ItemTime[] deadlines,
             Runnable onCommitted) {
         if (!(ownerInventory instanceof CUserInventory) || ids == null || counts == null
                 || ids.length <= 1 || ids.length > 100 || ids.length != counts.length
                 || source == null || (deadlines != null && (deadlines.length != ids.length
-                        || !(source instanceof l1j.server.server.model.inventory.warehouse.SupplementaryService)))
+                        || !(source instanceof SupplementaryService)))
                 || (feeItemId != 0 && feeItemId != CItemId.ADENA && feeItemId != 40494)
                 || (feeItemId == 0) != (feeEach == 0) || feeEach < 0
                 || ownerInventory.rejectPendingItemTransfer()) return false;
-        final l1j.server.server.model.Instance.User pc =
+        final User pc =
                 ((CUserInventory) ownerInventory).getOwner();
         final CUserSocket session = pc.getNetConnection();
         final int stamp = pc.getSessionStamp();
@@ -84,15 +89,11 @@ final class WarehouseWithdrawalTransaction {
                         if (destinations[i] == null && ++slots > CUserInventory.MAX_SIZE) return false;
                         if (fee != null && destinations[i] == fee) feeGroup = i;
                     }
-                    // A timed supplementary item must retain its own deadline.
-                    // Its replay path does not collect a withdrawal fee.
                     if (deadlines != null) {
                         if (deadlines[i] != null && (feeEach != 0 || g != i || destinations[i] != null))
                             return false;
                         if (g != i && deadlines[g] != null) return false;
                     }
-                    // Check the complete template total, not just the first
-                    // stack: replay updates the character's aggregate count.
                     long addedCount = mergeCharge ? (g == i && destinations[i] == null ? 1L : 0L) : count;
                     for (int j = 0; j < i; j++) {
                         if (sources[j].getItemId() != item.getItemId()) continue;
@@ -117,9 +118,6 @@ final class WarehouseWithdrawalTransaction {
                         if (groupTotals[g] + destCounts[g] > 1_800_000_000L) return false;
                     }
                 }
-                // The inventory's weight is rate-scaled. Conservatively
-                // account for the configured rate and per-stack rounding so
-                // committed replay cannot hit a later weight rejection.
                 final double weightRate = Config.RATE_WEIGHT_LIMIT;
                 if (!Double.isFinite(weightRate) || weightRate <= 0.0
                         || pc.getMaxWeight() <= 0) return false;
@@ -129,13 +127,11 @@ final class WarehouseWithdrawalTransaction {
                         || projectedWeight >= (double) pc.getMaxWeight() * 2.4
                         || projectedWeight >= Integer.MAX_VALUE / 100.0)
                     return false;
-                // When taking out the fee currency itself, the final count of
-                // that destination stack is (old + received - all fees).
                 if (feeGroup >= 0 && (long) feeCount + groupTotals[feeGroup] - totalFee < 0L)
                     return false;
                 final CacheD.WarehouseMove reserved;
                 try { reserved = CacheD.beginWarehouseMove(pc.getId(), source.transferOrderKey()); }
-                catch (java.util.concurrent.RejectedExecutionException busy) { return false; }
+                catch (RejectedExecutionException busy) { return false; }
                 try (CacheD.WarehouseMove move = reserved) {
                     source.requireWithdrawalTable(move);
                     final int[] expectedCharges = destCharges;
@@ -148,10 +144,10 @@ final class WarehouseWithdrawalTransaction {
                             carries[i] = item;
                             source.prepareTransferDelete(item);
                         } else {
-                            carries[i] = l1j.server.server.model.inventory.warehouse.Warehouse
+                            carries[i] = Warehouse
                                     .allocateDetachedTransfer(item, count);
                             move.prepareCarry(item.getId(), carries[i]);
-                            source.updateItem(l1j.server.server.model.inventory.warehouse.Warehouse.transferCopy(
+                            source.updateItem(Warehouse.transferCopy(
                                     item, item.getId(), sourceCounts[i] - count, item.getChargeCount()));
                         }
                     }
@@ -179,7 +175,7 @@ final class WarehouseWithdrawalTransaction {
                     if (fee != null && feeGroup < 0) {
                         move.expectOriginal(fee);
                         if (feeCount == totalFee) move.prepareCharacterDelete(fee);
-                        else move.prepareCharacterWrite(l1j.server.server.model.inventory.warehouse.Warehouse
+                        else move.prepareCharacterWrite(Warehouse
                                 .transferCopy(fee, fee.getId(), (int) (feeCount - totalFee),
                                         fee.getChargeCount()), false);
                     }
@@ -219,13 +215,13 @@ final class WarehouseWithdrawalTransaction {
                                         }
                                     });
                                     for (int i = 0; i < size; i++)
-                                        l1j.server.server.model.inventory.warehouse.Warehouse.recordCommittedMove(
+                                        Warehouse.recordCommittedMove(
                                                 pc, source, false, sources[i], counts[i]);
                                     if (onCommitted != null) {
                                         try { onCommitted.run(); }
                                         catch (RuntimeException auditFailure) {
-                                            java.util.logging.Logger.getLogger(CInventory.class.getName())
-                                                    .log(java.util.logging.Level.WARNING,
+                                            Logger.getLogger(CInventory.class.getName())
+                                                    .log(Level.WARNING,
                                                             "Committed warehouse withdrawal audit failed", auditFailure);
                                         }
                                     }

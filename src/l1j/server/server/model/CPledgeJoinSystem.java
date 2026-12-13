@@ -1,3 +1,4 @@
+// 혈맹 가입 신청과 승인 절차, 가입 정책 변경을 처리한다.
 package l1j.server.server.model;
 
 import java.sql.Connection;
@@ -19,7 +20,6 @@ import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.storage.cached.CTransaction;
 
-/** Join settings and admission decisions shared by the clan UI and recruitment NPC. */
 public final class CPledgeJoinSystem {
     private static final Logger LOG = Logger.getLogger(CPledgeJoinSystem.class.getName());
     private static final CPledgeJoinSystem INSTANCE = new CPledgeJoinSystem();
@@ -32,8 +32,6 @@ public final class CPledgeJoinSystem {
         SUBMITTED, WAITING_FOR_APPROVAL, WRONG_PASSWORD, UNAVAILABLE, REJECTED
     }
 
-    /** Only the transaction callback reports a committed direct join.
-     * The recruitment NPC supplies no password and cannot enter a protected clan. */
     public JoinRequest RequestPledgeJoin(CPledge clan, User applicant, String password,
             Consumer<Boolean> result) {
         final User officer = clan.getonline간부();
@@ -61,7 +59,6 @@ public final class CPledgeJoinSystem {
                 && (policy.type() == 0 || (policy.type() == 2 && policy.password() != null));
     }
 
-    /** Run on the transaction's existing connection before checking the account and capacity. */
     static void CheckLockedPledge(Connection con, int clanId, String clanName,
             CPledge.JoinPolicy expectedPolicy) throws SQLException {
         try (PreparedStatement ps = con.prepareStatement(

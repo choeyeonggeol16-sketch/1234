@@ -1,16 +1,15 @@
+// 레이드 보스의 기술과 연속 공격 설정을 불러온다.
 package l1j.server.server.model.world.instance.raid.loader;
-
-import l1j.server.server.model.item.CDefinitionScript;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
 
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.model.world.instance.raid.boss.skill.RaidBossCombo;
 import l1j.server.server.model.world.instance.raid.boss.skill.RaidBossSkill;
 import l1j.server.server.shared.reflection.ConfiguredType;
 
-/** 보스 스킬을 로드하고 관리할 클래스 **/
 public class RaidBossSkillLoader {
     private static volatile RaidBossSkillLoader _instance;
 
@@ -43,45 +42,45 @@ public class RaidBossSkillLoader {
 		HashMap				skillMap	= new HashMap<Integer, RaidBossSkill>(64);
 		_skills							= new HashMap<Integer, ArrayList<RaidBossSkill>>(64);
 		_combos							= new HashMap<Integer, ArrayList<RaidBossCombo>>();
-		
+
 		try (var rs = CDefinitionScript.open("mjraid_skills")) {
 			while(rs.next()){
 				column	= "className";
 				skill 	= createSkillInstance(rs.getString(column));
 				if(skill == null)
 					continue;
-				
+
 				column	= "id";
 				id		= rs.getInt(column);
 				skillMap.put(id, skill);
-				
+
 				column	= "raidIds";
 				raidIds	= parseIntArray(rs.getString(column));
-				
+
 				column	= "actId";
 				skill.setActionId(rs.getInt(column));
-				
+
 				column	= "rangeType";
 				skill.setType(parseRangeType(rs.getString(column)));
-				
+
 				column	= "range";
 				skill.setRange(rs.getInt(column));
-				
+
 				column	= "dmgMin";
 				skill.setDamageMin(rs.getInt(column));
-				
+
 				column	= "dmgMax";
 				skill.setDamageMax(rs.getInt(column));
-				
+
 				column	= "effectId";
 				skill.setEffectId(rs.getInt(column));
-				
+
 				column	= "ratio";
 				skill.setRatio(rs.getInt(column));
-				
+
 				column	= "isMagic";
 				skill.setIsMagic(rs.getBoolean(column));
-				
+
 				for(int i=0; i<raidIds.length; i++){
 					list = _skills.get(raidIds[i]);
 					if(list == null){
@@ -89,9 +88,9 @@ public class RaidBossSkillLoader {
 						_skills.put(raidIds[i], list);
 					}
 					list.add(skill);
-				}				
+				}
 			}
-			
+
 			} catch (Exception e) { throw new IllegalStateException("Cannot load raid skills", e); }
         try (var rs = CDefinitionScript.open("mjraid_combo")) {
 			int raidId		= 0;
@@ -104,22 +103,22 @@ public class RaidBossSkillLoader {
 			while(rs.next()){
 				column		= "raidid";
 				raidId		= rs.getInt(column);
-				
+
 				column		= "nameid";
 				nameid		= rs.getString(column);
-				
+
 				column		= "skill_ids";
 				skill_ids	= parseIntArray(rs.getString(column));
-				
+
 				column		= "phase";
 				phase		= rs.getInt(column);
-				
+
 				comboList	= _combos.get(raidId);
 				if(comboList == null){
 					comboList = new ArrayList<RaidBossCombo>();
 					_combos.put(raidId, comboList);
 				}
-				
+
 				combo		= new RaidBossCombo();
 				combo.setNameId(nameid);
 				combo.setPhase(phase);
@@ -128,7 +127,7 @@ public class RaidBossSkillLoader {
 					skill 	= (RaidBossSkill) skillMap.get(sid);
 					if(skill == null)
 						continue;
-					
+
 					combo.add(skill);
 				}
 				comboList.add(combo);
@@ -136,7 +135,7 @@ public class RaidBossSkillLoader {
 			skillMap.clear();
 		} catch (Exception e) { throw new IllegalStateException("Cannot load raid definitions", e); }
 	}
-	
+
 	private int parseRangeType(String s){
 		if(s.equalsIgnoreCase("once"))
 			return RaidBossSkill.BSRTYPE_ONCE;
@@ -150,7 +149,7 @@ public class RaidBossSkillLoader {
 			return RaidBossSkill.BSRTYPE_SCREEN;
 		return RaidBossSkill.BSRTYPE_ONCE;
 	}
-	
+
 	private int[] parseIntArray(String s){
 		String[] arrs	= s.split(",");
 		int size		= arrs.length;
@@ -159,7 +158,7 @@ public class RaidBossSkillLoader {
 			results[i] = Integer.parseInt(arrs[i]);
 		return results;
 	}
-	
+
 	private static final String PREVIOUS_PACKAGE = "l1j.server.MJRaidSystem.BossSkill";
 	private static final Map<String, String> PREVIOUS_NAMES = Map.of(
 			"MJRaidBossCombo", "RaidBossCombo",
@@ -181,10 +180,9 @@ public class RaidBossSkillLoader {
 	public ArrayList<RaidBossSkill> get(int i){
 		return _skills.get(i);
 	}
-	
+
 	public ArrayList<RaidBossCombo> getCombo(int i){
 		return _combos.get(i);
 	}
-	
 
 }

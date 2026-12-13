@@ -1,27 +1,27 @@
+// 레이드 보스 기술의 적용 범위와 피해량, 동작과 대기 시간을 관리한다.
 package l1j.server.server.model.world.instance.raid.boss.skill;
 
-import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import java.util.ArrayList;
 
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CCreature;
 import l1j.server.server.model.character.animation.EActionCodes;
 import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.core.sc.packet.SC_OnlyEffect;
 import l1j.server.server.model.world.instance.raid.loader.RaidLoadManager;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.utils.GameUtils;
 
 public abstract class RaidBossSkill{
-	// bsr is boss skill range.
-	public static final int BSRTYPE_ONCE	= 1;	// 한 대상만을
-	public static final int BSRTYPE_LINE	= 2;	// 한 라인을
-	public static final int BSRTYPE_FRONT	= 4;	// 전방
-	public static final int BSRTYPE_RECT	= 8;	// 정 사각형
-	public static final int BSRTYPE_SCREEN	= 16;	// 화면 내 전체.
-	
-	protected int			_actid; 
+	public static final int BSRTYPE_ONCE	= 1;
+	public static final int BSRTYPE_LINE	= 2;
+	public static final int BSRTYPE_FRONT	= 4;
+	public static final int BSRTYPE_RECT	= 8;
+	public static final int BSRTYPE_SCREEN	= 16;
+
+	protected int			_actid;
 	protected int			_type;
 	protected int			_range;
 	protected int			_dmgMin;
@@ -54,7 +54,7 @@ public abstract class RaidBossSkill{
 	public void setIsMagic(boolean b){
 		_isMagic = b;
 	}
-	
+
 	protected int getSafeActId(){
 		return 19;
 	}
@@ -67,17 +67,17 @@ public abstract class RaidBossSkill{
 		}
 		Thread.sleep(own.getCurrentSpriteInterval(code));
 	}
-	
+
 	public void sleep(long l) throws Exception{
 		Thread.sleep(l);
 	}
 	public abstract void action(CNPC own, ArrayList<User> pcs);
 	public abstract void actionNoDelay(CNPC own, ArrayList<User> pcs);
-	
+
 	protected boolean isRange(CNPC own, User pc){
 		if(own.getMapId() != pc.getMapId())
 			return false;
-		
+
 		if((_type & BSRTYPE_ONCE) > 0)
 			return isDistance(own.getX(), own.getY(), pc.getX(), pc.getY());
 		else if((_type & BSRTYPE_LINE) > 0)
@@ -93,61 +93,61 @@ public abstract class RaidBossSkill{
 		else
 			return false;
 	}
-	
+
 	protected boolean isInRectangle(int left, int top, int right, int bottom, int x, int y){
-		return (left <= x && top <= y && right >= x && bottom >= y); 
+		return (left <= x && top <= y && right >= x && bottom >= y);
 	}
-	
+
 	protected boolean isInFront(CCreature own, CCreature tar){
 		if(!GameUtils.isWideAroundDirection(own, tar))
 			return false;
 		return isDistance(own.getX(), own.getY(), tar.getX(), tar.getY());
 	}
-	
+
 	protected boolean isLine(CCreature own, CCreature tar){
 		return own.glanceCheck(tar.getX(), tar.getY());
 	}
-	
+
 	protected boolean isDistance(int ox, int oy, int tx, int ty){
 		return GameUtils.getDistance(ox, oy, tx, ty) <= _range;
 	}
-	
+
 	protected int calcDamageForValakas(CCreature attacker, User pc){
 		if(pc.hasSkillEffect(CSkillId.IMMUNE_TO_HARM) && GameRandom.nextInt(100) <= RaidLoadManager.MRS_BS_VALA_IMMUNEBLADE){
 			SC_OnlyEffect.send(pc, pc.getId(), 15961);
             SC_OnlyEffect.broadcastFast(pc, pc.getId(), 15961);
 			pc.removeSkillEffect(CSkillId.IMMUNE_TO_HARM);
 		}
-		
+
 		return GameUtils.calcDamage(attacker, pc, _dmgMin, _dmgMax, _isMagic, true, true);
 	}
-	
+
 	protected int calcDamage(CCreature attacker, User pc){
 		return GameUtils.calcDamage(attacker, pc, _dmgMin, _dmgMax, _isMagic, true, false);
 	}
-	
+
 	protected boolean isSkillSet(CNPC own, User pc){
 		if(pc == null || pc.isDead() || !isRange(own, pc))
 			return false;
-		
+
 		if(!CCreatureSkillMod.CanGetDamageHP(pc))
 			return false;
-		
+
 		if(_isMagic){
 			if(GameUtils.isCounterMagic(pc))
 				return false;
-			
+
 			if(!GameUtils.isMagicSuccess(own, pc, _ratio))
 				return false;
 		}
-		
+
 		return true;
 	}
-	
+
 	public boolean isAbsoluteBarrier(User pc){
 		return pc.hasSkillEffect(CSkillId.ABSOLUTE_BARRIER);
 	}
-	
+
 	public boolean setAbsoluteBarrierDestroy(User pc){
 		if(GameRandom.nextInt(100) <= RaidLoadManager.MRS_BS_VALA_ABSOLUTEBLADE){
 			pc.removeSkillEffect(CSkillId.ABSOLUTE_BARRIER);
@@ -158,4 +158,3 @@ public abstract class RaidBossSkill{
 		return false;
 	}
 }
-

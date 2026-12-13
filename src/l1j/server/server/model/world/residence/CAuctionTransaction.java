@@ -1,3 +1,4 @@
+// 아지트 경매의 참가 자격을 확인하고 매물 등록과 입찰을 처리한다.
 package l1j.server.server.model.world.residence;
 
 import java.sql.Connection;
@@ -6,17 +7,20 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Calendar;
 import java.util.List;
+import java.util.Objects;
+import java.util.TimeZone;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.Config;
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CPendingCredit;
+import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
@@ -24,15 +28,12 @@ import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.storage.cached.CTransaction;
 
-/** Existing auction actions share one CacheD resource lane and receipt engine. */
 public final class CAuctionTransaction {
     public static final int ORDER_KEY=CacheD.accountOrderKey("$auction-global");
     private static final Logger LOG=Logger.getLogger(CAuctionTransaction.class.getName());
     private static final AtomicBoolean RELOADING = new AtomicBoolean();
     private CAuctionTransaction() {}
 
-    // Reload never waits on a CIO callback. Set the gate before inspecting
-    // CacheD, and recheck it in each writer after reserving ORDER_KEY.
     static void reloadTables(Runnable reload) {
         if (!RELOADING.compareAndSet(false, true)) throw new IllegalStateException("Residence reload in progress");
         try {
@@ -144,7 +145,6 @@ public final class CAuctionTransaction {
         if (!currentOwner(con, round.houseId).matches(round))
             throw new CTransaction.ReceiptRejectedException("Auction seller changed");
         requirePayer(con, bidderId);
-        // A new leader cannot make a second outstanding bid for the same clan.
         try (PreparedStatement ps = con.prepareStatement(
                 "SELECT house_id FROM board_auction WHERE bidder_id=? OR bidder_clan_id=? LIMIT 1 FOR UPDATE")) {
             ps.setInt(1, bidderId);
@@ -228,7 +228,7 @@ public final class CAuctionTransaction {
             });
         } catch(RuntimeException failure){SC_SystemMessage.send(pc,"경매 등록을 완료하지 못했습니다.");}
     }
-    private static void insert(java.sql.Connection con,CAuctionBoardData b)throws SQLException {
+    private static void insert(Connection con,CAuctionBoardData b)throws SQLException {
         if (!validRound(b)) throw new SQLException("Invalid auction listing");
         try(PreparedStatement ps=con.prepareStatement("INSERT INTO board_auction "
                 +"(house_id,house_name,house_area,deadline,price,location,old_owner,old_owner_id,bidder,bidder_id,auction_id,opening_price,seller_clan_id,bidder_clan_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)")) {
@@ -239,9 +239,6 @@ public final class CAuctionTransaction {
             if(ps.executeUpdate()!=1)throw new SQLException("Auction insert failed");
         }
     }
-    /** Rename uses the same CacheD global house/auction lane, not JDBC on the
-     * CIO owner. Ownership and the original name are checked inside COMMIT.
-     */
     public static void renameHouse(User pc, int houseId, String name) {
         if (pc == null || name == null || name.isEmpty() || name.length() > 16 || houseId <= 0)
             return;
@@ -259,7 +256,7 @@ public final class CAuctionTransaction {
             return;
         }
         final String originalName = house.getHouseName();
-        if (java.util.Objects.equals(originalName, name)) return;
+        if (Objects.equals(originalName, name)) return;
         try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, ORDER_KEY)) {
             if (!currentHouse(house)) return;
             tx.requireTables("house", "clan_data");
@@ -283,7 +280,7 @@ public final class CAuctionTransaction {
                 if (HouseTable.getInstance() != houses || houses.getHouseTable(houseId) != house
                         || pc.getClan() != clan || pc.getClanid() != clanId
                         || clan.getLeaderId() != pc.getId() || clan.getHouseId() != houseId
-                        || house.isOnSale() || !java.util.Objects.equals(originalName, house.getHouseName()))
+                        || house.isOnSale() || !Objects.equals(originalName, house.getHouseName()))
                     throw new IllegalStateException("House rename memory preimage changed after COMMIT");
                 house.setHouseName(name);
             });
@@ -293,7 +290,6 @@ public final class CAuctionTransaction {
         }
     }
 
-    /** Basement purchase and currency debit must commit in the same durable receipt. */
     public static boolean upgradeBasement(User pc, CHouse house) {
         if (pc == null || house == null || !pc.isCrown() || pc.getClan() == null)
             return false;
@@ -341,9 +337,6 @@ public final class CAuctionTransaction {
         }
     }
 
-    /** Tax payment and adena debit share one CacheD receipt. No live state
-     * changes before the SQL commit; failed/ambiguous commits retain the gate.
-     */
     public static void payTax(User pc,CHouse house) {
         if(pc==null || house==null || pc.getClan()==null)return;
         final int houseId=house.getHouseId(),clanId=pc.getClanid();
@@ -351,12 +344,12 @@ public final class CAuctionTransaction {
         if(clanId<=0 || pc.getClan().getHouseId()!=houseId
                 || houses.getHouseTable(houseId)!=house || house.isOnSale()
                 || house.getTaxDeadline()==null)return;
-        final Calendar check=Calendar.getInstance(java.util.TimeZone.getTimeZone(Config.TIME_ZONE));
+        final Calendar check=Calendar.getInstance(TimeZone.getTimeZone(Config.TIME_ZONE));
         check.add(Calendar.DATE,3);
         check.set(Calendar.MINUTE,0);check.set(Calendar.SECOND,0);check.set(Calendar.MILLISECOND,0);
         if(house.getTaxDeadline().after(check))return;
         final long previous=house.getTaxDeadline().getTimeInMillis();
-        final Calendar next=Calendar.getInstance(java.util.TimeZone.getTimeZone(Config.TIME_ZONE));
+        final Calendar next=Calendar.getInstance(TimeZone.getTimeZone(Config.TIME_ZONE));
         next.add(Calendar.DATE,Config.HOUSE_TAX_INTERVAL);
         next.set(Calendar.MINUTE,0);next.set(Calendar.SECOND,0);next.set(Calendar.MILLISECOND,0);
         try(CInventoryTransaction tx=CInventoryTransaction.begin(pc,ORDER_KEY)) {
@@ -393,7 +386,6 @@ public final class CAuctionTransaction {
             SC_SystemMessage.send(pc,"아지트 세금 납부를 완료하지 못했습니다.");
         }
     }
-    /** Called on the existing house timer. Receipt contains foreclosure and listing. */
     static void foreclose(CHouse house, long expectedDeadline) {
         final Calendar taxDeadline = house.getTaxDeadline();
         if(house.isOnSale() || taxDeadline==null || taxDeadline.getTimeInMillis()!=expectedDeadline
@@ -451,8 +443,6 @@ public final class CAuctionTransaction {
         int recipient = 0;
 
         if (sold) {
-            // Never award a property against a dangling payer ID. The credit
-            // path independently requires that the recipient still exists.
             requirePayer(con, round.payerId);
             if (ownerClan != 0) {
                 try (PreparedStatement ps = con.prepareStatement(
@@ -472,12 +462,10 @@ public final class CAuctionTransaction {
                 CPendingCredit.prepare(recipient, proceeds, "AUCTION_PROCEEDS").apply(con);
             }
         } else if (round.payerId > 0) {
-            // Credit the payer even if that character now leads a different clan.
             recipient = round.payerId;
             CPendingCredit.prepare(recipient, round.price, "AUCTION_REFUND").apply(con);
         }
 
-        // The credit and the retirement of the locked round are inseparable.
         if (relist) {
             try (PreparedStatement ps = con.prepareStatement(
                     "UPDATE board_auction SET auction_id=?,deadline=?,price=opening_price,old_owner='',old_owner_id=0,"
@@ -519,11 +507,11 @@ public final class CAuctionTransaction {
             verifyTimerImage(houses, boards, house, board);
             if (!round.equals(Round.capture(board)) || !house.isOnSale()
                     || house.isPurchaseBasement() != previousBasement
-                    || !java.util.Objects.equals(previousTax,
+                    || !Objects.equals(previousTax,
                         house.getTaxDeadline() == null ? null : house.getTaxDeadline().getTimeInMillis()))
                 throw new IllegalStateException("Auction settlement memory preimage changed");
             Settlement result = receipt[0];
-            Calendar next = Calendar.getInstance(java.util.TimeZone.getTimeZone(Config.TIME_ZONE));
+            Calendar next = Calendar.getInstance(TimeZone.getTimeZone(Config.TIME_ZONE));
             next.setTimeInMillis(result.nextDeadline);
             if (result.relist) {
                 boards.putCommitted(CAuctionAgit.relist(board, result.auctionId, round.opening, next));
@@ -576,16 +564,12 @@ public final class CAuctionTransaction {
     private static void runTimer(CWorld world, HouseTable houses, AuctionBoardTable boards, CHouse row,
             CAuctionBoardData board, CTransaction.Mutation operation, Runnable apply, int... participants) {
         final int house = row.getHouseId();
-        // A bid leader cannot complete a clan dismissal between COMMIT and world publication.
-        int[] owners = java.util.Arrays.stream(participants)
+        int[] owners = Arrays.stream(participants)
                 .filter(id -> id > 0 && id != ORDER_KEY && id != house).distinct().toArray();
         try(CacheD.WarehouseMove move=CacheD.beginEconomyMove(ORDER_KEY,house,owners)) {
             if (RELOADING.get()) return;
             verifyTimerImage(houses, boards, row, board);
             move.stageWarehouseSql(operation);
-            // The timer remains an existing trigger only. Post-COMMIT game
-            // metadata runs on the existing global CIO owner (shard 0), while
-            // both CacheD resource lanes remain reserved until that owner ACK.
             move.commit(()->CIOThreadCallback.getInstance().completeWorldMutation(world,apply,failure->{
                 move.finishOwnerApply(failure);
                 if(failure!=null)LOG.log(Level.SEVERE,"Auction memory reconciliation required",failure);

@@ -1,3 +1,4 @@
+// 던전별 남은 이용 시간을 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import java.io.UnsupportedEncodingException;
@@ -10,10 +11,6 @@ import l1j.server.server.model.world.instance.dungeon.time.DungeonTimeInformatio
 import l1j.server.server.model.world.instance.dungeon.time.loader.DungeonTimeInformationLoader;
 import l1j.server.server.model.world.instance.dungeon.time.progress.DungeonTimeProgress;
 
-/**
- * 던전 잔여시간 UI 와이어
- * 
- */
 public final class SC_USER_PLAY_INFO_NOTI extends ProtoPacket {
 
     private static final class MapTimeLimitInfo {
@@ -67,16 +64,14 @@ public final class SC_USER_PLAY_INFO_NOTI extends ProtoPacket {
         SC_USER_PLAY_INFO_NOTI.sendConstructed(pc, list);
     }
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, List<MapTimeLimitInfo> _infos) {
         for (MapTimeLimitInfo info : _infos) {
-            w.msg(1)                     // repeated 요소 하나 열기
+            w.msg(1)
              .uint32(1, info.serial)
-             .bytes(2, info.description) // 이미 MS949 — String 아님
+             .bytes(2, info.description)
              .uint32(3, info.remained)
              .uint32(4, info.stay)
-             .end();                     // 길이 백패치
+             .end();
         }
     }
 

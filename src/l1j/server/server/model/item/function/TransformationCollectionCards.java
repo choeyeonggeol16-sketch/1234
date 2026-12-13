@@ -1,17 +1,25 @@
+// 변신 카드 수집 현황을 확인하고 컬렉션 해제와 선택을 처리한다.
 package l1j.server.server.model.item.function;
 
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
+import l1j.server.server.Account;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.item.Card.CCardAdd;
-import l1j.server.server.model.item.Card.CTransformCardDB;
 import l1j.server.server.model.item.Card.CCardCollection;
+import l1j.server.server.model.item.Card.CTransformCardDB;
+import l1j.server.server.model.network.core.cs.packet.CDB;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.storage.CacheD;
 
-/** Item-specific action effects dispatched by item ID. */
 final class TransformationCollectionCards {
-    private static final java.util.logging.Logger ITEM_LOG =
-            java.util.logging.Logger.getLogger(TransformationCollectionCards.class.getName());
+    private static final Logger ITEM_LOG =
+            Logger.getLogger(TransformationCollectionCards.class.getName());
     private TransformationCollectionCards() {}
 
     static ItemActionResult handleUnlockCollection(ItemActionContext use) {
@@ -19,7 +27,7 @@ final class TransformationCollectionCards {
         final CItem item = use.item();
         if (pc == null || item == null || item.getItemId() != 875640295)
             return ItemActionResult.COMPLETE;
-        final l1j.server.server.Account account = pc.getAccount();
+        final Account account = pc.getAccount();
         if (account == null) return ItemActionResult.COMPLETE;
         final int before = account.getInfo_kir_poly();
         final int scoreBefore = account.getInfo_col_y();
@@ -28,14 +36,9 @@ final class TransformationCollectionCards {
             return ItemActionResult.COMPLETE;
         }
         final String accountName = account.getName();
-        // Keep the original unique-score assignment (=1), not an increment.
-        // Both account fields and the card debit must commit in one receipt.
-        try (l1j.server.server.model.inventory.CInventoryTransaction tx =
-                l1j.server.server.model.network.core.cs.packet.CUserPacketHandler.CheckAndSetPendingUseETCItem(
-                        pc, l1j.server.server.storage.CacheD.accountOrderKey(accountName))) {
-            // The account snapshot above precedes the inventory owner gate.
-            // Reject a stale session/card count rather than submitting a
-            // committed receipt which would later fail its memory preimage.
+        try (CInventoryTransaction tx =
+                CUserPacketHandler.CheckAndSetPendingUseETCItem(
+                        pc, CacheD.accountOrderKey(accountName))) {
             if (pc.getAccount() != account || account.getInfo_kir_poly() != before
                     || account.getInfo_col_y() != scoreBefore) {
                 SC_SystemMessage.send(pc, "유일 카드 등록 상태가 변경되었습니다. 다시 확인해 주세요.");
@@ -53,26 +56,24 @@ final class TransformationCollectionCards {
             });
             tx.onFailure(() -> SC_SystemMessage.send(pc,
                     "유일 카드 등록 거래를 저장하지 못했습니다."));
-            l1j.server.server.model.network.core.cs.packet.CDB.RequestUseItem(pc, tx, () -> {
+            CDB.RequestUseItem(pc, tx, () -> {
                 if (pc.getAccount() != account || account.getInfo_kir_poly() != before
                         || account.getInfo_col_y() != scoreBefore)
                     throw new IllegalStateException("Unique card memory/session preimage changed");
                 account.setInfo_kir_poly(before + 1);
                 account.setInfo_col_y(1);
-                // Preserve stat bonus application failures as hard failures;
-                // a failed chat notification cannot undo a committed unique card.
                 CCardCollection.solejoin(pc);
                 try {
                     SC_ChatPacket.sendDirect(pc, pc,
                             "\\aD[유일]지배자 기르타스 (이)가 변신 컬렉션에 등록되었습니다.");
                 } catch (RuntimeException packetFailure) {
-                    ITEM_LOG.log(java.util.logging.Level.WARNING,
+                    ITEM_LOG.log(Level.WARNING,
                             "Unique collection committed but notification failed: " + pc.getId(),
                             packetFailure);
                 }
             });
         } catch (RuntimeException failure) {
-            ITEM_LOG.log(java.util.logging.Level.WARNING,
+            ITEM_LOG.log(Level.WARNING,
                     "Unique collection card receipt prepare failed: " + pc.getId(), failure);
             SC_SystemMessage.send(pc, "유일 카드 등록을 처리하지 못했습니다.");
         }

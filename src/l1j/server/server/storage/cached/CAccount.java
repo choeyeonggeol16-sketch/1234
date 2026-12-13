@@ -1,19 +1,18 @@
+// 저장 대상 계정의 상태를 관리한다.
 package l1j.server.server.storage.cached;
 
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
-
 import java.util.ArrayList;
 import java.util.List;
 
-import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import l1j.server.Config;
 import l1j.server.DatabaseFactory;
 
-/** Account-side cached persistence state; not a second copy of the game Account. */
 public final class CAccount extends CPendingState {
     public static final int LAST_ACTIVE = 1;
     public static final int LAST_LOGOUT = 1 << 1;
@@ -29,12 +28,10 @@ public final class CAccount extends CPendingState {
             "Str,Dex,Con,Wis,Cha,Intel,AccessLevel,BirthDay,DeleteTime FROM characters " +
             "WHERE account_name=? ORDER BY objid";
 
-    /** One selection-screen read. A row is never kept on the account or shared across login requests. */
     public record CharacterInfo(int objectId, String name, String clanName, int type, byte sex, int lawful,
             int hp, int mp, int level, int ac, int str, int dex, int con, int wis, int cha, int intel,
             int accessLevel, int birth, boolean expired) {}
 
-    /** Called on the account's CacheD lane. The same ordered rows drive expiry and the packet list. */
     public static List<CharacterInfo> GetChars(String accountName) throws SQLException {
         final long now = System.currentTimeMillis();
         final boolean serverLevel = Config.CHARACTER_CONFIG_IN_SERVER_SIDE;
@@ -60,7 +57,6 @@ public final class CAccount extends CPendingState {
         return rows;
     }
 
-    /** The character and account lanes must both be reserved before checking a previous candidate. */
     public static boolean IsStillExpired(String account, CharacterInfo entry) throws SQLException {
         try (Connection con = DatabaseFactory.getInstance().getConnection();
              PreparedStatement ps = con.prepareStatement(
@@ -79,7 +75,6 @@ public final class CAccount extends CPendingState {
     }
 
     public final String login;
-    // Bound once before this state admits its first dirty image, under the CacheD lock.
     public int accountId;
     public boolean obsolete;
     public String ip;
@@ -88,10 +83,6 @@ public final class CAccount extends CPendingState {
     public int blessOfAin;
     public long raidBuffUntil;
     public int dirty;
-    // Only CacheD-owned lightweight CUser records, never User copies.
-    // Mutated under the existing CacheD lock.
-    // One active character and one finishing logout fit without a map.
-    // Extra overlaps remain indexed until they drain back to one.
     private CUser firstCharacter;
     private CUser secondCharacter;
     private int firstId, secondId;
@@ -163,13 +154,11 @@ public final class CAccount extends CPendingState {
 
     public CAccount(String login) { this.login = login; }
 
-    /** Called under the CacheD lock. */
     public void changed(int mask) {
         dirty |= mask;
         version++;
     }
 
-    /** Immutable DB write image; later account updates remain in the owner. */
     public static final class Snapshot {
         public final String login;
         public final int accountId;
@@ -248,7 +237,6 @@ public final class CAccount extends CPendingState {
                 if (ps.executeUpdate() != 0) return;
             }
 
-            // With changed-row counts, an unchanged update also returns zero.
             try (PreparedStatement ps = con.prepareStatement(FIND_IDENTITY)) {
                 ps.setString(1, snapshot.login);
                 ps.setInt(2, snapshot.accountId);

@@ -1,5 +1,7 @@
+// 캐릭터의 능력치와 상태 효과, 이동 등 공통 동작을 처리한다.
 package l1j.server.server.model;
 
+import java.io.Serializable;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 import java.util.ArrayList;
@@ -7,54 +9,60 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicReferenceFieldUpdater;
 import java.util.concurrent.atomic.AtomicIntegerFieldUpdater;
 import java.util.concurrent.atomic.AtomicLongFieldUpdater;
+import java.util.concurrent.atomic.AtomicReferenceFieldUpdater;
+import java.util.function.IntPredicate;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import l1j.server.Config;
-import l1j.server.server.model.character.transform.CTransform;
-import l1j.server.server.model.character.transform.TransformType;
-import l1j.server.server.model.character.skill.aura.CSkillEffect_p_aura;
-import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.ActionCodes;
 import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.CSummon;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.ai.core.PathNodeWorld;
 import l1j.server.server.model.ai.core.WorldCollisionHash;
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.Instance.CSummon;
-import l1j.server.server.model.character.animation.EActionCodes;
 import l1j.server.server.model.character.animation.CSpriteTiming;
+import l1j.server.server.model.character.animation.EActionCodes;
 import l1j.server.server.model.character.animation.loader.CSpriteTimingTable;
 import l1j.server.server.model.character.combat.statistics.CUserKillDeathInfo;
-import l1j.server.server.model.character.skill.CSkillInfo;
+import l1j.server.server.model.character.effect.poison.PoisonEffect;
 import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.character.skill.CSkillInfo;
 import l1j.server.server.model.character.skill.SkillEffectContainer;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
+import l1j.server.server.model.character.skill.aura.CSkillEffect_p_aura;
 import l1j.server.server.model.character.skill.passive.PassiveID;
+import l1j.server.server.model.character.transform.CTransform;
+import l1j.server.server.model.character.transform.TransformType;
+import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.network.core.sc.packet.SC_ChangeShape;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_Lawful;
+import l1j.server.server.model.network.core.sc.packet.SC_OnlyEffect;
+import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
+import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus2;
+import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
+import l1j.server.server.model.network.core.sc.packet.SC_PetCtrlMenu;
 import l1j.server.server.model.network.core.sc.packet.SC_PinkName;
 import l1j.server.server.model.network.core.sc.packet.SC_Poison;
-import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
+import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
+import l1j.server.server.model.network.core.sc.packet.SC_Weight;
 import l1j.server.server.model.network.packet.CServerPacket;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.npc.ai.NpcEventFactory;
-import l1j.server.server.model.character.effect.poison.PoisonEffect;
 import l1j.server.server.model.shop.dynamic.DynamicShopItem;
+import l1j.server.server.packets.Protocol.MainServer.Proto.SC_CHAR_STAT;
+import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPECIAL_RESISTANCE_NOTI;
 import l1j.server.server.shared.CObjectType;
 import l1j.server.server.utils.CPCParamDB;
 import l1j.server.server.utils.IntRange;
-import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus2;
-import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
-import l1j.server.server.model.network.core.sc.packet.SC_Weight;
-import l1j.server.server.packets.Protocol.MainServer.Proto.SC_CHAR_STAT;
-import l1j.server.server.model.network.core.sc.packet.SC_OnlyEffect;
-import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
-import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPECIAL_RESISTANCE_NOTI;
 import l1j.server.server.utils.eKind;
-import l1j.server.server.model.inventory.CInventory;
+
 public class CCreature extends CWorldObject {
 	private static final long serialVersionUID = 1L;
     private transient volatile int teleportPublicationRevision;
@@ -62,12 +70,11 @@ public class CCreature extends CWorldObject {
     public final int teleportPublicationRevision() { return teleportPublicationRevision; }
     final void advanceTeleportPublicationRevision() { ++teleportPublicationRevision; }
 
-    private static final java.util.logging.Logger STAT_NOTICE_LOG =
-            java.util.logging.Logger.getLogger(CCreature.class.getName());
+    private static final Logger STAT_NOTICE_LOG =
+            Logger.getLogger(CCreature.class.getName());
 
-    /** Notification failure never reverses or interrupts an already applied stat. */
     protected final void statNoticeFailed(String notice, RuntimeException failure) {
-        STAT_NOTICE_LOG.log(java.util.logging.Level.WARNING,
+        STAT_NOTICE_LOG.log(Level.WARNING,
                 "Stat notice failed: " + notice + " actor=" + getId(), failure);
     }
 
@@ -85,14 +92,12 @@ public class CCreature extends CWorldObject {
     private static final AtomicReferenceFieldUpdater<CCreature, int[]> ACQUIRED_SKILLS =
             AtomicReferenceFieldUpdater.newUpdater(CCreature.class, int[].class, "acquiredSkills");
 
-    // Immutable, sorted snapshots let casts read without allocating or taking the user lock.
     private volatile int[] acquiredSkills = NO_ACQUIRED_SKILLS;
 
     public final boolean HaveSkill(int skillId) {
         return Arrays.binarySearch(acquiredSkills, skillId) >= 0;
     }
 
-    /** L1 assigns one id per learnable skill, with no per-character upgrade level. */
     public final int GetAcquiredSkillLevel(int skillId) {
         return HaveSkill(skillId) ? 1 : 0;
     }
@@ -143,7 +148,6 @@ public class CCreature extends CWorldObject {
         return true;
     }
 
-    /** Install a complete persisted snapshot on the owner during login or class change. */
     public final void RestoreAcquiredSkills(int[] skillIds) {
         if (skillIds.length == 0) {
             acquiredSkills = NO_ACQUIRED_SKILLS;
@@ -165,7 +169,6 @@ public class CCreature extends CWorldObject {
         acquiredSkills = NO_ACQUIRED_SKILLS;
     }
 
-	// 캐릭터 기본
 	private String _name;
 	private String _title;
 	private int _level;
@@ -177,8 +180,6 @@ public class CCreature extends CWorldObject {
     private static final AtomicIntegerFieldUpdater<CCreature> CURRENT_MP =
             AtomicIntegerFieldUpdater.newUpdater(CCreature.class, "_currentMp");
 
-
-	// Common creature base, non-skill additions and cached effective limits.
 	private int m_nBaseHP;
 	private int m_nAddedHP;
 	private volatile int m_nMaxHP;
@@ -190,12 +191,10 @@ public class CCreature extends CWorldObject {
 	private int m_nOrgMHit;
 	private int m_nAddedMHit;
 	private int m_nAddedMCriticalProb;
-	// Signed 16-bit carry limit and armor reduction; signed 32-bit base magic hit.
 	protected volatile long pumpedCarryArmorAndAccuracy;
-	// 상태
-	private int _heading; // ● 방향 0. 좌상 1. 상 2. 우상 3. 오른쪽 4. 우하 5. 하 6. 좌하 7. 좌
-	private volatile int _moveSpeed; // ● 스피드 0. 통상 1. 헤이 파업 2. 슬로우
-	private volatile int _braveSpeed; // ● 치우침 이브 상태 0. 통상 1. 치우침 이브
+	private int _heading;
+	private volatile int _moveSpeed;
+	private volatile int _braveSpeed;
 	private volatile PoisonEffect _poison;
 	private static final AtomicReferenceFieldUpdater<CCreature, PoisonEffect> POISON =
 			AtomicReferenceFieldUpdater.newUpdater(CCreature.class, PoisonEffect.class, "_poison");
@@ -209,18 +208,15 @@ public class CCreature extends CWorldObject {
 
 	private volatile int lightRadius;
 	private volatile boolean disposed;
-	// CStats: original, permanent and equipment sources, shared by every creature.
-	// Primary byte lanes store unsigned 0..255; PC and legacy NPC caps remain 127.
 	volatile byte m_OriginalStatStr, m_StatStr;
 	volatile byte m_OriginalStatDex, m_StatDex;
 	volatile byte m_OriginalStatInt, m_StatInt;
 	volatile byte m_OriginalStatWis, m_StatWis;
 	volatile byte m_OriginalStatCon, m_StatCon;
 	volatile byte m_OriginalStatCha, m_StatCha;
-	// Keep exact non-skill sums. Equipment and world aura apply on different owners.
 	private volatile int m_AddedStatStr, m_AddedStatDex, m_AddedStatInt;
 	private volatile int m_AddedStatWis, m_AddedStatCon, m_AddedStatCha;
-	private static final java.util.concurrent.atomic.AtomicIntegerFieldUpdater<CCreature>
+	private static final AtomicIntegerFieldUpdater<CCreature>
 			ADDED_STAT_STR = statAccumulator("m_AddedStatStr"),
 			ADDED_STAT_DEX = statAccumulator("m_AddedStatDex"),
 			ADDED_STAT_INT = statAccumulator("m_AddedStatInt"),
@@ -228,25 +224,21 @@ public class CCreature extends CWorldObject {
 			ADDED_STAT_CON = statAccumulator("m_AddedStatCon"),
 			ADDED_STAT_CHA = statAccumulator("m_AddedStatCha");
 
-	private static java.util.concurrent.atomic.AtomicIntegerFieldUpdater<CCreature> statAccumulator(String field) {
-		return java.util.concurrent.atomic.AtomicIntegerFieldUpdater.newUpdater(CCreature.class, field);
+	private static AtomicIntegerFieldUpdater<CCreature> statAccumulator(String field) {
+		return AtomicIntegerFieldUpdater.newUpdater(CCreature.class, field);
 	}
 	volatile long m_SkillPrimaryStats;
 	int m_nStatSp;
 	volatile int m_nSkillSp;
-	// BEGIN shared resistance sources (CCreature)
 	volatile int m_nOrgMDefend;
 	volatile int m_nAddedMDefend;
-    // Base MR and skill publications stay inline. Equipment and other non-skill
-    // resistance modifiers are uncommon on NPCs and start at zero.
     private volatile CSharedCreatureData m_data;
     private static final AtomicReferenceFieldUpdater<CCreature, CSharedCreatureData> CREATURE_DATA =
             AtomicReferenceFieldUpdater.newUpdater(CCreature.class, CSharedCreatureData.class, "m_data");
 
-    private static final class CSharedCreatureData implements java.io.Serializable {
+    private static final class CSharedCreatureData implements Serializable {
         private static final long serialVersionUID = 1L;
 
-        // Retain full signed sums. Only the public getters apply combat caps.
         volatile int m_nFireResist, m_nWaterResist, m_nWindResist, m_nEarthResist;
         volatile int m_nPvpDamageReduction, m_nPvpDamage, m_nFouDamage, m_nAinEfficiency;
         volatile int m_nPotionRecoveryAmount, m_nPotionRecoveryRate, m_nHealDefence;
@@ -262,8 +254,6 @@ public class CCreature extends CWorldObject {
         }
     }
 
-    // One stable holder per modified creature. Reset in place so a writer
-    // waiting on this holder can never apply its change to a detached copy.
     private CSharedCreatureData WritableCreatureData() {
         CSharedCreatureData data = m_data;
         if (data != null) return data;
@@ -277,23 +267,18 @@ public class CCreature extends CWorldObject {
 	volatile int m_nSkillSpecialPenalty;
 	volatile int m_nSkillSpecialPierce;
 	volatile long m_SkillElemental;
-	// END shared resistance sources
 	private volatile int m_nBasePDefend;
 	private int m_nAddedPDefend;
 	private volatile int m_nSkillPDefend;
 	private volatile int m_nPDefend;
-	
+
 	private int _status;
-	// 대미지
 	private int m_nOrgMeleeDamage;
 	private int m_nOrgRangedDamage;
 	private int m_nOrgMeleeHit;
-	// Signed 16-bit values from low to high: melee hit, melee damage, ranged damage, ranged hit.
 	private volatile long m_SkillWeapon;
-	// Signed 16-bit ranged critical, magic critical, magic hit, and weapon hit rate.
 	private volatile long m_SkillCombatRates;
 	private int m_nOrgRangedHit;
-
 
 	private int m_nOrgRangedCriticalProb = 0;
 	private int m_nOrgMeleeCriticalProb = 0;
@@ -302,7 +287,7 @@ public class CCreature extends CWorldObject {
 
 	private volatile SkillEffectContainer _skillEffects;
 	private int retiredSkillHeartbeatGeneration;
-	
+
 	private transient volatile CKnownObjectContainer _knownContainer;
 	private static final AtomicReferenceFieldUpdater<CCreature, CKnownObjectContainer> KNOWN_CONTAINER =
 			AtomicReferenceFieldUpdater.newUpdater(CCreature.class, CKnownObjectContainer.class, "_knownContainer");
@@ -317,8 +302,6 @@ public class CCreature extends CWorldObject {
 		return false;
 	}
 
-	// Keep the two L1 magic channels separate: configured class/gear
-	// bonuses and direct combat modifiers have different formula consumers.
 	public final void addBaseMagicHitUp(int i) {
 		m_nAddedMHit += i;
 	}
@@ -349,7 +332,7 @@ public class CCreature extends CWorldObject {
 	protected final int getPumpedWeaponHitRate() {
 		return (short) (m_SkillCombatRates >>> 48);
 	}
-	
+
 	public void addMagicHit(int i) {
 		this.m_nOrgMHit += i;
 	}
@@ -373,15 +356,10 @@ public class CCreature extends CWorldObject {
 		_level = 1;
 	}
 
-
-    // Allocate only when a creature actually moves or is chased. All movement
-    // history reads/writes are protected by this character's monitor; leader
-    // CAS uses an int-array VarHandle for cross-CIO owner safety.
     private static final int NC_PASSING_CAPACITY = 15;
     private static final VarHandle NC_LEADER_SLOT =
             MethodHandles.arrayElementVarHandle(int[].class);
-    // Most NPC tile coordinates fit in two unsigned 16-bit halves.
-    private transient Object _ncPassingPos; // int[] for compact tiles, long[] for full coordinates
+    private transient Object _ncPassingPos;
     private transient int _ncPassingNext;
     private transient int _ncPassingCount;
     private transient int _ncPassingMap = -1;
@@ -419,7 +397,6 @@ public class CCreature extends CWorldObject {
                 % NC_PASSING_CAPACITY;
         if (_ncPassingMap != mapId || _ncPassingCount == 0
                 || readPassingPos(passing, previous) != from) {
-            // A teleport or an intervening relocation invalidates old paths.
             _ncPassingMap = mapId;
             _ncPassingNext = 1;
             _ncPassingCount = 1;
@@ -436,7 +413,6 @@ public class CCreature extends CWorldObject {
             final int olderY = PathNodeWorld.unpackY(olderPos);
             final long dx = (long) fromX - toX;
             final long dy = (long) fromY - toY;
-            // The original threshold is 1024 world units, or 64 L1 tiles.
             if (dx * dx + dy * dy < 64L * 64L) {
                 final CMap map = getMap();
                 if (map != null && PathNodeWorld.moveStraight(
@@ -479,7 +455,6 @@ public class CCreature extends CWorldObject {
         final int last = (_ncPassingNext + NC_PASSING_CAPACITY - 1)
                 % NC_PASSING_CAPACITY;
         final long current = readPassingPos(passing, last);
-        // Do not surface pre-teleport history if relocation skipped Reset().
         if (Math.max(Math.abs(PathNodeWorld.unpackX(current) - getX()),
                      Math.abs(PathNodeWorld.unpackY(current) - getY())) > 1) {
             return 0;
@@ -664,24 +639,16 @@ public class CCreature extends CWorldObject {
 
 	private int _effectedDG = 0;
 	private int _effectedER = 0;
-	// ER in the low half, DG in the high half.
 	private volatile int pumpedEvasion;
 
 	public void addDg(int i) {
 		_effectedDG += i;
 	}
-	
 
 	public int getDg() {
 		return _effectedDG + GetPDefendEvasion(m_nPDefend) + (pumpedEvasion >> 16);
 	}
 
-
-
-	// Intrinsic L1 stat contributions, shared by PC and NPC. Equipment,
-	// class/level, target-dependent effects and random rolls remain with their owners.
-	// Class/level parameters are immutable shared rows in CPCParamDB.
-	// NPCs retain their template-owned values; they do not receive PC class bonuses.
 	private int GetBaseParam(int field) {
 		return this instanceof User pc
 				? CPCParamDB.GetBaseParam(field, pc.getType(), getLevel()) : 0;
@@ -806,9 +773,6 @@ public class CCreature extends CWorldObject {
         }
     }
 
-    // Existing primitive HP atomic state, with the previous value retained in
-    // the high word for callers that must keep health-change side effects.
-    // No boxing or allocation. A negative result means HP was already zero.
     protected final long changeHpAtomicPair(long delta) {
         for (;;) {
             final int oldHp = CURRENT_HP.get(this);
@@ -825,7 +789,6 @@ public class CCreature extends CWorldObject {
     protected static final long HP_DIVINE_RECOVERED = 1L << 31;
     protected static final long HP_DIVINE_HP_MASK = HP_DIVINE_RECOVERED - 1;
 
-    /** Check the lethal boundary without writing HP until a recovery has been authorized. */
     protected final long changeHpAtomicPairForDivine(int damage, int threshold, boolean commitRecovery) {
         for (;;) {
             final int before = CURRENT_HP.get(this);
@@ -887,12 +850,10 @@ public class CCreature extends CWorldObject {
 		return _paralysis;
 	}
 
-	/** Claim one curse-paralysis lifetime before sending it to the owner. */
 	public boolean claimParalysis(CParalysis effect) {
 		return effect != null && PARALYSIS.compareAndSet(this, null, effect);
 	}
 
-	/** A late timer must never clear a newer paralysis lifetime. */
 	public boolean clearParalysisIfSame(CParalysis effect) {
 		return effect != null && PARALYSIS.compareAndSet(this, effect, null);
 	}
@@ -901,30 +862,6 @@ public class CCreature extends CWorldObject {
 		final CParalysis effect = _paralysis;
 		if (effect != null) effect.cure();
 	}
-
-	
-
-	
-
-	
-	
-	
-
-	
-
-	
-
-	
-
-	
-	
-	/**
-	 * 시야 검색 순회 나중에 브로드캐스트 다 바꿀것 전체 순회가 아니라 시야 순회라 부하 급감.
-	 * 
-	 */
-    
-
-	
 
 	public int[] getFrontLoc() {
 		int[] loc = new int[2];
@@ -1025,10 +962,6 @@ public class CCreature extends CWorldObject {
 		SkillEffectContainer effects = _skillEffects;
 
 		if (effects == null && create) {
-			/*
-			 * create=true is reached only from the character CIO owner path
-			 * (or the no-owner bootstrap/teardown fallback).
-			 */
 			effects = new SkillEffectContainer(this, retiredSkillHeartbeatGeneration);
 			_skillEffects = effects;
 		}
@@ -1066,12 +999,10 @@ public class CCreature extends CWorldObject {
 		return effects == null ? 0L : effects.armorBreakSource();
 	}
 
-	/** Experience rewards read each flag in their original order, including across owners. */
 	public final boolean hasExperienceBonusSkill(int bit) {
 		return hasIndexedSkillEffect(bit);
 	}
 
-	/** Probe the existing effect index without creating a container on an idle creature. */
 	public final boolean hasIndexedSkillEffect(long mask) {
 		final SkillEffectContainer effects = skillEffects(false);
 		return effects != null && effects.containsActiveSkillFlag(mask);
@@ -1082,13 +1013,12 @@ public class CCreature extends CWorldObject {
         return effects != null && effects.containsStunExcept(skillId);
     }
 
-    /** Character owner only. Query up to 64 consecutive IDs without creating a container. */
     public final long GetInfectedSkillMaskFromOwner(int first, int last) {
         final SkillEffectContainer effects = skillEffects(false);
         return effects == null ? 0L : effects.GetInfectedSkillMaskFromOwner(first, last);
     }
 
-    public SkillEffectContainer.ActiveSnapshot snapshotSkillEffects(java.util.function.IntPredicate include,
+    public SkillEffectContainer.ActiveSnapshot snapshotSkillEffects(IntPredicate include,
             int firstSpriteEffect, int secondSpriteEffect) {
         final SkillEffectContainer effects = skillEffects(false);
         return effects == null ? SkillEffectContainer.ActiveSnapshot.EMPTY
@@ -1147,15 +1077,10 @@ public class CCreature extends CWorldObject {
 		if (effects != null) effects.validateSkillMod(true);
 	}
 
-	/**
-	 * CIO owner-only mutation entry points.
-	 */
 	public void skillEffectSetFromOwner(int skillId, int timeMillis) {
 		final SkillEffectContainer effects = skillEffects(true);
 
 		if (effects.contains(skillId)) {
-			// Widen before multiplying to keep this duration comparison safe
-			// if the stored remaining-second range grows.
 			final long remainingTimeMillis =
 					(long) effects.getRemainingTimeSec(skillId) * 1000L;
 
@@ -1176,12 +1101,10 @@ public class CCreature extends CWorldObject {
 		putSkillEffectFromOwner(effects, skillId, timeMillis);
 	}
 
-	/** Replace the lifetime of a recast effect without running its expiration handler. */
 	public final void skillEffectRefreshFromOwner(int skillId, int timeMillis) {
 		putSkillEffectFromOwner(skillEffects(true), skillId, timeMillis);
 	}
 
-    /** Preserve the Berserkers source together with its existing owner timer. */
     public final void applyBerserkersFromOwner(int timeMillis, boolean support) {
         if (timeMillis < 0) throw new IllegalArgumentException("Negative Berserkers lifetime");
         final SkillEffectContainer effects = skillEffects(true);
@@ -1204,7 +1127,6 @@ public class CCreature extends CWorldObject {
 		}
 	}
 
-    /** NPC transform applies neither its timer nor its sprite when deadline admission fails. */
     public final boolean replaceNpcTransformEffectFromOwner(int timeMillis) {
         if (!(this instanceof CNPC npc)) return false;
         SkillEffectContainer effects = skillEffects(true);
@@ -1242,7 +1164,6 @@ public class CCreature extends CWorldObject {
         if (effects == null) return false;
         final int generation = effects.claimWard(skillId);
         if (generation == 0) return false;
-        // A full owner queue may defer cleanup to the heartbeat. The ward is already inactive.
         CIOThreadCallback.getInstance().submitCharacterWardClaim(this, skillId, stop ? generation : -generation);
         return true;
     }
@@ -1277,7 +1198,6 @@ public class CCreature extends CWorldObject {
 		}
 	}
 
-
 	private volatile long _nextSkillTimeNs;
 
 	public boolean isSkillDelay() {
@@ -1291,13 +1211,11 @@ public class CCreature extends CWorldObject {
 	    }
 	    _nextSkillTimeNs = System.nanoTime() + (long) delayMs * 1_000_000L;
 	}
-	
-	/** CAS claim is the only cross-owner poison admission step. */
+
 	public boolean claimPoison(PoisonEffect poison) {
 		return poison != null && POISON.compareAndSet(this, null, poison);
 	}
 
-	/** Reject delayed effects for an earlier player session or an NPC that has already left the world. */
 	public static boolean isStaleEffectTarget(CCreature target, int sessionStamp) {
 		if (target instanceof User pc) {
 			return pc.getSessionStamp() != sessionStamp
@@ -1307,7 +1225,6 @@ public class CCreature extends CWorldObject {
 		return target instanceof CNPC npc && npc.isDestroyed();
 	}
 
-	/** A stale expiration must never remove a newer poison. */
 	public boolean clearPoisonIfSame(PoisonEffect poison) {
 		return poison != null && POISON.compareAndSet(this, poison, null);
 	}
@@ -1353,7 +1270,6 @@ public class CCreature extends CWorldObject {
 		final CKnownObjectContainer known = knownContainer(false);
 		return known == null ? Collections.emptySet() : known.playersView();
 	}
-	/** Scoped recognition scan. Always release in finally on this thread. */
 	public List<CWorldObject> borrowKnownObjects() {
 		final CKnownObjectContainer index = knownContainer(false);
 		return (index == null ? CKnownObjectContainer.CLOSED : index).borrowObjects();
@@ -1407,7 +1323,6 @@ public class CCreature extends CWorldObject {
 
 	private short m_sOrgHPRegen;
 	private short m_sOrgMPRegen;
-	// Signed 16-bit HP regen, MP regen, weapon damage rate, Impact probability.
 	protected volatile long pumpedRegenAndWeaponRates;
 
 	public final void setPumpedRegenAndWeaponRates(long value) {
@@ -1447,7 +1362,6 @@ public class CCreature extends CWorldObject {
         final long updated = ((long) mp << 32) | Integer.toUnsignedLong(hp);
         if (previous != updated) m_SkillHPMP = updated;
         final long changedPrimary = m_SkillPrimaryStats ^ primaryStats;
-        // Both lanes must be published before clamping a combined modifier.
         SetSkillPrimaryStats(primaryStats, false);
         if ((int) previous != hp) clampCurrentHp();
         if ((int) (previous >>> 32) != mp) clampCurrentMp();
@@ -1478,7 +1392,6 @@ public class CCreature extends CWorldObject {
 
     public record StatResetVitals(int hp, int mp) {}
 
-    /** Project the normal maximums from a detached reset while preserving active bonuses. */
     public final StatResetVitals projectStatResetVitals(int baseHp, int baseMp, int con, int wis) {
         final long skill = m_SkillHPMP;
         int hp = Math.clamp((long) baseHp + m_nAddedHP + (int) skill, 1, 10_000_000);
@@ -1494,7 +1407,6 @@ public class CCreature extends CWorldObject {
         return CPCParamDB.pureHpMpBonus(pureStat) + temporaryVitalBonus(pureStat, addedStat);
     }
 
-    /** Positive temporary CON/WIS adds half the pure stat per effective point. */
     public static int temporaryVitalBonus(int pureStat, int addedStat) {
         return pureStat / 2 * Math.clamp(addedStat, 0, 127 - pureStat);
     }
@@ -1511,7 +1423,6 @@ public class CCreature extends CWorldObject {
 		return m_nBaseHP;
 	}
 
-	/** Includes permanent companion growth, before transient skill and stat bonuses. */
 	protected final int getBaseAndAddedMaxHp() {
 		return m_nMaxHP;
 	}
@@ -1520,7 +1431,6 @@ public class CCreature extends CWorldObject {
         addBaseMaxHp(i, true);
 	}
 
-    /** Suppress intermediate packets for staged reset and multi-level growth. */
     public final void addBaseMaxHp(short i, boolean notify) {
         final int oldMax = notify && this instanceof User ? getMaxHp() : 0;
         m_nBaseHP = Math.max(1, Math.min(32767, m_nBaseHP + i));
@@ -1819,9 +1729,6 @@ public class CCreature extends CWorldObject {
 		return true;
 	}
 
-	// CStats lane operations. No new object, array or temporary allocation.
-	// L1 validation groups: preserve existing vital clamp and defense ownership.
-	// These are local masks, not the L2 protocol flag values.
 	protected static final int VB_HP = 1;
 	protected static final int VB_MP = 2;
 	protected static final int VB_MDEFEND = 4;
@@ -1857,7 +1764,6 @@ public class CCreature extends CWorldObject {
 	protected final int getNonSkillAddedStatInt() { return m_AddedStatInt; }
 
 	private byte effectiveAddedStat(int nonSkill, int shift) {
-		// Project each source to its existing signed byte boundary, then combine.
 		return ValidateStat(ValidateStat(nonSkill, -128) + (byte) (m_SkillPrimaryStats >>> shift), -128);
 	}
 	public final int GetStatStr() { return Byte.toUnsignedInt(m_StatStr); }
@@ -1928,7 +1834,6 @@ public class CCreature extends CWorldObject {
 	final void AddAddedStatCha(int value) { ADDED_STAT_CHA.getAndAdd(this, value); }
 	public final int GetTotalStatCha() { return validatePrimaryStat(GetStatCha() + GetAddedStatCha(), 0); }
 
-	// BEGIN direct primary-stat operations
 	public final void SetSkillPrimaryStats(long value, boolean notify) {
         final long changed = m_SkillPrimaryStats ^ value;
         if (changed == 0) return;
@@ -1971,7 +1876,6 @@ public class CCreature extends CWorldObject {
 		return notifications;
 	}
 
-	/** Applies one equipment source and sends each dependent display once. */
 	public final void AddStatBonuses(int str, int dex, int con, int intelligence, int wis, int cha,
 			boolean magicChanged) {
 		AddStatBonuses(str, dex, con, intelligence, wis, cha, magicChanged, false);
@@ -1983,7 +1887,6 @@ public class CCreature extends CWorldObject {
 				excludeWisdomFromMaxMp);
 	}
 
-	/** Replace the total set receipt before clamping current vitals against the final limits. */
 	public final void AddSetReloadBonuses(int ac, int hp, int mp, int str, int dex, int con, int intelligence,
 			int wis, int cha, boolean magicChanged, boolean resistanceChanged) {
 		final int oldHp = getMaxHp();
@@ -2092,8 +1995,6 @@ public class CCreature extends CWorldObject {
         return 0;
     }
 
-	// Stat redistribution resets permanent allocations only; equipment and
-	// skill sources remain owned by their original apply/remove paths.
 	public final void ResetPrimaryStats(int str, int dex, int con, int intel, int wis, int cha) {
 		m_StatStr = m_OriginalStatStr = (byte) validatePrimaryStat(str, 0);
 		m_StatDex = m_OriginalStatDex = (byte) validatePrimaryStat(dex, 0);
@@ -2141,13 +2042,6 @@ public class CCreature extends CWorldObject {
 		final int classType = (this instanceof User)
                 ? ((User) this).getType() : 0;
         return CPCParamDB.마법보너스(classType, i);
-		/*
-		 * if (i <= 5) return -2; else if (i <= 8) return -1; else if (i <= 11)
-		 * return 0; else if (i <= 14) return 1; else if (i <= 17) return 2;
-		 * else if (i <= 24) return i - 15; else if (i <= 35) return 10; else if
-		 * (i <= 42) return 11; else if (i <= 49) return 12; else if (i <= 50)
-		 * return 13; else return i - 25;
-		 */
 	}
 
 	public final void AddStatStr(int i) {
@@ -2286,7 +2180,6 @@ public class CCreature extends CWorldObject {
         if (i != 0) AddStatBonuses(0, 0, 0, 0, i, 0, false);
 	}
 
-	/** Publishes the committed permanent stat using its original packet mode and order. */
 	public final void NotifyPermanentStat(int statType) {
         if (disposed || !(this instanceof User pc) || pc.getNetConnection() == null) return;
         switch (statType) {
@@ -2319,7 +2212,6 @@ public class CCreature extends CWorldObject {
             SC_CHAR_STAT.sendCreate(pc, pc, SC_CHAR_STAT.STAT_REFRESH);
             break;
         case SC_CHAR_STAT.Stat_Cha:
-            // CHA has no derived-detail schema in this client.
             SC_CHAR_STAT.sendCreate(pc, pc, SC_CHAR_STAT.STAT_REFRESH);
             break;
         default:
@@ -2344,7 +2236,6 @@ public class CCreature extends CWorldObject {
 
 	public final int[] GetMinStat(final int classId) {
 		int[] minabllity = new int[6];
-		// int minStr, minDex, minCon, minWis, minCha, minInt, remainStats;
 		switch (classId) {
 		case User.CLASSID_PRINCE:
 		case User.CLASSID_PRINCESS:
@@ -2422,14 +2313,9 @@ public class CCreature extends CWorldObject {
 
 		}
 		minabllity = GetOriginalStatDiff(minabllity);
-		/*
-		 * for(int i =0 ; i<minabllity.length; i++){ System.out.println(minabllity[i]); }
-		 */
 		return minabllity;
 	}
-	// END direct primary-stat operations
 
-	// BEGIN direct resistance operations
 	public final boolean IsResistanceActive() { return !disposed; }
     public final synchronized void ResetResistanceStats() {
         m_nOrgMDefend = m_nAddedMDefend = 0;
@@ -2492,8 +2378,6 @@ public class CCreature extends CWorldObject {
         if (kind == null) return 0;
         final int shift = (kind.value() - 1) << 3;
         final int bonus = (int) (m_SkillSpecialResistance >>> shift) & 0xff;
-        // Independent signed penalties must not wrap into an unsigned 255
-        // or corrupt a neighboring byte of the positive resistance bitmap.
         final int penalty = kind.value() <= 4
                 ? (byte) (m_nSkillSpecialPenalty >>> shift) : 0;
         return CheckResistanceRange(GetResistSource(kind) + bonus + penalty);
@@ -2535,7 +2419,7 @@ public class CCreature extends CWorldObject {
         int effectedMr = GetMDefend();
 
         if (this.hasSkillEffect(CSkillId.ERASE_MAGIC))
-            effectedMr /= 2; // 25% 원본4
+            effectedMr /= 2;
 
         return effectedMr;
     }
@@ -2561,8 +2445,6 @@ public class CCreature extends CWorldObject {
     }
 
     public final void SetSkillCombatModifiers(int pvp, long specialResistance, int penalty, boolean notify) {
-        // Older callers did not own the extra pierce channels. Preserve their
-        // active sources; only the five-argument owner publication clears them.
         SetSkillCombatModifiers(pvp, specialResistance, penalty, m_nSkillSpecialPierce, notify);
     }
 
@@ -2778,8 +2660,6 @@ public class CCreature extends CWorldObject {
         return data == null ? 0 : data.m_nHealDefence;
     }
 
-	// END direct resistance operations
-
 	private int m_nArmorDamageReduction;
 	private int m_nDamageReductionIgnore;
 	private int m_nDamageReduction;
@@ -2810,7 +2690,7 @@ public class CCreature extends CWorldObject {
 		if (m_nSkillPvpMagicDamageReduction != value) m_nSkillPvpMagicDamageReduction = value;
 	}
 
-	public final int getPVPMagicDamageReduction() { // PVP마법대미지 감소
+	public final int getPVPMagicDamageReduction() {
 		return m_nPvpMagicDamageReduction + m_nSkillPvpMagicDamageReduction;
 	}
 
@@ -2826,7 +2706,6 @@ public class CCreature extends CWorldObject {
 		m_nDamageReduction += i;
 	}
 
-	// Direct defense operations.
 	public final int getAc() {
 		return m_nPDefend;
 	}
@@ -2866,8 +2745,6 @@ public class CCreature extends CWorldObject {
 
 	public final int GetBasePDefend() { return m_nBasePDefend; }
 
-	// Copy resolved NPC prototype parameters into the existing creature-owned fields.
-	// The ordinary setters retain their validation and modifier semantics.
 	protected final void CopyBaseParameters(int ac, int str, int con, int dex,
 			int intelligence, int wis, int mr) {
 		InitPDefend(ac);
@@ -2900,7 +2777,6 @@ public class CCreature extends CWorldObject {
 		return decrease >= 0 ? decrease / 10 + 1 : 0;
 	}
 
-	/** Every AC source update and its effective projection hold this monitor. */
     protected final int effectiveAcFromBase(int baseAc) {
         return IntRange.ensure(baseAc + m_nAddedPDefend + m_nSkillPDefend, -999, 999);
     }
@@ -2925,7 +2801,7 @@ public class CCreature extends CWorldObject {
 			CCreature cha = summon.getMaster();
 			if (cha instanceof User) {
 				User pc = (User) cha;
-				l1j.server.server.model.network.core.sc.packet.SC_PetCtrlMenu.send(pc, npc, type);
+				SC_PetCtrlMenu.send(pc, npc, type);
 			}
 		}
 	}
@@ -2936,25 +2812,22 @@ public class CCreature extends CWorldObject {
 
     public ArrayList<DynamicShopItem> getPurchasings() { return null; }
 
-
 	public void sendPackets(CServerPacket pck, boolean clear) {
 	}
 
 	public void receiveDamage(CCreature attacker, int damage) {
 	}
 
-    /** An impact whose attacker packet did not already animate the target. */
     public void receiveDamageWithMotion(CCreature attacker, int damage) {
         receiveDamage(attacker, damage);
     }
 
-    /** Called only after the existing HP owner accepts positive damage. */
     protected final void showAcceptedDamageMotion() {
         if (this instanceof User pc) {
-            SC_DoActionGFX.send(pc.getNetConnection(), pc.getId(), l1j.server.server.ActionCodes.ACTION_Damage);
+            SC_DoActionGFX.send(pc.getNetConnection(), pc.getId(), ActionCodes.ACTION_Damage);
             if (pc.isInvisble() || pc.isGmInvis() || pc.isGhost()) return;
         }
-        SC_DoActionGFX.broadcast(this, l1j.server.server.ActionCodes.ACTION_Damage);
+        SC_DoActionGFX.broadcast(this, ActionCodes.ACTION_Damage);
     }
 
 	public int Desperadolevel = 0;
@@ -2970,7 +2843,6 @@ public class CCreature extends CWorldObject {
 
 	}
 
-    // High bits identify a transition even when the same model is reapplied.
     private volatile long transformKey;
     private boolean changingTransform;
 
@@ -3044,7 +2916,6 @@ public class CCreature extends CWorldObject {
 		SC_ChangeShape.broadcastFast(this, getId(), poly, 0);
 	}
 
-
 	public int add_missile_critical_rate(int rate) {
 		return m_nOrgRangedCriticalProb += rate;
 	}
@@ -3053,7 +2924,6 @@ public class CCreature extends CWorldObject {
 		return m_nOrgRangedCriticalProb + (short) m_SkillCombatRates;
 	}
 
-
 	public int get_melee_critical_rate() {
 		return m_nOrgMeleeCriticalProb;
 	}
@@ -3061,7 +2931,6 @@ public class CCreature extends CWorldObject {
 	public int add_melee_critical_rate(int rate) {
 		return m_nOrgMeleeCriticalProb += rate;
 	}
-
 
 	public int get_magic_critical_rate() {
 		return m_nOrgMCriticalProb + (short) (m_SkillCombatRates >>> 16);
@@ -3096,14 +2965,14 @@ public class CCreature extends CWorldObject {
 		SC_PinkName.send(this, getId(), remain_seconds);
 		SC_PinkName.broadcastFast(this, getId(), remain_seconds);
 	}
-	
+
 	public void send_lawful(){
 		final int lawful = getLawful();
 		SC_Lawful.send(this, getId(), lawful);
 		SC_Lawful.broadcastFast(this, getId(), lawful);
 	}
 
-	private static final int[] _elf_skill_braves = new int[] { 
+	private static final int[] _elf_skill_braves = new int[] {
 		CSkillId.DANCING_BLADES, CSkillId.SAND_STORM, CSkillId.HURRICANE, CSkillId.FOCUS_WAVE,
 	};
 
@@ -3121,16 +2990,11 @@ public class CCreature extends CWorldObject {
 				|| hasSkillEffect(CSkillId.GREATER_HASTE) || getMoveSpeed() == 1);
 	}
 
-	
 	private volatile long _tomahawkState;
 	private static final AtomicLongFieldUpdater<CCreature> U_TOMAHAWK_STATE = AtomicLongFieldUpdater.newUpdater(
 	                CCreature.class,
 	                "_tomahawkState");
 
-	/**
-	 * 새 토마호크 시작 / 재시전.
-	 * 항상 이전 active token과 다른 새 token을 발급한다.
-	 */
 	public long beginTomahawkState() {
 	    while (true) {
 	        final long old = U_TOMAHAWK_STATE.get(this);
@@ -3143,20 +3007,11 @@ public class CCreature extends CWorldObject {
 	    }
 	}
 
-	/**
-	 * 이 node가 아직 현재 토마호크인지 확인.
-	 */
 	public boolean isTomahawkState(long token) {
 	    return token != 0L
 	            && U_TOMAHAWK_STATE.get(this) == token;
 	}
 
-
-	/**
-	 * 정상 종료.
-	 * 새 토마호크가 이미 들어왔다면 CAS 실패하므로
-	 * 절대로 새 토마호크 상태를 지우지 않는다.
-	 */
 	public boolean finishTomahawkState(long token) {
 	    if ((token & 1L) == 0L) {
 	        return false;
@@ -3167,9 +3022,6 @@ public class CCreature extends CWorldObject {
 	            token + 1L);
 	}
 
-	/**
-	 * 외부 강제 취소.
-	 */
 	public boolean cancelTomahawkState() {
 	    while (true) {
 	        final long current =

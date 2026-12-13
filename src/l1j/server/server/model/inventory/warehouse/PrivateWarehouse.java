@@ -1,32 +1,36 @@
+// 개인 창고에 보관한 아이템을 불러오고 변경 내용을 저장한다.
 package l1j.server.server.model.inventory.warehouse;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.List;
+import java.util.Objects;
 import java.util.logging.Logger;
 
 import l1j.server.Config;
 import l1j.server.DatabaseFactory;
-import l1j.server.server.storage.cached.CTransaction;
 import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.character.companion.instance.CPetDB;
 import l1j.server.server.model.item.ItemTime;
 import l1j.server.server.storage.CacheD;
+import l1j.server.server.storage.cached.CTransaction;
 import l1j.server.server.utils.SQLUtil;
 
 public class PrivateWarehouse extends Warehouse {
 	private static final long serialVersionUID = 1L;
 	protected static Logger _log = Logger.getLogger(PrivateWarehouse.class.getName());
-	
+
 	public PrivateWarehouse(String an) {
 		super(an);
 	}
-	
+
 	@Override
 	protected int getMax() {
 		return Config.MAX_PERSONAL_WAREHOUSE_ITEM;
 	}
-	
+
 	@Override
 	public synchronized void loadItems() {
         assertWarehouseActive();
@@ -38,7 +42,7 @@ public class PrivateWarehouse extends Warehouse {
                 throw new SQLException("Pending warehouse writes not committed for " + getName());
             }
 			con = DatabaseFactory.getInstance().getConnection();
-			pstm = con.prepareStatement(l1j.server.server.model.character.companion.instance.CPetDB.itemCardSelect("character_warehouse", "account_name"));
+			pstm = con.prepareStatement(CPetDB.itemCardSelect("character_warehouse", "account_name"));
 			pstm.setString(1, getName());
 			rs = pstm.executeQuery();
 			loadItemsFromSnapshot(rs);
@@ -57,11 +61,9 @@ public class PrivateWarehouse extends Warehouse {
         installLoadedSnapshot(readDetachedSnapshot(rs));
     }
 
-    /** Read detached items only; no warehouse/world mutation or JDBC writes. */
-    public static java.util.List<CItem> readDetachedSnapshot(ResultSet rs) throws SQLException {
+    public static List<CItem> readDetachedSnapshot(ResultSet rs) throws SQLException {
         return readWarehouseRows(rs, PRIVATE_ROWS);
     }
-
 
     private static final class Row {
         final int id, itemId, count, enchant, identified, durability, charge, remaining;
@@ -129,9 +131,6 @@ public class PrivateWarehouse extends Warehouse {
         try (Connection con = DatabaseFactory.getInstance().getConnection()) {
             insertRow(con, row);
         } catch (SQLException e) {
-            // Replays after an ambiguous COMMIT may encounter the same row.
-            // Only treat the row as already stored when owner, item and count
-            // match; never change an unrelated account's existing row.
             try (Connection con = DatabaseFactory.getInstance().getConnection();
                  PreparedStatement ps = con.prepareStatement(
                          "SELECT account_name,item_id,count,enchantlvl,is_id,durability,charge_count,"
@@ -149,7 +148,7 @@ public class PrivateWarehouse extends Warehouse {
                             && row.pack == rs.getInt(12) && row.blessLevel == rs.getInt(13)
                             && row.blessQuality == rs.getInt("bless_level2")
                             && row.itemLevel == rs.getInt("item_level")
-                            && java.util.Objects.equals(row.hotel, rs.getString("Hotel_Town"))) {
+                            && Objects.equals(row.hotel, rs.getString("Hotel_Town"))) {
                         CTransaction.verifyItemTimeValues(ps, rs, row.id, 17, row.used, 18, row.end);
                         return;
                     }
@@ -191,8 +190,6 @@ public class PrivateWarehouse extends Warehouse {
                      "DELETE FROM character_warehouse WHERE id=? AND account_name=?")) {
             ps.setInt(1, id);
             ps.setString(2, account);
-            // A replay after a successful DELETE may affect zero rows. But a
-            // row belonging to another account must never be acknowledged.
             if (ps.executeUpdate() == 0) {
                 try (PreparedStatement check = con.prepareStatement(
                         "SELECT account_name FROM character_warehouse WHERE id=?")) {

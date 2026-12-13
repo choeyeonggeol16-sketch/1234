@@ -1,3 +1,4 @@
+// 캐릭터 순간이동의 도착 확인과 이동 후 상태 갱신을 처리한다.
 package l1j.server.server.model.character.teleport;
 
 import java.util.List;
@@ -6,28 +7,27 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.Config;
-import l1j.server.server.model.character.fishing.CFishingController;
-import l1j.server.server.model.Instance.CPet;
-import l1j.server.server.model.Instance.CMagicDoll;
-import l1j.server.server.model.Instance.CNPC;
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.Instance.CSummon;
-import l1j.server.server.model.Instance.CSupport;
 import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CHauntedHouse;
 import l1j.server.server.model.CLocation;
 import l1j.server.server.model.CParty;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.CWorld.TeleportResult;
+import l1j.server.server.model.Instance.CMagicDoll;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.CPet;
+import l1j.server.server.model.Instance.CSummon;
+import l1j.server.server.model.Instance.CSupport;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.ai.core.WorldCollisionHash;
 import l1j.server.server.model.character.action.CMoveAction;
-import l1j.server.server.model.world.instance.CInstantZone;
-import l1j.server.server.model.world.instance.CInstantZoneManager;
 import l1j.server.server.model.character.companion.instance.CompanionTeleportHandler;
 import l1j.server.server.model.character.experience.amplifier.ExpAmplifierLoader;
+import l1j.server.server.model.character.fishing.CFishingController;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.map.CWorldMap;
+import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
 import l1j.server.server.model.network.core.sc.packet.SC_ActionUI;
 import l1j.server.server.model.network.core.sc.packet.SC_CharVisualUpdate;
 import l1j.server.server.model.network.core.sc.packet.SC_InventoryIcon;
@@ -39,9 +39,10 @@ import l1j.server.server.model.network.core.sc.packet.SC_RemoveObject;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
-import l1j.server.server.model.npc.ai.NpcEventFactory;
 import l1j.server.server.model.npc.ai.CNPCServer;
-import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
+import l1j.server.server.model.npc.ai.NpcEventFactory;
+import l1j.server.server.model.world.instance.CInstantZone;
+import l1j.server.server.model.world.instance.CInstantZoneManager;
 import l1j.server.server.model.world.siege.CCastleSiegeManager;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_MAP_ID;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_WORLD_PUT_OBJECT_NOTI;
@@ -53,12 +54,10 @@ public final class CCharacterTeleport {
 
     private CCharacterTeleport() {}
 
-    /** The caller captures this terrain and its lease when admitting the request. */
     public static boolean isDestination(CCreature actor, int x, int y, CMap map) {
         return map != null && (map.isInMap(x, y) || actor instanceof User pc && pc.isGm());
     }
 
-    /** Runs on the player completion path with the original destination pinned. */
     public static boolean OnTeleport(User pc, int x, int y, CMap destination, boolean immediateEffect) {
         return completeTeleport(pc, x, y, destination, immediateEffect, -1);
     }
@@ -130,8 +129,6 @@ public final class CCharacterTeleport {
 
     private static boolean findRaidRecallLanding(User pc, CMap map, int bossX, int bossY,
             int heading, boolean claim) {
-        // Claiming takes the world object lock. Door updates take that lock
-        // before the terrain monitor, so do not hold the terrain monitor here.
         return tryRaidRecallLanding(pc, map, bossX, bossY, heading, claim)
                 || tryRaidRecallLanding(pc, map, bossX, bossY, (heading + 1) & 7, claim)
                 || tryRaidRecallLanding(pc, map, bossX, bossY, (heading + 7) & 7, claim);
@@ -162,7 +159,6 @@ public final class CCharacterTeleport {
         return false;
     }
 
-    /** Shared world transition for restart, which publishes its own resurrection packets. */
     public static boolean relocateForRestart(User pc, int x, int y, int mapId) {
         final CInstantZone<?> zone = CInstantZoneManager.destination(mapId);
         final CMap map = CWorldMap.getInstance().findMap(mapId);
@@ -178,13 +174,10 @@ public final class CCharacterTeleport {
         final var world = CWorld.getInstance();
         final TeleportResult result = world.tryTeleportVisibleObject(actor, x, y, destination);
         if (result == TeleportResult.MOVED) return true;
-        // Group/raid portals may aim several creatures at the same tile.
-        // Keep the established passability and occupancy checks for nearby landings.
         return result == TeleportResult.OCCUPIED
                 && searchLandingRing(destination, x, y, (nx, ny) -> world.teleportVisibleObject(actor, nx, ny, destination));
     }
 
-    /** Check that a receipt has a viable destination before its item write. The move still claims the tile. */
     public static boolean hasLandingTile(User pc, int x, int y, CMap destination) {
         return findPlayerLanding(pc, x, y, destination, false);
     }
@@ -228,14 +221,12 @@ public final class CCharacterTeleport {
     }
 
     private static void updateEssentialState(User pc) {
-        // 안전지대 UI
         boolean isSafety = pc.getZoneType() != 0;
         if (pc.getSafetyZone() != isSafety) {
             SC_ActionUI.send(pc, SC_ActionUI.SAFETYZONE, isSafety);
             pc.setSafetyZone(isSafety);
         }
 
-        // 낚시 종료 처리
         if (pc.isFishing()) CFishingController.getInstance().CancelFishing(pc, 0, false);
         else if (pc.getMapId() == 5490) SC_CharVisualUpdate.sendPacked(pc, SC_CharVisualUpdate.pack(pc));
 
@@ -283,7 +274,6 @@ public final class CCharacterTeleport {
             SC_RemoveObject.broadcast(pc);
         }
 
-        // 주변 핑크네임 유저 확인
         CParty party = pc.getParty();
         try (var neighbors = CWorld.getInstance().GetNeighborUsers(pc, -1)) {
             for (int index = 0; index < neighbors.size(); index++) {
@@ -310,7 +300,6 @@ public final class CCharacterTeleport {
             postFollower(pc, pet, map, ownerX, ownerY, epoch, session, allowed);
         final CPet companion = pc.get_companion();
         if (companion != null) postFollower(pc, companion, map, ownerX, ownerY, epoch, session, allowed);
-        // Doll projection shares this PC owner; no NPC-owner handoff.
         for (Object value : pc.getDollList().values().toArray()) {
             if (!(value instanceof CMagicDoll doll) || !doll.isActive() || !doll.hasCurrentOwner(pc)) continue;
             if (allowed) moveDoll(pc, doll, map, ownerX, ownerY);
@@ -318,7 +307,6 @@ public final class CCharacterTeleport {
         }
     }
 
-    /** Also used by the doll's next owner tick if the first relocation could not land. */
     public static boolean moveDoll(User pc, CMagicDoll doll, CMap map, int x, int y) {
         synchronized (pc) {
             if (!doll.isActive() || !doll.hasCurrentOwner(pc) || pc.isDead() || pc.getMap() != map
@@ -412,7 +400,6 @@ public final class CCharacterTeleport {
             retryFollower(pc, epoch, engine, follower, work, 0);
     }
 
-    /** One transfer alternates between the existing wheel and the companion's owner. */
     private static final class CompanionTransfer implements CIOThreadCallback.WheelTask, BooleanSupplier {
         private final User owner;
         private final CPet companion;
@@ -483,7 +470,6 @@ public final class CCharacterTeleport {
             } finally {
                 releaseFirstAttempt();
                 if (attempted && !isCancelled()) {
-                    // The structural move can commit before a visibility send fails.
                     if (companion.getMap() == destination) companion.resumeAfterFollowTeleport();
                     else retry();
                 }
@@ -517,7 +503,6 @@ public final class CCharacterTeleport {
             owner.retireFollowerTeleport(epoch);
             return;
         }
-        // Retry on the existing CIO wheel. The owner epoch bounds the transfer.
         CIOThreadCallback.getInstance().completeSession(socket, 20L << attempt, () -> {
             if (work.isCancelled()) owner.retireFollowerTeleport(epoch);
             else if (!engine.postNpcWheelTask(follower, work))
@@ -556,23 +541,18 @@ public final class CCharacterTeleport {
     }
 
     private static void processMapContentLogic(User pc, int oldMapId, int newMapId) {
-        // 인스턴스 던전 밖으로 나갈 때 아이템 삭제
         if (!isIndunMap(pc.getMap().getBaseMapId())) {
             cleanupIndunItems(pc);
         }
 
-        // 공포의 집 버프 해제
         if ((oldMapId == 5140 || oldMapId == 5143) && oldMapId != newMapId) {
             CHauntedHouse.getInstance().clearBuff(pc);
         }
 
-        // 특정 퀘스트/던전 상태 업데이트
         updateQuestState(pc, oldMapId);
 
-        // 공성 관련 위치 이동 처리
         CCastleSiegeManager.updateSiegeZone(pc);
 
-        // 개인 상점 찾기 HTML 복구
         if (pc.getFindMerchantId() != 0) {
             SC_NPCTalkReturn.send(pc, pc.getFindMerchantId(), "usershop");
             pc.setFindMerchantId(0);
@@ -602,8 +582,6 @@ public final class CCharacterTeleport {
             pc.getInventory().DeleteItemInInventory(30056);
         }
     }
-
-    // --- 편의 및 가독성을 위한 Helper 메서드들 ---
 
     private static boolean isRulerMap(int mid) {
         return mid == 495 || mid == 479 || mid == 461 || mid == 453 || mid == 452 ||

@@ -1,16 +1,17 @@
+// 여관 객실의 예약과 대여 기간을 관리하고 입장 열쇠를 확인한다.
 package l1j.server.server.model.world.instance.inn;
 
 import java.util.concurrent.ConcurrentHashMap;
-import l1j.server.server.model.network.thread.CServerTimer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.server.model.world.instance.CInstantZoneWork;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.network.thread.CServerTimer;
+import l1j.server.server.model.world.instance.CInstantZoneWork;
 import l1j.server.server.shared.observer.AbstractCopyMapObserver;
 import l1j.server.server.shared.observer.CopyMapObservable;
 
@@ -18,7 +19,6 @@ public class InnRoom extends AbstractCopyMapObserver implements Runnable{
     private static final Logger LOG = Logger.getLogger(InnRoom.class.getName());
     private static final ConcurrentHashMap<Integer, InnRoom> _keys = new ConcurrentHashMap<>(256);
 
-    // Each admitted room owns exactly one usage slot until its terminal close.
     static InnRoom reserve(InnMapInfo mapInfo) {
         int used;
         do {
@@ -44,8 +44,6 @@ public class InnRoom extends AbstractCopyMapObserver implements Runnable{
         }
     }
 
-    // Called once by the durable receipt callback. Its private array is immutable
-    // after submission.
     synchronized void finishRental(int[] keys) {
         if (closed || _keyIds != null || keys.length == 0) return;
         _keyIds = keys;
@@ -79,7 +77,7 @@ public class InnRoom extends AbstractCopyMapObserver implements Runnable{
         if (!pc.get_teleport()) SC_Paralysis.send(pc, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
         SC_SystemMessage.send(pc, "이 아이템은 사용 할 수 없습니다.");
     }
-	
+
 	public static boolean input(CItem[] items, User pc){
 		return input(items, pc, false);
 	}
@@ -87,41 +85,41 @@ public class InnRoom extends AbstractCopyMapObserver implements Runnable{
 	static boolean input(CItem[] items, User pc, boolean showEffect){
 		for(CItem item : items){
 			InnRoom room = _keys.get(item.getId());
-			
+
 			if(room == null)
 				continue;
-			
+
 			if (room.in(item, pc, showEffect)) return true;
 		}
 		return false;
 	}
-	
+
 	public static boolean input(User pc, int innId){
 		CItem[] items = pc.getInventory().GetItemListByClassID(InnHelper.INN_KEYID);
-		
+
 		if(items == null || items.length <= 0)
 			return false;
-		
+
 		for(CItem item : items){
 			InnRoom room = _keys.get(item.getId());
 			if(room == null)
 				continue;
-			
+
 			if(room._mapInfo.innId == innId){
 				if (room.in(item, pc, false)) return true;
 			}
 		}
 		return false;
-		
+
 	}
-	
+
 	public static boolean input(User pc){
 		CItem[] items = pc.getInventory().GetItemListByClassID(InnHelper.INN_KEYID);
 		if(items == null || items.length <= 0)
 			return false;
 		return input(items, pc);
 	}
-	
+
     public static void remove(CItem item) {
         if (item == null) return;
         InnRoom room = _keys.get(item.getId());
@@ -167,7 +165,6 @@ public class InnRoom extends AbstractCopyMapObserver implements Runnable{
             _mapInfo.usageCount.decrementAndGet();
             releaseMap = registered;
         }
-        // Synchronous cleanup visits inventories and players outside the rental lock.
         if (releaseMap) super.notifyObservable();
     }
 
@@ -177,13 +174,13 @@ public class InnRoom extends AbstractCopyMapObserver implements Runnable{
 			SC_Paralysis.send(pc, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
 			return true;
 		}
-		
+
 		if (pc.getMapId() >= 1708 && pc.getMapId() <= 1710) {
 			SC_Paralysis.send(pc, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
 			SC_SystemMessage.send(pc, "여기서는 사용할 수 없습니다.");
 			return true;
 		}
-		if (_mapInfo.x == 32742){ //해적섬 여관 텔 방지
+		if (_mapInfo.x == 32742){
 			SC_Paralysis.send(pc, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
 			return true;
 		}

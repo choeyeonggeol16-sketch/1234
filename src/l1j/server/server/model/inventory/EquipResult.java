@@ -1,3 +1,4 @@
+// 장착 판정 결과를 담고 실패했을 때 해당 사유를 안내한다.
 package l1j.server.server.model.inventory;
 
 import l1j.server.server.model.Instance.User;

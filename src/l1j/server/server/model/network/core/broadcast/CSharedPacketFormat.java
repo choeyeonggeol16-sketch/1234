@@ -1,8 +1,8 @@
+// 공유 패킷의 데이터 형식을 정의한다.
 package l1j.server.server.model.network.core.broadcast;
 
 import java.nio.ByteBuffer;
 
-/** L1 payload layouts used by the shared action, movement and combat packets. */
 public final class CSharedPacketFormat {
     private CSharedPacketFormat() { }
 

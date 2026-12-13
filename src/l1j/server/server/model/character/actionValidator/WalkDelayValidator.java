@@ -1,10 +1,10 @@
+// 클라이언트의 걸음 간격을 기록하고 너무 이른 이동을 판정한다.
 package l1j.server.server.model.character.actionValidator;
 
 import java.util.concurrent.TimeUnit;
 
 import l1j.server.Config;
 
-/** Movement cadence for one player action owner. Record only committed steps. */
 public final class WalkDelayValidator {
     private static final long FALLBACK_INTERVAL_MILLIS = 100L;
     private static final long MAX_INTERVAL_MILLIS = 60_000L;
@@ -16,10 +16,6 @@ public final class WalkDelayValidator {
     private int y;
     private long stepCursorNanos;
 
-    // The 19.02 client predicts individual tile steps. Its packet interval
-    // must not be confused with the execution time of a queued server Action.
-    // Keep the old WalkDelayOverPending strike policy for manual movement,
-    // separate from the strict deadline for server-generated movement.
     private boolean clientSample;
     private long lastClientNanos;
     private long lastClientInterval;
@@ -36,7 +32,6 @@ public final class WalkDelayValidator {
         final long interval = intervalNanos(intervalMillis);
         if (!sameClientSample(sessionStamp, mapId, x, y, interval)) return true;
         final long elapsed = receivedNanos - lastClientNanos;
-        // A stale input is never an eligible subsequent sample.
         if (elapsed < 0L) return false;
         if (!isEarly(elapsed, interval)) return true;
         return fastStrikes < Math.max(2, Config.WALK_DELAY_OVER_PENDING) - 1;
@@ -56,8 +51,6 @@ public final class WalkDelayValidator {
         clientSample = Config.WALK_POSITION_CHECK;
         lastClientNanos = receivedNanos;
         lastClientInterval = interval;
-        // Switching to server movement uses the real commit timestamp, not
-        // the earlier receive timestamp. Do not carry a manual timing debt.
         recordPosition(sessionStamp, mapId, toX, toY, executedNanos);
     }
 
@@ -90,7 +83,6 @@ public final class WalkDelayValidator {
         long nextCursor = nowNanos;
         if (Config.WALK_POSITION_CHECK && matches(sessionStamp, mapId, fromX, fromY)) {
             final long due = stepCursorNanos + intervalNanos(intervalMillis);
-            // Early arrivals spend their tolerance once. Late arrivals start from now.
             if (due - nowNanos > 0L) nextCursor = due;
         }
         clientSample = false;

@@ -1,12 +1,12 @@
+// 개인 상점을 열 수 있는지와 현재 상점이 유효한지 확인한다.
 package l1j.server.server.model.character.action;
 
-import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.inventory.CTrade;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
-/** Reusable execution for private-store requests held by the controller's queue. */
 final class CPrivateStoreAction {
     private final CCreatureController controller;
 
@@ -29,8 +29,6 @@ final class CPrivateStoreAction {
             transition.run();
         } finally {
             try {
-                // A presentation failure after successful publication must
-                // still end locomotion. A rejected registration keeps it.
                 final var current = pc.privateStoreState();
                 if (opening && current.open() && current != previous) controller.OnPrivateStoreOpened();
             } finally {

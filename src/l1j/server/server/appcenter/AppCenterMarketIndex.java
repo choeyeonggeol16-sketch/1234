@@ -1,3 +1,4 @@
+// 앱센터의 시장 검색을 위한 색인을 관리한다.
 package l1j.server.server.appcenter;
 
 import static l1j.server.server.appcenter.CPrivateStoreMarket.DISPLAY_ORDER;
@@ -11,15 +12,14 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-import l1j.server.server.appcenter.CPrivateStoreMarket.Shop;
 import l1j.server.server.appcenter.AppCenterService.Market;
+import l1j.server.server.appcenter.CPrivateStoreMarket.Shop;
 import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.shop.PlayerPrivateStore;
 import l1j.server.server.model.shop.dynamic.DynamicShopItem;
 
-/** Player shops are captured after game-side publication, on the AppCenter snapshot timer. */
 final class AppCenterMarketIndex {
     static final int MAP_ID = AreaBasedRule.MARKET_MAP_ID;
     static final int MAX_ROWS = 30_000;
@@ -44,7 +44,6 @@ final class AppCenterMarketIndex {
 
         ArrayList<Shop> changes = null;
         for (int id : dirty) {
-            // A new notification while a capture is in flight stays pending.
             if (!dirty.remove(id)) continue;
             if (changes == null) changes = new ArrayList<>();
             try {
@@ -114,8 +113,6 @@ final class AppCenterMarketIndex {
             cappedOrSanitizedPlayers = null;
         }
         int players = cappedOrSanitizedPlayers == null ? market.rowCount() : cappedOrSanitizedPlayers.size();
-        // Select the original encounter-order prefix before sorting. Keep a
-        // private copy so a later refresh cannot change a published offer list.
         int count = Math.min(npcOffers.size(), MAX_ROWS - players);
         if (count == 0) {
             npcRows = List.of();
@@ -133,8 +130,6 @@ final class AppCenterMarketIndex {
                 : market.query(term, compact, type, limit);
         if (!directory && npcRows.isEmpty()) return players;
 
-        // Both inputs are ordered at publication. The original stable display
-        // sort puts players first on equal keys. Never expose either backing list.
         final Comparator<Market> order = directory ? DISPLAY_ORDER : QUERY_ORDER;
         List<Market> result = new ArrayList<>(Math.min(limit, players.size() + npcRows.size()));
         int p = 0, n = 0;

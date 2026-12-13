@@ -1,3 +1,4 @@
+// 펫 이름 변경 결과를 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Companion.Proto;
 
 import l1j.server.server.model.Instance.User;
@@ -8,10 +9,6 @@ import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
 import l1j.server.server.utils.GameUtils;
 
-/**
- * SC_COMPANION_NAME_CHANGE_ACK (0x07D2) — 컴패니언 이름 변경 결과
- * wire: [1]=result enum(varint), [2]=new_name bytes(옵션, MS949)
- */
 public final class SC_COMPANION_NAME_CHANGE_ACK extends ProtoPacket {
 
     public enum eResult {
@@ -42,7 +39,6 @@ public final class SC_COMPANION_NAME_CHANGE_ACK extends ProtoPacket {
         return new SC_COMPANION_NAME_CHANGE_ACK();
     }
 
-    /** 구 시그니처 동일 — (String → MS949 bytes 변환 후 bytes 경로) */
     public static void send(CUserSocket clnt, eResult result, String newName) {
         byte[] buff = null;
         if (!GameUtils.isNullOrEmpty(newName)) {
@@ -55,12 +51,10 @@ public final class SC_COMPANION_NAME_CHANGE_ACK extends ProtoPacket {
         send_bytes(clnt, result, buff);
     }
 
-    /** 구 시그니처 동일 — 핸들러가 원본 바이트 패스스루할 때 사용 */
     public static void send_bytes(CUserSocket clnt, eResult result, byte[] newName) {
         if (clnt == null || result == null) return;
         eResult ackWire_result = null;
         byte[] ackWire_newName = null;
-
 
         { ackWire_result = result; }
         if (newName != null) {
@@ -84,14 +78,12 @@ public final class SC_COMPANION_NAME_CHANGE_ACK extends ProtoPacket {
         writeFields(w, _result, _newName);
     }
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, eResult _result, byte[] _newName) {
         if (_result != null) {
-            w.enumV(1, _result.toInt());        // 구: writeEnum(1, ...)
+            w.enumV(1, _result.toInt());
         }
         if (_newName != null) {
-            w.bytes(2, _newName);               // 구: writeBytes(2, ...)
+            w.bytes(2, _newName);
         }
     }
 
@@ -119,7 +111,6 @@ public final class SC_COMPANION_NAME_CHANGE_ACK extends ProtoPacket {
     private static boolean sendCtor(CUserSocket protoRecipient) {
         eResult proto22_result = null;
         byte[] proto22_newName = null;
-
 
         return sendFields(protoRecipient, proto22_result, proto22_newName);
     }

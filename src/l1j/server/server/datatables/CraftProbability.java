@@ -1,3 +1,4 @@
+// 아이템 제작 결과별 확률을 관리한다.
 package l1j.server.server.datatables;
 
 import java.util.HashMap;
@@ -5,7 +6,6 @@ import java.util.Map;
 
 import l1j.server.server.model.item.CDefinitionScript;
 
-/** A lookup already in progress can finish on the table it acquired. */
 public class CraftProbability {
     private static volatile CraftProbability instance;
     private final Map<Integer, Integer> probabilities;

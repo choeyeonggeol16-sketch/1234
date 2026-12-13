@@ -1,3 +1,4 @@
+// 지배의 탑 보스의 출현 시각을 계산하고 층별 생성을 예약한다.
 package l1j.server.server.model.world.instance.dungeon.tower.bosscontroller;
 
 import java.time.Instant;
@@ -5,11 +6,11 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.NavigableMap;
+import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import java.util.NavigableMap;
-import java.util.TreeMap;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -27,7 +28,6 @@ import l1j.server.server.model.world.instance.CInstantZoneWork;
 import l1j.server.server.model.world.instance.dungeon.tower.DominanceBoss;
 import l1j.server.server.model.world.instance.dungeon.tower.DominanceDataLoader;
 
-/** Owns the existing Dominance calendar, leaving encounter execution to the floor. */
 public final class CReservationNPCSpawnTimer extends CEvent {
     private static final Logger LOG = Logger.getLogger(CReservationNPCSpawnTimer.class.getName());
     private static final String ID = "dominance-boss-calendar";
@@ -108,8 +108,6 @@ public final class CReservationNPCSpawnTimer extends CEvent {
             final Due due = next;
             for (DominanceBoss boss : due.bosses())
                 outstanding.computeIfAbsent(Target.of(boss), ignored -> new Attempt(due.at(), boss));
-            // Keep each accepted due's targets until actual publication. For
-            // untouched windows retain the existing policy of skipping missed minutes.
             evaluatedThrough = due.at();
             next = nextOpening(Math.max(now + 1L, due.at() + 1L));
         }

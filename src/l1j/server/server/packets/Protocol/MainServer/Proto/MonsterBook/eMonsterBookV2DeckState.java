@@ -1,5 +1,5 @@
+// 몬스터 도감의 덱 상태를 구분한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto.MonsterBook;
-
 
 public enum eMonsterBookV2DeckState{
 	DS_IN_PROGRESS(1),

@@ -1,4 +1,10 @@
+// 선택한 변신 카드의 합성 조건을 확인하고 결과 카드를 추첨한다.
 package l1j.server.server.model.item.Card;
+
+import static l1j.server.server.model.item.Card.CCardFusion.Face;
+import static l1j.server.server.model.item.Card.CCardFusion.HERO;
+import static l1j.server.server.model.item.Card.CCardFusion.LEGEND;
+import static l1j.server.server.model.item.Card.CCardFusion.MYTH;
 
 import l1j.server.Config;
 import l1j.server.server.Account;
@@ -15,24 +21,18 @@ import l1j.server.server.shared.GameRandom;
 import l1j.server.server.utils.DelaySender;
 import l1j.server.server.utils.MessageUtil;
 
-import static l1j.server.server.model.item.Card.CCardFusion.*;
-
-/** Validate and draw before the receipt. Publish effects only after inventory replay. */
 public final class CCardAlchemy {
     private CCardAlchemy() {}
 
-    // Draws follow the historical reward order, independently of the client's icon order.
     private static final int[] HERO_DRAWS = {
         1, 19, 20, 21, 22, 23, 24, 11, 35, 36, 14, 17, 16, 28, 29, 30, 8, 9,
         4, 5, 6, 7, 10, 12, 13, 31, 26, 32, 27, 2, 33, 3, 15, 18, 34, 25
     };
-    // Legend failure draws only the first 23. Hero success has 13 extra weighted slots.
     private static final int[] LEGEND_DRAWS = {
         101, 102, 103, 104, 105, 106, 107, 108, 109, 121, 110, 111, 112, 113, 122, 114,
         115, 116, 117, 118, 119, 123, 120,
         103, 105, 106, 107, 108, 109, 121, 110, 111, 112, 113, 122, 114
     };
-    // On failed myth synthesis the first and last draws both award 211, and the tenth awards 201.
     private static final int[] MYTH_FAILURE = {211, 202, 203, 204, 205, 206, 207, 208, 209, 201, 211};
     static final Face UNIQUE = new Face(2856, 875640295, "[유일]지배자 기르타스");
 
@@ -106,7 +106,7 @@ public final class CCardAlchemy {
                 yield MYTH.face(201 + GameRandom.nextInt(11), sex);
             }
             case MYTH -> {
-                int index = GameRandom.nextInt(11); // success consumes the second draw as well
+                int index = GameRandom.nextInt(11);
                 int sex = pc.get_sex();
                 yield success ? UNIQUE : MYTH.face(MYTH_FAILURE[index], sex);
             }
@@ -115,7 +115,6 @@ public final class CCardAlchemy {
 
     private static void committed(User pc, CCardFusion grade, Face result,
                                   int chance, int roll, boolean success) {
-        // A send failure must not restore the consumed bonus.
         switch (grade) {
             case HERO -> pc.영웅합성확률증가 = false;
             case LEGEND -> pc.전설합성확률증가 = false;

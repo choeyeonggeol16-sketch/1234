@@ -1,11 +1,8 @@
+// 낚시 시간을 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 
 public final class SC_FISHING_NOT extends ProtoPacket {
 
@@ -31,8 +28,6 @@ public final class SC_FISHING_NOT extends ProtoPacket {
 		 .int32(3, 2);
 	}
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, int _time) {
         w.int32(1, 1).int32(2, _time).int32(3, 2);
     }

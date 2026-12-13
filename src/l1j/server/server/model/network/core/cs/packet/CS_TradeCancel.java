@@ -1,7 +1,8 @@
+// 진행 중인 교환을 취소한다.
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.server.model.inventory.CTrade;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CTrade;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_TradeStatus;
 

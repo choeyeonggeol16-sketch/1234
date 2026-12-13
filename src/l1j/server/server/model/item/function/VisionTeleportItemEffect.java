@@ -1,32 +1,5 @@
+// 장애물을 확인하고 비전 텔레포트 이동을 처리한다.
 package l1j.server.server.model.item.function;
-
-import static l1j.server.server.model.character.skill.CSkillId.EARTH_BIND;
-import static l1j.server.server.model.character.skill.CSkillId.ICE_LANCE;
-import static l1j.server.server.model.character.skill.CSkillId.SHOCK_STUN;
-import static l1j.server.server.model.item.function.BossSummonWandItems.*;
-import static l1j.server.server.model.item.function.ChargedRewardBoxItems.*;
-import static l1j.server.server.model.item.function.CombatAbilityItems.*;
-import static l1j.server.server.model.item.function.CreatureItemActions.*;
-import static l1j.server.server.model.item.function.DollEffectItems.*;
-import static l1j.server.server.model.item.function.DurabilityRepairItems.*;
-import static l1j.server.server.model.item.function.ElixirStatTransactions.*;
-import static l1j.server.server.model.item.function.EnchantedBagTransactions.*;
-import static l1j.server.server.model.item.function.EnchantmentItems.*;
-import static l1j.server.server.model.item.function.EquipmentItemActions.*;
-import static l1j.server.server.model.item.function.FurniturePlacementItems.*;
-import static l1j.server.server.model.item.function.ImmuneBladeSkillItems.*;
-import static l1j.server.server.model.item.function.InventorySlotExpansionItems.*;
-import static l1j.server.server.model.item.function.ItemReceiptOperations.*;
-import static l1j.server.server.model.item.function.LawfulPotionTransactions.*;
-import static l1j.server.server.model.item.function.PetVoucherTransactions.*;
-import static l1j.server.server.model.item.function.PotionEffects.*;
-import static l1j.server.server.model.item.function.ReceiptCraftingItems.*;
-import static l1j.server.server.model.item.function.RevivalScrollCraftingItems.*;
-import static l1j.server.server.model.item.function.SpecialEnchantScrolls.*;
-import static l1j.server.server.model.item.function.SpellBookItems.*;
-import static l1j.server.server.model.item.function.TowerCharmCraftingItems.*;
-import static l1j.server.server.model.item.function.TowerTeleportAmulets.*;
-import static l1j.server.server.model.item.function.TransformationItems.*;
 
 import l1j.server.Config;
 import l1j.server.server.model.Instance.User;
@@ -37,22 +10,21 @@ import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
-/** Item-specific effect extracted without changing its original execution body. */
 final class VisionTeleportItemEffect {
     private VisionTeleportItemEffect() {}
-	
+
 	public static void 비전텔레포트(User pc, int spellsc_x, int spellsc_y ) {
 	int tx = spellsc_x;
 	int ty = spellsc_y;
 	if (!pc.glanceCheck(tx, ty) ) {
-		
+
 		SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, "\\fY장애물로 인해 이동할 수 없습니다.");
 		SC_SystemMessage.send(pc, "\\fY장애물로 인해 이동할 수 없습니다.");
-	return;	
+	return;
 	}
 	int diffLocX = Math.abs(pc.getX() - spellsc_x);
 	int diffLocY = Math.abs(pc.getY() - spellsc_y);
-	
+
 	if (!CCreatureSkillMod.CanVisionTeleport(pc)) {
 		SC_SystemMessage.send(pc, "\\fY사용할 수 없는 상태입니다.");
 		return;
@@ -62,7 +34,7 @@ final class VisionTeleportItemEffect {
 		return;
 	}
 	if (diffLocX > 7 || diffLocY > 7) {
-		
+
 		SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, "\\fY거리가 멀어서 사용할 수 없습니다.");
 		SC_SystemMessage.send(pc, "\\fY거리가 멀어서 사용할 수 없습니다.");
 		return;
@@ -73,14 +45,14 @@ final class VisionTeleportItemEffect {
 		return;
 	}
 	if (pc.getCurrentMp() < Config.비전엠피) {
-		SC_ServerMessage.send(pc, 278); // \f1MP가 부족해 마법을 사용할
+		SC_ServerMessage.send(pc, 278);
 		return;
 	}
 	if (pc.getZoneType() == 1) {
 		SC_SystemMessage.send(pc, "\\fY세이프티존에서는 사용할 수 없습니다");
 		return;
 	}
-	
+
 	if (pc.getType() == 3 || pc.isGm()) {
 	pc.setSkillEffect(CSkillId.비전텔레포트, Config.비전대기시간 * 1000);
 	pc.setCurrentMp(pc.getCurrentMp() - Config.비전엠피);
@@ -90,6 +62,6 @@ final class VisionTeleportItemEffect {
 	} else {
 		SC_SystemMessage.send(pc, "\\fY해당 스킬을 사용할 수 없는 클래스입니다.");
 	}
-	
+
 }
 }

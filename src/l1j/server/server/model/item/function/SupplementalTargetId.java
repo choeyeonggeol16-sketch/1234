@@ -1,23 +1,22 @@
+// 제작 등 아이템 사용 방식에 맞춰 대상 번호를 선택한다.
 package l1j.server.server.model.item.function;
 
-/** Supplemental target ID mapping. No object allocation. */
 final class SupplementalTargetId {
     private SupplementalTargetId() {}
 
     static int select(int itemId, int I) {
 		int l = 0;
 
-		// TODO 아이템번호 추가해야한다 아니면 사용이안됨
 		switch (itemId) {
 		case 300001:
 		case 3000393:
-		case 40964: // 흑마법가루
-		case 41036: // 일기 제작 대상 아이템....
-		case 60035: // 룬 마력제거제
+		case 40964:
+		case 41036:
+		case 60035:
 		case 3000148:
-		case 410094: // 마력의 숨결: target is the sealed rune
-		case 210082: // 균열의 핵: target is the item to transform
-		case 40925: // target earring
+		case 410094:
+		case 210082:
+		case 40925:
 		case 40926:
 		case 40927:
 		case 40928:

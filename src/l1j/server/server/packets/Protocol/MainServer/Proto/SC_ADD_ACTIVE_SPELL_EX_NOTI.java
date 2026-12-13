@@ -1,17 +1,9 @@
+// 새로 습득한 액티브 스킬 정보를 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 
-/**
- * SC_ADD_ACTIVE_SPELL_EX_NOTI (0x0192) — 스킬/패시브 획득 알림
- *  1 spell_id   int32 [required]
- *  2 spell_type int32 [required]
- */
 public final class SC_ADD_ACTIVE_SPELL_EX_NOTI extends ProtoPacket {
 
     private final int _spellId;
@@ -35,8 +27,6 @@ public final class SC_ADD_ACTIVE_SPELL_EX_NOTI extends ProtoPacket {
          .int32(2, _spellType);
     }
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, int _spellId, int _spellType) {
         w.int32(1, _spellId).int32(2, _spellType);
     }

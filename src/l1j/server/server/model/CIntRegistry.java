@@ -1,3 +1,4 @@
+// 정수 키로 값을 등록하고 조회하며 비어 있는 저장 공간을 회수한다.
 package l1j.server.server.model;
 
 import java.lang.invoke.MethodHandles;
@@ -8,25 +9,11 @@ import java.util.Iterator;
 import java.util.NoSuchElementException;
 import java.util.concurrent.atomic.AtomicInteger;
 
-/**
- * Hashless int-key secondary registry.
- *
- * int key -> [8][8][8][8] radix path.
- * A registry confined to one 256-ID range uses the leaf directly. The
- * directory is created on the second range and retired when empty.
- *
- * Reads are lock-free acquire loads.
- * Writes use a stable striped monitor for each 256-key bucket, allowing
- * empty paths to be released without changing compound-lock identity.
- */
 public final class CIntRegistry<T> {
 
     private static final int RADIX = 256;
     private static final int MASK = 0xFF;
 
-    // External compound operations (CWorld first-publication) must keep the
-    // same monitor even after an empty leaf has been detached and recreated.
-    // Shared fixed stripes avoid one permanent monitor per historical leaf.
     private static final Object[] WRITE_LOCKS = new Object[4096];
     static {
         for (int i = 0; i < WRITE_LOCKS.length; i++) WRITE_LOCKS[i] = new Object();
@@ -54,26 +41,20 @@ public final class CIntRegistry<T> {
     private static final class Leaf {
         final int prefix;
         final Object[] values = new Object[RADIX];
-        // Only touched while holding this registry/key's stable stripe.
         int live;
 
         Leaf(int key) { prefix = key >>> 8; }
     }
 
     private static final class State {
-        // Publish the shape and contents in one volatile write: null, Leaf, or Node1[].
         volatile Object root;
         int children;
         final AtomicInteger size = new AtomicInteger();
     }
 
-    // A clear publishes the tree and its count together. In-flight writers
-    // finish against the generation they obtained under their leaf stripe.
     private volatile State state = new State();
     private final ValuesView values = new ValuesView();
 
-    // The monitor is independent of leaf lifetime: pruning cannot break
-    // compound lookup/create operations such as ground-inventory publication.
     Object lockForKey(int key) {
         int hash = (key >>> 8) ^ System.identityHashCode(this);
         hash ^= hash >>> 16;
@@ -134,7 +115,6 @@ public final class CIntRegistry<T> {
         return key == null ? null : remove(key.intValue());
     }
 
-
     public T remove(int key) {
         return removeMatching(key, null);
     }
@@ -175,8 +155,6 @@ public final class CIntRegistry<T> {
         state = new State();
     }
 
-    // Only the first insertion and last removal in a leaf change the tree.
-    // Both acquire locks in the same order: stable leaf stripe, then state.
     private static void detachEmptyLeaf(State current, int key) {
         final int a = key >>> 24;
         final int b = (key >>> 16) & MASK;
@@ -209,8 +187,6 @@ public final class CIntRegistry<T> {
             if (root == null) {
                 current.root = leaf;
             } else if (root instanceof Leaf first) {
-                // Writers on the first range may still be updating it. Link the
-                // same leaf into the new directory so no slot is copied or lost.
                 final Node1[] directory = new Node1[RADIX];
                 attach(current, directory, first);
                 attach(current, directory, leaf);
@@ -222,7 +198,6 @@ public final class CIntRegistry<T> {
         }
     }
 
-    // Requires the state monitor and the stripe of the newly inserted key.
     private static void attach(State current, Node1[] directory, Leaf leaf) {
         final int key = leaf.prefix << 8;
         final int a = key >>> 24;

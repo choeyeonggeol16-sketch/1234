@@ -1,41 +1,46 @@
+// 마법의 성공 여부와 피해량을 계산하고 대상에게 적용한다.
 package l1j.server.server.model;
 
-import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
-import static l1j.server.server.model.character.skill.CSkillId.*;
-
+import static l1j.server.server.model.character.skill.CSkillId.DISINTEGRATE;
+import static l1j.server.server.model.character.skill.CSkillId.FINAL_BURN;
+import static l1j.server.server.model.character.skill.CSkillId.FIRE_WALL;
+import static l1j.server.server.model.character.skill.CSkillId.HOWL;
+import static l1j.server.server.model.character.skill.CSkillId.LIFE_STREAM;
+import static l1j.server.server.model.character.skill.CSkillId.MIND_BREAK;
+import static l1j.server.server.model.character.skill.CSkillId.PAP_FIVEPEARLBUFF;
+import static l1j.server.server.model.character.skill.CSkillId.PAP_MAGICALPEARLBUFF;
+import static l1j.server.server.model.character.skill.CSkillId.SOUL_BARRIER;
 
 import l1j.server.Config;
+import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.CPet;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.ItemSkill.Doll.MagicDollCombatProcs;
+import l1j.server.server.model.character.combat.CCreatureTrigger;
+import l1j.server.server.model.character.combat.CItemTriggerSkills;
+import l1j.server.server.model.character.combat.attack.CEnchantedWeaponMagic;
+import l1j.server.server.model.character.combat.attack.CWeaponProcHit;
+import l1j.server.server.model.character.companion.CompanionSettings;
+import l1j.server.server.model.character.companion.basic.skills.CompanionSkillStats;
 import l1j.server.server.model.character.skill.CSkillEffect_i_m_attack;
 import l1j.server.server.model.character.skill.CSkillEffect_i_m_attack_mp;
 import l1j.server.server.model.character.skill.CSkillUse;
-import l1j.server.server.model.character.combat.attack.CEnchantedWeaponMagic;
-import l1j.server.server.model.character.combat.attack.CWeaponProcHit;
-import l1j.server.server.model.Instance.CPet;
-import l1j.server.server.model.character.companion.CompanionSettings;
-import l1j.server.server.model.character.companion.basic.skills.CompanionSkillStats;
-import l1j.server.server.model.Instance.CMonster;
-import l1j.server.server.model.Instance.CNPC;
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.character.combat.CCreatureTrigger;
-import l1j.server.server.model.character.combat.CItemTriggerSkills;
-import l1j.server.server.model.character.ItemSkill.Doll.MagicDollCombatProcs;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.item.proc.CItemTriggerSkill.Kind;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.templates.CSkillData;
-/** Spell resolution reads the cast and target directly. The cast holds its latest hit result. */
+
 public final class CSkillFunc {
 
     private CSkillFunc() {}
 
-    /** Companion spell bonus on the current hit, before elements and PvP scaling. */
     public static double ApplyBonusToAttackDamage(double damage, CPet attacker,
             CCreature target, CompanionSkillStats skill) {
         final var passive = attacker.get_skill_effect();
         final int percent = passive.get_spell_dmg_multi() + skill.get_spell_dmg_multi();
         final int flat = passive.get_spell_dmg_add() + skill.get_spell_dmg_add();
-        // The old multi getter includes INT's skill_dmg. Preserve its minimum spell
-        // hit on ordinary attacks without turning INT into a percentage on every hit.
         if (percent <= 0 && flat <= 0 && attacker.get_spell_dmg_multi() <= 0) return damage;
         final double bonus = Math.max(0.0, damage) * percent / 100.0 + flat;
         final double reduction = target.GetMDefendAndConsumeErase() * CompanionSettings.REDUCTION_BY_MR;
@@ -47,7 +52,6 @@ public final class CSkillFunc {
     }
 
     public static boolean isMagicStackEligible(CSkillUse cast, CCreature target, int skillId) {
-        // Player Howl deals a fixed hit through SkillCalc.
         return cast.hdSkillUseType() != CSkillUse.TYPE_GMBUFF && target instanceof User
                 && skillId != MIND_BREAK && (skillId != HOWL || !(cast.hdUser() instanceof User));
     }
@@ -109,8 +113,6 @@ public final class CSkillFunc {
         } else {
             damage = Math.min(damage, target.getCurrentHp());
         }
-        // The src22 spell resolver triggers doll procs on PC->PC magic hits.
-        // Werewolf procs are physical-melee only, and cannot trigger from a spell.
         if (!ordinarySpell && player != null && targetPc != null && damage > 0) {
             damage = MagicDollCombatProcs.applyOnHit(player, targetPc, damage, false);
         }
@@ -127,7 +129,6 @@ public final class CSkillFunc {
                 cast.hdSkillUseType() != CSkillUse.TYPE_GMBUFF, cast.hdSpellStacks(), useAttackEffects && hpDrainSkill);
     }
 
-    /** Applies direct scripted damage without a spell roll or attacker proc. */
     public static void applyDamageToTarget(CCreature caster, CCreature target, int damage) {
         applyDamageToTarget(caster, target, damage, 0, 0L, 0, false, false, false, false);
     }
@@ -138,7 +139,6 @@ public final class CSkillFunc {
         final boolean blocked = CSkillEffect_i_m_attack.blocksDamage(target);
         final int unblockedDamage = blocked ? 0 : damage;
         if (target instanceof CNPC npc && forcesOneDamage(caster, npc)) {
-            // These encounter effects set damage to one after checking the target's normal protection.
             gotDamageBy(npc, caster, 1, 0L, 0, showDamageMotion, false);
         } else {
             if (drainMana > 0 && !blocked) {

@@ -1,17 +1,18 @@
+// 인벤토리 슬롯을 확장하고 아이템 소모 결과를 저장한다.
 package l1j.server.server.model.item.function;
-
-
-import static l1j.server.server.model.item.function.CreatureItemActions.*;
 
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.storage.CacheD;
+import l1j.server.server.storage.cached.CUser;
 
 public final class InventorySlotExpansionItems {
     private static final Logger ITEM_USE2_LOG = CreatureItemActions.ITEM_USE2_LOG;
@@ -30,9 +31,9 @@ public final class InventorySlotExpansionItems {
         final int level = pc.getLevel();
         try {
             CacheD.getInstance().saveCharacter(
-                    new l1j.server.server.storage.cached.CUser.CharacterSnapshot(pc));
-            try (l1j.server.server.model.inventory.CInventoryTransaction tx =
-                    l1j.server.server.model.inventory.CInventoryTransaction.begin(pc, input.getId())) {
+                    new CUser.CharacterSnapshot(pc));
+            try (CInventoryTransaction tx =
+                    CInventoryTransaction.begin(pc, input.getId())) {
                 if (!tx.debit(input, 1)) return;
                 tx.requireTables("characters");
                 tx.sql(con -> {
@@ -52,18 +53,16 @@ public final class InventorySlotExpansionItems {
                     if (pc.get_SpecialSize() != before || pc.getLevel() != level)
                         throw new IllegalStateException("SpecialSize changed before receipt apply");
                     pc.set_SpecialSize(next);
-                    // The receipt has committed the capacity. Do not let a client
-                    // notice prevent the character snapshot from being queued.
                     pc.save();
                     try { SC_ServerMessage.send(pc, 1624, Integer.toString(next)); }
                     catch (RuntimeException noticeFailure) {
-                        ITEM_USE2_LOG.log(java.util.logging.Level.WARNING,
+                        ITEM_USE2_LOG.log(Level.WARNING,
                                 "Committed special-slot expansion notice failed", noticeFailure);
                     }
                 });
             }
         } catch (RuntimeException failure) {
-            ITEM_USE2_LOG.log(java.util.logging.Level.WARNING,
+            ITEM_USE2_LOG.log(Level.WARNING,
                     "SpecialSize expansion prepare failed: " + pc.getId(), failure);
             SC_SystemMessage.send(pc, "슬롯 확장을 처리하지 못했습니다.");
         }

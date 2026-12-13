@@ -1,3 +1,4 @@
+// 캐릭터의 공격 동작과 피해 정보를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
@@ -155,7 +156,6 @@ public final class SC_AttackPacket {
 				gfx);
 	}
 
-    /** Preserve the melee swing; the target owner publishes any accepted impact. */
     public static void sendAndBroadcastSwing(CUserSocket client, CCreature cha, int objId, int type, int attackType) {
         send0(client, MODE_2, cha.getId(), objId, type, cha.getHeading(), attackType, 0, true);
         broadcast0(cha, MODE_2, objId, type, attackType, 0, true);

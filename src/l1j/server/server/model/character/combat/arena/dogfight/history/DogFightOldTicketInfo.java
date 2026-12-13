@@ -1,3 +1,4 @@
+// 지난 투견 경기의 투표권과 배당 정보를 보관한다.
 package l1j.server.server.model.character.combat.arena.dogfight.history;
 
 import java.sql.ResultSet;
@@ -49,11 +50,6 @@ public class DogFightOldTicketInfo {
         return m_price;
     }
 
-    /**
-     * 당첨 티켓 1장 단가 × 장수.
-     * 버림을 장수 곱셈 전에 적용 — 항상 집이 유리한 방향 (Σ지급 ≤ 정산액 증명됨).
-     * long 연산으로 오버플로 방지.
-     */
     public int get_price_by_ticket(int count){
         return priceByTicket(m_price, m_dividend, count);
     }
@@ -73,13 +69,8 @@ public class DogFightOldTicketInfo {
         return (int)total;
     }
 
-    /** One primitive table for all historical winners, not one object per row.
-     * Preserve exact dividend bits and ticket price for the legacy sale snapshot.
-     * The monitor protects only table access; no DB, inventory or packet calls.
-     */
     static final class Index {
         private int[] ids = new int[16];
-        // Zero denotes an unused slot; price + 1 also represents MAX_VALUE by wrapping.
         private int[] prices = new int[16];
         private double[] dividends = new double[16];
         private int size;
@@ -127,7 +118,6 @@ public class DogFightOldTicketInfo {
             int slot = find(ids, prices, id);
             int encodedPrice = prices[slot];
             if (encodedPrice == 0) return null;
-            // Cold sale path: a detached snapshot preserves the old lookup contract.
             return newInstance().set_item_id(id).set_dividend(dividends[slot]).set_price(encodedPrice - 1);
         }
 

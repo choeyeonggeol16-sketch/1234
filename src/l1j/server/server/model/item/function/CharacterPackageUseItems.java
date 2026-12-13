@@ -1,8 +1,5 @@
+// 캐릭터용 패키지와 문장 주머니의 사용 요청을 처리한다.
 package l1j.server.server.model.item.function;
-import static l1j.server.server.model.character.skill.CSkillId.STATUS_CURSE_BARLOG;
-import static l1j.server.server.model.character.skill.CSkillId.STATUS_CURSE_YAHEE;
-import static l1j.server.server.model.character.skill.CSkillId.STATUS_FREEZE;
-import static l1j.server.server.model.item.function.TravelUseTables.*;
 
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
@@ -11,13 +8,14 @@ import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+
 final class CharacterPackageUseItems {
     private CharacterPackageUseItems() {}
     static void use(CUserSocket client, User pc, CItem itemInstance, int itemId) {
         int[] loc = null;
         switch (itemId) {
-		case 3000126: // 회복의문장 +3 주머니
-		case 3000127: // 성장의문장 +3 주머니
+		case 3000126:
+		case 3000127:
 			if (pc.getInventory().getSize() > 120) {
 				SC_SystemMessage.send(pc, "소지하고 있는 아이템이 너무 많습니다.");
 				return;
@@ -30,7 +28,7 @@ final class CharacterPackageUseItems {
 					itemId == 3000126 ? 900021 : 900020, 3);
 			break;
 
-		case 89136: // 특수 슬롯 확장권 (20 -> 40)
+		case 89136:
 			InventorySlotExpansionItems.UseSpecialSizeExpansion(pc, itemInstance);
 			break;
 
@@ -44,21 +42,21 @@ final class CharacterPackageUseItems {
 			SC_NPCTalkReturn.send(pc, pc.getId(), "inshop19");
 			break;
 
-		case 123124: 
+		case 123124:
 			if (pc.getDollList().size() >= 1) {
 				SC_SystemMessage.send(pc, "\\f:인형을 소환해제 후 가능합니다.");
 				return;
-			}			
+			}
 			if (pc.getClanid() != 0) {
 				SC_ChatPacket.sendDirect(pc, pc, "혈맹을 먼저 탈퇴하여 주시기 바랍니다.");
 				return;
 			}
-			SC_NPCTalkReturn.send(pc, pc.getId(), "change");			
-			break; 
+			SC_NPCTalkReturn.send(pc, pc.getId(), "change");
+			break;
 
-		case 12302: 
-			SC_NPCTalkReturn.send(pc, pc.getId(), "chang");			
-			break; 
+		case 12302:
+			SC_NPCTalkReturn.send(pc, pc.getId(), "chang");
+			break;
 
         }
     }

@@ -1,21 +1,21 @@
+// 부활 대상의 조건을 확인하고 부활을 처리한다.
 package l1j.server.server.model.character.skill;
 
 import java.util.Iterator;
 
-import l1j.server.server.model.CWorld;
 import l1j.server.server.model.CCastleLocation;
 import l1j.server.server.model.CCreature;
-import l1j.server.server.model.Instance.CPet;
-import l1j.server.server.model.Instance.CNPC;
-import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.CControlTower;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.CPet;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillEffectActivation.HandlerResult;
 import l1j.server.server.model.network.core.sc.packet.SC_MessageYN;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.world.door.CDoor;
 
-/** Single-target resurrection. A PC receives a request, an NPC is revived immediately. */
 final class CSkillEffect_i_resurrection {
     private CSkillEffect_i_resurrection() {}
 
@@ -24,7 +24,6 @@ final class CSkillEffect_i_resurrection {
                 || skillId == CSkillId.CALL_OF_NATURE;
     }
 
-    /** Reject filtered targets before reserving a reuse delay. Check again at the effect. */
     static boolean CheckTarget(CSkillUse cast) {
         final CCreature target = cast.hdTarget();
         final User caster = cast.hdPlayer();
@@ -35,7 +34,6 @@ final class CSkillEffect_i_resurrection {
 
         if (target instanceof User pc) {
             if (pc.isLogoutStarted() || pc.isGhost()) return false;
-            // Preserve the existing separate PC rules for Call of Nature.
             if (cast.hdSkillId() != CSkillId.CALL_OF_NATURE) {
                 if (CCastleLocation.getCastleIdByArea(pc) != 0) {
                     SC_SystemMessage.send(pc, "사용할 수 없는 지역입니다.");
@@ -88,8 +86,6 @@ final class CSkillEffect_i_resurrection {
     }
 
     private static boolean ResurrectBy(CSkillUse cast, CNPC npc) {
-        // Use the same monitor as death settlement and corpse deletion. Only the
-        // winning caster can mark the life, restore occupancy and spend reagents.
         synchronized (npc) {
             if (!npc.isDead() || npc.getCurrentHp() != 0 || npc.getMap() != cast.hdPlayer().getMap()
                     || CWorld.getInstance().findObject(npc.getId()) != npc) return false;

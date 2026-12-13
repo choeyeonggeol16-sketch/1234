@@ -1,3 +1,4 @@
+// 출석 보상 설정을 불러오고 갱신한다.
 package l1j.server.server.model.Attendance;
 
 import java.io.IOException;
@@ -13,15 +14,13 @@ import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.DatabaseFactory;
 import l1j.server.Config;
-import l1j.server.server.storage.CacheD;
-import l1j.server.server.storage.cached.CTransaction;
+import l1j.server.DatabaseFactory;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.gametime.CGameTime;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.world.CWorldWork;
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CWorld;
-import l1j.server.server.model.gametime.CGameTime;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Attend.AttendanceGroupType;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Attend.UserAttendanceDataGroup;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Attend.UserAttendanceTimeStatus;
@@ -31,6 +30,8 @@ import l1j.server.server.packets.Protocol.MainServer.Proto.SC_ATTENDANCE_USER_DA
 import l1j.server.server.shared.command.Command;
 import l1j.server.server.shared.command.CommandArgs;
 import l1j.server.server.shared.exception.CommandArgsIndexException;
+import l1j.server.server.storage.CacheD;
+import l1j.server.server.storage.cached.CTransaction;
 
 public class AttendanceLoadManager implements Command{
 	private static final Logger LOG = Logger.getLogger(AttendanceLoadManager.class.getName());
@@ -40,7 +41,7 @@ public class AttendanceLoadManager implements Command{
 			_instance = new AttendanceLoadManager();
 		return _instance;
 	}
-	
+
     private static final int RESET_OWNER = CacheD.accountOrderKey("$attendance-reset");
     private static final int RESET_AUXILIARY = CacheD.accountOrderKey("$attendance-reset-calendar");
     private static volatile long generation;
@@ -163,10 +164,10 @@ public class AttendanceLoadManager implements Command{
 		final Calendar day = ATTEN_STARTUP_CALENDAR;
 		return day == null ? 0L : day.getTimeInMillis();
 	}
-	
+
 	private AttendanceLoadManager(){
 	}
-	
+
 	public static volatile Calendar ATTEN_STARTUP_CALENDAR;
     public record Settings(int checkInterval, int resetSeconds, int dailyMax, int weekendMax, int requirement) {
         public Settings {
@@ -192,11 +193,11 @@ public class AttendanceLoadManager implements Command{
 		}
 		AttendanceScheduler.getInstance().run();
 	}
-	
+
 	public void loadBonusGroup(){
 		SC_ATTENDANCE_BONUS_GROUP_INFO.load();
 	}
-	
+
     private Settings readConfig() {
         final Properties values = new Properties();
         try (var input = Files.newInputStream(SETTINGS_FILE)) {
@@ -226,7 +227,7 @@ public class AttendanceLoadManager implements Command{
 			case 1:
 				execReload(args);
 				break;
-				
+
 			case 2:
 				execCharacterCommand(args);
 				break;
@@ -238,7 +239,7 @@ public class AttendanceLoadManager implements Command{
 			args = null;
 		}
 	}
-	
+
 	private void execReload(CommandArgs args){
 		try{
 			switch(args.nextInt()){
@@ -264,7 +265,7 @@ public class AttendanceLoadManager implements Command{
 			args.notify("[1. 컨픽][2. 아이템디비]");
 		}
 	}
-	
+
 	private User findPc(CommandArgs args) throws CommandArgsIndexException{
 		String name = args.nextString();
 		User pc = CWorld.getInstance().getPlayer(name);
@@ -276,7 +277,7 @@ public class AttendanceLoadManager implements Command{
 			return pc;
 		return null;
 	}
-	
+
 	private void execCharacterCommand(CommandArgs args){
 		try{
 			switch(args.nextInt()){
@@ -284,7 +285,7 @@ public class AttendanceLoadManager implements Command{
 				User pc = findPc(args);
 				if(pc == null)
 					return;
-				
+
 				SC_ATTENDANCE_USER_DATA_EXTEND userData = pc.getAttendanceData();
 				if (userData == null) return;
 				final ArrayList<String> summary = new ArrayList<>();
@@ -300,12 +301,12 @@ public class AttendanceLoadManager implements Command{
 				for (String line : summary) args.notify(line);
 				break;
 			}
-			
+
 			case 2:{
 				User pc = findPc(args);
 				if(pc == null)
 					return;
-				
+
 				SC_ATTENDANCE_USER_DATA_EXTEND userData = pc.getAttendanceData();
 				if (userData == null) return;
 				boolean reset = false;

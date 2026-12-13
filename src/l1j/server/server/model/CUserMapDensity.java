@@ -1,16 +1,11 @@
+// 지도 구역별로 플레이어가 있는지 기록해 주변 탐색에 활용한다.
 package l1j.server.server.model;
 
+import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import java.util.concurrent.locks.StampedLock;
 
-import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import l1j.server.server.shared.CObjectHash;
 
-/**
- * Player occupancy only. One word covers 64 consecutive cell Y values
- * at a fixed (map, cell X). No actor, terrain or session references.
- * Writers already own the corresponding canonical cell. Readers drop the
- * column lock before accessing any cell, never holding both locks at once.
- */
 final class CUserMapDensity {
     private static final long OFFSET = Long.SIZE - 1L;
     private static final class Stripe {
@@ -45,8 +40,6 @@ final class CUserMapDensity {
         }
     }
 
-    // Wide scans enumerate player-cell keys rather than every NPC cell.
-    // Reject that shortcut if a first arrival or last departure intervened.
     long[] beginScan() {
         final long[] stamps = new long[stripes.length];
         for (int i = 0; i < stripes.length; i++) stamps[i] = stripes[i].lock.tryOptimisticRead();
@@ -59,7 +52,6 @@ final class CUserMapDensity {
         return true;
     }
 
-    /** First populated cell at or above the requested Y, or beyond maxY. */
     int nextY(long cell, int maxY) {
         int y = (int) cell & 0xffff;
         for (long base = cell & ~OFFSET; y <= maxY; base += Long.SIZE) {

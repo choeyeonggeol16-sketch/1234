@@ -1,12 +1,9 @@
+// 일괄 제작 승인 여부와 거래 번호를 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 
-/**
- * SC_CRAFT_BATCH_ACK (0x005D) — 배치 제작 결과. 
- * wire: field1 = eResult(enum→varint), field2 = batch_transaction_id(varint)
- */
 public final class SC_CRAFT_BATCH_ACK extends ProtoPacket {
 
     public static final int RP_SUCCESS = 0;
@@ -20,7 +17,6 @@ public final class SC_CRAFT_BATCH_ACK extends ProtoPacket {
         _batchTransactionId = batchTransactionId;
     }
 
-    /** 편의 전송 */
     public static void send(User pc, int eResult, int batchTransactionId) {
         if (pc == null) return;
         SC_CRAFT_BATCH_ACK.sendConstructed(pc, eResult, batchTransactionId);
@@ -33,12 +29,10 @@ public final class SC_CRAFT_BATCH_ACK extends ProtoPacket {
 
     @Override
     protected void body(ProtoWriter w) {
-        w.int32(1, _eResult);              // enum == int32 (varint) — server writeEnum과 동일 wire
+        w.int32(1, _eResult);
         w.int32(2, _batchTransactionId);
     }
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, int _eResult, int _batchTransactionId) {
         w.int32(1, _eResult);
             w.int32(2, _batchTransactionId);

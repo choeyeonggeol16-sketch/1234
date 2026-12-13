@@ -1,3 +1,4 @@
+// 같은 그룹의 아이템끼리 공유하는 재사용 대기 시간을 관리한다.
 package l1j.server.server.model.character.itemreuse;
 
 import java.util.Arrays;
@@ -5,12 +6,9 @@ import java.util.Arrays;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.templates.CEtcItem;
 
-/** Session-local reuse deadlines keyed by a PC's shared item delay group. */
 public final class SharedReuseDelaysOfItems {
     private static final long NANOS_PER_MILLI = 1_000_000L;
 
-    // Store the 32-bit group and both halves of the 64-bit monotonic deadline
-    // together. Only complete records are exposed by the synchronized methods.
     private static final int WORDS = 3;
     private int[] entries;
     private int usedWords;
@@ -19,7 +17,6 @@ public final class SharedReuseDelaysOfItems {
         return ((long) entries[offset + 1] << 32) | Integer.toUnsignedLong(entries[offset + 2]);
     }
 
-    /** Record reuse after the existing owner has completed the item use. */
     public void UseDelayShareItem(CItem item) {
         if (item != null && item.getItem() instanceof CEtcItem etc && etc.getType2() == 0) {
             final int group = etc.get_delayid();
@@ -35,7 +32,6 @@ public final class SharedReuseDelaysOfItems {
     boolean useAt(int group, int delayMillis, long now) {
         if (group <= 0 || delayMillis <= 0) return false;
 
-        // Walk backward so a moved entry has already been examined.
         for (int i = usedWords - WORDS; i >= 0; i -= WORDS) {
             if (deadline(i) - now <= 0) {
                 removeAt(i);
@@ -57,7 +53,6 @@ public final class SharedReuseDelaysOfItems {
         return true;
     }
 
-    /** Remaining milliseconds rounded up so zero always means reusable. */
     public synchronized long GetReuseRemainTime(int group) {
         if (usedWords == 0 || group <= 0) return 0;
         return remainingAt(group, System.nanoTime());
@@ -66,7 +61,6 @@ public final class SharedReuseDelaysOfItems {
     long remainingAt(int group, long now) {
         for (int i = 0; i < usedWords; i += WORDS) {
             if (entries[i] == group) {
-                // Subtraction works across nanoTime's signed wraparound.
                 final long remaining = deadline(i) - now;
                 return remaining > 0 ? 1 + (remaining - 1) / NANOS_PER_MILLI : 0;
             }

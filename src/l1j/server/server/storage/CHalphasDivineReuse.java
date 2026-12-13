@@ -1,3 +1,4 @@
+// 할파스의 신성 재사용 시각을 저장하고 복원한다.
 package l1j.server.server.storage;
 
 import java.sql.Connection;
@@ -13,7 +14,6 @@ import java.util.logging.Logger;
 
 import l1j.server.DatabaseFactory;
 
-/** Character-owned absolute reuse deadline for Halphas Divinity. */
 public final class CHalphasDivineReuse {
     public static final long UNAVAILABLE = -1L;
     public static final long UNAVAILABLE_DEADLINE = Long.MAX_VALUE;
@@ -32,14 +32,11 @@ public final class CHalphasDivineReuse {
 
     private CHalphasDivineReuse() {}
 
-    /** The login query already reads the character row for the ordered login job. */
     static long load(ResultSet row) throws SQLException {
         final int index;
         try {
             index = row.findColumn(COLUMN);
         } catch (SQLException failure) {
-            // Older installers have no reuse column. Keep login available,
-            // but withhold Divinity for this session until authoritative load.
             final var columns = row.getMetaData();
             for (int i = 1; i <= columns.getColumnCount(); i++) {
                 if (COLUMN.equalsIgnoreCase(columns.getColumnLabel(i))) throw failure;
@@ -51,10 +48,6 @@ public final class CHalphasDivineReuse {
         return deadline < 0L || row.wasNull() ? UNAVAILABLE_DEADLINE : deadline;
     }
 
-    /**
-     * A positive result confirms one committed claim. A value below -1 is
-     * the negative of a previously committed deadline. -1 authorizes no heal.
-     */
     public static long claim(int characterId, long nowMillis, long reuseMillis) {
         if (characterId <= 0 || nowMillis <= 0L || reuseMillis <= 0L
                 || reuseMillis >= Long.MAX_VALUE - nowMillis) return UNAVAILABLE;
@@ -79,15 +72,11 @@ public final class CHalphasDivineReuse {
                 }
             }
         } catch (SQLException | RuntimeException failure) {
-            // A reply lost before executeUpdate returned does not grant the
-            // effect. If execution already acknowledged an exact mutation,
-            // later statement/connection cleanup does not undo that commit.
             logFailure("claim", failure);
         }
         return outcome;
     }
 
-    /** Clear only an acknowledged claim whose gameplay effect was never applied. */
     public static boolean release(int characterId, long exactReservedUntil) {
         if (characterId <= 0 || exactReservedUntil <= 0L || exactReservedUntil == UNAVAILABLE_DEADLINE)
             return false;
@@ -106,8 +95,6 @@ public final class CHalphasDivineReuse {
         final Connection con = DatabaseFactory.getInstance().getConnection(CHECKOUT_TIMEOUT_MS);
         try {
             if (!con.getAutoCommit()) throw new SQLException("Halphas reuse requires autocommit");
-            // Hikari's ProxyConnection tracks this property and restores its
-            // pool default on return. No other borrower inherits the short timeout.
             con.setNetworkTimeout(DIRECT_EXECUTOR, NETWORK_TIMEOUT_MS);
             return con;
         } catch (SQLException | RuntimeException failure) {

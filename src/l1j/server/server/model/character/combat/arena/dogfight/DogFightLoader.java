@@ -1,20 +1,21 @@
+// 투견 경기 자료를 불러오고 예약한 경기를 시작한다.
 package l1j.server.server.model.character.combat.arena.dogfight;
 
 import java.util.ArrayList;
+import java.util.concurrent.RejectedExecutionException;
 
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.CMessenger;
+import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.character.combat.arena.dogfight.game.DogFightGameInfo;
 import l1j.server.server.model.character.combat.arena.dogfight.game.DogFightGameManager;
 import l1j.server.server.model.character.combat.arena.dogfight.history.DogFightHistory;
 import l1j.server.server.model.character.combat.arena.dogfight.history.DogFightTicketIdManager;
 import l1j.server.server.model.character.combat.arena.dogfight.skills.DogFightSkill;
-import java.util.concurrent.RejectedExecutionException;
 import l1j.server.server.model.world.event.CEvent;
 import l1j.server.server.model.world.event.CEventManager;
 import l1j.server.server.model.world.event.CEventTimer;
 import l1j.server.server.model.world.instance.CInstantZoneWork;
-import l1j.server.server.model.Instance.CNPC;
-import l1j.server.server.model.Instance.CMessenger;
-import l1j.server.server.model.CWorld;
 
 public class DogFightLoader {
 	private static DogFightLoader m_instance;
@@ -37,7 +38,7 @@ public class DogFightLoader {
 		if(messenger != null && messenger instanceof CMessenger)
 			((CMessenger)messenger).set_current_message(DogFightSettings.MESSENGER_SELL_CLOSING_MESSAGE);
 	}
-	
+
     public void startAutomaticReservation() {
         if (!DogFightSettings.IS_ON_RUN || autoStart) return;
         autoStart = true;
@@ -64,15 +65,13 @@ public class DogFightLoader {
 			m_current_manager = null;
 		}
 	}
-	
+
 	public synchronized void do_reservation_game(ArrayList<Integer> games_id, int match_count){
 		m_current_manager = DogFightGameManager.newInstance(games_id, match_count == -1 ? Integer.MAX_VALUE : match_count);
 		m_current_manager.execute();
 	}
-	
+
 	public boolean is_reservation_game(){
 		return m_current_manager != null;
 	}
 }
-
-

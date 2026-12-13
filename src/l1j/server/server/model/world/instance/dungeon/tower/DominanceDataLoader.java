@@ -1,6 +1,5 @@
+// 지배의 탑 보스 설정을 읽고 예약 출현 대상인지 확인한다.
 package l1j.server.server.model.world.instance.dungeon.tower;
-
-import l1j.server.server.model.item.CDefinitionScript;
 
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -8,9 +7,9 @@ import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.model.world.instance.dungeon.tower.bosscontroller.CReservationNPCSpawnTimer;
 
-/** Loads a complete calendar snapshot before replacing any live reservation. */
 public final class DominanceDataLoader {
     private static final Logger LOG = Logger.getLogger(DominanceDataLoader.class.getName());
     private static volatile List<DominanceBoss> definitions = List.of();

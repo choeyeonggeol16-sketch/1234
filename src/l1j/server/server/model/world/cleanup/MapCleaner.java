@@ -1,16 +1,17 @@
+// 지도에서 정리 대상인 몬스터와 바닥 아이템, 보물 상자 등을 제거한다.
 package l1j.server.server.model.world.cleanup;
 
 import java.util.ArrayList;
 
-import l1j.server.server.model.world.instance.CInstantZoneWork;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.CNPC;
-import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.inventory.CGroundInventory;
-import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.CWorld;
+import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.item.treasure.CTreasureChest;
 import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.world.instance.CInstantZoneWork;
 import l1j.server.server.model.world.instance.shared.CLiftGate;
 import l1j.server.server.shared.CObjectType;
 
@@ -21,7 +22,6 @@ public final class MapCleaner implements Runnable {
             CInstantZoneWork.scheduleRequired(cleaner, 1L);
     }
 
-    /** The zone owner retains its map ID through completion of this cleanup. */
     public static void cleanupNow(CMap map, MapCleanerFilter filter) {
         new MapCleaner(map, filter).run();
     }
@@ -30,8 +30,6 @@ public final class MapCleaner implements Runnable {
         if (map == null || map.isNull()) return;
         final CWorld world = CWorld.getInstance();
 
-        // Both registries traverse by object ID. Snapshot only the selected
-        // room's items before deleting from its visible registry.
         ArrayList<CItem> items = null;
         for (CWorldObject object : world.getMapObjects(map.getId())) {
             if (object instanceof CItem item && item.getMap() == map) {
@@ -57,7 +55,6 @@ public final class MapCleaner implements Runnable {
 
     @Override public void run() {
         for (CWorldObject object : CWorld.getInstance().snapshotZoneOccupants(map)) {
-            // A copied map ID can already belong to a different room.
             if (object == null || object.getMap() != map || (filter != null && filter.isFilter(object))) continue;
             if (object.instanceOf(CObjectType.NPC)) {
                 ((CNPC) object).deleteMe();

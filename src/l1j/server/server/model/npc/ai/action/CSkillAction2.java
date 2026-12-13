@@ -1,31 +1,31 @@
+// 몬스터의 기술별 사용 조건과 사용 횟수를 관리하고 선택한 기술을 실행한다.
 package l1j.server.server.model.npc.ai.action;
-
-import l1j.server.server.model.character.transform.TransformType;
-import l1j.server.server.datatables.CObjectDB;
-import l1j.server.server.model.CCreature;
-import l1j.server.server.model.CLocation;
-import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.CWorld;
-import l1j.server.server.model.LocalWorldMap;
 
 import java.util.Arrays;
 import java.util.List;
 
 import l1j.server.server.ActionCodes;
 import l1j.server.server.IdFactory;
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.datatables.MobSkillTable;
-import l1j.server.server.model.character.skill.CSkillDB;
-import l1j.server.server.model.character.skill.CSkillInfo;
-import l1j.server.server.model.Instance.CPet;
+import l1j.server.server.model.CCreature;
+import l1j.server.server.model.CLocation;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.CNPC;
-import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CSummon;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.LocalWorldMap;
 import l1j.server.server.model.character.action.CAttackAction;
 import l1j.server.server.model.character.animation.EActionCodes;
+import l1j.server.server.model.character.skill.CSkillDB;
 import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.character.skill.CSkillInfo;
 import l1j.server.server.model.character.skill.CSkillUse;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
+import l1j.server.server.model.character.transform.TransformType;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_NpcChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
@@ -45,10 +45,6 @@ public final class CSkillAction2 {
     private CSkillAction2() {
     }
 
-    // =========================================================
-    // PUBLIC STATE ACCESS
-    // =========================================================
-
     public static long getSleepTime(final CNPC npc) {
         return npc != null ? npc._mobSkillSleepTime : 0L;
     }
@@ -61,10 +57,6 @@ public final class CSkillAction2 {
                 npc.getNpcTemplate().get_npcId());
     }
 
-    /**
-     * AI 종료 시 사용횟수만 0으로 되돌린다.
-     * 배열은 이미 생성된 경우 재사용한다.
-     */
     public static void resetAllSkillUseCount(final CNPC npc) {
         if (npc == null) {
             return;
@@ -79,9 +71,6 @@ public final class CSkillAction2 {
         npc._mobSkillSleepTime = 0L;
     }
 
-    /**
-     * template 변경(transform 포함) 시 이전 template runtime을 폐기한다.
-     */
     public static void resetRuntime(final CNPC npc) {
         if (npc == null) {
             return;
@@ -92,16 +81,9 @@ public final class CSkillAction2 {
         npc._mobSkillSleepTime = 0L;
     }
 
-    /**
-     * NPC dispose 시 개체별 스킬 runtime 참조만 제거.
-     */
     public static void dispose(final CNPC npc) {
         resetRuntime(npc);
     }
-
-    // =========================================================
-    // SKILL EXECUTE
-    // =========================================================
 
     public static boolean skillUse(
             final CNPC attacker,
@@ -242,10 +224,6 @@ public final class CSkillAction2 {
         return false;
     }
 
-    // =========================================================
-    // SUMMON
-    // =========================================================
-
     private static boolean summon(
             final CNPC attacker,
             final SkillEntry e) {
@@ -258,7 +236,6 @@ public final class CSkillAction2 {
         final int min = Math.max(0, e.summonMin);
         final int max = Math.max(0, e.summonMax);
 
-        // 기존 semantics 그대로 유지.
         final int count =
                 (max <= 0)
                 ? min
@@ -282,10 +259,6 @@ public final class CSkillAction2 {
 
         return true;
     }
-
-    // =========================================================
-    // POLY
-    // =========================================================
 
     private static boolean poly(
             final CNPC attacker,
@@ -357,10 +330,6 @@ public final class CSkillAction2 {
         return usePoly;
     }
 
-    // =========================================================
-    // MAGIC
-    // =========================================================
-
     private static int iceLanceLeverage(CSkillDB definitions, int npcId, SkillEntry[] entries) {
         for (int slot = 0; slot < entries.length; slot++) {
             final SkillEntry entry = entries[slot];
@@ -372,7 +341,6 @@ public final class CSkillAction2 {
         return -1;
     }
 
-    /** Additional Ice Lance handled on the same owner as the primary NPC cast. */
     public static void castIceLanceFollowUp(CIceMan caster, User target, int leverage) {
         final int generation = caster.npcActionGeneration();
         if (!magicAttack(caster, CSkillId.ICE_LANCE, target, caster.getNpcId(), leverage, CSkillDB.getInstance())
@@ -400,10 +368,6 @@ public final class CSkillAction2 {
             return false;
         }
 
-        // Death Heal is a target-owned effect. Do not spend another NPC cast
-        // while either Death Heal ID is active, regardless of the caster.
-        // Returning false lets the existing skill loop try its next entry
-        // and the combat action fall back to movement or a normal attack.
         if ((skillid == CSkillId.DEATH_HEAL || skillid == CSkillId.DEATH_HEAL_Mob)
                 && (target.hasSkillEffect(CSkillId.DEATH_HEAL)
                         || target.hasSkillEffect(CSkillId.DEATH_HEAL_Mob))) {
@@ -504,9 +468,6 @@ public final class CSkillAction2 {
         return (npcId == 45291 && (map == 4 || map == 15440)) || (npcId == 8500016 && map == 107);
     }
 
-    /**
-     * 보스몬스터 멘트...디비작업해야하는데 귀차니즘
-     */
     private static boolean handleMonsterSkillChatAndSpecial(
             final CNPC attacker,
             final int npcId,
@@ -568,10 +529,10 @@ public final class CSkillAction2 {
 
         case 7310015:
             if (skillid == 249) {
-                SC_NpcChatPacket.broadcastNpc(attacker, 
+                SC_NpcChatPacket.broadcastNpc(attacker,
                                 attacker, "가소롭구나 먹이주제에", 0);
             } else if (skillid == 10004) {
-                SC_NpcChatPacket.broadcastNpc(attacker, 
+                SC_NpcChatPacket.broadcastNpc(attacker,
                                 attacker, "네 이놈들 네 놈들을 모두 녹여버릴테다!", 0);
             }
             break;
@@ -579,20 +540,20 @@ public final class CSkillAction2 {
         case 7310028:
         case 7310041:
             if (skillid == 10006) {
-                SC_NpcChatPacket.broadcastNpc(attacker, 
+                SC_NpcChatPacket.broadcastNpc(attacker,
                                 attacker, "이 정도로는 어림없습니다.", 0);
             } else if (skillid == 28) {
-                SC_NpcChatPacket.broadcastNpc(attacker, 
+                SC_NpcChatPacket.broadcastNpc(attacker,
                                 attacker, "이익..노예 주제에 건방지구나 죽어라!!", 0);
             }
             break;
 
         case 45601:
             if (skillid == 10056) {
-                SC_NpcChatPacket.broadcastNpc(attacker, 
+                SC_NpcChatPacket.broadcastNpc(attacker,
                                 attacker, "환상에서 벗어날 시간이다..", 0);
             } else if (skillid == 28) {
-                SC_NpcChatPacket.broadcastNpc(attacker, 
+                SC_NpcChatPacket.broadcastNpc(attacker,
                                 attacker, "크윽..나에게 치명상을 입히다니..", 0);
             }
             break;
@@ -610,77 +571,77 @@ public final class CSkillAction2 {
 
         case 7310092:
             if (skillid == 707031) {
-                SC_NpcChatPacket.broadcastNpc(attacker, 
+                SC_NpcChatPacket.broadcastNpc(attacker,
                                 attacker, "네 녀석이 어디까지 나를 방해할 수 있을까? 후후후..!", 0);
             } else if (skillid == 707027) {
-                SC_NpcChatPacket.broadcastNpc(attacker, 
+                SC_NpcChatPacket.broadcastNpc(attacker,
                                 attacker, "어둠의 힘을 보여주마..", 0);
             }
             break;
 
         case 45610:
             if (skillid == 10099) {
-                SC_NpcChatPacket.broadcastNpc(attacker, 
+                SC_NpcChatPacket.broadcastNpc(attacker,
                                 attacker, "모두 저주 할꺼야", 0);
             } else if (skillid == 10019) {
-                SC_NpcChatPacket.broadcastNpc(attacker, 
+                SC_NpcChatPacket.broadcastNpc(attacker,
                                 attacker, "으으..이놈들 !!", 0);
             }
             break;
 
         case 7310051:
             if (skillid == 707071) {
-                SC_NpcChatPacket.broadcastNpc(attacker, 
+                SC_NpcChatPacket.broadcastNpc(attacker,
                                 attacker, "내앞에 무릎을 꿇어라", 0);
             }
             break;
 
         case 7310056:
             if (skillid == 22055) {
-                SC_NpcChatPacket.broadcastNpc(attacker, 
+                SC_NpcChatPacket.broadcastNpc(attacker,
                                 attacker, "이 정도로 나를 이길 수 있겠느냐?", 0);
             } else if (skillid == 27) {
-                SC_NpcChatPacket.broadcastNpc(attacker, 
+                SC_NpcChatPacket.broadcastNpc(attacker,
                                 attacker, "진정한 기사의 힘을 보여주마 버텨보아라!!", 0);
             }
             break;
 
         case 7310061:
             if (skillid == 10010) {
-                SC_NpcChatPacket.broadcastNpc(attacker, 
+                SC_NpcChatPacket.broadcastNpc(attacker,
                                 attacker, "죽음의 기운을 느껴보아라..", 0);
             } else if (skillid == 10061) {
-                SC_NpcChatPacket.broadcastNpc(attacker, 
+                SC_NpcChatPacket.broadcastNpc(attacker,
                                 attacker, "영생을 얻는 나에게 도전하는가 !!", 0);
             }
             break;
 
         case 7310066:
             if (skillid == 20061) {
-                SC_NpcChatPacket.broadcastNpc(attacker, 
+                SC_NpcChatPacket.broadcastNpc(attacker,
                                 attacker, "겨우 이 정도 힘으로 이 곳까지 왔느냐?", 0);
             } else if (skillid == 20091) {
-                SC_NpcChatPacket.broadcastNpc(attacker, 
+                SC_NpcChatPacket.broadcastNpc(attacker,
                                 attacker, "나의 분노를 자극하지 마라", 0);
             }
             break;
 
         case 7310077:
             if (skillid == 10062) {
-                SC_NpcChatPacket.broadcastNpc(attacker, 
+                SC_NpcChatPacket.broadcastNpc(attacker,
                                 attacker, "감히 신에게 도전하는가?", 0);
             } else if (skillid == 10012) {
-                SC_NpcChatPacket.broadcastNpc(attacker, 
+                SC_NpcChatPacket.broadcastNpc(attacker,
                                 attacker, "힘의 차이를 느껴보아라", 0);
             }
             break;
 
         case 91200:
             if (skillid == 20086) {
-                SC_NpcChatPacket.broadcastNpc(attacker, 
+                SC_NpcChatPacket.broadcastNpc(attacker,
                                 attacker, "죽는건 한 순간이다..어서 가거라!!", 0);
             } else if (skillid == 20089) {
-                SC_NpcChatPacket.broadcastNpc(attacker, 
+                SC_NpcChatPacket.broadcastNpc(attacker,
                                 attacker, "곧 너희들은 죽을 것이다!!", 0);
             }
             break;
@@ -722,10 +683,10 @@ public final class CSkillAction2 {
 
         case 8500044:
             if (skillid == 707076) {
-                SC_NpcChatPacket.broadcastNpc(attacker, 
+                SC_NpcChatPacket.broadcastNpc(attacker,
                                 attacker, "네놈들의 선물. 잘 받겠다", 0);
             } else if (skillid == 707077) {
-                SC_NpcChatPacket.broadcastNpc(attacker, 
+                SC_NpcChatPacket.broadcastNpc(attacker,
                                 attacker, "죽어라아아아!!!", 0);
             }
             break;
@@ -734,35 +695,35 @@ public final class CSkillAction2 {
             if (skillid == 707079) {
                 SC_NpcChatPacket.broadcastNpc(attacker, attacker, "날 자극하지 마라, 내 먹이가 되기 전에..", 0);
             } else if (skillid == 707080) {
-                SC_NpcChatPacket.broadcastNpc(attacker, 
+                SC_NpcChatPacket.broadcastNpc(attacker,
                                 attacker, "네놈들이 자초한 일이다.. 모조리 불타올라라", 0);
             }
             break;
 
         case 8500063:
             if (skillid == 64) {
-                SC_NpcChatPacket.broadcastNpc(attacker, 
+                SC_NpcChatPacket.broadcastNpc(attacker,
                                 attacker, "살아있는 존재.. 죽인다.. 파묻는다..", 0);
             }
             break;
 
         case 8500071:
             if (skillid == 7059) {
-                SC_NpcChatPacket.broadcastNpc(attacker, 
+                SC_NpcChatPacket.broadcastNpc(attacker,
                                 attacker, "캬릉 도망가지 못한다!", 0);
             }
             break;
 
         case 8500090:
             if (skillid == 707082) {
-                SC_NpcChatPacket.broadcastNpc(attacker, 
+                SC_NpcChatPacket.broadcastNpc(attacker,
                                 attacker, "얌전히 있어라.. 가지고 놀기 어렵단다..", 0);
             }
             break;
 
         case 8500095:
             if (skillid == 220551) {
-                SC_NpcChatPacket.broadcastNpc(attacker, 
+                SC_NpcChatPacket.broadcastNpc(attacker,
                                 attacker, "애송이들 싸움은 이렇게 하는 것이다", 0);
             } else if (skillid == 707083) {
                 SC_NpcChatPacket.broadcastNpc(attacker, attacker, "내가 지금 시범을 보여주지, 받아 보아라", 0);
@@ -773,24 +734,24 @@ public final class CSkillAction2 {
 
         case 460000362:
             if (skillid == 707086) {
-                SC_NpcChatPacket.broadcastNpc(attacker, 
+                SC_NpcChatPacket.broadcastNpc(attacker,
                                 attacker, "어둠의 마법은 영원하다", 0);
             } else if (skillid == 707085) {
-                SC_NpcChatPacket.broadcastNpc(attacker, 
+                SC_NpcChatPacket.broadcastNpc(attacker,
                                 attacker, "죽어라. 이것이 위대한 왕의 힘이다", 0);
             }
             break;
 
         case 8500111:
             if (skillid == 707090) {
-                SC_NpcChatPacket.broadcastNpc(attacker, 
+                SC_NpcChatPacket.broadcastNpc(attacker,
                                 attacker, "이것이 감히 신에게 도전하는 불손한 자에게 내리는 징벌이다", 0);
             }
             break;
 
         case 8500129:
             if (skillid == 707091) {
-                SC_NpcChatPacket.broadcastNpc(attacker, 
+                SC_NpcChatPacket.broadcastNpc(attacker,
                                 attacker, "오만한 자들이여 그 영혼을 내가 거두어주마", 0);
             }
             break;
@@ -801,10 +762,6 @@ public final class CSkillAction2 {
 
         return false;
     }
-
-    // =========================================================
-    // PHYSICAL
-    // =========================================================
 
     private static boolean physicalAttack(
             final CNPC attacker,
@@ -848,8 +805,6 @@ public final class CSkillAction2 {
         try {
             CCreature animationTarget = null;
             int targetCount = 0;
-            // The box already deduplicates concurrent cell moves. Compact this
-            // cast's candidates before hits can trigger another world query.
             for (int i = 0, size = targets.size(); i < size; i++) {
                 if (targets.get(i) instanceof CCreature target && !target.isDead()
                         && attacker.glanceCheck(target.getX(), target.getY())
@@ -912,10 +867,6 @@ public final class CSkillAction2 {
 
         return cha instanceof CMonster;
     }
-
-    // =========================================================
-    // TRIGGERS
-    // =========================================================
 
     private static CCreature resolveTargetByTriggers(
             final CNPC attacker,
@@ -1008,7 +959,6 @@ public final class CSkillAction2 {
                 }
 
                 final int ratio = (npc.getCurrentHp() * 100) / Math.max(1, npc.getMaxHp());
-                // Equal HP ratios follow the legacy unsigned world-ID order.
                 if (ratio < bestRatio || (ratio == bestRatio && minHpNpc != null
                         && Integer.compareUnsigned(npc.getId(), minHpNpc.getId()) < 0)) {
                     bestRatio = ratio;
@@ -1020,10 +970,6 @@ public final class CSkillAction2 {
             grid.releaseNearby(objects);
         }
     }
-
-    // =========================================================
-    // COUNT RUNTIME
-    // =========================================================
 
     private static int getSkillUseCount(
             final CNPC npc,
@@ -1054,10 +1000,6 @@ public final class CSkillAction2 {
             a[idx]++;
         }
     }
-
-    // =========================================================
-    // SUMMON SPAWN
-    // =========================================================
 
     private static void mobspawn(
             final CNPC attacker,
@@ -1154,10 +1096,6 @@ public final class CSkillAction2 {
         }
     }
 
-    // =========================================================
-    // CHANGE TARGET
-    // =========================================================
-
     private static CCreature changeTarget(
             final CNPC attacker,
             final SkillEntry e,
@@ -1208,11 +1146,6 @@ public final class CSkillAction2 {
         }
 
         case CMobSkill.CHANGE_TARGET_COMPANION:
-            /*
-             * 기존 CSkillAction2도 이 타입 자체에서 직접 companion을 고르지 않고
-             * triCompanionHp trigger에서 실제 companion target을 결정했다.
-             * 따라서 기존 semantics 그대로 originalTarget 유지.
-             */
             return originalTarget;
 
         case CMobSkill.CHANGE_TARGET_NO:

@@ -1,14 +1,12 @@
+// 소켓 통신에 사용할 암호 키를 관리한다.
 package l1j.server.server.model.network.codec;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
-import l1j.server.server.model.network.buffer.Disassemble;
 import l1j.server.server.model.network.buffer.Assemble;
+import l1j.server.server.model.network.buffer.Disassemble;
 
-/**********************************
- * Network Server SocketSecureKey
- **********************************/
 public class SocketSecureKey {
 
     private static final long U32_MASK = 0xFFFF_FFFFL;
@@ -65,11 +63,6 @@ public class SocketSecureKey {
         }
     }
 
-    /**
-     * Peek the first decrypted payload byte without modifying cipher state or
-     * the wire buffer. A full decrypt must still advance the cipher exactly once.
-     * The NIO.2 READ pump serializes these accesses for each connection.
-     */
     public int peekOpcode(Disassemble buffer, int offset, int size) {
         if (size < 8) return -1;
         final int c3 = (buffer.readByte(offset + 3) & 0xff)
@@ -78,7 +71,6 @@ public class SocketSecureKey {
                 ^ (int) (_dk1 & 0xffL) ^ c3) & 0xff;
     }
 
-    /** Serialized READ view: preview without creating/resetting a Disassemble. */
     public int peekOpcode(ByteBuffer wire, int start, int size) {
         if (size < 8) return -1;
         final int c3 = (wire.get(start + 3) & 0xff)
@@ -87,10 +79,6 @@ public class SocketSecureKey {
                 ^ (int) (_dk1 & 0xffL) ^ c3) & 0xff;
     }
 
-    /** Non-mutating skill-ID preview for C_USE_SPELL. The two bytes after the
-     * opcode use the same rolling XOR and key bytes as decrypt(), without
-     * advancing the session cipher or copying the encrypted frame.
-     */
     public int peekSkillId(ByteBuffer wire, int start, int size) {
         if (size < 8) return -1;
         final long key = _dk1;
@@ -102,16 +90,6 @@ public class SocketSecureKey {
         return first * 8 + second + 1;
     }
 
-    // ------------------------------------------------------------------
-    // Decrypt
-    // ------------------------------------------------------------------
-
-    /**
-     * 패킷 복호화.
-     *
-     * encrypted size N -> plaintext logical size N - 4.
-     * 마지막 4바이트는 0으로 지우며 ReadHandler가 limit을 N - 4로 줄인다.
-     */
     public void decrypt(Disassemble buffer, int offset, int size) {
         if (size < 8) {
             throw new IllegalArgumentException("Invalid encrypted packet size: " + size);
@@ -129,7 +107,6 @@ public class SocketSecureKey {
         final int db5 = (int) (dk1 >>> 8) & 0xFF;
         final int db6 = (int) (dk1 >>> 16) & 0xFF;
         final int db7 = (int) (dk1 >>> 24) & 0xFF;
-
 
         int c3 = (buffer.readByte(offset + 3) & 0xFF) ^ db2;
 
@@ -155,7 +132,6 @@ public class SocketSecureKey {
             i += 8;
         }
 
-        /* 0~7 byte tail. */
         final int remaining = size - i;
         final int src = offset + i;
         final int dst = src - 4;
@@ -205,14 +181,6 @@ public class SocketSecureKey {
         buffer.writeInt(offset + size - 4, 0);
     }
 
-    // ------------------------------------------------------------------
-    // Encrypt
-    // ------------------------------------------------------------------
-
-    /**
-     * Encrypt consecutive 8-byte action frames in wire order.
-     * The offset points to the first length header, relative to the writer.
-     */
     public void encryptActionBurst(Assemble writer, int frameOffset, int frameCount) {
         if (frameCount <= 0) return;
         final ByteBuffer buffer = writer.getBuffer();
@@ -230,7 +198,6 @@ public class SocketSecureKey {
 
     private static void encryptActionFrames(ByteBuffer buffer, int frameOffset, int frameCount, int[] hash) {
         for (int frame = 0; frame < frameCount; frame++, frameOffset += Long.BYTES) {
-            // The indices restart at each packet. Only the permutation carries over.
             int k = 0;
             long mask = 0;
             for (int j = 1; j <= 6; j++) {
@@ -245,9 +212,6 @@ public class SocketSecureKey {
         }
     }
 
-    /**
-     * 송신 암호화.
-     */
     public void encrypt(Assemble wb, int offset, int size) {
         if (size <= 0) {
             return;
@@ -257,7 +221,6 @@ public class SocketSecureKey {
         final int base = wb.baseOffset();
         final int[] hash = _clntHash;
         if (hash.length < 256) throw new IllegalStateException("Invalid cipher state");
-        // The little-endian 64-bit store preserves the two header bytes.
         if (size == 6 && offset >= 2 && bb.order() == ByteOrder.LITTLE_ENDIAN) {
             encryptActionFrames(bb, base + offset - 2, 1, hash);
             return;

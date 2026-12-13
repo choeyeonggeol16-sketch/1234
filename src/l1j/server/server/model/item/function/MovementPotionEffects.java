@@ -1,11 +1,6 @@
+// 초록 물약과 용기 물약의 사용 조건을 확인하고 가속 효과를 적용한다.
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.character.skill.BraveSpeedEffects;
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.character.skill.CSkillId;
-import l1j.server.server.model.character.skill.MovementSpeedEffects;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillBrave;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillHaste;
 import static l1j.server.server.model.character.skill.CSkillId.DANCING_BLADES;
 import static l1j.server.server.model.character.skill.CSkillId.DECAY_POTION;
 import static l1j.server.server.model.character.skill.CSkillId.FOCUS_WAVE;
@@ -20,6 +15,13 @@ import static l1j.server.server.model.character.skill.CSkillId.STATUS_ELFBRAVE;
 import static l1j.server.server.model.character.skill.CSkillId.STATUS_FRUIT;
 import static l1j.server.server.model.character.skill.CSkillId.STATUS_HASTE;
 import static l1j.server.server.model.item.function.CreatureItemActions.cancelAbsoluteBarrier;
+
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.BraveSpeedEffects;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.character.skill.MovementSpeedEffects;
+import l1j.server.server.model.network.core.sc.packet.SC_SkillBrave;
+import l1j.server.server.model.network.core.sc.packet.SC_SkillHaste;
 
 final class MovementPotionEffects {
     private static final PotionNotifications NOTICE = new PotionNotifications(MovementPotionEffects.class, "Movement");
@@ -47,7 +49,6 @@ final class MovementPotionEffects {
         if (duration <= 0) return false;
         if (pc.getSkillEffectTimeSec(skill) < duration || pc.hasSkillEffect(CSkillId.ABSOLUTE_BARRIER)
                 || pc.getBraveSpeed() != 1) return true;
-        // A wafer or honor coin may still remove an incompatible speed source.
         if (skill == STATUS_ELFBRAVE)
             return pc.hasSkillEffect(STATUS_BRAVE) || pc.hasSkillEffect(FOCUS_WAVE)
                     || pc.hasSkillEffect(HURRICANE) || pc.hasSkillEffect(SAND_STORM)
@@ -58,14 +59,13 @@ final class MovementPotionEffects {
     }
 
     public static void useGreenPotion(User pc, int itemId) {
-		if (pc.hasSkillEffect(71) == true) { // 디케이포션 상태
-			NOTICE.sendMessage(pc, 698); // \f1마력에 의해 아무것도 마실 수가
-			// 없습니다.
+		if (pc.hasSkillEffect(71) == true) {
+			NOTICE.sendMessage(pc, 698);
 			return;
 		}
 
 		int time = PotionEffects.GetAbnormalTime(STATUS_HASTE, itemId);
-		if (time <= 0) return; // Reject unrecognized duration before timer and barrier mutation.
+		if (time <= 0) return;
 		cancelAbsoluteBarrier(pc);
 		NOTICE.sendSound(pc, pc.getId(), 191);
 		NOTICE.broadcastSound(pc, pc.getId(), 191);
@@ -74,7 +74,6 @@ final class MovementPotionEffects {
 			return;
 		}
 
-		// 헤이 파업, 그레이터 헤이 파업과는 중복 하지 않는다
 		if (pc.hasSkillEffect(HASTE)) {
 			pc.killSkillEffectTimer(HASTE);
 			MovementSpeedEffects.endHaste(pc, HASTE);
@@ -91,7 +90,6 @@ final class MovementPotionEffects {
 			}
 		}
 
-		// 슬로우, 그레이터 슬로우, 엔탕르중은 슬로우 상태를 해제할 뿐
 		if (!MovementSpeedEffects.cancelSlowWithPotion(pc)) {
 			final int seconds = Math.min(time, 7200);
 			pc.setMoveSpeed(1);
@@ -101,14 +99,9 @@ final class MovementPotionEffects {
 		}
 	}
 
-
-    // Existing potion effect implementation.
-
-
 public static void useBravePotion(User pc, int item_id) {
-		if (pc.hasSkillEffect(71) == true) { // 디케이포션 상태
-			NOTICE.sendMessage(pc, 698);// \f1마력에 의해 아무것도 마실 수가
-			// 없습니다.
+		if (pc.hasSkillEffect(71) == true) {
+			NOTICE.sendMessage(pc, 698);
 			return;
 		}
 		final int skill = braveSkill(item_id);
@@ -117,12 +110,12 @@ public static void useBravePotion(User pc, int item_id) {
 		cancelAbsoluteBarrier(pc);
 
 		if (skill == STATUS_ELFBRAVE && item_id != 210110) {
-			if (pc.hasSkillEffect(STATUS_BRAVE)) { // 용기 효과와는 중복 하지 않는다.
+			if (pc.hasSkillEffect(STATUS_BRAVE)) {
 				BraveSpeedEffects.cancelTimer(pc, STATUS_BRAVE);
 			}
 			pc.remove_elf_second_brave();
 		} else if (item_id == 210110) {
-			if (pc.hasSkillEffect(STATUS_BRAVE)) { // 용기 효과와는 중복 하지 않는다.
+			if (pc.hasSkillEffect(STATUS_BRAVE)) {
 				BraveSpeedEffects.cancelTimer(pc, STATUS_BRAVE);
 			}
 
@@ -135,21 +128,20 @@ public static void useBravePotion(User pc, int item_id) {
 			if (pc.hasSkillEffect(SAND_STORM)) {
 				BraveSpeedEffects.cancelTimer(pc, SAND_STORM);
 			}
-			if (pc.hasSkillEffect(DANCING_BLADES)) { // 댄싱하고는 중복하지않는다
+			if (pc.hasSkillEffect(DANCING_BLADES)) {
 				BraveSpeedEffects.cancelTimer(pc, DANCING_BLADES);
 			}
 		} else if (item_id == 40733) {
 			if (pc.hasSkillEffect(STATUS_ELFBRAVE)) {
 				BraveSpeedEffects.cancelTimer(pc, STATUS_ELFBRAVE);
 			}
-			if (pc.hasSkillEffect(HOLY_WALK)) { // 호-리 워크와는 중복 하지 않는다
+			if (pc.hasSkillEffect(HOLY_WALK)) {
 				BraveSpeedEffects.cancelTimer(pc, HOLY_WALK);
 			}
-			if (pc.hasSkillEffect(MOVING_ACCELERATION)) { // 무빙 악 세레이션과는 중복 하지
-				// 않는다
+			if (pc.hasSkillEffect(MOVING_ACCELERATION)) {
 				BraveSpeedEffects.cancelTimer(pc, MOVING_ACCELERATION);
 			}
-			if (pc.hasSkillEffect(STATUS_FRUIT)) { // 유그드라열매와는 중복안됨
+			if (pc.hasSkillEffect(STATUS_FRUIT)) {
 				BraveSpeedEffects.cancelTimer(pc, STATUS_FRUIT);
 			}
 		}
@@ -168,10 +160,6 @@ public static void useBravePotion(User pc, int item_id) {
 		NOTICE.sendSound(pc, pc.getId(), 751);
 		NOTICE.broadcastSound(pc, pc.getId(), 751);
 	}
-
-
-    // Existing potion effect implementation.
-
 
 public static void useFruit(User pc, int item_id) {
 		if (pc.hasSkillEffect(DECAY_POTION) == true) {
@@ -192,16 +180,13 @@ public static void useFruit(User pc, int item_id) {
 			BraveSpeedEffects.cancelTimer(pc, CSkillId.STATUS_BRAVE);
 		}
 
-
 		pc.setSkillEffect(STATUS_FRUIT, time * 1000);
-		//TODO 다크호스 추가
 		sendBrave(pc, pc.getId(), pc.getBraveSpeed(), time);
 		broadcastBrave(pc, pc.getId(), pc.getBraveSpeed(), 0);
 		NOTICE.sendSound(pc, pc.getId(), 7110);
 		NOTICE.broadcastSound(pc, pc.getId(), 7110);
 
 	}
-
 
     private static void sendHaste(User pc, int id, int type, int time) {
         try { SC_SkillHaste.send(pc, id, type, time); }

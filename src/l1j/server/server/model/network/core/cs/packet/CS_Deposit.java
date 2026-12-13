@@ -1,8 +1,10 @@
+// 성 금고 입금 요청을 처리한다.
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
@@ -32,9 +34,6 @@ public final class CS_Deposit {
             return;
         }
 
-        /*
-         * 자기 자신을 대상으로 보낸 패킷인지 검증.
-         */
         if (targetId
                 != player.getId()) {
 
@@ -58,9 +57,6 @@ public final class CS_Deposit {
             return;
         }
 
-        /*
-         * 성 소유 혈맹 군주 권한 검증.
-         */
         if (!player.isCrown()
                 || clan.getLeaderId()
                         != player.getId()) {
@@ -72,9 +68,6 @@ public final class CS_Deposit {
                 CCastleSiegeManager
                         .getInstance();
 
-        /*
-         * 공성 중 입금 불가.
-         */
         if (business.isNowWar(castleId)) {
 
             SC_ChatPacket.sendDirect(player, player, "공성 중에는 불가능합니다.");
@@ -99,9 +92,6 @@ public final class CS_Deposit {
         final long newMoney =
                 currentMoney + (long) amount;
 
-        /*
-         * 기존 상한 및 overflow 방어 그대로.
-         */
         if (newMoney > 2_000_000_000L
                 || newMoney < currentMoney) {
 
@@ -110,8 +100,8 @@ public final class CS_Deposit {
             return;
         }
 
-        try (l1j.server.server.model.inventory.CInventoryTransaction tx =
-                l1j.server.server.model.inventory.CInventoryTransaction.begin(player, CCastleSiegeManager.TREASURY_ORDER_KEY)) {
+        try (CInventoryTransaction tx =
+                CInventoryTransaction.begin(player, CCastleSiegeManager.TREASURY_ORDER_KEY)) {
             if (!tx.debit(CItemId.ADENA, amount)) return;
             final Runnable treasury = business.stageTreasury(tx, castleId, amount);
             tx.commit(treasury);

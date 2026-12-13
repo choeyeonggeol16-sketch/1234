@@ -1,15 +1,19 @@
+// 섬 귀환 주문서의 사용 제한을 확인하고 귀환 지점으로 이동한다.
 package l1j.server.server.model.item.function;
 
-import static l1j.server.server.model.character.skill.CSkillId.STATUS_CURSE_BARLOG;
-import static l1j.server.server.model.character.skill.CSkillId.STATUS_CURSE_YAHEE;
-import static l1j.server.server.model.character.skill.CSkillId.STATUS_FREEZE;
-import static l1j.server.server.model.item.function.TravelUseTables.*;
+import static l1j.server.server.model.item.function.TravelUseTables.LOST_ISLAND_X;
+import static l1j.server.server.model.item.function.TravelUseTables.LOST_ISLAND_Y;
+import static l1j.server.server.model.item.function.TravelUseTables.LOST_RETURN_X;
+import static l1j.server.server.model.item.function.TravelUseTables.LOST_RETURN_Y;
+import static l1j.server.server.model.item.function.TravelUseTables.PIRATE_INNER_XY;
+import static l1j.server.server.model.item.function.TravelUseTables.PIRATE_RETURN_X;
+import static l1j.server.server.model.item.function.TravelUseTables.PIRATE_RETURN_Y;
 
+import l1j.server.server.model.CLocation;
 import l1j.server.server.model.CSetting;
+import l1j.server.server.model.CTownLocation;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CLocation;
-import l1j.server.server.model.CTownLocation;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
@@ -18,22 +22,21 @@ import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.utils.CommonUtil;
 
-/** Dedicated item-use handler extracted from a mixed domain. */
 final class IslandReturnScrollUse {
     private IslandReturnScrollUse() {}
 
     static void use(CUserSocket client, User pc, CItem itemInstance, int itemId) {
         switch (itemId) {
-		case 3000147:// 테베대항전
+		case 3000147:
             final int tebeX = 32769 + CommonUtil.random(-5, 5);
             final int tebeY = 32832 + CommonUtil.random(-5, 5);
 			TeleportItemPayment.use(pc, itemInstance, tebeX, tebeY, 782, pc.getAutoHunt(), () -> {
 				SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, "\\aA[알림]: \\aG[주의] 강력한 힘을 가지고 있는 몬스터가 있습니다.");
-				CreatureItemActions.cancelAbsoluteBarrier(pc); // 아브소르트바리아의 해제
+				CreatureItemActions.cancelAbsoluteBarrier(pc);
 			});
 			break;
 
-		case 202099: {// 클라우디아 마을
+		case 202099: {
 			final CSetting settings = CSetting.getInstance();
 			final long point = CTownLocation.getTownRestartPoint(CTownLocation.TOWNID_claudia);
 			pc.TeleportToLocation(settings.GetRestartX(point), settings.GetRestartY(point),
@@ -47,7 +50,7 @@ final class IslandReturnScrollUse {
 			useIslandReturn(pc, itemInstance, itemId);
 			break;
 
-		case 3000413: {// 강제 귀환 주문서 (잊섬->기란)
+		case 3000413: {
 			if (pc.hasSkillEffect(CSkillId.쉐도우제약)) {
 				SC_Paralysis.send(pc, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
 				return;
@@ -75,11 +78,10 @@ final class IslandReturnScrollUse {
 		}
 		break;
 
-		case 240100:// 저주해진 텔레포트 스크롤(오리지날 아이템)
+		case 240100:
 			TeleportItemPayment.use(pc, itemInstance, pc.getX(), pc.getY(), pc.getMapId(),
 					pc.getAutoHunt(), pc::cancelAbsoluteBarrier);
 			break;
-
 
         }
     }

@@ -1,27 +1,59 @@
+// 가속과 보호막 등 공통 버프를 부여하고 해제한다.
 package l1j.server.server.model.character.skill;
 
-import static l1j.server.server.model.character.skill.CSkillId.*;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
+import static l1j.server.server.model.character.skill.CSkillId.ABSOLUTE_BARRIER;
+import static l1j.server.server.model.character.skill.CSkillId.AQUA_PROTECTER;
+import static l1j.server.server.model.character.skill.CSkillId.AQUA_SHOT;
+import static l1j.server.server.model.character.skill.CSkillId.BLESS_WEAPON;
+import static l1j.server.server.model.character.skill.CSkillId.BRAVE_AURA;
+import static l1j.server.server.model.character.skill.CSkillId.BUFF_특별한공격축복;
+import static l1j.server.server.model.character.skill.CSkillId.BUFF_특별한방어축복;
+import static l1j.server.server.model.character.skill.CSkillId.BUFF_특별한성장축복;
+import static l1j.server.server.model.character.skill.CSkillId.BURNING_WEAPON;
+import static l1j.server.server.model.character.skill.CSkillId.COMA_B;
+import static l1j.server.server.model.character.skill.CSkillId.CONCENTRATION;
+import static l1j.server.server.model.character.skill.CSkillId.COUNTER_MAGIC;
+import static l1j.server.server.model.character.skill.CSkillId.DRESS_EVASION;
+import static l1j.server.server.model.character.skill.CSkillId.EARTH_WEAPON;
+import static l1j.server.server.model.character.skill.CSkillId.FEATHER_BUFF_A;
+import static l1j.server.server.model.character.skill.CSkillId.God_buff;
+import static l1j.server.server.model.character.skill.CSkillId.HASTE;
+import static l1j.server.server.model.character.skill.CSkillId.IMMUNE_TO_HARM;
+import static l1j.server.server.model.character.skill.CSkillId.IMPACT;
+import static l1j.server.server.model.character.skill.CSkillId.INSIGHT;
+import static l1j.server.server.model.character.skill.CSkillId.IRON_SKIN;
+import static l1j.server.server.model.character.skill.CSkillId.IllUSION_DIAMONDGOLEM;
+import static l1j.server.server.model.character.skill.CSkillId.IllUSION_LICH;
+import static l1j.server.server.model.character.skill.CSkillId.IllUSION_OGRE;
+import static l1j.server.server.model.character.skill.CSkillId.NATURES_TOUCH;
+import static l1j.server.server.model.character.skill.CSkillId.PATIENCE;
+import static l1j.server.server.model.character.skill.CSkillId.PHYSICAL_ENCHANT_DEX;
+import static l1j.server.server.model.character.skill.CSkillId.PHYSICAL_ENCHANT_STR;
+import static l1j.server.server.model.character.skill.CSkillId.REDUCTION_ARMOR;
+import static l1j.server.server.model.character.skill.CSkillId.SKILLS_END;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_BRAVE;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_DRAGON_PEARL;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_HASTE;
+import static l1j.server.server.model.character.skill.CSkillId.STORM_SHOT;
 
 import java.util.Collection;
 
-import l1j.server.server.model.world.CWorldWork;
-import l1j.server.server.model.character.skill.CSkillDB;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.network.core.sc.packet.SC_Liquor;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
-
-import l1j.server.server.templates.CSkillData;
-
 import l1j.server.server.model.network.core.sc.packet.SC_SkillBrave;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillHaste;
-import l1j.server.server.model.network.core.sc.packet.SC_Liquor;
+import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
+import l1j.server.server.model.world.CWorldWork;
+import l1j.server.server.templates.CSkillData;
+
 public class CBuffUtil {
 
 	private static final long ALL_BUFF_INTERVAL_MS = 2000L;
 
 	private static final int[] BUFF_LIST_1 = {
-			PHYSICAL_ENCHANT_STR, PHYSICAL_ENCHANT_DEX, BLESS_WEAPON, HASTE, //ADVANCE_SPIRIT,
+			PHYSICAL_ENCHANT_STR, PHYSICAL_ENCHANT_DEX, BLESS_WEAPON, HASTE,
 			IRON_SKIN, BUFF_특별한공격축복, BUFF_특별한방어축복, BUFF_특별한성장축복, BRAVE_AURA,
 			REDUCTION_ARMOR, DRESS_EVASION, AQUA_PROTECTER, NATURES_TOUCH, IMPACT,
 			PATIENCE, INSIGHT, IllUSION_OGRE, IllUSION_DIAMONDGOLEM, IllUSION_LICH,
@@ -174,7 +206,7 @@ public class CBuffUtil {
 				}
 
 			} catch (Throwable t) {
-				
+
 			}
 		}
 
@@ -251,9 +283,6 @@ public class CBuffUtil {
 		}
 	}
 
-	/*
-	 * 기존 코드의 전용 버프 제거 로직.
-	 */
 	private static void clearExclusiveBuff(User target, int buffType) {
 		switch (buffType) {
 		case 2:
@@ -286,17 +315,6 @@ public class CBuffUtil {
 		if (skillId == EARTH_WEAPON && target.getCurrentWeapon() == 20) {
 			return AQUA_SHOT;
 		}
-//		if (skillId == ADVANCE_SPIRIT) {
-//			if (target.isWarrior()) {
-//				return GIGANTIC;
-//			}
-//			if(target.isKnight()) {
-//				return PRIDE;	
-//			}
-//			if (target.hasSkillEffect(CSkillId.어드밴스)) {
-//				return ABORT_ALL_BUFF;
-//			}
-//		}
 		return skillId;
 	}
 

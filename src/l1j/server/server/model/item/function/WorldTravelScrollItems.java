@@ -1,29 +1,19 @@
+// 던전 등의 입장 레벨을 확인하고 이동 주문서로 목적지에 이동한다.
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.shared.GameRandom;
 import l1j.server.server.model.AreaBasedRule;
-import l1j.server.server.model.network.core.cs.packet.CS_Attr;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import l1j.server.server.model.CNeigeItemBox;
-import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.model.Instance.CMonster;
-import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.character.skill.CSkillId;
-import l1j.server.server.model.character.skill.CSkillUse;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.utils.CSpawnUtil;
-import l1j.server.server.model.network.core.sc.packet.SC_Sound;
+import l1j.server.server.shared.GameRandom;
 
 final class WorldTravelScrollItems {
     private WorldTravelScrollItems() {}
     static void use(CUserSocket client, User pc, CItem itemInstance, int itemId, CItem otherItemInstance) {
         switch (itemId) {
-case 3000106:// 수련던전1층이동주문서
+case 3000106:
 			if (pc.getLevel() >= 90) {
 				SC_SystemMessage.send(pc, "해당 던전은 75까지만 입장 가능합니다.");
 				return;
@@ -37,11 +27,11 @@ case 3000106:// 수련던전1층이동주문서
 						() -> CreatureItemActions.cancelAbsoluteBarrier(pc));
 			} else {
 				SC_ServerMessage.send(pc, 647);
-				CreatureItemActions.cancelAbsoluteBarrier(pc); // 아브소르트바리아의 해제
+				CreatureItemActions.cancelAbsoluteBarrier(pc);
 			}
 			break;
-		
-case 3000354:// 에바의왕국 수중던전
+
+case 3000354:
 			if (AreaBasedRule.canEscapeOrGm(pc)) {
 				int rx = GameRandom.nextInt(2);
 				int ry = GameRandom.nextInt(2);
@@ -51,11 +41,11 @@ case 3000354:// 에바의왕국 수중던전
 						() -> CreatureItemActions.cancelAbsoluteBarrier(pc));
 			} else {
 				SC_ServerMessage.send(pc, 647);
-				CreatureItemActions.cancelAbsoluteBarrier(pc); // 아브소르트바리아의 해제
+				CreatureItemActions.cancelAbsoluteBarrier(pc);
 			}
 			break;
-		
-case 3000394:// 화룡의 둥지
+
+case 3000394:
 			if (AreaBasedRule.canEscapeOrGm(pc)) {
 				int rx = GameRandom.nextInt(2);
 				int ry = GameRandom.nextInt(2);
@@ -65,11 +55,11 @@ case 3000394:// 화룡의 둥지
 						() -> CreatureItemActions.cancelAbsoluteBarrier(pc));
 			} else {
 				SC_ServerMessage.send(pc, 647);
-				CreatureItemActions.cancelAbsoluteBarrier(pc); // 아브소르트바리아의 해제
+				CreatureItemActions.cancelAbsoluteBarrier(pc);
 			}
 			break;
-		
-case 3000396:// 풍룡의 둥지
+
+case 3000396:
 			if (AreaBasedRule.canEscapeOrGm(pc)) {
 				int rx = GameRandom.nextInt(2);
 				int ry = GameRandom.nextInt(2);
@@ -79,11 +69,11 @@ case 3000396:// 풍룡의 둥지
 						() -> CreatureItemActions.cancelAbsoluteBarrier(pc));
 			} else {
 				SC_ServerMessage.send(pc, 647);
-				CreatureItemActions.cancelAbsoluteBarrier(pc); // 아브소르트바리아의 해제
+				CreatureItemActions.cancelAbsoluteBarrier(pc);
 			}
 			break;
-		
-case 3000395:// 발라카스 둥지
+
+case 3000395:
 			if (AreaBasedRule.canEscapeOrGm(pc)) {
 				int rx = GameRandom.nextInt(2);
 				int ry = GameRandom.nextInt(2);
@@ -93,11 +83,11 @@ case 3000395:// 발라카스 둥지
 						() -> CreatureItemActions.cancelAbsoluteBarrier(pc));
 			} else {
 				SC_ServerMessage.send(pc, 647);
-				CreatureItemActions.cancelAbsoluteBarrier(pc); // 아브소르트바리아의 해제
+				CreatureItemActions.cancelAbsoluteBarrier(pc);
 			}
 			break;
-		
-case 40824:// 수련던전2층이동주문서
+
+case 40824:
 			if (AreaBasedRule.canEscapeOrGm(pc)) {
 				int rx = GameRandom.nextInt(2);
 				int ry = GameRandom.nextInt(2);
@@ -107,11 +97,11 @@ case 40824:// 수련던전2층이동주문서
 						() -> CreatureItemActions.cancelAbsoluteBarrier(pc));
 			} else {
 				SC_ServerMessage.send(pc, 647);
-				CreatureItemActions.cancelAbsoluteBarrier(pc); // 아브소르트바리아의 해제
+				CreatureItemActions.cancelAbsoluteBarrier(pc);
 			}
 			break;
-		
-case 40825:// 수련던전3층이동주문서
+
+case 40825:
 			if (AreaBasedRule.canEscapeOrGm(pc)) {
 				int rx = GameRandom.nextInt(2);
 				int ry = GameRandom.nextInt(2);
@@ -121,20 +111,19 @@ case 40825:// 수련던전3층이동주문서
 						() -> CreatureItemActions.cancelAbsoluteBarrier(pc));
 			} else {
 				SC_ServerMessage.send(pc, 647);
-				CreatureItemActions.cancelAbsoluteBarrier(pc); // 아브소르트바리아의 해제
+				CreatureItemActions.cancelAbsoluteBarrier(pc);
 			}
 			break;
-		
-case 43201: // 클라우디아 마을 부적
+
+case 43201:
 			if (pc.getLevel() >= 56) {
 				SC_SystemMessage.send(pc, "레벨 55 이하만 사용이 가능합니다.");
 				return;
 			}
 			pc.TeleportToLocation(32649, 32865, 7783, pc.getHeading(), 169, true, pc.getAutoHunt());
-			//			pc.TeleportToLocation(l1iteminstance.getItem().get_locx(), l1iteminstance.getItem().get_locy(), l1iteminstance.getItem().get_mapid(), pc.getHeading(), 169, true, false);
 			break;
-		
-case 40826:// 수련던전4층이동주문서
+
+case 40826:
 			if (AreaBasedRule.canEscapeOrGm(pc)) {
 				int rx = GameRandom.nextInt(2);
 				int ry = GameRandom.nextInt(2);
@@ -144,13 +133,13 @@ case 40826:// 수련던전4층이동주문서
 						() -> CreatureItemActions.cancelAbsoluteBarrier(pc));
 			} else {
 				SC_ServerMessage.send(pc, 647);
-				CreatureItemActions.cancelAbsoluteBarrier(pc); // 아브소르트바리아의 해제
+				CreatureItemActions.cancelAbsoluteBarrier(pc);
 			}
 			break;
-		
+
 case 40616:
 		case 40782:
-		case 40783:// 그림자의 신전 3층의 열쇠
+		case 40783:
 			if ((pc.getX() >= 32698 && pc.getX() <= 32702) && (pc.getY() >= 32894 && pc.getY() <= 32898)
 					&& pc.getMapId() == 523) {
 				pc.TeleportToLocation(itemInstance.getItem().get_locx(), itemInstance.getItem().get_locy(),
@@ -159,21 +148,20 @@ case 40616:
 				SC_ServerMessage.send(pc, 79);
 			}
 			break;
-		
-case 40692:// 완성된 보물의 지도
+
+case 40692:
 			if (pc.getInventory().HaveItemByClassId(40621)) {
-				// \f1 아무것도 일어나지 않았습니다.
 				SC_ServerMessage.send(pc, 79);
 			} else if ((pc.getX() >= 32856 && pc.getX() <= 32858) && (pc.getY() >= 32857 && pc.getY() <= 32858)
-					&& pc.getMapId() == 443) { // 해적섬의
+					&& pc.getMapId() == 443) {
 				pc.TeleportToLocation(itemInstance.getItem().get_locx(), itemInstance.getItem().get_locy(),
 						itemInstance.getItem().get_mapid(), 5, 169, true, pc.getAutoHunt());
 			} else {
 				SC_ServerMessage.send(pc, 79);
 			}
 			break;
-		
-case 41208:// 사그러지는 영혼
+
+case 41208:
 			if ((pc.getX() >= 32844 && pc.getX() <= 32845) && (pc.getY() >= 32693 && pc.getY() <= 32694)
 					&& pc.getMapId() == 550) {
 				pc.TeleportToLocation(itemInstance.getItem().get_locx(), itemInstance.getItem().get_locy(),
@@ -182,8 +170,8 @@ case 41208:// 사그러지는 영혼
 				SC_ServerMessage.send(pc, 79);
 			}
 			break;
-		
-case 3000193:// 요던1층
+
+case 3000193:
 			if (AreaBasedRule.canEscapeOrGm(pc)) {
 				int rx = GameRandom.nextInt(2);
 				int ux = 32805 + rx;
@@ -193,7 +181,7 @@ case 3000193:// 요던1층
 						() -> CreatureItemActions.cancelAbsoluteBarrier(pc));
 			}
 			break;
-		
+
         }
     }
 }

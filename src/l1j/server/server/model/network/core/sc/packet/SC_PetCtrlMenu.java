@@ -1,10 +1,12 @@
+// 펫에게 내릴 수 있는 명령 목록을 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.*;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 
 public final class SC_PetCtrlMenu {
 	private SC_PetCtrlMenu() {}
@@ -30,7 +32,6 @@ public final class SC_PetCtrlMenu {
 		boolean committed = false;
 		try {
 			final Assemble buffer = frame.buffer();
-
 
 			buffer.writeC(Opcodes.S_VOICE_CHAT);
 			buffer.writeC(0x0c);

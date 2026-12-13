@@ -1,7 +1,9 @@
+// 복제 지도를 관찰하는 공통 동작을 제공한다.
 package l1j.server.server.shared.observer;
 
 import java.util.Collection;
 import java.util.List;
+
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.map.CMap;

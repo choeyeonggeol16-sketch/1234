@@ -1,16 +1,15 @@
+// 인증에 필요한 계정 정보를 저장하고 조회한다.
 package l1j.server.server.authd;
-
-import java.sql.SQLException;
-import java.time.Duration;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
+import java.sql.SQLException;
+import java.time.Duration;
 
 import l1j.server.DatabaseFactory;
 import l1j.server.server.Account;
 import l1j.server.server.utils.GameUtils;
 
-/** Credential and registration I/O. Called only from the CacheD account lane. */
 final class CAccountDB {
     enum Status { AUTHENTICATED, NO_ACCOUNT, WRONG_PASSWORD, CREATION_LIMIT, INVALID_NAME, INVALID_PASSWORD }
 

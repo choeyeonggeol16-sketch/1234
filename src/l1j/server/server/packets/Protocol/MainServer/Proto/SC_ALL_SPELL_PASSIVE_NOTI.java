@@ -1,3 +1,4 @@
+// 전체 패시브 스킬 목록을 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import java.util.ArrayList;
@@ -9,10 +10,6 @@ import l1j.server.server.model.character.skill.passive.PassiveID;
 import l1j.server.server.model.character.skill.passive.PassiveInfo;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 
-/**
- * SC_ALL_SPELL_PASSIVE_NOTI (0x0191) — 보유 패시브 전체 동기화
- *  1 passives repeated { 1 passive_id [required], 2 param }
- */
 public final class SC_ALL_SPELL_PASSIVE_NOTI extends ProtoPacket {
 
     public static final class SpellPassiveData {
@@ -39,7 +36,7 @@ public final class SC_ALL_SPELL_PASSIVE_NOTI extends ProtoPacket {
         public int get_param(){ return _param; }
 
         void body(ProtoWriter w){
-            w.int32(1, _passiveId);        // required — 항상
+            w.int32(1, _passiveId);
             if (_hasParam) w.int32(2, _param);
         }
     }
@@ -75,8 +72,6 @@ public final class SC_ALL_SPELL_PASSIVE_NOTI extends ProtoPacket {
         }
     }
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, List<SpellPassiveData> _passives) {
         for (SpellPassiveData d : _passives) {
                 w.msg(1);
@@ -109,15 +104,12 @@ public final class SC_ALL_SPELL_PASSIVE_NOTI extends ProtoPacket {
     private static boolean sendCtor(CUserSocket protoRecipient) {
         List<SpellPassiveData> proto12_passives = new ArrayList<>();
 
-
         return sendFields(protoRecipient, proto12_passives);
     }
     public static boolean sendConstructed(CUserSocket protoRecipient) { return sendCtor(protoRecipient); }
 
     public static boolean sendConstructed(User protoRecipient) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection()); }
 
-
-    /** Serialize the caller's snapshot without modifying or retaining it. */
     public static boolean sendPassives(CUserSocket recipient, PassiveInfo[] passives, int start) {
         ProtoWriter writer = Proto.begin(recipient, ProtoMsg.SC_ALL_SPELL_PASSIVE_NOTI,
                 Proto.capacityBound(32L + 32L * (passives.length - start)));
@@ -136,7 +128,6 @@ public final class SC_ALL_SPELL_PASSIVE_NOTI extends ProtoPacket {
             writePassive(writer, passives[start].getPassiveId());
             return;
         }
-        // Reproduce the old per-character HashMap iteration order for the login packet.
         var byId = new HashMap<Integer, PassiveInfo>();
         for (int i = start; i < passives.length; i++) {
             PassiveInfo info = passives[i];

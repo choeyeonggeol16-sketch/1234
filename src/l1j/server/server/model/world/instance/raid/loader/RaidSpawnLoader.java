@@ -1,10 +1,10 @@
+// 레이드에 등장하는 몬스터의 배치 정보를 불러온다.
 package l1j.server.server.model.world.instance.raid.loader;
-
-import l1j.server.server.model.item.CDefinitionScript;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.model.world.instance.raid.spawn.RaidNpcSpawn;
 
 public class RaidSpawnLoader {
@@ -31,12 +31,12 @@ public class RaidSpawnLoader {
 	private RaidSpawnLoader(){
 		load();
 	}
-	
+
 	private void load(){
 		RaidNpcSpawn		spawn		= null;
 		ArrayList<RaidNpcSpawn> list	= null;
 		_spawns							= new HashMap<Integer, ArrayList<RaidNpcSpawn>>(4);
-		
+
 		try (var rs = CDefinitionScript.open("mjraid_spawns")) {
 			while(rs.next()){
 				spawn = new RaidNpcSpawn();
@@ -46,16 +46,15 @@ public class RaidSpawnLoader {
 						list = new ArrayList<RaidNpcSpawn>();
 						_spawns.put(spawn.getId(), list);
 					}
-					
+
 					list.add(spawn);
 				}
 			}
 		} catch (Exception e) { throw new IllegalStateException("Cannot load raid definitions", e); }
 	}
-	
+
 	public ArrayList<RaidNpcSpawn> get(int i){
 		return _spawns.get(i);
 	}
-	
 
 }

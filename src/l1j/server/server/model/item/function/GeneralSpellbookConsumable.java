@@ -1,24 +1,22 @@
+// 일반 마법서를 사용할 수 있는 장소와 습득 조건을 확인한다.
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.Instance.User;
+import static l1j.server.server.model.item.function.SpellBookItems.SpellBook;
+
 import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.acquire.CSkillBook;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import static l1j.server.server.model.item.function.SpellBookItems.SpellBook;
 
-/** Admission for general spellbooks, before durable learning. */
 final class GeneralSpellbookConsumable {
     private GeneralSpellbookConsumable() {}
 
 	static void useSpellBook(User pc, CItem item, int itemId) {
 		int itemAttr = 1;
-		int locAttr = 1; // 0:other 1:law 2:chaos
+		int locAttr = 1;
 		boolean isLawful = true;
-		// int pcX = pc.getX();
-		// int pcY = pc.getY();
-		// int mapId = pc.getMapId();
 		int level = pc.getLevel();
 		final int skillId = switch (itemId) {
 			case 40195 -> CSkillId.FREEZEENG_ARMOR;
@@ -40,8 +38,7 @@ final class GeneralSpellbookConsumable {
 				|| itemId == 40201 || itemId == 40204 || itemId == 40211 || itemId == 40221 || itemId == 40225) {
 			itemAttr = 1;
 		}
-		/** 마을에서 마법 배우기 **/
-	
+
 		if (pc.isGm()) {
 			SpellBook(pc, item, isLawful);
 		} else if ((itemAttr == locAttr || itemAttr == 0) && locAttr != 0) {

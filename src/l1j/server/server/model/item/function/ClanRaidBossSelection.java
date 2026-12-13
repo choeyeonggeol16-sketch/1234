@@ -1,6 +1,5 @@
+// 혈맹 레이드에 출현할 보스 번호 목록을 설정에서 읽는다.
 package l1j.server.server.model.item.function;
-
-
 
 final class ClanRaidBossSelection {
     private ClanRaidBossSelection() {}
@@ -29,12 +28,7 @@ final class ClanRaidBossSelection {
     static int[] parseBossIds(String csv) {
         if (csv == null || csv.isEmpty()) return EMPTY_BOSS_IDS;
 
-        // The old split/trim/parse loop allocated a String[] and a String
-        // for every token. A direct scan preserves trim() and parseInt()
-        // semantics while creating only the final primitive ID array.
         final int length = csv.length();
-        // Count nonblank fields, not separators: a malformed config containing
-        // millions of commas must not allocate a millions-entry int array.
         int capacity = 0;
         int fieldStart = 0;
         for (int i = 0; i <= length; ++i) {
@@ -54,7 +48,6 @@ final class ClanRaidBossSelection {
             if (end != length && csv.charAt(end) != ',') continue;
             int first = begin;
             int last = end;
-            // String.trim() removes code units <= U+0020 (not Unicode space).
             while (first < last && csv.charAt(first) <= ' ') ++first;
             while (first < last && csv.charAt(last - 1) <= ' ') --last;
             if (first < last) {
@@ -62,7 +55,6 @@ final class ClanRaidBossSelection {
                     final int id = Integer.parseInt(csv, first, last, 10);
                     if (id > 0) parsed[count++] = id;
                 } catch (NumberFormatException ignore) {
-                    // Retain the original silent skip for invalid boss IDs.
                 }
             }
             begin = end + 1;

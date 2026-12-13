@@ -1,10 +1,9 @@
+// 지도별 아인하사드 관련 보너스를 조회한다.
 package l1j.server.server.datatables;
-
-import l1j.server.server.model.item.CDefinitionScript;
 
 import java.util.HashMap;
 
-
+import l1j.server.server.model.item.CDefinitionScript;
 
 public class IncreaseEinhasadMap{
 	private static volatile IncreaseEinhasadMap _instance;
@@ -29,7 +28,7 @@ public class IncreaseEinhasadMap{
 	private IncreaseEinhasadMap(){
 		load();
 	}
-	
+
 	private void load(){
 		m_increaseInfo = new HashMap<Integer, Double>(32);
 		try (var rs = CDefinitionScript.open("increase_einhasad_map")) {
@@ -49,11 +48,11 @@ public class IncreaseEinhasadMap{
 			m_increaseInfo = null;
 		}
 	}
-	
+
 	public double increaseEinhasadValue(int mapId, double val){
 		if(!m_increaseInfo.containsKey(mapId))
 			return val;
-		
+
 		double increase = m_increaseInfo.get(mapId);
 		return val * increase;
 	}

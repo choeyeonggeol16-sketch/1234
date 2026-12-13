@@ -1,51 +1,24 @@
+// 소환 지팡이 사용 내역을 저장하고 NPC를 출현시킨다.
 package l1j.server.server.model.item.function;
 
-
-
-import l1j.server.server.datatables.CObjectDB;
-import static l1j.server.server.model.character.skill.CSkillId.EARTH_BIND;
-import static l1j.server.server.model.character.skill.CSkillId.ICE_LANCE;
-import static l1j.server.server.model.character.skill.CSkillId.SHOCK_STUN;
-import static l1j.server.server.model.item.function.BossSummonWandItems.*;
-import static l1j.server.server.model.item.function.ChargedRewardBoxItems.*;
-import static l1j.server.server.model.item.function.CombatAbilityItems.*;
-import static l1j.server.server.model.item.function.CreatureItemActions.*;
-import static l1j.server.server.model.item.function.DollEffectItems.*;
-import static l1j.server.server.model.item.function.DurabilityRepairItems.*;
-import static l1j.server.server.model.item.function.ElixirStatTransactions.*;
-import static l1j.server.server.model.item.function.EnchantedBagTransactions.*;
-import static l1j.server.server.model.item.function.EnchantmentItems.*;
-import static l1j.server.server.model.item.function.EquipmentItemActions.*;
-import static l1j.server.server.model.item.function.FurniturePlacementItems.*;
-import static l1j.server.server.model.item.function.ImmuneBladeSkillItems.*;
-import static l1j.server.server.model.item.function.InventorySlotExpansionItems.*;
-import static l1j.server.server.model.item.function.ItemReceiptOperations.*;
-import static l1j.server.server.model.item.function.LawfulPotionTransactions.*;
-import static l1j.server.server.model.item.function.PetVoucherTransactions.*;
-import static l1j.server.server.model.item.function.PotionEffects.*;
-import static l1j.server.server.model.item.function.ReceiptCraftingItems.*;
-import static l1j.server.server.model.item.function.RevivalScrollCraftingItems.*;
-import static l1j.server.server.model.item.function.SpecialEnchantScrolls.*;
-import static l1j.server.server.model.item.function.SpellBookItems.*;
-import static l1j.server.server.model.item.function.TowerCharmCraftingItems.*;
-import static l1j.server.server.model.item.function.TowerTeleportAmulets.*;
-import static l1j.server.server.model.item.function.TransformationItems.*;
-
 import java.util.function.Supplier;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.ActionCodes;
 import l1j.server.server.IdFactory;
-import l1j.server.server.model.world.door.CDoor;
+import l1j.server.server.datatables.CObjectDB;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.inventory.CUserInventory;
-import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.cs.packet.CDB;
 import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import l1j.server.server.model.network.core.sc.packet.SC_AttackStatus;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.templates.CNPCClassConst;
 import l1j.server.server.utils.CSpawnUtil;
@@ -55,35 +28,30 @@ public final class NpcWandAndSpawnItems {
 	public static void useNpcSpownWand(User pc, int targetId, CItem item) {
         if (pc == null || item == null || pc.getInventory().GetByServerID(item.getId()) != item
                 || item.getChargeCount() <= 0) return;
-        // Resolve the target and its executable constructor BEFORE any debit.
-        // An invalid NPC implementation must not consume a wand charge.
         final CNPCClassConst template = CObjectDB.GetNPC(targetId);
         if (template == null) return;
         final Supplier<CNPC> constructor;
         try {
             constructor = CObjectDB.DirectNPCConstructor(template);
         } catch (RuntimeException invalidTemplate) {
-            java.util.logging.Logger.getLogger(NpcWandAndSpawnItems.class.getName())
-                    .log(java.util.logging.Level.WARNING, "NPC wand template is not instantiable", invalidTemplate);
+            Logger.getLogger(NpcWandAndSpawnItems.class.getName())
+                    .log(Level.WARNING, "NPC wand template is not instantiable", invalidTemplate);
             return;
         }
         try {
-            // Retire previous legacy dirty-column saves ahead of the receipt's
-            // DB preimage SELECT, not after reserving the economy owner lane.
             if (item.getRecordingColumns() != 0)
                 pc.getInventory().saveItem(item, CUserInventory.COL_SAVE_ALL);
         } catch (RuntimeException saveFailure) {
-            java.util.logging.Logger.getLogger(NpcWandAndSpawnItems.class.getName())
-                    .log(java.util.logging.Level.WARNING, "NPC wand prior state flush failed", saveFailure);
+            Logger.getLogger(NpcWandAndSpawnItems.class.getName())
+                    .log(Level.WARNING, "NPC wand prior state flush failed", saveFailure);
             return;
         }
-        try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+        try (CInventoryTransaction tx =
                 CUserPacketHandler.CheckAndSetPendingUseETCItem(pc, CacheD.accountOrderKey("item-use:", pc.getId()))) {
             if (pc.getInventory().GetByServerID(item.getId()) != item) return;
             final int chargeCount = item.getChargeCount();
             if (chargeCount <= 0) return;
             if (chargeCount == 1) {
-                // The old removal deleted the entire wand, not one stack unit.
                 if (!tx.debit(item, item.getCount())) return;
             } else {
                 tx.changeChargeCount(item, chargeCount - 1);
@@ -102,9 +70,6 @@ public final class NpcWandAndSpawnItems {
                     CWorld.getInstance().storeAndEnterWorld(npc);
                     npc.startTimedDelete(60000);
                 } catch (Exception spawnFailure) {
-                    // A committed debit must not be retried or silently refunded
-                    // if a world spawn fails. Let the existing committed-effect
-                    // failure handler isolate this inconsistent result.
                     throw new IllegalStateException("NPC wand spawn failed after committed charge", spawnFailure);
                 } finally {
                     ItemActionCompletion.finishCommittedConsumable(pc, item);
@@ -112,25 +77,25 @@ public final class NpcWandAndSpawnItems {
                 try {
                     SC_AttackStatus.sendAndBroadcast(pc, 0, ActionCodes.ACTION_Wand, false);
                 } catch (RuntimeException packetFailure) {
-                    java.util.logging.Logger.getLogger(NpcWandAndSpawnItems.class.getName())
-                            .log(java.util.logging.Level.WARNING,
+                    Logger.getLogger(NpcWandAndSpawnItems.class.getName())
+                            .log(Level.WARNING,
                                     "NPC wand visual packet failed after spawn", packetFailure);
                 }
             });
         } catch (RuntimeException failure) {
-            java.util.logging.Logger.getLogger(NpcWandAndSpawnItems.class.getName())
-                    .log(java.util.logging.Level.WARNING, "NPC wand transaction admission failed", failure);
+            Logger.getLogger(NpcWandAndSpawnItems.class.getName())
+                    .log(Level.WARNING, "NPC wand transaction admission failed", failure);
             try { SC_SystemMessage.send(pc, "소환 지팡이를 처리하지 못했습니다."); }
             catch (RuntimeException notificationFailure) {
-                java.util.logging.Logger.getLogger(NpcWandAndSpawnItems.class.getName())
-                        .log(java.util.logging.Level.WARNING, "NPC wand failure notification failed", notificationFailure);
+                Logger.getLogger(NpcWandAndSpawnItems.class.getName())
+                        .log(Level.WARNING, "NPC wand failure notification failed", notificationFailure);
             }
         }
     }
 
 	public static void spawn(int x, int y, short MapId, int Heading, int npcId, int randomRange,
 			int roomnumber) {
-		try {// 타입이란부분에 월래2였는데 얼음여왕은 1을 죠 타입을따라가보면
+		try {
 			CNPC npc = CObjectDB.CreateNPC(npcId);
 			CSpawnUtil.prepareLegacyEventSpawn(npc, x, y, MapId, Heading, randomRange);
 			if (npc instanceof CDoor) {

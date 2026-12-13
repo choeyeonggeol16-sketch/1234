@@ -1,3 +1,4 @@
+// 공격이 빗나간 결과를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;

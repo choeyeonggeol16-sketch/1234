@@ -1,3 +1,4 @@
+// 수집한 로그를 출력 대상에 기록한다.
 package l1j.server.server.logd;
 
 import java.io.IOException;
@@ -18,10 +19,9 @@ import java.util.concurrent.atomic.LongAdder;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.BiConsumer;
 
-import org.jctools.queues.MpscArrayQueue;
-
 import l1j.server.server.logd.CLogRecord.FileKey;
 import l1j.server.server.logd.CLogRecord.View;
+import org.jctools.queues.MpscArrayQueue;
 
 final class CLogWriter {
     private static final int SEALED = Integer.MIN_VALUE;
@@ -49,7 +49,6 @@ final class CLogWriter {
     private final Lane audit;
     private final Lane general;
 
-    // The sign bit seals admission while the lower bits count in-flight offers.
     private final AtomicInteger producers = new AtomicInteger();
     private final CountDownLatch stopped = new CountDownLatch(1);
     private final LongAdder rejectedAfterClose = new LongAdder();
@@ -238,7 +237,6 @@ final class CLogWriter {
         try (stream) {
             stream.write(bytes);
         } catch (IOException failure) {
-            // Retrying an append after a possible partial write can duplicate records.
             throw new UncertainAppend(failure);
         }
     }

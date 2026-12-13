@@ -1,11 +1,11 @@
+// 소생 주문서를 이용한 제작 결과와 재료 소모를 저장한다.
 package l1j.server.server.model.item.function;
 
-
-import static l1j.server.server.model.item.function.CreatureItemActions.*;
-
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.network.core.cs.packet.CDB;
 import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
@@ -20,9 +20,9 @@ public final class RevivalScrollCraftingItems {
 
 	public static void UseDurableRevive(User pc, int inputId, int rewardId,
 			String missingMessage, String successMessage) {
-		try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+		try (CInventoryTransaction tx =
 				CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
-						l1j.server.server.storage.CacheD.accountOrderKey("item-use:", pc.getId()))) {
+						CacheD.accountOrderKey("item-use:", pc.getId()))) {
 			if (!tx.debit(inputId, 8)) {
 				SC_SystemMessage.send(pc, missingMessage);
 				return;
@@ -39,7 +39,7 @@ public final class RevivalScrollCraftingItems {
 				SC_ChatPacket.sendDirect(pc, pc, successMessage, 1);
 			});
 		} catch (RuntimeException failure) {
-			ITEM_USE2_LOG.log(java.util.logging.Level.WARNING, "Item revival prepare failed: " + pc.getId() + " / " + inputId, failure);
+			ITEM_USE2_LOG.log(Level.WARNING, "Item revival prepare failed: " + pc.getId() + " / " + inputId, failure);
 			SC_SystemMessage.send(pc, "아이템 제작을 처리하지 못했습니다.");
 		}
 	}

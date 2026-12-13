@@ -1,13 +1,13 @@
+// 펫 관리 화면에 필요한 정보를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.CSummon;
-import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
-
+import l1j.server.server.model.network.core.connection.CUserSocket;
 
 public final class SC_PetMenuPacket {
 
@@ -69,15 +69,15 @@ public final class SC_PetMenuPacket {
 	private static String resolveSummonStatusString(int status) {
 		switch (status) {
 		case 1:
-			return "$469"; // 공격 태세
+			return "$469";
 		case 2:
-			return "$470"; // 방어 태세
+			return "$470";
 		case 3:
-			return "$471"; // 휴게
+			return "$471";
 		case 5:
-			return "$472"; // 경계
+			return "$472";
 		default:
-			return "$471"; // 휴게
+			return "$471";
 		}
 	}
 

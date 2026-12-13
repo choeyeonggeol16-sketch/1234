@@ -1,4 +1,6 @@
+// 일반 사용자가 입력한 명령을 처리한다.
 package l1j.server.server;
+
 import static l1j.server.server.model.character.skill.CSkillId.CURSE_PARALYZE;
 
 import java.sql.Connection;
@@ -11,19 +13,20 @@ import java.util.logging.Logger;
 
 import l1j.server.Config;
 import l1j.server.DatabaseFactory;
+import l1j.server.server.appcenter.AppCenterService;
 import l1j.server.server.model.AreaBasedRule;
-import l1j.server.server.model.CPartyRoomRegistry;
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CNeigeSaveChar;
+import l1j.server.server.model.CPartyRoomRegistry;
+import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.combat.statistics.CUserKillDeathDB;
 import l1j.server.server.model.character.combat.statistics.chart.KdaChartScheduler;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
-import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.cs.packet.CS_CharSelect;
 import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
+import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.model.network.core.cs.packet.CS_CharSelect;
 import l1j.server.server.model.network.core.sc.packet.SC_Ability;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_MessageYN;
@@ -56,7 +59,7 @@ public class UserCommands {
     public static UserCommands getInstance() {
         return INSTANCE;
     }
-	
+
     public void handleCommands(User pc, String cmdLine) {
         if (pc == null || cmdLine == null) return;
 
@@ -93,7 +96,7 @@ public class UserCommands {
                 case "bpment" -> setPartyDropMessage(pc, param, false);
                 case "라이트" -> setLight(pc, param, true);
                 case "light" -> setLight(pc, param, false);
-                case "시세" -> l1j.server.server.appcenter.AppCenterService.registerMarketSearch(pc, param);
+                case "시세" -> AppCenterService.registerMarketSearch(pc, param);
                 case "혈마크" -> setClanMark(pc, true);
                 case "emblem" -> setClanMark(pc, false);
                 case "차트" -> setChart(pc, param);
@@ -105,7 +108,6 @@ public class UserCommands {
                 default -> pc.sendPackets("명령어를 잘못 입력했습니다.");
             }
         } catch (RuntimeException failure) {
-            // Never record the command parameter: it can contain credentials.
             if (cmd.equals("암호변경") || cmd.equals("비번변경")) {
                 LOG.warning("Password command failed: characterId=" + pc.getId()
                         + " exception=" + failure.getClass().getSimpleName());
@@ -207,7 +209,6 @@ public class UserCommands {
                 : (enabled ? "\\f:Party drop announcements are now ON." : "\\f:Party drop announcements are now OFF."));
     }
 
-/** Consume only the light commands; other chat and commands retain their existing paths. */
     public static boolean handleLightCommand(User pc, String text) {
         if (pc == null || text == null || text.isEmpty() || text.charAt(0) != '.') return false;
         final boolean korean = text.startsWith(".라이트");
@@ -266,10 +267,6 @@ public class UserCommands {
 			if (pc.getMapId() == 132) {
 				SC_Ability.send(pc, 3, false);
 			}
-			/*
-			 * if (CharPosUtil.getZoneType(pc) == 0 && castle_id != 0) { // 공성장 주변에서 불가능
-			 * pc.sendPackets("사용할 수 없는 장소입니다."); return; }
-			 */
 			if (pc.IsGuilty() || pc.isDead() || CCreatureSkillMod.IsParalyzedOrAsleep(pc) || AreaBasedRule.isMarketMap(pc.getMapId())
 					|| pc.getMapId() == 12150 || pc.getMapId() == 12154 || pc.getMapId() == 5302
 					|| pc.getMapId() == 5153 || pc.getMapId() == 5490) {
@@ -432,7 +429,6 @@ public class UserCommands {
                 pc.update_lastPasswordChangeTime();
             }
         } catch (SQLException | RuntimeException failure) {
-            // JDBC exception messages may contain bound parameter values.
             LOG.warning("Password update failed: characterId=" + pc.getId()
                     + " exception=" + failure.getClass().getSimpleName());
         }

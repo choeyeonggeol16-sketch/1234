@@ -1,3 +1,4 @@
+// 저장된 던전 이용 기록을 불러오고 변경 사항과 초기화 결과를 반영한다.
 package l1j.server.server.model.world.instance.dungeon.time.loader;
 
 import java.sql.Connection;
@@ -13,11 +14,11 @@ import java.util.concurrent.locks.ReentrantReadWriteLock;
 
 import l1j.server.DatabaseFactory;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.world.index.StampIndex;
 import l1j.server.server.model.world.instance.dungeon.time.progress.AccountTimeProgress;
 import l1j.server.server.model.world.instance.dungeon.time.progress.CharacterTimeProgress;
 import l1j.server.server.model.world.instance.dungeon.time.progress.DungeonTimeProgress;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.model.world.index.StampIndex;
 import l1j.server.server.storage.cached.CTransaction;
 
 public class DungeonTimeProgressLoader {
@@ -27,8 +28,6 @@ public class DungeonTimeProgressLoader {
 
     public static long generation() { return generation; }
 
-    // Keep a reset from committing during a refill or an expiry transfer.
-    // Packet handlers must never wait for a database transaction.
     public static boolean tryPinGeneration() { return RESET.readLock().tryLock(); }
     public static void unpinGeneration() { RESET.readLock().unlock(); }
 

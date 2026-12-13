@@ -1,18 +1,19 @@
+// 변환된 무기의 소지 가능 여부를 확인하고 교환 결과를 저장한다.
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.datatables.CObjectDB;
-import l1j.server.Config;
+import static l1j.server.server.model.item.function.WeaponTransformationTables.TRANSFORM_WEAPON_698;
+import static l1j.server.server.model.item.function.WeaponTransformationTables.TRANSFORM_WEAPON_776;
+
 import l1j.server.server.IdFactory;
-import l1j.server.server.model.inventory.CInventoryTransaction;
-import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-import l1j.server.server.shared.GameRandom;
-import l1j.server.server.templates.CItemConstInfo;
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import static l1j.server.server.model.item.function.WeaponTransformationTables.*;
+import l1j.server.server.shared.GameRandom;
+import l1j.server.server.templates.CItemConstInfo;
 
-/** Dedicated item action; original transaction and effect ordering preserved. */
 final class WeaponTransformationReceipt {
     private WeaponTransformationReceipt() {}
 

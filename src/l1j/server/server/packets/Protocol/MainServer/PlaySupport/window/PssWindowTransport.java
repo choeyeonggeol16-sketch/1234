@@ -1,3 +1,4 @@
+// 자동 사냥 설정 창과 서버 사이의 데이터를 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.PlaySupport.window;
 
 import java.io.IOException;
@@ -20,7 +21,6 @@ import java.util.function.LongSupplier;
 import l1j.server.server.model.network.thread.CServerTimer;
 import l1j.server.server.model.world.CWorldWork;
 
-/** Authenticated, window-only companion channel; never accepts gameplay commands. */
 public final class PssWindowTransport implements AutoCloseable {
     public static final byte OPEN = 1, PING = 2, BOUND = 16;
     private static final byte[] HELLO = {'P', 'S', 'S', 'U', 'I', 1, 0, 0};
@@ -285,7 +285,6 @@ public final class PssWindowTransport implements AutoCloseable {
             } catch (RuntimeException failure) { close(); }
         }
 
-        /** Coalesce repeated clicks; never block a game I/O completion thread. */
         public boolean requestOpen() {
             Owner current = owner;
             if (closed.get() || stopped.get() || !bound.get() || current == null || !current.valid()) return false;

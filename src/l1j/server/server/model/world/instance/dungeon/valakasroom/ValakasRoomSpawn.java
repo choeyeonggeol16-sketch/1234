@@ -1,25 +1,24 @@
+// 발라카스 전투 구역에 몬스터를 배치하고 사용이 끝난 방을 정리한다.
 package l1j.server.server.model.world.instance.dungeon.valakasroom;
 
-import l1j.server.server.model.item.CDefinitionScript;
-
-import l1j.server.server.datatables.CObjectDB;
 import java.sql.SQLException;
 import java.util.ArrayList;
-
-import l1j.server.server.IdFactory;
-import l1j.server.server.model.CWorld;
-import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.network.thread.CIOThreadCallback;
-import l1j.server.server.model.world.cleanup.MapCleaner;
-import l1j.server.server.model.world.instance.CInstantZone;
-import l1j.server.server.model.world.instance.CInstantZoneManager;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import l1j.server.server.model.world.door.CDoor;
-import l1j.server.server.model.Instance.CNPC;
-import l1j.server.server.templates.CNPCClassConst;
 
+import l1j.server.server.IdFactory;
+import l1j.server.server.datatables.CObjectDB;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.item.CDefinitionScript;
+import l1j.server.server.model.network.thread.CIOThreadCallback;
+import l1j.server.server.model.world.cleanup.MapCleaner;
+import l1j.server.server.model.world.door.CDoor;
+import l1j.server.server.model.world.instance.CInstantZone;
+import l1j.server.server.model.world.instance.CInstantZoneManager;
+import l1j.server.server.templates.CNPCClassConst;
 
 public class ValakasRoomSpawn {
     private static final Logger LOG = Logger.getLogger(ValakasRoomSpawn.class.getName());

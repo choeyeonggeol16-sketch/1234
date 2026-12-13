@@ -1,19 +1,20 @@
+// 지배의 탑 보스의 중복 출현을 막고 등장과 부활을 처리한다.
 package l1j.server.server.model.world.instance.dungeon.tower.bosscontroller;
 
-import java.util.stream.IntStream;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.util.stream.IntStream;
 
 import l1j.server.server.IdFactory;
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.world.instance.dungeon.tower.DominanceDataLoader;
 
-/** Serializes boss-in-map publication across the normal boss maker and the Dominance encounter. */
 public final class CDominanceSpawn {
     private static final Logger LOG = Logger.getLogger(CDominanceSpawn.class.getName());
     private static final Object[] LOCKS = IntStream.range(0, 32).mapToObj(index -> new Object()).toArray();
@@ -94,7 +95,7 @@ public final class CDominanceSpawn {
             }
             throw failure;
         }
-        try (var visual = new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
+        try (var visual = new CAsyncSendConstBuffer(
                 SC_DoActionGFX.nativeWriter(npc.getId(), action), Integer.MIN_VALUE, Integer.MAX_VALUE)) {
             for (var pc : world.getVisiblePlayer(npc)) {
                 npc.onPerceive(pc);

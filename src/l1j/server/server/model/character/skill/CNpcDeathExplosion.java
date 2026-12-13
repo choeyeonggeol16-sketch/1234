@@ -1,3 +1,4 @@
+// NPC 사망 시 주변 대상의 저항을 반영해 폭발 피해를 적용한다.
 package l1j.server.server.model.character.skill;
 
 import java.util.List;
@@ -12,7 +13,6 @@ import l1j.server.server.shared.GameRandom;
 import l1j.server.server.types.Point;
 import l1j.server.server.utils.GameUtils;
 
-/** A monster's death skill, shared by all players in its blast radius. */
 public final class CNpcDeathExplosion {
     private static final int RADIUS = 2;
     private static final int MIN_DAMAGE = 100;
@@ -40,11 +40,10 @@ public final class CNpcDeathExplosion {
 
     private static Profile profileFor(int npcId) {
         return switch (npcId) {
-            case 45263 -> Profile.FIRE;     // 폭탄 꽃
-            case 7320176 -> Profile.WIND;   // 바람의 꽃
-            case 7320180 -> Profile.WATER;  // 얼어붙은 꽃
-            case 7320182 -> Profile.EARTH;  // 저주받은 꽃
-            // 파이어 에그, 불타는 전사/궁수, 혼 켈베로스, 라바/마그마 골렘.
+            case 45263 -> Profile.FIRE;
+            case 7320176 -> Profile.WIND;
+            case 7320180 -> Profile.WATER;
+            case 7320182 -> Profile.EARTH;
             case 45206, 45284, 45291, 45341, 45365, 7310091 -> Profile.MIXED_FIRE;
             default -> null;
         };
@@ -73,7 +72,6 @@ public final class CNpcDeathExplosion {
         }
     }
 
-    /** Runs on the victim's controller so movement, wards and HP settle in order. */
     public void applyTo(User target, long victimLife) {
         if (victimLife != User.focusWaveLifeOf(target) || target.getCurrentHp() <= 0
                 || target.isDead() || target.isGhost() || target.isLogoutStarted() || target.get_teleport()) return;
@@ -84,7 +82,6 @@ public final class CNpcDeathExplosion {
                 || GameUtils.isCounterMagic(target)) return;
 
         final int base = GameRandom.nextInt(MAX_DAMAGE - MIN_DAMAGE + 1) + MIN_DAMAGE;
-        // Split the roll equally before applying the two independent defenses.
         final int magic = profile == Profile.MIXED_FIRE ? base / 2 : 0;
         final int magicDamage = magic != 0 && target.GetMDefendBySkill() > GameRandom.nextInt(100)
                 ? magic / 2 : magic;

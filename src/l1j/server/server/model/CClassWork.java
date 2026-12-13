@@ -1,8 +1,10 @@
+// 월드 객체의 등록과 해제 횟수를 종류별로 집계한다.
 package l1j.server.server.model;
 
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 import java.util.concurrent.atomic.AtomicLong;
+
 import l1j.server.server.model.Instance.CEffect;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.CMagicDoll;
@@ -15,7 +17,6 @@ import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.world.trap.CWorldTrap;
 
-/** Counts factory registrations, not Java references. No actor or ID is retained. */
 final class CClassWork {
     private static final String[] TYPES = {
             "CItem", "User", "CMonster", "CPet", "CSummon", "CMerchant",
@@ -46,7 +47,6 @@ final class CClassWork {
         return 11;
     }
 
-    // One writer under the existing factory slot lock. A replacement retires its old owner.
     void Record(int stripe, Object object, boolean retired) {
         final int index = stripe * STRIDE + GetType(object) * 2 + (retired ? 1 : 0);
         VALUE.setRelease(counts, index, counts[index] + 1L);
@@ -99,7 +99,6 @@ final class CClassWork {
     void Report(StringBuilder out) {
         out.append("등록소 유형    현재 / 누적 등록 / 누적 해제\n");
         for (int i = 0; i < TYPES.length; i++) {
-            // Count departures first so a concurrent install and retirement cannot go negative.
             final long retired = Sum(2 * i + 1);
             final long registered = Sum(2 * i);
             out.append(TYPES[i]).append("    ").append(registered - retired).append(" / ")

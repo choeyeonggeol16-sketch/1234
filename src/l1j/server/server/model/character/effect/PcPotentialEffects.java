@@ -1,3 +1,4 @@
+// 잠재력 효과에 따른 캐릭터 능력치 변화를 적용한다.
 package l1j.server.server.model.character.effect;
 
 import l1j.server.server.model.Instance.User;
@@ -8,15 +9,12 @@ import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI.eDurationShowType;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI.eNotiType;
 
-/**
- * Potential mutations and their shared wire notification; no per-player state. 
- */
 public final class PcPotentialEffects {
-    
+
     private PcPotentialEffects() {
     }
     private static final int FIELDS = 1 | 2 | 8 | 16 | 32 | 128 | 256 | 512 | 1024;
-    
+
     public enum Kind {
         hp300 (CSkillId.hp300, 5027),
         mp300 (CSkillId.mp300, 5028),
@@ -51,13 +49,13 @@ public final class PcPotentialEffects {
         경험치보너스20 (CSkillId.경험치보너스20, 5062);
         private final int skillId;
         private final int tooltip;
-        
+
         Kind(int skillId, int tooltip) {
             this.skillId = skillId;
             this.tooltip = tooltip;
         }
     }
-    
+
     public static void apply(User pc, Kind kind) {
         switch (kind) {
         case hp300 -> {
@@ -76,7 +74,6 @@ public final class PcPotentialEffects {
             pc.applySkillModifierFromOwner(kind.skillId, 0L);
             SC_MpUpdate.send(pc, pc.getCurrentMp(), pc.getMaxMp());
         }
-        // Experience multipliers are state flags; they have no stat pump.
         case 경험치10, 경험치보너스20 -> { }
         default -> pc.applySkillModifierFromOwner(kind.skillId, 0L);
         }

@@ -1,30 +1,28 @@
+// 현상수배에 따른 캐릭터 능력치 보정을 적용한다.
 package l1j.server.server.model.character.effect;
 
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus2;
-import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
-import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
-import l1j.server.server.model.network.core.sc.packet.SC_CharTitle;
 import l1j.server.Config;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.network.core.sc.packet.SC_CharTitle;
 import l1j.server.server.model.network.core.sc.packet.SC_InventoryIcon;
+import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus;
+import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus2;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
+import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
-/**
- * Stateless wanted buff effects; existing callers keep their public PC methods. 
- */
 public final class PcWantedEffects {
-    
+
     private PcWantedEffects() {
     }
-    
+
     public enum Kind {
         doWanted1 ,
         doWanted ;
     }
-    
+
     public static void apply(User pc, Kind kind, boolean isOn) {
         final int skillId = kind == Kind.doWanted1
                 ? CSkillId.USER_WANTED1 : CSkillId.USER_WANTED;
@@ -36,8 +34,6 @@ public final class PcWantedEffects {
             if (pc.hasSkillEffect(skillId)) pc.killSkillEffectTimer(skillId);
             SC_InventoryIcon.icoEnd(pc, kind == Kind.doWanted1 ? CSkillId.수배1 : CSkillId.수배);
         } else {
-            // Wanted tiers are mutually exclusive, and recasts must not
-            // accumulate against base weapon, armor, or spell attributes.
             pc.removeSkillModifierFromOwner(otherSkill);
             if (pc.hasSkillEffect(otherSkill)) pc.killSkillEffectTimer(otherSkill);
             pc.applySkillModifierFromOwner(skillId, 0L);

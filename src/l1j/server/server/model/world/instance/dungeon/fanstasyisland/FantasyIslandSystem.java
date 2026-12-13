@@ -1,3 +1,4 @@
+// 몽환의 섬 던전을 개설하고 진행 중인 던전 수를 확인한다.
 package l1j.server.server.model.world.instance.dungeon.fanstasyisland;
 
 import java.util.concurrent.ConcurrentHashMap;

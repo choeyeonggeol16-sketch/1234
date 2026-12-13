@@ -1,3 +1,4 @@
+// NPC의 행동 결정에 쓰이는 공통 판단을 처리한다.
 package l1j.server.server.utils;
 
 import l1j.server.server.model.character.TileOccupancy.TileOccupancy;
@@ -9,7 +10,7 @@ public class NpcAiUtil {
 
     public static final int[] DX8 = { 0, 1, 1, 1, 0, -1, -1, -1 };
     public static final int[] DY8 = { -1, -1, 0, 1, 1, 1, 0, -1 };
-    
+
     public static int checkObject(int x, int y, short m, int d) {
         final CMap map = CWorldMap.getInstance().getMap(m);
         final TileOccupancyNpc occNpc = TileOccupancyNpc.getInstance();
@@ -59,7 +60,7 @@ public class NpcAiUtil {
         }
         return -1;
     }
-    
+
     private static boolean isFreeStep(
             CMap map,
             TileOccupancyNpc occNpc,

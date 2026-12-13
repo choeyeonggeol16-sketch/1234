@@ -1,10 +1,11 @@
+// 범위 마법의 대상과 연출 정보를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import java.util.concurrent.atomic.AtomicInteger;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CCreature;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -13,9 +14,7 @@ import l1j.server.server.model.network.core.connection.CUserSocket;
 public final class SC_RangeSkill {
     public static final int TYPE_NODIR = 0;
     public static final int TYPE_DIR = 8;
-    // Each target receives its damage action when its own damage is accepted.
     private static final byte NO_HIT = 0;
-    // The native target marker keeps the impact while suppressing its embedded hit reaction.
     private static final byte VISUAL_IMPACT_ONLY = 0x20;
     private static final byte NO_TARGET_ACTION = 0;
     private static final AtomicInteger SEQUENCE = new AtomicInteger();
@@ -131,6 +130,5 @@ public final class SC_RangeSkill {
             if (!committed) connection.abortDirectFrame(frame);
         }
     }
-
 
 }

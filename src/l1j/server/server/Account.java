@@ -1,3 +1,4 @@
+// 계정의 접속 정보와 이용 상태를 관리한다.
 package l1j.server.server;
 
 import java.sql.Connection;
@@ -14,51 +15,37 @@ import l1j.server.Config;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
-import l1j.server.server.model.item.tam.CTam;
 import l1j.server.server.model.item.Card.CTransformCardDB;
+import l1j.server.server.model.item.tam.CTam;
+import l1j.server.server.model.network.core.config.CIOConfig;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_InventoryIcon;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.model.network.core.config.CIOConfig;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.packets.Protocol.MainServer.Pledge.Proto.SC_REST_EXP_INFO_NOTI;
 import l1j.server.server.storage.CacheD;
 
 public class Account {
-	/** 계정오브젝트아이디 **/
 	private int _id;
-	/** 계정명 */
 	private String _name;
-	/** 접속자 IP주소 */
 	private String _ip;
-	/** 패스워드(암호화 됨) */
 	private volatile String _password;
-	/** 최근 접속일 */
 	private Timestamp _lastActive;
-	/** 최근 접속종료일 */
 	public Timestamp _lastlogout;
 
-	/** 엑세스 등급(GM인가?) */
 	private int _accessLevel;
-	/** 접속자 호스트명 */
 	private String _host;
-	/** 밴 유무(True == 금지) */
 	private int _banned;
-	/** 계정 유효 유무(True == 유효) */
 	private boolean _isValid = false;
-	/** 캐릭터 슬롯(태고의옥쇄) */
 	private int _charslot;
 	private boolean _is_changed_slot = false;
-	/** 창고 비밀번호 */
 	private volatile int _GamePassword;
 	private volatile boolean gamePasswordChanging;
-	/** 케릭비번 */
 	private String _CharPassword;
 	private byte[] _waitpacket = null;
 
 	public int Shop_open_count;
 
-	/** Buff_PC방 */
 	public Timestamp _Buff_PC방;
 	public volatile int tam_point;
 	public Timestamp _lastQuit;
@@ -67,8 +54,7 @@ public class Account {
 	private int _tamStep = 0;
 
     private volatile int _blessOfAin;
-	
-    // Empty accounts allocate no card storage. Counts, not bits: synthesis needs spare copies.
+
     private int[] transformCards;
 
     public int getTransformCard(int cardId) {
@@ -87,23 +73,19 @@ public class Account {
         return count;
     }
 
-	// 합성 선택 상태
 	public int info_card_a;
 	public int info_card_b;
 	public int info_card_c;
 	public int info_card_d;
-	
-	// 컬렉션
+
 	public int info_col_y;
 	public int info_col_m;
 	public int info_col_l;
 	public int info_col_h;
-	// 컬렉션 메세지
 	public int info_colme_y;
 	public int info_colme_m;
 	public int info_colme_l;
 	public int info_colme_h;
-	// 수호성
 	public int tree_rain;
 	public int tree_iceq;
 	public int tree_fireq;
@@ -118,26 +100,22 @@ public class Account {
 	public int tree_ecil1;
 	public int tree_ecil2;
 	public int tree_ecil3;
-	// 던전 초기화 일자 (레거시 컬럼명 유지)
 	public int hero21;
 
-	// 추가 수호성
 	public int tree_select4;
 	public int tree_atun1;
 	public int tree_atun2;
 	public int tree_atun3;
-	
+
 	private String _phone;
 	private long _btnTimeHome;
 	private long _btnTimePc;
 	private Timestamp _raidBuff;
-	
-	/** 메세지 로그용 */
+
 	private static final Logger _log = Logger.getLogger(Account.class.getName());
 
 	public Account() {
 	}
-
 
 	public static String checkIP(String name) {
 		String n = null;
@@ -162,7 +140,7 @@ public class Account {
         }
 		Calendar cal = Calendar.getInstance();
 		String 오전오후 = (cal.get(Calendar.AM_PM) == 0) ? "오전" : "오후";
-		
+
 		String sql = "INSERT INTO accounts SET login=?, password=?, lastactive=?, access_level=?, ip=?, host=?, banned=?, charslot=?, gamepassword=?, last_log_out=?";
 		try (Connection con = DatabaseFactory.getInstance().getConnection();
 			 PreparedStatement pstm = con.prepareStatement(sql)) {
@@ -188,12 +166,10 @@ public class Account {
 			if (pstm.executeUpdate() != 1) {
                 throw new SQLException("Account creation affected no row: " + name);
             }
-			
+
 			System.out.println("계정생성:【" + name + "】 / IP:【" + ip + "】 / 시간:【" + 오전오후 + " " + cal.get(Calendar.HOUR) + "시" + cal.get(Calendar.MINUTE) + "분】");
 			return account;
 		} catch (Exception e) {
-            // A rejected or uncertain INSERT must not fall through to a
-            // second account lookup as if registration succeeded.
             throw new IllegalStateException("Account create failed: " + name, e);
         }
 	}
@@ -207,7 +183,7 @@ public class Account {
                 + "FROM accounts a LEFT JOIN account_transform_card c ON c.login=a.login WHERE a.login=?";
 		try (Connection con = DatabaseFactory.getInstance().getConnection();
 			 PreparedStatement pstm = con.prepareStatement(sql)) {
-			
+
 			pstm.setString(1, name);
 			try (ResultSet rs = pstm.executeQuery()) {
 				if (!rs.next()) {
@@ -232,7 +208,6 @@ public class Account {
 				account.setDragonRaid(rs.getTimestamp("raid_buff"));
 				account._blessOfAin = rs.getInt("bless_of_ain");
 				account._lastlogout = rs.getTimestamp("last_log_out");
-
 
 				account.info_card_a = rs.getInt("info_card_a");
 				account.info_card_b = rs.getInt("info_card_b");
@@ -269,7 +244,6 @@ public class Account {
 
 				account.hero21 = rs.getInt("hero21");
 
-
                 do {
                     final int cardId = rs.getInt("registered_card_id");
                     if (rs.wasNull()) continue;
@@ -282,9 +256,6 @@ public class Account {
                 _log.fine("account exists");
 			}
 		} catch (SQLException e) {
-            // Only a successful SELECT with no row means the account is absent.
-            // Never interpret a DB outage or a partial row decode as a missing
-            // account: auto-registration may otherwise run against stale state.
             throw new IllegalStateException("Account load failed: " + name, e);
 		}
 		return account;
@@ -327,7 +298,6 @@ public class Account {
 		return result;
 	}
 
-
 	public static void resetShopOpenCount() {
 		String sql = "UPDATE accounts SET Shop_open_count=?";
 		try (Connection con = DatabaseFactory.getInstance().getConnection();
@@ -338,7 +308,6 @@ public class Account {
 			_log.log(Level.SEVERE, "resetShopOpenCount error", e);
 		}
 	}
-
 
 	public static void ban(final String account, int reason) {
 		String sql = "UPDATE accounts SET banned=? WHERE login=?";
@@ -381,7 +350,7 @@ public class Account {
 	public boolean isValid() {
 		return _isValid;
 	}
-	
+
 	public void setValid(boolean is_valid) {
 		_isValid = is_valid;
 	}
@@ -523,7 +492,6 @@ public class Account {
                 ps.setInt(1, password);
                 ps.setString(2, _name);
                 ps.setInt(3, expected);
-                // Until the affected-row result arrives the old password cannot be trusted.
                 requiresReload = true;
                 if (ps.executeUpdate() == 1) {
                     _GamePassword = password;
@@ -545,8 +513,6 @@ public class Account {
             gamePasswordChanging = false;
         }
     }
-
-	// --- 통합 헬퍼로 간소화된 update 메서드들  ---
 
 	public void updatecardpu() { executeUpdate("UPDATE accounts SET info_card_a=?, info_card_b=?, info_card_c=? WHERE login = ?", info_card_a, info_card_b, info_card_c); }
 
@@ -591,7 +557,7 @@ public class Account {
 	public void updateTam() {
 		getTamHandler().updateTamPoint();
 	}
-	
+
 	public int getTamActiveCountForTimer() {
 		return getTamHandler().getActiveCountForTimer();
 	}
@@ -603,20 +569,16 @@ public class Account {
 	public long getTamRemainTimeMsCached() {
 		return getTamHandler().getRemainTimeMsCached();
 	}
-	
+
 	public void invalidateTamCache() {
 		CTam h = _tamHandler;
 		if (h != null) h.invalidateCache();
 	}
 
-    // A receipt-backed TAM award spans a DB COMMIT and the CIO owner replay.
-    // Suppress snapshot flushes in this interval: the account DB balance may
-    // already include the award before its in-memory callback has run.
     private transient boolean tamAwardPending;
     private transient long nextTimedTamRewardNs;
     private transient boolean timedTamRewardArmed;
 
-    /** Account-scoped payout: one admission, one balance change, one deadline. */
     public synchronized boolean AddTimedTamPoint(int amount, long nowNs, long intervalNs) {
         if (amount <= 0 || intervalNs <= 0L || getName() == null) return false;
         if (!timedTamRewardArmed) {
@@ -627,7 +589,6 @@ public class Account {
         if (nowNs - nextTimedTamRewardNs < 0L || tamAwardPending
                 || tam_point < 0 || amount > Integer.MAX_VALUE - tam_point) return false;
         final int next = tam_point + amount;
-        // A rejection leaves both the balance and due deadline untouched.
         getTamHandler().SaveTimedReward(next);
         tam_point = next;
         nextTimedTamRewardNs = nowNs + intervalNs;
@@ -651,13 +612,12 @@ public class Account {
 	public int getTamPoint() { return tam_point; }
 	public synchronized int setTamPoint(int tampoint) { return tam_point = tampoint; }
 	public synchronized int addTamPoint(int tampoint) { return tam_point += tampoint; }
-	
+
 	public int getInfo_kir_poly() { return getTransformCard(301); }
 	public int setInfo_kir_poly(int kir_poly) { return setTransformCard(301, kir_poly); }
 	public int getInfo_drag_poly() { return getTransformCard(207); }
 	public int setInfo_drag_poly(int drag_poly) { return setTransformCard(207, drag_poly); }
-	
-	// 합성
+
 	public int getInfo_card_a() { return info_card_a; }
 	public int setInfo_card_a(int card_a) { return info_card_a = card_a; }
 	public int getInfo_card_b() { return info_card_b; }
@@ -666,8 +626,7 @@ public class Account {
 	public int setInfo_card_c(int card_c) { return info_card_c = card_c; }
 	public int getInfo_card_d() { return info_card_d; }
 	public int setInfo_card_d(int card_d) { return info_card_d = card_d; }
-	
-	// 영웅
+
 	public int getInfo_heaven_poly() { return getTransformCard(1); }
 	public int setInfo_heaven_poly(int heaven_poly) { return setTransformCard(1, heaven_poly); }
 	public int getInfo_val_poly() { return getTransformCard(19); }
@@ -700,8 +659,7 @@ public class Account {
 	public int setInfo_owen_poly(int owen_poly) { return setTransformCard(29, owen_poly); }
 	public int getInfo_helv_poly() { return getTransformCard(30); }
 	public int setInfo_helv_poly(int helv_poly) { return setTransformCard(30, helv_poly); }
-	
-	// 신규 추가 영웅 / 전설 / 신화
+
 	public int gethero01() { return getTransformCard(2); } public int sethero01(int h01) { return setTransformCard(2, h01); }
 	public int gethero02() { return getTransformCard(3); } public int sethero02(int h02) { return setTransformCard(3, h02); }
 	public int gethero03() { return getTransformCard(4); } public int sethero03(int h03) { return setTransformCard(4, h03); }
@@ -723,7 +681,7 @@ public class Account {
 	public int gethero19() { return getTransformCard(33); } public int sethero19(int h19) { return setTransformCard(33, h19); }
 	public int gethero20() { return getTransformCard(34); } public int sethero20(int h20) { return setTransformCard(34, h20); }
 	public int gethero21() { return hero21; } public int sethero21(int h21) { return hero21 = h21; }
-	
+
 	public int getlegend01() { return getTransformCard(110); }
 	public int setlegend01(int l01) { return setTransformCard(110, l01); }
 	public int getlegend02() { return getTransformCard(112); } public int setlegend02(int l02) { return setTransformCard(112, l02); }
@@ -750,29 +708,25 @@ public class Account {
 	public int getlegend23() { return getTransformCard(132); } public int setlegend23(int v) { return setTransformCard(132, v); }
 	public int getlegend24() { return getTransformCard(133); } public int setlegend24(int v) { return setTransformCard(133, v); }
 	public int getlegend25() { return getTransformCard(134); } public int setlegend25(int v) { return setTransformCard(134, v); }
-	
+
 	public int getmyth01() { return getTransformCard(211); } public int setmyth01(int m1) { return setTransformCard(211, m1); }
 	public int getmyth02() { return getTransformCard(212); } public int setmyth02(int m2) { return setTransformCard(212, m2); }
-	
-	// 추가 수호성
+
 	public int getTree_select4() { return tree_select4; } public int setTree_select4(int i) { return tree_select4 = i; }
 	public int getTree_atun1() { return tree_atun1; } public int setTree_atun1(int i) { return tree_atun1 = i; }
 	public int getTree_atun2() { return tree_atun2; } public int setTree_atun2(int i) { return tree_atun2 = i; }
 	public int getTree_atun3() { return tree_atun3; } public int setTree_atun3(int i) { return tree_atun3 = i; }
-	
-	// 컬렉션
+
 	public int getInfo_col_y() { return info_col_y; } public int setInfo_col_y(int col_y) { return info_col_y = col_y; }
 	public int getInfo_col_m() { return info_col_m; } public int setInfo_col_m(int col_m) { return info_col_m = col_m; }
 	public int getInfo_col_l() { return info_col_l; } public int setInfo_col_l(int col_l) { return info_col_l = col_l; }
 	public int getInfo_col_h() { return info_col_h; } public int setInfo_col_h(int col_h) { return info_col_h = col_h; }
-	
-	// 컬렉션 메세지
+
 	public int getInfo_colme_y() { return info_colme_y; } public int setInfo_colme_y(int colme_y) { return info_colme_y = colme_y; }
 	public int getInfo_colme_m() { return info_colme_m; } public int setInfo_colme_m(int colme_m) { return info_colme_m = colme_m; }
 	public int getInfo_colme_l() { return info_colme_l; } public int setInfo_colme_l(int colme_l) { return info_colme_l = colme_l; }
 	public int getInfo_colme_h() { return info_colme_h; } public int setInfo_colme_h(int colme_h) { return info_colme_h = colme_h; }
-	
-	// 수호성
+
 	public int getTree_rain() { return tree_rain; } public int setTree_rain(int t_rain) { return tree_rain = t_rain; }
 	public int getTree_iceq() { return tree_iceq; } public int setTree_iceq(int t_iceq) { return tree_iceq = t_iceq; }
 	public int getTree_fireq() { return tree_fireq; } public int setTree_fireq(int t_fireq) { return tree_fireq = t_fireq; }
@@ -787,7 +741,7 @@ public class Account {
 	public int getTree_ecil1() { return tree_ecil1; } public int setTree_ecil1(int t_ecil1) { return tree_ecil1 = t_ecil1; }
 	public int getTree_ecil2() { return tree_ecil2; } public int setTree_ecil2(int t_ecil2) { return tree_ecil2 = t_ecil2; }
 	public int getTree_ecil3() { return tree_ecil3; } public int setTree_ecil3(int t_ecil3) { return tree_ecil3 = t_ecil3; }
-	
+
 	public int getInfo_class_poly() { return getTransformCard(201); } public int setInfo_class_poly(int class_poly) { return setTransformCard(201, class_poly); }
 	public int getInfo_ds_poly() { return getTransformCard(101); } public int setInfo_ds_poly(int ds_poly) { return setTransformCard(101, ds_poly); }
 	public int getInfo_dru_poly() { return getTransformCard(102); } public int setInfo_dru_poly(int dru_poly) { return setTransformCard(102, dru_poly); }
@@ -827,7 +781,6 @@ public class Account {
         }
     }
 
-    /** Existing internal units, not a new historical XP-per-percent constant. */
     public synchronized int recoverBlessOfAin(long units, int ceiling) {
         final int limit = Math.max(0, Math.min(50000000, ceiling));
         if (units > 0 && _blessOfAin < limit) {
@@ -839,11 +792,10 @@ public class Account {
 
     public synchronized void addBlessOfAin(int i, User pc) {
         replaceBlessOfAin((long) _blessOfAin + i);
-        // One authoritative gauge notification, including the transition to 0.
         SC_REST_EXP_INFO_NOTI.send(pc);
 
         if (pc == null) return;
-		
+
 		if (pc.hasSkillEffect(CSkillId.EXP_BUFF)) {
 			int skillTime = pc.getSkillEffectTimeSec(CSkillId.EXP_BUFF);
 			if (_blessOfAin < 10000) {
@@ -860,20 +812,18 @@ public class Account {
 		CacheD.getInstance().saveBlessOfAin(_name, _id, _blessOfAin);
 	}
 
-
 	public Timestamp getLastLogOut() { return _lastlogout; }
 	public void setLastLogOut(Timestamp ts) { _lastlogout = ts; }
-	
+
 	public void updateLastLogOut() {
 		final long now = System.currentTimeMillis();
 		CacheD.getInstance().saveLastLogout(_name, _id, now);
 		_lastlogout = new Timestamp(now);
 	}
 
-
 	public int getAccountId() { return _id; }
 	public void setAccountId(int i) { _id = i; }
-	
+
 	public static Integer[] loadAccountAddress(String accountName) {
 		try (var connection = DatabaseFactory.getInstance().getConnection();
 				var pstm = connection.prepareStatement("select ip from accounts where login=?")) {

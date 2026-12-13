@@ -1,3 +1,4 @@
+// 변신 카드 보유 여부와 주문서 비용을 확인하고 변신을 적용한다.
 package l1j.server.server.model.item.Card.command;
 
 import l1j.server.server.Account;
@@ -61,7 +62,6 @@ public final class NeigeMorph {
         Account acc = pc.getAccount();
         int targetSprite = -1;
 
-        // 클래스별 신화 카드 보유 여부 및 변신 번호 결정
         if (pc.isCrown() && acc.getInfo_class_poly() != 0) {
             targetSprite = (pc.get_sex() == 0) ? 21082 : 21086;
         }
@@ -82,16 +82,15 @@ public final class NeigeMorph {
             targetSprite = (pc.get_sex() == 0) ? 21090 : 21094;
         }
         else if (pc.isWarrior() && acc.getInfo_wa_poly() != 0) {
-            targetSprite = 19086; // 전사는 남녀 공통
+            targetSprite = 19086;
         }
         else if (pc.isDragonknight() && acc.getInfo_drag_poly() != 0) {
-            targetSprite = 19090; // 용기사 남녀 공통
+            targetSprite = 19090;
         }
         else if (pc.isBlackwizard() && acc.getInfo_il_poly() != 0) {
             targetSprite = (pc.get_sex() == 0) ? 21132 : 21136;
         }
 
-        //  보유 카드가 없거나 해당 클래스가 아니면 종료
         if (targetSprite != -1) classMorph(pc, targetSprite, targetSprite);
     }
 
@@ -100,15 +99,12 @@ public final class NeigeMorph {
 
         Account acc = pc.getAccount();
 
-        // 샤르나 카드 보유 여부 체크 (legend09 = 샤르나)
         if (acc.getlegend09() == 0) return;
 
-        // 변신 불가 클래스 체크 (전사, 용기사, 환술사)
         if (pc.isWarrior() || pc.isDragonknight() || pc.isBlackwizard()) {
             SC_ChatPacket.sendDirect(pc, pc, "\\aG샤르나 변신은 용기사, 전사, 환술사는 불가합니다.");
             return;
         }
-        // 클래스 및 성별에 따른 변신 Sprite ID 결정
         int maleSprite = -1;
         int femaleSprite = -1;
 
@@ -124,7 +120,6 @@ public final class NeigeMorph {
             maleSprite = 15288; femaleSprite = 15292;
         }
 
-        // 해당 사항 없는 경우 종료
         if (maleSprite != -1) classMorph(pc, maleSprite, femaleSprite);
     }
 }

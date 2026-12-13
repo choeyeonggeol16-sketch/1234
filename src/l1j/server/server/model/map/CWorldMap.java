@@ -1,12 +1,12 @@
+// 월드에서 사용하는 지도를 불러오고 번호별 조회와 복제, 교체를 처리한다.
 package l1j.server.server.model.map;
 
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import java.io.IOException;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReferenceArray;
-
-import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 
 import l1j.server.MapReader;
 import l1j.server.server.model.ai.core.WorldCollisionHash;
@@ -22,8 +22,6 @@ public class CWorldMap {
     private final AtomicReferenceArray<AtomicReferenceArray<CMap>> maps =
             new AtomicReferenceArray<>((Short.MAX_VALUE >>> PAGE_SHIFT) + 1);
     private final Map<Integer, CMap> extendedMaps = new ConcurrentHashMap<>();
-    // Present from reservation until retirement. Protects new zones even from
-    // older callers whose removal API carries only a numeric map ID.
     private final IntOpenHashSet zoneIds = new IntOpenHashSet();
 
 	public static CWorldMap getInstance() {
@@ -63,7 +61,6 @@ public class CWorldMap {
         return page == null ? null : page.get(mapId & (PAGE_SIZE - 1));
     }
 
-    /** Writers hold zoneIds after construction. Readers need only the published map slot. */
     private CMap replaceMap(int mapId, CMap terrain) {
         if (mapId < 0 || mapId > Short.MAX_VALUE)
             return terrain == null ? extendedMaps.remove(mapId) : extendedMaps.put(mapId, terrain);
@@ -77,15 +74,12 @@ public class CWorldMap {
         return page.getAndSet(mapId & (PAGE_SIZE - 1), terrain);
     }
 
-    /** The instance owner is reserved before borrowing. Wait for any legacy
-     * writer that passed its owner check before that reservation. */
     public CMap findMapForZoneBorrow(int mapId) {
         synchronized (zoneIds) {
             return findMap(mapId);
         }
     }
 
-    /** Reserve a free ID, then copy terrain outside the publication monitor. */
     public CMap tryCloneMap(int templateId, int instanceId) {
         if (instanceId < 0 || instanceId > Short.MAX_VALUE)
             throw new IllegalArgumentException("Instance map ID outside protocol range: " + instanceId);
@@ -111,15 +105,12 @@ public class CWorldMap {
         }
     }
 
-    /** Retire only this generation of a zone created with tryCloneMap. */
     public boolean removeMap(CMap expected) {
         if (expected == null) return false;
         final int id = expected.getId();
         synchronized (zoneIds) {
             if (!zoneIds.contains(id) || findMap(id) != expected) return false;
             replaceMap(id, null);
-            // Unpublish the old terrain before detaching its occupancy. A
-            // lazy lookup may now fail, but cannot recreate the old state.
             retireOccupancy(expected);
             zoneIds.remove(id);
         }

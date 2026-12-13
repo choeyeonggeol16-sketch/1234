@@ -1,11 +1,10 @@
+// 펫 스킬 정보를 불러오고 훈련 스킬을 구분한다.
 package l1j.server.server.model.character.companion.basic.skills;
 
 import java.sql.SQLException;
 import java.util.HashMap;
 
 import l1j.server.server.model.item.CDefinitionScript;
-
-
 
 public class CompanionSkillInfo extends CompanionSkillStats {
 	private record Catalog(HashMap<Integer, HashMap<Integer, CompanionSkillInfo>> skills, HashMap<Integer, Byte> exercise) {}
@@ -30,16 +29,16 @@ public class CompanionSkillInfo extends CompanionSkillStats {
 		}
         catalog = new Catalog(companion_skills, exercise_skills);
 	}
-	
+
 	public static CompanionSkillInfo get_companion_skills(int skill_id, int enchant_level){
 		HashMap<Integer, CompanionSkillInfo> skills = catalog.skills().get(skill_id);
 		return skills == null ? null : skills.get(enchant_level);
 	}
-	
+
 	public static boolean is_exercise_skill(int skill_id){
 		return catalog.exercise().containsKey(skill_id);
 	}
-	
+
 	private static CompanionSkillInfo newInstance(CDefinitionScript.Rows rs) throws SQLException{
 		return newInstance()
 				.set_skill_id(rs.getInt("skill_id"))
@@ -71,20 +70,20 @@ public class CompanionSkillInfo extends CompanionSkillStats {
 				.set_earth_elemental_dmg(rs.getInt("earth_elemental_dmg"))
 				.set_light_elemental_dmg(rs.getInt("light_elemental_dmg"))
 				.set_combo_dmg_multi(rs.getInt("combo_dmg_multi"))
-				.set_spell_dmg_add(rs.getInt("spell_dmg_add"));	
+				.set_spell_dmg_add(rs.getInt("spell_dmg_add"));
 	}
-	
+
 	private static CompanionSkillInfo newInstance(){
 		return new CompanionSkillInfo();
 	}
-	
+
 	private int m_skill_id;
 	private int m_desc_num;
 	private String m_desc_view;
 	private boolean m_is_exercise;
 	private int m_enchant;
-	
-	private CompanionSkillInfo(){	
+
+	private CompanionSkillInfo(){
 	}
 	public CompanionSkillInfo set_skill_id(int skill_id){
 		m_skill_id = skill_id;

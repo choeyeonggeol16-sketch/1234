@@ -1,6 +1,5 @@
+// 보스별 배치 정보와 출현 시각 설정을 읽어 적용한다.
 package l1j.server.server.model.npc.spawn.boss;
-
-import l1j.server.server.model.item.CDefinitionScript;
 
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -13,9 +12,9 @@ import java.util.Set;
 import java.util.logging.Logger;
 
 import l1j.server.server.datatables.CObjectDB;
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.templates.CNPCClassConst;
 
-/** Immutable published definitions; each row is identified by its full spawnlist key. */
 public final class CBossNpcMakerDB {
     private static final Logger LOG = Logger.getLogger(CBossNpcMakerDB.class.getName());
     record Catalog(List<CNpcSpawnDefine> rows, Map<CBossSpawnKey, CNpcSpawnDefine> byPlacement, int[] templateIds) {
@@ -80,7 +79,6 @@ public final class CBossNpcMakerDB {
                             continue;
                         }
                     } catch (NumberFormatException ignored) {
-                        // Report the malformed token, preserving the other configured times.
                     }
                 }
                 LOG.warning("Invalid boss spawn time npcId=" + npcId + " value=" + token);

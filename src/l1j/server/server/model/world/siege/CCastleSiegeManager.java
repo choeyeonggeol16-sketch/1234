@@ -1,3 +1,4 @@
+// 공성전의 시작과 종료, 성 점령과 전투 구역 변경을 처리한다.
 package l1j.server.server.model.world.siege;
 
 import java.sql.PreparedStatement;
@@ -11,22 +12,22 @@ import java.util.logging.Logger;
 
 import l1j.server.Config;
 import l1j.server.server.datatables.ClanTable;
+import l1j.server.server.model.CCastleLocation;
+import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.CCrown;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CCastleLocation;
-import l1j.server.server.model.CPledge;
 import l1j.server.server.model.gametime.CDateTime;
 import l1j.server.server.model.gametime.CGameTime;
 import l1j.server.server.model.gametime.CTimeListener;
 import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SIEGE_INJURY_TIME_NOIT;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SIEGE_ZONE_UPDATE_NOT;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.storage.cached.CTransaction;
-import l1j.server.server.model.network.thread.CIOThreadCallback;
 
 public final class CCastleSiegeManager implements CTimeListener {
 
@@ -124,8 +125,6 @@ public final class CCastleSiegeManager implements CTimeListener {
             reloading = true;
         }
         try {
-            // Pause ticks before taking each war lock. Replacing an active
-            // battlefield would lose its declarations and duplicate spawns.
             for (CCastle siege : _castleWars.values()) {
                 if (!siege.readyForManualAssignment()) return false;
             }
@@ -234,7 +233,6 @@ public final class CCastleSiegeManager implements CTimeListener {
 
     private synchronized void finishManualAssignment() { manualAssignmentPending = false; }
 
-    /** Stage treasury arithmetic on the inventory receipt's connection. */
     public Runnable stageTreasury(CInventoryTransaction tx, int castleId, int delta) {
         final CCastle war = get(castleId);
         if (war == null) throw new IllegalStateException("Castle missing");
@@ -247,7 +245,7 @@ public final class CCastleSiegeManager implements CTimeListener {
             try (PreparedStatement ps = con.prepareStatement(
                     "UPDATE castle SET public_money=? WHERE castle_id=? AND public_money=?")) {
                 ps.setInt(1,(int)after);ps.setInt(2,castleId);ps.setInt(3,before);
-                if(ps.executeUpdate()!=1)throw new java.sql.SQLException("Castle treasury changed");
+                if(ps.executeUpdate()!=1)throw new SQLException("Castle treasury changed");
             }
         });
         return () -> publishTreasury(castleId, (int) after);

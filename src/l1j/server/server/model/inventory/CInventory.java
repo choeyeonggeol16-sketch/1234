@@ -1,32 +1,37 @@
-
+// 보관 중인 아이템의 추가와 삭제, 수량 조회 등 공통 기능을 제공한다.
 package l1j.server.server.model.inventory;
 
+import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import l1j.server.Config;
 import l1j.server.server.IdFactory;
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.datatables.FurnitureSpawnTable;
-import l1j.server.server.model.character.post.PostUtil;
-import l1j.server.server.model.Instance.CItemList;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CFurniture;
 import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.CItemList;
+import l1j.server.server.model.character.post.PostUtil;
 import l1j.server.server.model.inventory.warehouse.Warehouse;
-import l1j.server.server.model.item.ItemTime;
 import l1j.server.server.model.item.CItemId;
+import l1j.server.server.model.item.ItemTime;
 import l1j.server.server.model.item.enchant.AccessoryEnchantCap;
+import l1j.server.server.model.item.pride.PrideLoadManager;
 import l1j.server.server.model.item.search.inventory.InventoryFindItemFilter;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.world.instance.inn.InnHelper;
 import l1j.server.server.packets.Protocol.MainServer.Proto.CS_ALCHEMY_MAKE_REQ;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Craft.CraftInputItemSlotInfo;
-import l1j.server.server.shared.GameRandom;
 import l1j.server.server.shared.CObjectType;
+import l1j.server.server.shared.GameRandom;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.templates.CItemConstInfo;
 
@@ -34,40 +39,33 @@ public class CInventory extends CWorldObject {
 	private static final long serialVersionUID = 1L;
 
 	protected final CItemList _items = new CItemList();
-	
-	public static final int MAX_AMOUNT = 2000000000; // 2G
+
+	public static final int MAX_AMOUNT = 2000000000;
 	public static final int MAX_WEIGHT = 1500;
 	public static final int OK = 0;
 	public static final int SIZE_OVER = 1;
-	public static final int WEIGHT_OVER = 2; 
+	public static final int WEIGHT_OVER = 2;
 	public static final int AMOUNT_OVER = 3;
 	public static final int WAREHOUSE_TYPE_PERSONAL = 0;
 	public static final int WAREHOUSE_TYPE_CLAN = 1;
 
 	public CInventory() {
 	}
-	
-	/**
-	 * PC 인벤토리는 CUserInventory에서 캐시를 사용한다.
-	 * 일반/NPC 인벤토리는 별도 ConcurrentHashMap을 만들지 않고 필요 시 목록에서 계산한다.
-	 */
+
 	public int GetItemAmount(int itemId) {
 		return _items.GetItemCountByClassID(itemId);
 	}
 
-	/** PC 인벤토리 캐시 갱신 훅. 일반 인벤토리는 아무것도 하지 않는다. */
 	protected void addItemCountCache(int itemId, int amount) {
 	}
 
-	/** PC 인벤토리 캐시 갱신 훅. 일반 인벤토리는 아무것도 하지 않는다. */
 	protected void removeItemCountCache(int itemId, int amount) {
 	}
 
-	/** 아이템 존재 여부만 확인 */
 	public boolean HaveItemAmount(int itemId) {
 		   return HaveItemAmount(itemId, 1);
 	}
-	
+
 	public boolean HaveAnyItemByClassId(int... itemIds) {
 	    for (int id : itemIds) {
 	        if (GetItemAmount(id) > 0) {
@@ -79,11 +77,11 @@ public class CInventory extends CWorldObject {
 
 	public boolean HaveItemAmount(int itemId, int count) {
 	    if (count <= 0) {
-	        return true; 
+	        return true;
 	    }
 	    return GetItemAmount(itemId) >= count;
 	}
-	
+
 	public boolean IsEquippedByClassIDCached(int itemId) {
 		return _items.IsEquippedByClassID(itemId);
 	}
@@ -94,7 +92,7 @@ public class CInventory extends CWorldObject {
 	    }
 	    return false;
 	}
-	
+
     public int getTypeAndItemIdEquipped(int type2, int type, int itemId) {
         return _items.CountEquippedByTemplate(itemId, type2, type, true);
     }
@@ -146,13 +144,13 @@ public class CInventory extends CWorldObject {
 	public List<CItem> getItems() {
 		return _items;
 	}
-	
+
 	public List<CItem> getItems(InventoryFindItemFilter filter){
 		ArrayList<CItem> itemList = new ArrayList<CItem>(_items.size());
 		for (CItem item : _items) {
 			if (item == null)
 				continue;
-			
+
 			if(!filter.isFilter(item))
 				itemList.add(item);
 		}
@@ -163,7 +161,6 @@ public class CInventory extends CWorldObject {
         return (int) (_items.GetCarryingWeight() / Config.RATE_WEIGHT_LIMIT);
 	}
 
-    /** OFF-style explicit aggregate validation; L1 rate remains a read-time conversion. */
     public int ValidateCarringWeight() {
         return (int) (_items.ValidateCarringWeight() / Config.RATE_WEIGHT_LIMIT);
     }
@@ -171,20 +168,17 @@ public class CInventory extends CWorldObject {
 	public int CheckAddableAdena(int count){
 		if(count < 0 || count > MAX_AMOUNT)
 			return AMOUNT_OVER;
-		
+
 		if(!HaveItemByClassId(CItemId.ADENA) && getSize() >= 180)
 			return SIZE_OVER;
-		
+
 		return OK;
 	}
-	
-	
-	
+
 	public int CheckAddable(CItem item, int count) {
         return checkNpcAddable(this, item, count);
     }
 
-    /** Same admission as an empty NPC inventory, without constructing one to inspect ground loot. */
     public static int CheckAddableToEmptyNpcInventory(CItem item, int count) {
         return checkNpcAddable(null, item, count);
     }
@@ -250,12 +244,11 @@ public class CInventory extends CWorldObject {
 	public CItem CreateOrAddItem(int id, int count) {
 		return CreateOrAddItem(id, count, true);
 	}
-	
+
 	public synchronized CItem CreateOrAddItem(int id, int count, boolean isIden) {
 		return CreateOrAddItem(id, count, false, isIden, 0);
 	}
 
-	/** Preserve legacy constructor, identification and enchant ordering for each overload. */
 	private CItem CreateOrAddItem(int id, int count, boolean withEnchant, boolean identified, int enchant) {
 		RequireItemMutationAllowed();
 		if (count <= 0 || count > MAX_AMOUNT
@@ -277,8 +270,6 @@ public class CInventory extends CWorldObject {
 			return AddItemToInventory(item, false, false, 0, true);
 		}
         final int limit = userInventory ? CUserInventory.MAX_SIZE : Config.MAX_NPC_ITEM;
-        // Charge-based objects can merge into an existing row; do not apply
-        // a per-instance slot limit to those legacy refill items.
         if (count > limit || (!Warehouse.chargeMergeItem(id) && (long) getSize() + count > limit)) return null;
 		CItem result = null;
 		for (int i = 0; i < count; i++) {
@@ -297,7 +288,6 @@ public class CInventory extends CWorldObject {
 	}
 
     private CItem CreateOrAddOrdinaryStack(CItemConstInfo template, int count) {
-        // Match the second admission check in AddItemToInventory while holding the inventory monitor.
         RequireItemMutationAllowed();
         if ((long) GetItemAmount(template.getItemId()) + count > MAX_AMOUNT) return null;
         final int chargeCount = CItem.GetInitialChargeCount(template);
@@ -313,7 +303,6 @@ public class CInventory extends CWorldObject {
         return RegisterLocalNewItem(created);
     }
 
-	/** The newly allocated object belongs to this creation path until insertion succeeds. */
 	private CItem registerCreatedItem(CItem item) {
 		final CWorld world = CWorld.getInstance();
 		try {
@@ -330,7 +319,6 @@ public class CInventory extends CWorldObject {
 		}
 	}
 
-	/** Only the four existing registration paths use this rollback contract. */
 	private void insertLinkedItem(CItem item) {
 		_items.Push(item);
 		try {
@@ -340,8 +328,7 @@ public class CInventory extends CWorldObject {
 			throw failure;
 		}
 	}
-	
-    /** Revert item and count cache together if persistence admission fails. */
+
     private void changeStackCount(CItem item, int change) {
         final int before = item.getCount();
         final long after = (long) before + change;
@@ -400,7 +387,6 @@ public class CInventory extends CWorldObject {
 			item.set_item_level(item.get_item_level());
 		}
 
-		
 		positionItem(item);
 		final int chargeCount = item.GetInitialChargeCount(itemId);
 		if (!treasure && Warehouse.chargeMergeItem(itemId)) {
@@ -457,9 +443,6 @@ public class CInventory extends CWorldObject {
         if (!(this instanceof CUserInventory)) return false;
         final CUserInventory inventory = (CUserInventory) this;
         if (!inventory.getOwner().isItemTransferBusy()) return false;
-        // A synchronous equipment scope holds the same CAS reservation, so a
-        // persistent transfer cannot start. Its permit belongs to one thread;
-        // other threads and genuinely pending transfers remain blocked.
         if (inventory.isEquipmentChangeOwner()) return false;
         return !CacheD.isItemTransferReplaying();
     }
@@ -475,7 +458,6 @@ public class CInventory extends CWorldObject {
 	protected void persistTransferCharge(CItem item) {
 	}
 
-    /** Shared admission only; each caller retains its own merge and initialization rules. */
     private boolean ValidateIncomingItem(CItem item) {
         RequireItemMutationAllowed();
         if (item == null || item.getCount() <= 0 || item.getCount() > MAX_AMOUNT
@@ -484,15 +466,12 @@ public class CInventory extends CWorldObject {
         return true;
     }
 
-    /** Merge the common public drop before allocating an item or a persistent ID. */
     final CItem addNewGroundItem(CItemConstInfo template, int count, int enchant, boolean preserveProperties) {
         assert Thread.holdsLock(this) && this instanceof CGroundInventory;
         final int id = template.getItemId();
         if (template.isStackable() && enchant == 0 && !Warehouse.chargeMergeItem(id)
                 && (preserveProperties || !CItem.HasOrdinaryNewItemExpiry(id))
                 && !CacheD.isItemTransferReplaying()) {
-            // Only shortcut the first candidate. The normal path handles multiple
-            // property sets, expired rights, reservations and settlement fences.
             final CItem first = _items.GetNextItemByClassID(id, null);
             if (first != null && first.canMergePublicDrop(template,
                     preserveProperties ? 0 : CItem.GetInitialChargeCount(template),
@@ -565,7 +544,6 @@ public class CInventory extends CWorldObject {
         return DeleteItemsByClassID(itemid, count, true, descid);
     }
 
-    /** Shared class-ID deletion; keep the legacy first-stack and desc-ID rules. */
     private boolean DeleteItemsByClassID(int itemid, int count, boolean matchDescId, int descid) {
         if (count <= 0) return false;
         final CItemConstInfo template = CObjectDB.GetItem(itemid);
@@ -591,13 +569,9 @@ public class CInventory extends CWorldObject {
         return DeleteItemAmount(item, count) == count;
 	}
 
-    private static final java.util.Comparator<CItem> ITEM_ENCHANT_ORDER =
+    private static final Comparator<CItem> ITEM_ENCHANT_ORDER =
             (left, right) -> Integer.compare(left.getEnchantLevel(), right.getEnchantLevel());
 
-    /** Select before debiting. Retain stable membership order on equal enchant.
-     * The caller holds the inventory monitor. No per-request comparator object.
-     * This is a sequential removal path, not a multi-row CacheD receipt.
-     */
     private boolean DeleteSelectedItems(CItem[] items, int count,
             boolean matchDescId, int descId) {
         if (count <= 0 || items.length < count) return false;
@@ -628,12 +602,11 @@ public class CInventory extends CWorldObject {
 	public synchronized int DeleteItemAmount(CItem item, int count) {
 		return DeleteItemAmountInternal(item, count, false, 0);
 	}
-	
+
 	public synchronized int DeleteItemAmount(CItem item, int count, int descid) {
 		return DeleteItemAmountInternal(item, count, true, descid);
 	}
 
-	/** Single removal path; retain caller-held inventory monitor and persistence order. */
 	private int DeleteItemAmountInternal(CItem item, int count, boolean matchDescId, int descId) {
         if (rejectPendingItemTransfer())
             throw new IllegalStateException("Item mutation refused while CacheD transfer pending");
@@ -648,8 +621,6 @@ public class CInventory extends CWorldObject {
         if (available == count) {
 			int itemId = item.getItem().getItemId();
 			if (itemId >= 49016 && itemId <= 49025) {
-                // PC inventory persistence deletes the letter and item in one receipt.
-                // Ground/other inventories have no character_items row to couple.
                 if (!(this instanceof CUserInventory))
                     PostUtil.DeleteLinkedPost(item.getId());
 			} else if (itemId >= 41383 && itemId <= 41400) {
@@ -660,23 +631,17 @@ public class CInventory extends CWorldObject {
 			Pop(item);
 			CWorld.getInstance().removeObject(item);
 			if (this instanceof CGroundInventory)
-				l1j.server.server.model.item.pride.PrideLoadManager.retireDestroyedDrop(item);
+				PrideLoadManager.retireDestroyedDrop(item);
 		} else {
 			changeStackCount(item, -count);
 		}
 		return count;
 	}
 
-	/** Detach an inventory row. The transfer or destruction caller owns world identity. */
 	public synchronized void Pop(CItem item) {
 		_items.Pop(item);
 	}
 
-    /**
-     * Fee currency for a warehouse withdrawal is changed inside the SAME
-     * WarehouseMove scope as the item transfer. No independent CacheD job.
-     * Only pre-validated currency stacks are accepted here.
-     */
     public synchronized boolean debitWarehouseFee(CItem fee, int amount) {
         if (rejectPendingItemTransfer())
             throw new IllegalStateException("Item mutation refused while CacheD transfer pending");
@@ -694,7 +659,6 @@ public class CInventory extends CWorldObject {
         return true;
     }
 
-    /** Only for restoring a fee when WarehouseMove SQL was NOT submitted. */
     public synchronized void restoreWarehouseFee(CItem fee, int original) {
         if (fee == null || original <= 0) throw new IllegalArgumentException("Invalid fee rollback");
         final CItem owned = GetByServerID(fee.getId());
@@ -723,15 +687,13 @@ public class CInventory extends CWorldObject {
         }
     }
 
-    /** Persist the selected deposits in one CacheD receipt. */
     public synchronized boolean tradeWarehouseDepositBatch(int[] ids, int[] counts,
             Warehouse dest, Runnable onCommitted) {
         return WarehouseDepositTransaction.RequestBatch(this, ids, counts, dest, onCommitted);
     }
 
-    /** One durable receipt for a selected warehouse withdrawal. */
     public synchronized boolean tradeWarehouseWithdrawalBatch(int[] ids, int[] counts,
-            Warehouse source, int feeItemId, int feeEach, java.sql.Timestamp[] deadlines,
+            Warehouse source, int feeItemId, int feeEach, Timestamp[] deadlines,
             Runnable onCommitted) {
         final ItemTime[] values;
         if (deadlines == null) {
@@ -780,7 +742,6 @@ public class CInventory extends CWorldObject {
         }
     }
 
-    /** The caller already holds this inventory monitor; warehouse is second. */
     private CItem tradeWarehouseItemLocked(CItem item, int count,
             Warehouse inventory, Runnable onCommitted) {
         assert Thread.holdsLock(this);
@@ -794,16 +755,6 @@ public class CInventory extends CWorldObject {
         }
     }
 
-    /*
-     * Every inventory-to-inventory transfer locks BOTH owners in one order.
-     * Ground is always first: character pickup already owns its tile monitor.
-     * Non-ground pairs use a stable identity order. Collision tie lock is
-     * entered only on the extremely rare identityHashCode collision.
-     *
-     * Do not synchronize this entry method: doing so would acquire source
-     * before the destination, reversing pickup (ground -> character) and
-     * drop (character -> ground) or two opposite character transfers.
-     */
     private static final Object ITEM_TRANSFER_TIE_LOCK = new Object();
 
     public CItem tradeItem(CItem item, int count, CInventory inventory) {
@@ -811,10 +762,8 @@ public class CInventory extends CWorldObject {
         try {
             return tradeItemOrdered(item, count, inventory);
         } catch (TransferRecoveryFailure failure) {
-            // Both inventory monitors and synchronous permits have been released.
-            // Do not continue accepting gameplay mutations after failed compensation.
-            java.util.logging.Logger.getLogger(CInventory.class.getName())
-                    .log(java.util.logging.Level.SEVERE, "Item transfer recovery failed: item="
+            Logger.getLogger(CInventory.class.getName())
+                    .log(Level.SEVERE, "Item transfer recovery failed: item="
                             + item.getId() + ", count=" + count, failure);
             closeTransferSession(this, failure);
             closeTransferSession(inventory, failure);
@@ -870,13 +819,11 @@ public class CInventory extends CWorldObject {
         }
     }
 
-    /** Both owner monitors must be held before any ownership/count mutation. */
     private CItem tradeItemLocked(CItem item, int count, CInventory inventory) {
         try {
             if (CacheD.isWarehouseApplying()) return transferWithPermits(item, count, inventory);
             final CUserInventory from = this instanceof CUserInventory pc ? pc : null;
             final CUserInventory to = inventory instanceof CUserInventory pc ? pc : null;
-            // Existing CAS gate, non-blocking; no additional worker or lock order.
             if (from != null && !from.tryBeginEquipmentChange()) return null;
             try {
                 if (to != null && !to.tryBeginEquipmentChange()) return null;
@@ -886,8 +833,6 @@ public class CInventory extends CWorldObject {
                 if (from != null) from.endEquipmentChange();
             }
         } finally {
-            // A failed drop can leave the freshly published destination tile
-            // empty even if transferWithPermits was never entered.
             if (inventory instanceof CGroundInventory ground)
                 ground.retireEmptyTileAfterTransfer();
         }
@@ -900,11 +845,8 @@ public class CInventory extends CWorldObject {
 			return null;
 		}
 
-        // A destination gate rejection must happen before a source delete,
-        // split, cache decrement or independent persistence command.
         if (inventory.rejectPendingItemTransfer()) return null;
 
-		// source inventory가 현재 이 exact object를 소유하는지 다시 확인한다.
 		final CItem owned = GetByServerID(item.getId());
 		if (owned != item) {
 			return null;
@@ -912,15 +854,11 @@ public class CInventory extends CWorldObject {
 
         if (!item.IsTransferableAmount(count)) return null;
         if (this instanceof CGroundInventory && (item.isGroundPickupPending() || item.isGroundDropUnsettled())) return null;
-        // Ordinary Pop on a character issues an entity-destruction command
-        // for pet collars and physical letters. A transfer is not destruction.
-        // Leave these rows to the dedicated transaction paths.
         if (this instanceof CUserInventory && !CacheD.isWarehouseApplying()) {
             final int template = item.getItemId();
             if (template == 40314 || template == 40316
                     || (template >= 49016 && template <= 49025)) return null;
         }
-        // A pickup may retire the tile between lookup and lock acquisition.
         if (this instanceof CGroundInventory
                 && CWorld.getInstance().findGroundInventory(getX(), getY(), getMapId()) != this)
             return null;
@@ -934,7 +872,6 @@ public class CInventory extends CWorldObject {
                 return null;
         }
 
-		// Validate against the same merge target used by ordinary transfer.
         final int admission = inventory instanceof CUserInventory pcInventory && !CacheD.isWarehouseApplying()
                 ? pcInventory.CheckAddableTransfer(item, count) : inventory.CheckAddable(item, count);
 		if (admission != OK) return null;
@@ -952,8 +889,6 @@ public class CInventory extends CWorldObject {
             } else Pop(item);
 			carryItem = item;
 		} else {
-            // Use the existing transfer snapshot so split items retain all
-            // persistent attributes, including expiry, package and key data.
             carryItem = allocateTransferCarry(item, count, inventory instanceof CGroundInventory);
             final CWorld world = CWorld.getInstance();
             try {
@@ -986,13 +921,10 @@ public class CInventory extends CWorldObject {
             }
             if (carryItem == item && this instanceof CGroundInventory ground)
                 ground.finishGroundTransfer(item);
-            // Merged carry has no inventory owner; retire its world ID.
             if (stored != carryItem) CWorld.getInstance().removeObject(carryItem);
 			return stored;
 		}
 
-        // Recover the original owner on destination admission failure.
-        // If compensation itself fails, preserve both errors and fail closed.
         try {
             if (carryItem == item) {
                 item.setItemLocation(oldX, oldY, oldMap);
@@ -1007,7 +939,6 @@ public class CInventory extends CWorldObject {
                 }
             }
         } catch (RuntimeException recovery) {
-            // A detached full-transfer object must not remain in the world index.
             if (carryItem == item && !_items.Have(item)) {
                 try { CWorld.getInstance().removeObject(item); }
                 catch (RuntimeException cleanup) { recovery.addSuppressed(cleanup); }
@@ -1018,7 +949,6 @@ public class CInventory extends CWorldObject {
 		return null;
 	}
 
-    /** Preserve loot rights only for a split destined for a ground tile. */
     private static CItem allocateTransferCarry(CItem item, int count, boolean toGround) {
         final CItem carry = Warehouse.allocateDetachedTransfer(item, count);
         if (toGround && item.GetContributeData() != null)
@@ -1026,12 +956,6 @@ public class CInventory extends CWorldObject {
         return carry;
     }
 
-    /**
-     * Ground has no durable row. Stage its fallible registration BEFORE accepting
-     * a character DELETE/UPDATE. A rejected admission then needs only memory
-     * cleanup, not a compensating CacheD write. Both owner monitors and the
-     * existing character permit remain held throughout.
-     */
     private CItem dropWithStagedGround(CUserInventory pc, CGroundInventory ground,
             CItem item, int count) {
         assert Thread.holdsLock(this) && Thread.holdsLock(ground);
@@ -1044,8 +968,6 @@ public class CInventory extends CWorldObject {
         final boolean stack = item.isStackable();
         final CItem merge = stack || Warehouse.chargeMergeItem(item.getItemId())
                 ? dest.findMergeItem(carry) : null;
-        // A merge requires no new world registration. Delay mutation of the
-        // destination until the source admission succeeds.
         if (merge != null) {
             if (stack) {
                 if (!merge.IsAddableAmount(count)) return null;
@@ -1060,7 +982,7 @@ public class CInventory extends CWorldObject {
         try {
             if (full) {
                 if (!_items.Pop(item)) return null;
-                detached = true; // source count index is not changed yet
+                detached = true;
             }
             if (merge == null) {
                 carry.setItemLocation(ground.getX(), ground.getY(), ground.getMap());
@@ -1070,8 +992,6 @@ public class CInventory extends CWorldObject {
                 }
                 dest.insertLinkedItem(carry);
             }
-            // These are the only source persistence admissions. Rejection
-            // leaves the persistent source row unchanged.
             if (full) pc.persistOwnedItemDelete(item);
             else changeStackCount(item, -count);
         } catch (RuntimeException failure) {
@@ -1101,11 +1021,7 @@ public class CInventory extends CWorldObject {
             throw failure;
         }
 
-        // The legacy drop is visible only under the tile lock until this
-        // fence is set. All pickup paths now wait for its source DB row.
         (merge == null ? carry : merge).markGroundDropSource(item.getId());
-        // No compensating persistent write is allowed after admission.
-        // Complete the in-memory source/destination state under the same locks.
         try {
             if (full) pc.finishOwnedItemDeletion(item);
             if (merge != null) {
@@ -1116,8 +1032,8 @@ public class CInventory extends CWorldObject {
                 if (full) world.removeObject(item);
                 try { ground.updateItem(merge); }
                 catch (RuntimeException notice) {
-                    java.util.logging.Logger.getLogger(CInventory.class.getName())
-                            .log(java.util.logging.Level.WARNING, "Accepted ground merge notice failed", notice);
+                    Logger.getLogger(CInventory.class.getName())
+                            .log(Level.WARNING, "Accepted ground merge notice failed", notice);
                 }
                 merge._cha = null;
                 return merge;
@@ -1213,14 +1129,11 @@ public class CInventory extends CWorldObject {
         }
         final int classId = incoming.getItemId();
         if (Thread.holdsLock(this)) {
-            // The tile monitor holds membership steady. Check the CacheD fence
-            // after each indexed lookup has released the CItemList monitor.
             for (CItem candidate = _items.GetNextItemByClassID(classId, null);
                     candidate != null; candidate = _items.GetNextItemByClassID(classId, candidate)) {
                 if (canMergeOnGround(candidate, incoming)) return candidate;
             }
         } else {
-            // Read-only admission checks without a tile lock need a stable snapshot.
             for (CItem candidate : GetItemListByClassID(classId)) {
                 if (canMergeOnGround(candidate, incoming)) return candidate;
             }
@@ -1280,8 +1193,6 @@ public class CInventory extends CWorldObject {
 	public boolean HaveItemByClassId(int id) {
 		return HaveItemByClassId(id, 1);
 	}
-	
-	
 
 	public boolean HaveItemByClassId(int id, int count) {
 		if (count < 0) {
@@ -1304,10 +1215,6 @@ public class CInventory extends CWorldObject {
 		return false;
 	}
 
-    /** Count eligible, unequipped material amounts.
-     * XML and HTML recipes use quantities; the exact legacy equipment check
-     * counts one per nonstackable instance.
-     */
     public long GetRecipeMaterialAmount(int classId) {
         return GetRecipeMaterialAmount(classId, 0, false, false);
     }
@@ -1386,10 +1293,7 @@ public class CInventory extends CWorldObject {
 
 	public void updateItem(CItem item, int colmn) {
 	}
-	
-    /** Remove matching inventory items, then unregister their world identities.
-     * Unlike Pop, this is final destruction rather than transfer.
-     */
+
     public synchronized void DeleteAllItemsByClassID(int id) {
         deleteAllSelected(_items.GetItemListByClassID(id));
     }
@@ -1416,7 +1320,7 @@ public class CInventory extends CWorldObject {
 		CItemConstInfo item = CObjectDB.GetItem(itemId);
 		return CheckAddable(item, count);
 	}
-	
+
 	public int CheckAddable(CItemConstInfo item, int count) {
 		if (item == null) {
 			return -1;
@@ -1437,11 +1341,10 @@ public class CInventory extends CWorldObject {
 		CItem itemExist = GetFirstItemByClassID(item.getItemId());
 		if (itemExist != null && !itemExist.IsAddableAmount(count))
 			return AMOUNT_OVER;
-		
+
 		return OK;
 	}
-	
-	
+
 	public int fillCraftInputItem(LinkedList<CraftInputItemSlotInfo> slotInfo){
 		int fillCount = 0;
         int sSize = slotInfo.size();
@@ -1462,7 +1365,7 @@ public class CInventory extends CWorldObject {
 
 				if(sInfo.isInput(item)){
 					sInfo.addTemporaryRemovedItems(item, item.isStackable() ? sInfo.get_count() : 1);
-					if(sInfo.hasRemoved()){	
+					if(sInfo.hasRemoved()){
 						++fillCount;
 					}
 					break;
@@ -1471,7 +1374,7 @@ public class CInventory extends CWorldObject {
 		}
 		return fillCount;
 	}
-	
+
 	public int fillAlchemyInputItem(LinkedList<CS_ALCHEMY_MAKE_REQ.Input> inputs){
 		int fillCount = 0;
         int size = inputs.size();
@@ -1482,14 +1385,14 @@ public class CInventory extends CWorldObject {
         for (CItem item : _items.GetItemsByObjectIDs(objectIds)) {
 			if(fillCount >= size)
 				break;
-			
+
 			if(item == null)
 				continue;
-			
+
 			for(CS_ALCHEMY_MAKE_REQ.Input input : inputs){
 				if(input.hasRemoved())
 					continue;
-				
+
 				if(input.isInput(item)){
 					input.setTemporaryRemovedItems(item);
 					++fillCount;
@@ -1497,8 +1400,7 @@ public class CInventory extends CWorldObject {
 				}
 			}
 		}
-		
+
 		return fillCount;
 	}
 }
-

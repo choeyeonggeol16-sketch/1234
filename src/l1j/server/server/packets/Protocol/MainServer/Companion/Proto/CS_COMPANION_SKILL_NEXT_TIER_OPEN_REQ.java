@@ -1,3 +1,4 @@
+// 펫 기술의 다음 단계 개방 요청을 처리한다.
 package l1j.server.server.packets.Protocol.MainServer.Companion.Proto;
 
 import l1j.server.server.model.Instance.CPet;
@@ -8,27 +9,21 @@ import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoReader;
 
-/**
- * CS_COMPANION_SKILL_NEXT_TIER_OPEN_REQ (0x07D7) — 컴패니언 야성(스킬 티어) 개방 요청
- * wire: 필드 없음 (빈 body)
- */
 public final class CS_COMPANION_SKILL_NEXT_TIER_OPEN_REQ {
 
     private CS_COMPANION_SKILL_NEXT_TIER_OPEN_REQ() {}
 
     public static void handleRequest(CUserSocket client, ProtoReader r) {
-        // ── 파싱: 필드 없음 (프레임 무결성만 ProtoReader로 확인) ──
         try {
             while (!r.isAtEnd()) {
                 int tag = r.tag();
-                r.skip(tag & 7);            // 알 수 없는 필드 흡수 (현재 스키마상 빈 body)
+                r.skip(tag & 7);
             }
         } catch (Exception e) {
             e.printStackTrace();
             return;
         }
 
-        // ── 처리 (구 readFrom 로직 이식) ──
         try {
             User pc = client.getActiveChar();
             if (pc == null) return;
@@ -82,7 +77,6 @@ public final class CS_COMPANION_SKILL_NEXT_TIER_OPEN_REQ {
         }
     }
 
-    /** 현재 티어 스킬들이 최소 인챈트 요건을 충족하는지 */
     private static boolean check_enchant(CPet companion, int[] checkSkillsId, int minEnchant) {
         for (int skillId : checkSkillsId) {
             SC_COMPANION_SKILL_NOTI.Skill sk = companion.find_skills(skillId);

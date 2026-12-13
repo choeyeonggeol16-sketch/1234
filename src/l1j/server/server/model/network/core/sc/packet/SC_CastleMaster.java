@@ -1,3 +1,4 @@
+// 성을 소유한 군주의 정보를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
@@ -11,14 +12,10 @@ public final class SC_CastleMaster {
 
     private SC_CastleMaster() {}
 
-
-    /** S_CASTLE_OWNER frame identical to the eight-byte direct writer. */
-
     public static CSharedBroadcast.NativeWireWriter nativeWriter(int type,int objectId) {
         return b -> b.put((byte)Opcodes.S_CASTLE_OWNER)
             .put((byte)type).putInt(objectId);
     }
-
 
     public static boolean send(CUserSocket client, int type, int objectId) {
         if (client == null || !client.isConnected()) return false;

@@ -1,9 +1,10 @@
+// 프로토콜 버퍼의 필드 번호와 자료형을 태그로 변환하거나 분리한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto.Stream;
 
 public class WireFormat {
 	public static final int WRITE_EXTENDED_SIZE = 5;
 	public static final int READ_EXTENDED_SIZE = 5;
-	
+
 	public static final int WIRETYPE_VARINT           = 0;
 	public static final int WIRETYPE_FIXED64          = 1;
 	public static final int WIRETYPE_LENGTH_DELIMITED = 2;
@@ -13,15 +14,15 @@ public class WireFormat {
 
 	private static final int TAG_TYPE_BITS = 3;
 	private static final int TAG_TYPE_MASK = (1 << TAG_TYPE_BITS) - 1;
-	
+
 	public static int getTagWireType(final int tag){
 		return tag & TAG_TYPE_MASK;
 	}
-	
+
 	public static int getTagFieldNumber(final int tag){
 		return tag >>> TAG_TYPE_BITS;
 	}
-	
+
 	public static int makeTag(final int fieldNumber, final int wireType){
 		return (fieldNumber << TAG_TYPE_BITS) | wireType;
 	}

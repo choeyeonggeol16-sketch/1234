@@ -1,8 +1,9 @@
+// 방어자의 피해 감소 효과를 순서대로 적용한다.
 package l1j.server.server.model.character.combat.attack;
 
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CCreature;
 import l1j.server.server.model.character.combat.CItemTriggerSkills;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.passive.PassiveID;
@@ -14,14 +15,6 @@ public final class DamageReductionHelper {
 
     private DamageReductionHelper() {}
 
-    /**
-     * 마법/마검/마법공격 공통: 타겟PC의 모든 DR(확률/고정/퍼센트)을 순서대로 적용.
-     * @param targetPc 피격자(PC만)
-     * @param attacker 공격자(PC or NPC)
-     * @param ranged   원거리 판정(마법이면 보통 true, 접촉마법이면 false 같은 식으로 호출부에서 결정)
-     * @param dmg      현재까지 계산된 dmg
-     * @return 적용 후 dmg (0 floor)
-     */
     public static int applyAllDamageReductions(User targetPc,
                                                     CCreature attacker,
                                                     boolean ranged,
@@ -30,9 +23,6 @@ public final class DamageReductionHelper {
         return applyAllDamageReductions(targetPc, attacker, ranged, magic, dmg, false, false);
     }
 
-    /** Physical multiplier insertion point: fixed skill/AC/armor DR precedes
-     * Burning/Fury, while percentage defense retains its later stage.
-     * Legacy magic/NPC callers pass no deferred multiplier flags. */
     public static int applyAllDamageReductions(User targetPc,
             CCreature attacker, boolean ranged, boolean magic, int dmg,
             boolean burning, boolean fury) {
@@ -50,7 +40,7 @@ public final class DamageReductionHelper {
         if (targetPc == null || dmg <= 0) return dmg;
 
         int out = dmg;
-        
+
         if(magic) {
         	final int pvpRed = targetPc.getPVPMagicDamageReduction();
     		if (pvpRed > 0) {
@@ -58,15 +48,6 @@ public final class DamageReductionHelper {
     		}
         }
 
-        // =========================================================
-        // 1) 확률 데미지 리덕션 (여러개 중 1개만, SFX 1회)
-        // =========================================================
-        // Original src22 ArmorProcEngine is unavailable in the 2019 source.
-        // Equipment-specific procs are handled in the resident combat pipeline.
-
-        // =========================================================
-        // 2) REDUCTION_ARMOR / MAJESTY / DRAGON_SKIN
-        // =========================================================
         int reduce = 0;
         final boolean hasReductionArmor = targetPc.hasSkillEffect(CSkillId.REDUCTION_ARMOR);
         final boolean hasMajesty        = targetPc.hasSkillEffect(CSkillId.MAJESTY);
@@ -94,9 +75,6 @@ public final class DamageReductionHelper {
             }
         }
 
-        // =========================================================
-        // 3) ARMOR_GUARD (AC 기반 DR)
-        // =========================================================
         if (targetPc.getPassive(PassiveID.ARMOR_GUARD.toInt()) != null) {
             final int ac = targetPc.getAc();
             final int armorGuardDr = (ac < 0) ? (-ac) / 10 : 0;
@@ -106,9 +84,6 @@ public final class DamageReductionHelper {
             }
         }
 
-        // =========================================================
-        // 4) 인형/방어구 DR
-        // =========================================================
         final int armorDr = targetPc.getDamageReductionByArmor();
         if (armorDr != 0) {
             final int ignore = armorIgnore(targetPc, gaiaIgnore, physicalAttacker);
@@ -124,11 +99,6 @@ public final class DamageReductionHelper {
             out = CDamageCalcHelper.applyFinalPhysicalMultipliers(out, burning, fury);
         }
 
-        // =========================================================
-        // 5) IMMUNE_TO_HARM (퍼센트 감쇠)
-        // LUCIFER is applied once by the PC victim's GotDamage(), including
-        // non-attack damage. Do not reduce the same physical hit twice here.
-        // =========================================================
         final double rate = targetPc.getImmuneReduction();
         if (rate > 0.0) {
             out -= (int) Math.round(out * rate);

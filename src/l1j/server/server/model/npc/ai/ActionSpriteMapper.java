@@ -1,11 +1,9 @@
+// 몬스터의 외형과 속성에 맞는 공격 동작을 선택한다.
 package l1j.server.server.model.npc.ai;
 
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.character.animation.EActionCodes;
 
-/**
- * 스프라이트/몹 속성 기반 공격 액션 자동 판별 
- */
 public final class ActionSpriteMapper {
 
     private ActionSpriteMapper() {

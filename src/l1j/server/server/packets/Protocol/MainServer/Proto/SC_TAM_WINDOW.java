@@ -1,6 +1,6 @@
+// 탐 관리창에 표시할 계정 정보를 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -11,14 +11,11 @@ import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+import l1j.server.DatabaseFactory;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.storage.CacheD;
-
-import l1j.server.DatabaseFactory;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
 
 public final class SC_TAM_WINDOW extends ProtoPacket {
 
@@ -49,7 +46,6 @@ public final class SC_TAM_WINDOW extends ProtoPacket {
         }
     }
 
-
 	public static final int SC_SPELL_BUFF_NOTI = 0x006E;
 	public static final int SC_ACCOUNT_TAM     = 0x01CD;
 
@@ -62,7 +58,6 @@ public final class SC_TAM_WINDOW extends ProtoPacket {
 	private final int _buffType;
 
 	private final TamCharacterSnapshot[] _characters;
-
 
 	private static final class TamCharacterSnapshot {
 
@@ -96,15 +91,9 @@ public final class SC_TAM_WINDOW extends ProtoPacket {
 		}
 	}
 
-
-	// ========================================================================
-	// FACTORY
-	// ========================================================================
-
 	public static SC_TAM_WINDOW create(String account) {
 		return new SC_TAM_WINDOW(loadTamData(account));
 	}
-
 
 	public static SC_TAM_WINDOW createBuff(long timeMillis, int buffType) {
 		return new SC_TAM_WINDOW(buffSeconds(timeMillis), buffType);
@@ -125,7 +114,6 @@ public final class SC_TAM_WINDOW extends ProtoPacket {
 				: new TamCharacterSnapshot[0];
 	}
 
-
 	private SC_TAM_WINDOW(int timeSec, int buffType) {
 		_mode = MODE_BUFF;
 
@@ -134,11 +122,6 @@ public final class SC_TAM_WINDOW extends ProtoPacket {
 
 		_characters = null;
 	}
-
-
-	// ========================================================================
-	// PROTO PACKET
-	// ========================================================================
 
 	@Override
 	public int msgId() {
@@ -153,10 +136,6 @@ public final class SC_TAM_WINDOW extends ProtoPacket {
 	protected void body(ProtoWriter w) {
 		writeFields(w, _mode, _timeSec, _buffType, _characters);
 	}
-
-	// ========================================================================
-	// 0x006E - SC_SPELL_BUFF_NOTI
-	// ========================================================================
 
 	private static void writeBuff(ProtoWriter w, int _timeSec, int _buffType) {
 
@@ -201,11 +180,6 @@ public final class SC_TAM_WINDOW extends ProtoPacket {
 		w.int32(14, 0);
 	}
 
-
-	// ========================================================================
-	// 0x01CD - ACCOUNT TAM
-	// ========================================================================
-
 	private static void writeAccountTam(ProtoWriter w, TamCharacterSnapshot[] _characters) {
 
 		for (TamCharacterSnapshot c : _characters) {
@@ -230,11 +204,6 @@ public final class SC_TAM_WINDOW extends ProtoPacket {
 		w.int32(3, 0);
 		w.int32(4, 0);
 	}
-
-
-	// ========================================================================
-	// DB SNAPSHOT
-	// ========================================================================
 
 	private static TamCharacterSnapshot[] loadTamData(String account) {
 
@@ -301,8 +270,6 @@ public final class SC_TAM_WINDOW extends ProtoPacket {
 		return list.toArray(new TamCharacterSnapshot[list.size()]);
 	}
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, int _mode, int _timeSec, int _buffType, TamCharacterSnapshot[] _characters) {
         if (_mode == MODE_BUFF) {
             writeBuff(w, _timeSec, _buffType);
@@ -365,7 +332,6 @@ public final class SC_TAM_WINDOW extends ProtoPacket {
 
     public static boolean sendConstructed(
             User protoRecipient, int timeSec, int buffType) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), timeSec, buffType); }
-
 
     private static int capacityFor(TamCharacterSnapshot[] characters) {
         long bytes = 128L;

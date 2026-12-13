@@ -1,15 +1,15 @@
+// NPC 대화 중 선택한 동작에 따라 퀘스트 진행 단계를 변경한다.
 package l1j.server.server.model.npc.action;
 
 import java.util.function.Consumer;
 
-import org.w3c.dom.Element;
-
 import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.inventory.CInventoryTransaction;
-import l1j.server.server.model.quest.CQuestSystem;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.npc.dialog.CNpcHtml;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.npc.dialog.CNpcHtml;
+import l1j.server.server.model.quest.CQuestSystem;
+import org.w3c.dom.Element;
 
 public class CNpcSetQuestAction extends CNpcXmlAction {
 	private final int _id;
@@ -35,7 +35,6 @@ public class CNpcSetQuestAction extends CNpcXmlAction {
 
     final int targetStep() { return _step; }
 
-    /** Stage only after the enclosing craft has reserved the owner gate. */
     final void stageInCraft(CInventoryTransaction tx, User pc, int expected) {
         CQuestSystem.StageQuestStep(tx, pc.getId(), _id, expected, _step, 0);
     }

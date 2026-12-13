@@ -1,9 +1,11 @@
+// 사용자 접속부터 패킷 처리와 로그아웃까지 세션을 관리한다.
 package l1j.server.server.model.network.core.connection;
 
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicIntegerFieldUpdater;
@@ -15,10 +17,11 @@ import l1j.server.diagnostics.CProfile;
 import l1j.server.server.Account;
 import l1j.server.server.Opcodes;
 import l1j.server.server.authd.CAccountContainer;
-import l1j.server.server.model.Instance.CNPC;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.CAuctionBoard;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.inventory.warehouse.ClanWarehouse;
 import l1j.server.server.model.inventory.warehouse.WarehouseManager;
 import l1j.server.server.model.network.buffer.Assemble;
@@ -41,16 +44,11 @@ import l1j.server.server.model.shop.PlayerShopView;
 import l1j.server.server.packets.Protocol.MainServer.PlaySupport.ClientAutomationSession;
 import l1j.server.server.packets.Protocol.MainServer.PlaySupport.PlaySupport2019;
 import l1j.server.server.packets.Protocol.MainServer.PlaySupport.PssConfig;
+import l1j.server.server.packets.Protocol.MainServer.PlaySupport.window.PlaySupportWindow;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_CRAFT_LIST_ALL_ACK;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Stream.ProtoOutputStream;
 import l1j.server.server.storage.CacheD;
 
-/**
- * Game packet framing and the per-socket 512-slot callback serializer.
- * WRITE completions and SEND starts follow the connection's ticket/FIFO
- * execution rule. READ framing retains its independent direct callback path;
- * game state remains subject to the session and creature ownership rules.
- */
 public final class CUserSocket extends CSocket {
     private static final boolean[] SESSION_OPCODE = new boolean[256];
     static {
@@ -88,8 +86,6 @@ public final class CUserSocket extends CSocket {
                     || state == CConnectionState.OUT_GAME);
         if (opcode == (Opcodes.C_RESTART & 255) || opcode == (Opcodes.C_LOGOUT & 255))
             return hasAccount;
-        // L1 game handlers require a fully published active player. Character
-        // loading packets use the multiplexed exceptions above.
         return state == CConnectionState.IN_GAME && hasAccount && hasCharacter && ready;
     }
 
@@ -101,15 +97,13 @@ public final class CUserSocket extends CSocket {
     }
 
     private final CIOServer registry;
-    // Transport identity is guarded by the CIOServer registry monitor.
     int transportAccount;
     long transportMac;
     boolean transportEntered;
-    boolean cleanupIpReserved; // shared IP registry monitor
+    boolean cleanupIpReserved;
     private volatile long loginDeadlineNs;
 
     private static final Logger LOG = Logger.getLogger(CUserSocket.class.getName());
-    // Diagnostics only; no new per-connection atomics or per-SEND allocation.
     public static final int REJECT_WIRE_BYTES = 1;
     public static final int REJECT_LOCAL_FRAMES = 2;
     public static final int REJECT_SERIALIZER = 3;
@@ -120,26 +114,17 @@ public final class CUserSocket extends CSocket {
         return rejectSend(reason);
     }
 
-
-
-    // Written only on rejected sends. No additional work in the SEND hot path.
     private volatile int _lastSendReject;
     private boolean rejectSend(int reason) {
         _lastSendReject = reason;
         return false;
     }
-    // Claim an idle serializer owner directly when no earlier reservation exists.
-    // The normal FIFO drain/release handshake still owns completion and closing.
     private long deadlinePriorProgress,deadlineStalledSince;
     private final boolean _gameSession;
-    // Progress is measured by completed positive WRITE bytes, not admissions.
-    // The native network wheel performs the periodic deadline check.
     static final long NETWORK_WRITE_STALL_NANOS = TimeUnit.SECONDS.toNanos(30);
     private static final long NETWORK_GRACEFUL_CLOSE_NANOS = TimeUnit.SECONDS.toNanos(30);
     private static final long NETWORK_PARTIAL_READ_NANOS = TimeUnit.SECONDS.toNanos(30);
     private volatile long _gracefulCloseStartedNs;
-    // Zero for ordinary graceful close; a denial retains its original grace.
-    // The WRITE completion and native deadline inspect this under _stateLock.
     private long _closeNotBeforeNs;
     private volatile boolean deadlinesConfigured;
 
@@ -160,7 +145,7 @@ public final class CUserSocket extends CSocket {
         else if (delay > 0) peer.scheduleRawDeadline(Math.min(delay, 1 + (remaining - 1) / 1_000_000));
     }
 
-    public void onAccountChanged(l1j.server.server.Account account) {
+    public void onAccountChanged(Account account) {
         if (!isOpen()) return;
         final int accountId = account == null ? 0 : account.getAccountId();
         if ((account != null && accountId <= 0) || !registry.setAccount(this, accountId)) {
@@ -168,17 +153,16 @@ public final class CUserSocket extends CSocket {
             throw new IllegalStateException("Account identity rejected (missing MAC, invalid account or closed socket)");
         }
     }
-    public void onCharacterChanged(l1j.server.server.model.Instance.User pc) {
+    public void onCharacterChanged(User pc) {
         if (isOpen() && !registry.setEntered(this, pc != null)) {
             close();
             throw new IllegalStateException("Entering-character account registration rejected");
         }
     }
-    /** Only a server-side provider that verified the identity may call this. */
     public boolean bindVerifiedMacIdentity(long identity) {
         return identity != 0 && isOpen() && registry.setMac(this, identity);
     }
-    public void onSessionStateChanged(l1j.server.server.model.network.utill.CConnectionState state) {
+    public void onSessionStateChanged(CConnectionState state) {
         if (!isOpen()) return;
         if (!registry.setState(this, state.ordinal())) {
             close();
@@ -187,8 +171,6 @@ public final class CUserSocket extends CSocket {
         if (state.ordinal() != 0) loginDeadlineNs = 0;
     }
     private int transportNetworkDeadline() {
-        // An earlier request can overlap the currently running wheel callback.
-        // Share the existing socket state lock with SEND/grace transitions.
         _stateLock.lock();
         try {
             if(!isOpen())return 0;
@@ -225,8 +207,6 @@ public final class CUserSocket extends CSocket {
             return delayMs;
         } finally { _stateLock.unlock(); }
     }
-    // Only SEND-watermark transitions touch the pause start under _stateLock.
-    // Pause time is excluded from the current partial-frame deadline on resume.
 
     boolean hasPendingNetworkSend() {
         _stateLock.lock();
@@ -236,11 +216,6 @@ public final class CUserSocket extends CSocket {
     boolean networkDeadlineExpired(long now) {
         final long closeAt = _gracefulCloseStartedNs;
         if (closeAt != 0L && now - closeAt >= NETWORK_GRACEFUL_CLOSE_NANOS) return true;
-        // SEND resume shifts the partial-frame start and then publishes
-        // _sendReadPaused=false while holding _stateLock. Read both values
-        // under that same lock: separate volatile reads can combine the old
-        // start with the new resumed state and falsely expire a live socket.
-        // This runs on the existing deadline wheel, not the READ hot path.
         _stateLock.lock();
         try {
             if (_closing == 2 && _closeNotBeforeNs != 0L
@@ -253,26 +228,11 @@ public final class CUserSocket extends CSocket {
         }
     }
     private volatile Runnable _onDrained;
-    // The final packet is retained only until preceding accepted SENDs drain.
-    // No extra worker, queue, or physical SEND lease is reserved for it.
     private IPacketWriter<CUserSocket> _deferredClosePacket;
 
     private final Closed _closedCallback;
-    // Volatile primitives avoid five standalone Atomic* objects per connection.
-    // VarHandles preserve CAS/getAndAdd semantics when completion threads race.
     private volatile int _closeNotified;
 
-    // Defer automatic SEND burst flushing until the current READ
-    // buffer pass ends, but only if that buffer holds multiple complete frames.
-    // Forced flushSendBurst(), close and READ-pressure boundaries stay intact.
-    // Most window-1 game requests are below this size. Do not inspect the
-    // packet header or enter a burst scope unless the READ holds enough data
-    // for meaningful cross-request batching.
-    // P8: a completed READ may directly claim the idle READ pump token.
-    // The already-owned/inline callback path still publishes its mailbox event.
-    // READ completion is consumed only by the existing per-socket READ pump.
-    // 0=empty, 1=failure, >=2=successful completion (transferred bytes + 2).
-    // This keeps _readPending and zero-completion handling off foreign I/O threads.
     private static final VarHandle CLOSE_NOTIFIED, LIFECYCLE, ON_DRAINED;
     static {
         try {
@@ -285,46 +245,21 @@ public final class CUserSocket extends CSocket {
         }
     }
 
-    // One reusable flush list per CIO owner thread. This is not a packet queue:
-    // leases remain owned by their connections, and no additional worker is used.
     private static final ThreadLocal<SendBurst> SEND_BURST = new ThreadLocal<>();
     private SendBurst _burstOwner;
-    // Set under the socket state lock only when a burst first attaches.
     private int _burstWriteStartBytes = BURST_MAX_BYTES;
-    // One producer-owned, not-yet-published packed SEND ticket per socket.
-    // Reserved in FIFO order but never visible to the serializer until sealed.
-    // No extra queue/worker; the existing SendBurst scope seals it in finally.
-    // Experimental A/B gate: keep the verified low-load path as the default
-    // until matched throughput/p99/CPU runs establish a global win.
-    // Experimental: avoid a separate SEND_START ticket for foreign callers.
-    // Retain the original ticket path unless a matched correctness/CPU trial
-    // explicitly opts in; no new worker or packet queue is introduced.
-    // Retire a synchronous owner-thread WRITE callback only after write()
-    // returns. Profiling keeps the old ticket path for comparable traces.
-    // Experimental P6-A: one already-published first Action SEND may be
-    // consumed by the existing SendBurst.flush() instead of entering the
-    // serializer twice. Disabled until matched TCP performance checks pass.
     private static final boolean DEFER_OWNED_BURST_DRAIN = true;
-    // P6-B A/B: select the sole ready WRITE in acceptStagedSend's existing
-    // admission lock. Never invoke the NIO.2 provider under that lock.
-    // Keep the gather, queued, and already-pending SEND_START paths unchanged.
     private static final boolean FUSE_STAGED_WRITE_SELECTION = true;
     private CIOBufferEx _producerLease;
     private long _producerTicket;
-    // Only payload reservations, not WRITE_COMPLETE/SEND_START control tickets,
-    // break producer-local packing. All payload reservations hold _stateLock.
     private int _payloadOrderEpoch;
     private int _producerOrderEpoch;
     private static final int BURST_MAX_BYTES = 8192;
-    // READ-pass-only WRITE start threshold. Does not alter action/producer packing.
     private static final int READ_PASS_WRITE_START_BYTES = 32 * 1024;
-    // Scatter/gather covers multiple independent 16K leases; this is not a lease size.
     private static final int BURST_INITIAL_SOCKETS = 32;
     private static final int BURST_MAX_SOCKETS = 256;
 
     private static final class SendBurst {
-        // A burst never migrates between threads: the owning thread is fixed
-        // when its ThreadLocal holder is first created.
         final Thread thread = Thread.currentThread();
         CUserSocket[] sockets = new CUserSocket[BURST_INITIAL_SOCKETS];
         int size;
@@ -335,11 +270,9 @@ public final class CUserSocket extends CSocket {
         boolean attach(CUserSocket socket) {
             if (flushing) return false;
             if (socket._burstOwner == this) return true;
-            // Grow only when a large AOI burst actually needs more sockets.
-            // The hard cap bounds how long a CIO owner can defer initial WRITEs.
             if (size == sockets.length) {
                 if (size >= BURST_MAX_SOCKETS) return false;
-                sockets = java.util.Arrays.copyOf(sockets,
+                sockets = Arrays.copyOf(sockets,
                         Math.min(BURST_MAX_SOCKETS, sockets.length << 1));
             }
             sockets[size++] = socket;
@@ -349,8 +282,6 @@ public final class CUserSocket extends CSocket {
         }
 
         void flush() {
-            // Single-request dispatch ends with a second flush check. Avoid
-            // the empty callback scope without changing ticket publication.
             if (flushing || size == 0) return;
             flushing = true;
             final int n = size;
@@ -371,30 +302,19 @@ public final class CUserSocket extends CSocket {
                             socket._burstWriteStartBytes = BURST_MAX_BYTES;
                         }
                         if (owned && !publish) {
-                            // A ticket-free fused READ already owns the serializer.
-                            // Only select a committed sole lease; never steal the
-                            // pending counter or owner release of a ticket callback.
-                            // Anything queued/gathering/unpublished uses the old path.
 
                                 claimed = socket.claimSingleFlushOwnerLocked();
                                 if (claimed) {
                                     try { fusedWrite = socket.commitSingleFlushSendLocked(); }
                                     catch (Throwable failure) { fusionFailed = true; }
                                 }
-                            
+
                         }
                     } finally { socket._stateLock.unlock(); }
                     if (claimed) {
-                        // The sole FIFO SEND ticket was consumed while locked.
-                        // Provider write(), including any inline completion,
-                        // must run after unlocking and before owner release.
                         try {
                             if (fusionFailed) socket.close();
                             else if (fusedWrite != null) {
-                                // OneLock has already consumed the FIFO head,
-                                // but its pending count remains until write()
-                                // returns. Treat it as the executing ticket so
-                                // an inline completion can be deferred locally.
                                 if (INLINE_WRITE_COMPLETION) socket._socketExecutingTicket = true;
                                 try { socket.postWrite(fusedWrite); }
                                 finally {
@@ -408,16 +328,12 @@ public final class CUserSocket extends CSocket {
                                 SOCKET_PENDING.getAndAdd(socket, -1);
                             socket.drainSocketCallbacksAcquired();
                         }
-                        // Unexpected eligibility loss is handled by the
-                        // original FIFO drainer; retain the old final kick.
                         if (fusedWrite == null && !fusionFailed) {
                             try { socket.kickWrite(); }
                             catch (Throwable failure) { socket.close(); }
                         }
                     } else {
-                        // The reserved FIFO ticket must be visible before WRITE is kicked.
                         if (publish) socket.drainSocketCallbacks();
-                        // May have been posted by another producer; kickWrite is idempotent.
                         try { socket.kickWrite(); }
                         catch (Throwable failure) { socket.close(); }
                     }
@@ -428,7 +344,6 @@ public final class CUserSocket extends CSocket {
         }
     }
 
-    /** Scope only current direct opcode dispatch; leave external producers on immediate SEND. */
     public static void beginSendBurst() {
         SendBurst burst = SEND_BURST.get();
         if (burst == null) {
@@ -458,52 +373,18 @@ public final class CUserSocket extends CSocket {
         if (--burst.depth == 0) burst.flush();
     }
 
-    /** Flush the current game command without discarding the owner-local burst scope. */
     public static void flushSendBurst() {
         final SendBurst burst = SEND_BURST.get();
         if (burst != null && burst.depth != 0) burst.flush();
     }
 
-    /* Queue and active WRITE mutations use _stateLock, never a global pool lock. */
-    // Frames admitted to the 512-slot serializer but not yet attached to SEND.
-    // One still-unconsumed SEND_ENQUEUE can absorb consecutive small packets
-    // before the socket FIFO owner encrypts it. State-lock protected. The
-    // later tickets remain CANCELLED FIFO positions, never bypassed.
     private CIOBufferEx _stagedPacketPack;
     private long _stagedPacketFirstTicket;
     private long _stagedPacketLastTicket;
-    // Byte-based connection-local backpressure, independent of the physical lease bound.
-    // Counts all committed wire bytes including gather writes and packed frames.
-    // Flow-control stops inbound processing before a slow client accumulates
-    // hundreds of 16K leases. The wire-byte and physical SEND lease caps are
-    // preserved; logical frame pressure is READ backpressure, not a lease cap.
-    // Uncommitted direct producers own pooled leases too. Include their maximum
-    // wire sizes in admission and READ watermark decisions until commit/abort.
 
-    // Reserved producer slots for existing direct-frame serializers. A reservation
-    // survives the serializer and is consumed atomically by commit or abort.
-    // State-lock-owned first Action lease: only while a P6-A SEND_ENQUEUE is
-    // published but has not yet been accepted by its FIFO serializer callback.
-    // Do not store a lease after commit: it may be recycled by the pool.
     private CIOBufferEx _stagedBurstAction;
-    // Per-connection fixed gather array: no byte-copy and no batch allocation.
-    // Native gathering WRITE maps to WSABUF arrays on Windows IOCP.
-    // No new staging buffers or copies: select a wider gather only when a
-    // connection already has enough committed SEND leases. Default unchanged.
-    // On a partial asynchronous WRITE the current lease is still the oldest
-    // committed output. Reposting from the existing serializer avoids
-    // reacquiring the state lock, without adding a completion worker or
-    // bypassing any reserved FIFO ticket.
-    // P19: retain the serializer-driven partial WRITE progression; no runtime flag.
-    // Medium S-packets share the same ordered wire batch when space permits.
     private static final int PACK_MAX_FRAME_BYTES = 2048;
 
-    /* READ lease is released only after the last completion callback, never during a pending read. */
-    // Only the READ pump touches this; preserves buffered frames if an ACK races pause.
-    // READ pump only. Do not add a ThreadLocal.get() to single-frame dispatch.
-
-    // Native completion publishes into the existing READ pump, without a
-    // JDK asynchronous channel or provider adapter.
     CUserSocket(CIOServer registry, Connection peer, long id, CIOBufferPool pool,
             int maxQueuedFrames, Closed closedCallback, boolean gameSession) {
         super(validateSocketArguments(registry, peer, pool, maxQueuedFrames), id, pool, maxQueuedFrames);
@@ -542,7 +423,6 @@ public final class CUserSocket extends CSocket {
         if (release != null && release.pc == pc) release.requestRelease();
     }
 
-    /** An already closing actor is retired by the exact socket's release task. */
     public boolean requiresTransportLogout(User pc) {
         if (_activeChar != pc || !isRetiringItemTransfers()) return false;
         final CUserSocketReleaseTask release = terminalRelease;
@@ -623,12 +503,6 @@ public final class CUserSocket extends CSocket {
         else if (!tryWritePacket(this, packet)) close();
     }
 
-    /**
-     * Graceful close: 0=open, 1=waiting to admit final, 3=encoding final,
-     * 2=draining. A WRITE completion must never close before the final encoder
-     * attaches its serializer ticket. This path is distinct from
-     * close(), which remains the immediate error/cancellation path.
-     */
     @SuppressWarnings({"rawtypes", "unchecked"})
     public void requestClientClose(IPacketWriter packet) {
         if (beginClientClose()) finishClientClose(packet);
@@ -647,14 +521,9 @@ public final class CUserSocket extends CSocket {
             close();
             return;
         }
-        // Wait for previously accepted SENDs before admitting the final packet.
-        // Saturated local slots cannot cause an error-close that discards the
-        // accepted prefix. The final packet is encoded exactly once.
         boolean publish;
         _stateLock.lock();
         try {
-            // close() may win after the open-state CAS and before this lock.
-            // Never reattach a final packet after forced-close cleanup.
             if (_closed != 0) return;
             _deferredClosePacket = packet;
             publish = publishProducerLeaseLocked();
@@ -688,7 +557,6 @@ public final class CUserSocket extends CSocket {
         }
     }
 
-    /** The producer owns this plaintext slot until all synchronous SEND copies complete. */
     public CIOBufferEx borrowFixedBroadcast(int kind, int opcode, boolean extended,
             int p0, int p1, int p2, int p3, int p4, int p5, int p6, int p7, int p8, int p9, int p10) {
         final CIOBufferEx source = _pool.acquireSharedSource(CIOBufferPool.SMALL_SEND_BYTES);
@@ -761,13 +629,6 @@ public final class CUserSocket extends CSocket {
         source.sealJava(length);
     }
 
-
-    /** Frozen bytes need no encoder reservation; their SEND_ENQUEUE still
-     * takes an ordinary FIFO ticket behind any unpublished earlier encoder.
-     */
-    
-
-    /** Drain accepted SENDs and retain a bounded minimum grace before closing. */
     public void requestClientCloseAfter(long delayMs) {
         if (delayMs < 0L || delayMs > 30_000L)
             throw new IllegalArgumentException("close grace must be between 0 and 30000 ms");
@@ -789,8 +650,6 @@ public final class CUserSocket extends CSocket {
         flushSendBurst();
         kickWrite();
         onSendProgress();
-        // Bring the existing Selector deadline forward for this grace period.
-        // Failed deadline admission must not leave an orphaned denied peer.
         if (_closed == 0 && (!deadlineConfigured || !requestTransportDeadline(Math.max(1L, delayMs)))) close();
     }
 
@@ -824,8 +683,6 @@ public final class CUserSocket extends CSocket {
     }
 
     @Override final void onSendProgress() {
-        // Admission is blocked during close. An accepted encoder reservation
-        // remains visible until it has attached its FIFO ticket.
         if (_closing == 0 && ON_DRAINED.getVolatile(this) == null) return;
         IPacketWriter<CUserSocket> finalPacket = null;
         Runnable callback = null;
@@ -835,7 +692,6 @@ public final class CUserSocket extends CSocket {
             if (_closing == 1 && _deferredClosePacket != null) {
                 finalPacket = _deferredClosePacket;
                 _deferredClosePacket = null;
-                // Prevent another completion thread from encoding it twice.
                 _closing = 3;
             } else if (_closing != 1 && _closing != 3) {
                 callback = (Runnable) ON_DRAINED.getAndSet(this, null);
@@ -850,7 +706,6 @@ public final class CUserSocket extends CSocket {
                 return;
             }
             if (!accepted) {
-                // At this point the earlier accepted prefix has drained.
                 close();
                 return;
             }
@@ -860,8 +715,6 @@ public final class CUserSocket extends CSocket {
             return;
         }
         if (callback != null) callback.run();
-        // The callback may have admitted a new SEND. The earlier idle
-        // snapshot is not a valid close decision: recheck after it returns.
         if (_closing == 2) {
             boolean closeNow;
             _stateLock.lock();
@@ -871,24 +724,14 @@ public final class CUserSocket extends CSocket {
                                 || System.nanoTime() - _closeNotBeforeNs >= 0L);
             }
             finally { _stateLock.unlock(); }
-            // The provider drains its own I/O only. The game FIFO must be idle before handing off closure.
             if (closeNow) closeGracefully();
         }
     }
 
-    /**
-     * Direct-frame entry point compatible with CUserSocket's existing packet API.
-     * Reserve one bounded queue position before exposing the writable buffer.
-     * The reusable handle is owned by its pooled lease, not allocated per packet.
-     */
     public CIOFrame beginDirectFrame(int maxWireBytes) {
         return beginDirectFrame(maxWireBytes, 0, false);
     }
 
-    /** Original SafeSend policy adapted to L1 direct frames. Only optional
-     * payloads may use this API. Admission includes outstanding and reserved
-     * bytes under one lock; null never means that the payload was sent.
-     */
     public CIOFrame beginSafeDirectFrame(int maxWireBytes, int marginBytes) {
         if (maxWireBytes <= CIOBufferPool.HEADER_BYTES || maxWireBytes > CIOBufferPool.MAX_WIRE_BYTES
                 || marginBytes < 0 || marginBytes > MAX_PENDING_WIRE_BYTES)
@@ -897,9 +740,6 @@ public final class CUserSocket extends CSocket {
     }
 
     private CIOFrame beginDirectFrame(int maxWireBytes, int marginBytes, boolean optional) {
-        // This connection may have hundreds of packed CANCELLED tickets but
-        // only one or two physical SEND leases. Give its ready FIFO prefix an
-        // opportunity to retire before applying the serializer hard cap.
         if ((int) SOCKET_PENDING.getAcquire(this) >= SOCKET_REJECT_AT - 32)
             drainPublishedSocketCallbacks();
         int slot = -1;
@@ -916,18 +756,12 @@ public final class CUserSocket extends CSocket {
                 refused = true;
             } else {
                 if (physicalSendFullLocked()) {
-                    // Compaction is only an admission recovery step; success
-                    // MUST continue into ordinary ticket/byte reservation.
-                    // The old else-if silently skipped that reservation and
-                    // made commitDirectFrame() decrement the counters below 0.
                     compactReadyStagedPacketsLocked();
                     if (physicalSendFullLocked()) {
                         rejectDirectSend(optional, REJECT_LOCAL_FRAMES);
                         refused = true;
                     }
                 }
-                // A frame reserves FIFO BEFORE it is encoded, even when
-                // the producer is also the current callback owner.
                 if (!refused) for (;;) {
                     final int pending = (int) SOCKET_PENDING.getVolatile(this);
                     if (pending >= SOCKET_REJECT_AT) {
@@ -953,15 +787,12 @@ public final class CUserSocket extends CSocket {
             }
         } finally { _stateLock.unlock(); }
         if (refused) {
-            // A packet that cannot be admitted must never look like a successful SEND.
             if (!optional) close();
             return null;
         }
 
         CIOBufferEx lease = null;
         try {
-            // Draining a published producer can run a close callback. Include
-            // it in rollback coverage for the new reservation.
             if (publishProducer) drainSocketCallbacks();
             if (_closed == 0) {
                 lease = beginOutboundFrame(maxWireBytes);
@@ -975,8 +806,6 @@ public final class CUserSocket extends CSocket {
             }
         } catch (Throwable failure) {
             rejectSend(REJECT_ENCODING);
-            // The original encoder/pool failure takes precedence; a Native
-            // lease-release failure must not skip socket close or replace it.
             try { rollbackDirectBegin(maxWireBytes, slot, lease); }
             catch (Throwable cleanup) {
                 if (cleanup != failure) failure.addSuppressed(cleanup);
@@ -1023,7 +852,6 @@ public final class CUserSocket extends CSocket {
                 else if (failure != updateFailure) failure.addSuppressed(updateFailure);
             }
         } finally { _stateLock.unlock(); }
-        // A failed release must never strand a CANCELLED serializer ticket.
         if (slot >= 0) try { drainPublishedSocketCallbacks(); }
         catch (Throwable drainFailure) {
             if (failure == null) failure = drainFailure;
@@ -1060,24 +888,15 @@ public final class CUserSocket extends CSocket {
             _reservedWireBytes -= reservedBytes;
             try {
                 final int length = lease.writer().position();
-                // The public DirectFrame writer must retain its original
-                // per-packet bound even when its committed lease will later
-                // have space for packed frames.
                 if (length > CIOBufferPool.HEADER_BYTES && length <= reservedBytes) {
                     packed = packAdjacentStagedPacketLocked(lease,
                             ticket, slot, true);
                     accepted = packed || stageOutboundFrameLocked(lease, false, slot, optional);
                     if (accepted) {
-                        // Finish the reusable DirectFrame BEFORE releasing its
-                        // lease: the pool may immediately hand it to another
-                        // socket on a different thread.
                         frame.finishIO();
                         if (packed) {
                             _pool.release(lease);
                         } else {
-                            // Only a committed, unclaimed small SEND lease can
-                            // be expanded for later FIFO packing. No producer
-                            // can still write to this buffer after finishIO().
                             if (lease.reserved()
                                     && lease.buffer().capacity() == CIOBufferPool.SMALL_SEND_BYTES)
                                 promoteDirectPackCapacityLocked(lease);
@@ -1106,31 +925,23 @@ public final class CUserSocket extends CSocket {
         }
         if (resumeRead && _closed == 0) kickRead();
         if (!accepted && !optional) {
-            // The caller's finally aborts the still-owned frame/ticket.
             close();
         }
         return accepted;
         } catch (Throwable failure) {
             if (!accepted) throw failure;
-            // A successful stage has already transferred ownership to the FIFO
-            // and finished the pooled CIOFrame. The pool may have reissued the
-            // same handle. Letting this exception escape would make the many
-            // caller finally-aborts cancel a *different* frame (or throw).
-            // Admission is not delivery: close the broken connection, but
-            // report the already accepted transfer to its caller.
             try {
                 LOG.log(Level.SEVERE,
                         "[CIO SEND] failure after direct frame admission remote=" + _remoteAddress,
                         failure);
             } catch (Throwable ignored) {
-                // Logging handlers must not re-expose the recycled frame.
             }
             try { close(); }
             catch (Throwable closing) {
                 try { LOG.log(Level.SEVERE,
                         "[CIO SEND] close after admitted frame failed remote=" + _remoteAddress,
                         closing); }
-                catch (Throwable ignored) { /* already committed; no caller abort */ }
+                catch (Throwable ignored) { }
             }
             return true;
         }
@@ -1142,15 +953,10 @@ public final class CUserSocket extends CSocket {
         final int bytes = frame.reservedBytes();
         final int slot = frame.reservedTicket();
         final boolean optional = frame.optional();
-        // Retire the handle before returning its lease to the pool. The same
-        // CIOFrame object is reused on a later SEND; never touch it after
-        // the pool release, even when Native cleanup fails.
         frame.finishIO();
         Throwable failure = null;
         try { rollbackDirectBegin(bytes, slot, lease); }
         catch (Throwable cleanup) { failure = cleanup; }
-        // A failed Native cleanup is fatal even for optional packets. A plain
-        // optional admission refusal retains its original non-fatal policy.
         if (_closed == 0 && (!optional || failure != null)) {
             try { close(); }
             catch (Throwable closing) {
@@ -1159,22 +965,13 @@ public final class CUserSocket extends CSocket {
             }
         }
         if (failure != null) {
-            // abortDirectFrame is commonly invoked from an encoder's finally.
-            // Do not replace the original encode failure with cleanup failure.
             try { LOG.log(Level.WARNING,
                     "[CIO SEND] aborted frame cleanup failed remote=" + _remoteAddress,
                     failure); }
-            catch (Throwable ignored) { /* socket has been closed */ }
+            catch (Throwable ignored) { }
         }
     }
 
-    /**
-     * Pack only consecutive already-reserved packet tickets while the first
-     * SEND_ENQUEUE has not been claimed. No provider WRITE, cipher advancement,
-     * other producer ticket or payload callback may be passed by this merge.
-     * Caller owns _stateLock; the socket serializer takes the same lock before
-     * committing the first SEND and encrypting its complete frame sequence.
-     */
     private boolean packAdjacentStagedPacketLocked(CIOBufferEx packet,
             long ticket, int slot) {
         return packAdjacentStagedPacketLocked(packet, ticket, slot, false);
@@ -1196,9 +993,6 @@ public final class CUserSocket extends CSocket {
                 || prior > CIOBufferPool.SMALL_SEND_BYTES - length
                 || prior > earlier._reservedWireBytes - length)
             return false;
-        // A reserved ticket may have been claimed while this producer waited
-        // for the state lock. Claiming advances _socketHead before the owner
-        // enters acceptStagedSend(), so no posted or encrypted lease is edited.
         if (_socketHead > _stagedPacketFirstTicket) return false;
         final boolean firstMerge = !earlier._packedFrames;
         if (firstMerge)
@@ -1214,14 +1008,11 @@ public final class CUserSocket extends CSocket {
         bytesAdmitted(length);
         _stagedPacketLastTicket = ticket;
         if (!directFrame) _pool.release(packet);
-        // The earlier ticket carries these bytes. Retire this ticket in place
-        // rather than changing the FIFO or the serializer's pending count.
         SOCKET_ARGUMENT_SLOT.setRelease(_socketArguments, slot, 0L);
         SOCKET_CALLBACK_SLOT.setRelease(_socketCallbacks, slot, SOCKET_CANCELLED);
         return true;
     }
 
-    /** The direct writer's exact encode bound is relaxed only after commit. */
     private void promoteDirectPackCapacityLocked(CIOBufferEx lease) {
         if (lease._reservedWireBytes < CIOBufferPool.SMALL_SEND_BYTES) {
             lease.writer().expandExternalForPacking(CIOBufferPool.SMALL_SEND_BYTES);
@@ -1229,19 +1020,6 @@ public final class CUserSocket extends CSocket {
         }
     }
 
-    /**
-     * Compact ready FIFO SEND tickets while their first lease is still in the
-     * serializer ring. A stalled/unpublished earlier ticket can prevent the
-     * owner from draining hundreds of already encoded tiny packets. The
-     * previous single-producer packing fast path cannot combine those packets
-     * when encoders finish out of order or a control ticket intervenes.
-     *
-     * This scans the existing 512-slot ring only under SEND lease pressure;
-     * it never consumes a ticket, crosses an unpublished/control ticket, or
-     * modifies a lease after the owner begins encrypting it. Later merged
-     * tickets remain explicit CANCELLED positions, preserving FIFO order.
-     * Caller holds _stateLock. No new work queue or buffers are allocated.
-     */
     private void compactReadyStagedPacketsLocked() {
         if (_stagedSends < 2 || _tailEncoding != null) return;
         final long end = (long) SOCKET_TICKET.getVolatile(this);
@@ -1282,8 +1060,6 @@ public final class CUserSocket extends CSocket {
                     first._frameCount = priorFrames + mergedFrames;
                     first._packedFrames = true;
                     first._actionOnly = false;
-                    // The bytes and logical frames were already admitted by
-                    // each ticket; only one physical lease is retired here.
                     --_stagedSends;
                     if (_stagedPacketPack == next || _stagedPacketPack == first)
                         _stagedPacketPack = null;
@@ -1299,13 +1075,10 @@ public final class CUserSocket extends CSocket {
         }
     }
 
-    /** Successful commit means accepted for asynchronous SEND, not delivered to the peer. */
     public boolean commitOutboundFrame(CIOBufferEx lease) {
         final boolean admitted;
         final boolean direct = false;
         _stateLock.lock(); try {
-            // Without an early reservation this legacy commit must never
-            // bypass queued SEND tickets just because it runs on the owner.
             admitted = stageOutboundFrameLocked(lease, direct);
         } finally { _stateLock.unlock(); }
         if (admitted) finishStagedSend(lease, direct);
@@ -1339,14 +1112,9 @@ public final class CUserSocket extends CSocket {
         final int frames = lease._packedFrames ? lease._frameCount : 1;
         if (frames < 1) return rejectDirectSend(optional, REJECT_LOCAL_FRAMES);
 
-        // Every staged SEND with no prior reservation takes a ticket unless
-        // it is an inline completed action with no earlier work in the FIFO.
         int slot = reservedTicketSlot;
         if (!direct) {
             if (slot < 0) {
-                // One atomic reservation instead of a read + CAS retry loop.
-                // On saturation, revert the tentative count before publishing
-                // any FIFO ticket, retaining the same bounded admission rule.
                 final int pending = (int) SOCKET_PENDING.getAndAdd(this, 1);
                 if (pending >= SOCKET_REJECT_AT) {
                     SOCKET_PENDING.getAndAdd(this, -1);
@@ -1378,24 +1146,13 @@ public final class CUserSocket extends CSocket {
         return true;
     }
 
-    /**
-     * Inline only a fully encoded 8-byte action while executing the sole
-     * serializer callback. _socketHead has already consumed that callback's
-     * ticket. Foreign reservations or staged frames must never be bypassed.
-     * Called with _stateLock held.
-     */
     private boolean canInlineActionLocked() {
         if (!isSocketSerializerOwner() || _reservedDirect != 0 || _stagedSends != 0
                 || (long) SOCKET_TICKET.getVolatile(this) != _socketHead) return false;
         final int pending = (int) SOCKET_PENDING.getVolatile(this);
-        // Normal serializer callbacks own one already-consumed ticket.
-        // The fused READ owns the same serializer token, but no ticket.
         return _readSocketOwnerActive ? pending == 0 : pending == 1;
     }
 
-    // Evaluated only inside the existing action admission lock, after the
-    // SEND_ENQUEUE slot has been release-published. The current producer's
-    // live burst scope is responsible for the mandatory finally flush.
     private boolean canDeferOwnedBurstDrainLocked() {
         if (!DEFER_OWNED_BURST_DRAIN || !COALESCE_SEND_START
                 || _closed != 0 || _closing != 0
@@ -1411,14 +1168,12 @@ public final class CUserSocket extends CSocket {
                 && burst.depth != 0 && !burst.flushing;
     }
 
-    /** Only this action admission path may defer an already-published SEND. */
     private void finishStagedSend(CIOBufferEx lease, boolean direct,
             boolean deferDrain) {
         if (deferDrain) return;
         finishStagedSend(lease, direct);
     }
 
-    /** Direct SEND must run only after releasing the socket state lock. */
     private void finishStagedSend(CIOBufferEx lease, boolean direct) {
         if (!direct) {
             drainPublishedSocketCallbacks();
@@ -1431,7 +1186,6 @@ public final class CUserSocket extends CSocket {
         }
     }
 
-    /** Consume SEND under the current socket serializer token. */
     @Override final void acceptStagedSend(CIOBufferEx lease) {
         boolean start = false;
         boolean resumeRead = false;
@@ -1439,8 +1193,6 @@ public final class CUserSocket extends CSocket {
         CIOBufferEx selectedWrite = null;
         _stateLock.lock(); try {
             if (_stagedPacketPack == lease) _stagedPacketPack = null;
-            // The first published Action may have been packed by the same
-            // burst before this callback acquired the state lock.
             if (_stagedBurstAction == lease) _stagedBurstAction = null;
             --_stagedSends;
             final int length = lease.writer().position();
@@ -1449,30 +1201,17 @@ public final class CUserSocket extends CSocket {
                 if (success && _writing != null && !_writing._ioPending) {
                     start = _burstOwner == null
                             || _outstandingWireBytes >= _burstWriteStartBytes;
-                    // For the common single-write case, avoid a second
-                    // _stateLock acquisition in driveWriteOnce(). This
-                    // callback already owns the FIFO serializer token. An
-                    // outstanding coalesced SEND_START is left to its normal
-                    // loop, and multi-lease gather remains on the old path.
                     if (start && FUSE_STAGED_WRITE_SELECTION
-                            
+
                             && isSocketSerializerOwner()
                             && _queued == 0 && _gatherCount == 0
                             && _stagedSends == 0 && _reservedDirect == 0
                             && _producerLease == null
                             && (((int) SOCKET_PENDING.getVolatile(this)
                                     == (_readSocketOwnerActive ? 0 : 1))
-                                // An idle action owner holds the serializer token
-                                // without reserving a ticket, just like a fused READ.
-                                // A concurrent reservation must disable this path.
                                 || ((int) SOCKET_PENDING.getVolatile(this) == 0
                                     && (long) SOCKET_TICKET.getVolatile(this)
                                         == _socketHead))) {
-                        // The burst flush may have scheduled a coalesced
-                        // start before this final SEND_ENQUEUE is consumed.
-                        // With no other reserved FIFO ticket, absorb that
-                        // wakeup here; otherwise its old outer-loop path
-                        // must remain responsible for the next WRITE.
                         final int startPending = COALESCE_SEND_START
                                 ? (int) SOCKET_START_PENDING.getAcquire(this) : 0;
                         if (startPending == 0 || DEFER_OWNED_BURST_DRAIN) {
@@ -1492,15 +1231,7 @@ public final class CUserSocket extends CSocket {
             }
         } finally { _stateLock.unlock(); }
         if (!success && _closed == 0) close();
-        // The only selected lease was marked pending under _stateLock. The
-        // NIO.2 provider call and its possible inline completion run outside
-        // the lock, exactly as in driveWriteOnce() -> postWrite().
         if (selectedWrite != null) postWrite(selectedWrite);
-        // P6-A: SendBurst.flush() may already have published SEND_START.
-        // If we own this serializer, its outer loop will consume that bit
-        // after the FIFO SEND_ENQUEUE callbacks. Posting here as well would
-        // drive the same WRITE twice under the same owner. Do not suppress
-        // kickWrite for any other caller or when no start is outstanding.
         if (start && _closed == 0
                 && !(DEFER_OWNED_BURST_DRAIN && COALESCE_SEND_START
                      && isSocketSerializerOwner()
@@ -1510,16 +1241,9 @@ public final class CUserSocket extends CSocket {
         notifyClosedWhenReleased();
     }
 
-    /**
-     * State-lock-owned attempt to claim an otherwise idle serializer for the
-     * already-published, sole Action ticket at the head. Recheck after CAS:
-     * callbacks can reserve control tickets without taking _stateLock.
-     * The caller MUST drainSocketCallbacksAcquired() after unlocking if true,
-     * including when commitSingleFlushSendLocked() returns null.
-     */
     private boolean claimSingleFlushOwnerLocked() {
         if (!FUSE_STAGED_WRITE_SELECTION || !DEFER_OWNED_BURST_DRAIN
-                || !COALESCE_SEND_START 
+                || !COALESCE_SEND_START
                 || _closed != 0 || _closing != 0
                 || _socketPosting || _sendReadPaused || _writing != null
                 || _queued != 0 || _gatherCount != 0 || _stagedSends != 1
@@ -1543,17 +1267,7 @@ public final class CUserSocket extends CSocket {
         return true;
     }
 
-    /**
-     * Only the claimed FIFO owner, holding _stateLock, can commit this ticket.
-     * If a competing control reservation appeared after the owner claim,
-     * leave the ticket untouched for the ordinary drainer (safe fallback).
-     */
     private CIOBufferEx commitSingleFlushSendLocked() {
-        // _writing, _queued, _stagedSends and _reservedDirect were checked
-        // by claimSingleFlushOwnerLocked() under this same _stateLock.
-        // No callback or other producer can change them until this method
-        // commits. Keep rechecking foreign atomics and CLOSE: those can
-        // change without acquiring _stateLock.
         if (_closed != 0 || _closing != 0
                 || (int) SOCKET_START_PENDING.getAcquire(this) != 0
                 || (int) SOCKET_PENDING.getVolatile(this) != 1
@@ -1570,8 +1284,6 @@ public final class CUserSocket extends CSocket {
             ++_stagedSends;
             return null;
         }
-        // Consume exactly the oldest ticket, but retire its pending count only
-        // after postWrite() returns, matching the normal drainer's finally.
         _stagedBurstAction = null;
         _socketSendArguments[slot] = null;
         SOCKET_ARGUMENT_SLOT.setRelease(_socketArguments, slot, 0L);
@@ -1581,7 +1293,6 @@ public final class CUserSocket extends CSocket {
         return lease;
     }
 
-    /** Only the FIFO serializer owner may attach a staged SEND lease. */
     private boolean commitStagedOutboundFrameLocked(CIOBufferEx lease) {
         if (lease == null) return false;
         if (!_pool.ownsSend(lease)) throw new IllegalArgumentException("foreign SEND lease");
@@ -1592,9 +1303,6 @@ public final class CUserSocket extends CSocket {
                 || length > CIOBufferPool.MAX_WIRE_BYTES) return false;
         final int frameCount = lease._packedFrames ? lease._frameCount : 1;
         if (lease._packedFrames) {
-            // Internal action-only leases were written under the admission lock:
-            // each frame has a verified 8-byte header and 6-byte payload.
-            // Mixed or externally encoded packets retain the full header walk.
             if (lease._actionOnly) {
                 if (length != frameCount * 8) return false;
             } else {
@@ -1628,14 +1336,10 @@ public final class CUserSocket extends CSocket {
             if (tail != null && !tail._ioPending && !tail._writePrepared
                     && tail.buffer().capacity() == CIOBufferPool.SMALL_SEND_BYTES
                     && tail._wireLength + length <= CIOBufferPool.SMALL_SEND_BYTES) {
-                // Source packet is already serialized, but not yet encrypted.
-                // Reuse the previously queued wire buffer without a new object.
                 final ByteBuffer src = lease.buffer();
                 final ByteBuffer dst = tail.buffer();
                 final int offset = tail._wireLength;
                 dst.limit(dst.capacity());
-                // JDK absolute bulk put avoids per-byte bounds checks and
-                // preserves both buffers' positions and limits.
                 dst.put(offset, src, 0, length);
                 tail._wireLength += length;
                 tail._frameCount += frameCount;
@@ -1666,16 +1370,12 @@ public final class CUserSocket extends CSocket {
         return true;
     }
 
-    /** Reserve FIFO position before serializing; encode does not hold the socket lock.
-     * A true result means admitted to SEND, not delivered to the peer. */
     public boolean tryWritePacket(CUserSocket client, IPacketWriter<CUserSocket> packet) {
         return tryWritePacketInternal(client, packet, false);
     }
 
-    // The existing serializer token pins the staged lease while an encoder runs
-    // outside _stateLock. The compaction pass must not return that lease either.
-    private CIOBufferEx _tailEncoding; // guarded by _stateLock
-    private Assemble _tailWriter;   // used only by the pinned encoder
+    private CIOBufferEx _tailEncoding;
+    private Assemble _tailWriter;
 
     private CIOBufferEx reservePacketTailLocked(long ticket, int maxWireBytes) {
         final CIOBufferEx tail = _stagedPacketPack;
@@ -1686,8 +1386,6 @@ public final class CUserSocket extends CSocket {
                 || tail.writer().position() > tail._reservedWireBytes - maxWireBytes)
             return null;
         if (!SOCKET_DRAINING.compareAndSet(this, 0, 1)) return null;
-        // A drainer that claimed this staged SEND still needs _stateLock to
-        // commit or retire it. Holding the lock and winning the token pins it.
         _socketOwner = Thread.currentThread();
         _socketExecutingTicket = true;
         _tailEncoding = tail;
@@ -1765,7 +1463,6 @@ public final class CUserSocket extends CSocket {
         return admitted;
     }
 
-
     private boolean tryWritePacketInternal(CUserSocket client,
             IPacketWriter<CUserSocket> packet, boolean finalPacket) {
         if (client == null || packet == null || !isOpen()
@@ -1784,12 +1481,7 @@ public final class CUserSocket extends CSocket {
         try {
             if (_closed != 0 || (!finalPacket && _closing != 0)) return false;
             if (!canAdmitBytes(Math.max(3, learned))) return rejectSend(REJECT_WIRE_BYTES);
-            // A full lease count must not reject a packet that can join the
-            // last unconsumed small SEND. The actual merge is revalidated
-            // after encoding; ordinary hard caps remain in effect otherwise.
             if (physicalSendFullLocked()) {
-                // Reclaim already-published small SENDs before treating a
-                // transient serializer backlog as a hard socket overflow.
                 compactReadyStagedPacketsLocked();
                 if (physicalSendFullLocked() && (_stagedPacketPack == null
                         || _socketHead > _stagedPacketFirstTicket
@@ -1797,8 +1489,6 @@ public final class CUserSocket extends CSocket {
                                 != _stagedPacketLastTicket + 1L))
                     return rejectSend(REJECT_LOCAL_FRAMES);
             }
-            // Packet bytes are encoded OUTSIDE the lock. Reserve a FIFO slot
-            // before encoding, including when called by the serializer owner.
             direct = false;
             for (;;) {
                 final int pending = (int) SOCKET_PENDING.getVolatile(this);
@@ -1875,15 +1565,12 @@ public final class CUserSocket extends CSocket {
             } finally {
                 if (!accepted) {
                     try {
-                        // Keep the encoder reservation until its lease is
-                        // released. Close must never publish completion first.
                         if (encoded != null && encoded.reserved())
                             abortOutboundFrame(encoded);
                     } catch (Throwable failure) {
                         encodeFailed = true;
                     } finally {
                         if (slot >= 0) {
-                            // Retire even failed encoders in original FIFO order.
                             SOCKET_ARGUMENT_SLOT.setRelease(_socketArguments, slot, 0L);
                             SOCKET_CALLBACK_SLOT.setRelease(_socketCallbacks, slot, SOCKET_CANCELLED);
                         }
@@ -1906,11 +1593,6 @@ public final class CUserSocket extends CSocket {
         return accepted;
     }
 
-    /**
-     * Seal the producer's reserved FIFO ticket. Must hold _stateLock; drain the
-     * serializer only after unlocking. A later foreign reservation is never
-     * allowed to overtake this ticket, even if its encoder finished earlier.
-     */
     private boolean publishProducerLeaseLocked() {
         final CIOBufferEx lease = _producerLease;
         if (lease == null) return false;
@@ -1923,31 +1605,6 @@ public final class CUserSocket extends CSocket {
         return true;
     }
 
-    /**
-     * Append to the reserved ticket while no other payload producer has
-     * reserved a later FIFO position. Control tickets (WRITE completion and
-     * SEND wakeup) are not payload boundaries. The state lock orders this
-     * append against every packet/direct/action payload reservation.
-     */
-
-
-    /**
-     * Open one bounded packed SEND using the existing burst's producer thread.
-     * The ticket is reserved before writing and its callback published at the
-     * next foreign-ticket, full-buffer, close, or burst-end boundary.
-     */
-
-
-    /**
-     * Reserve each action as a completed frame for the socket serializer.
-     * Its callback coalesces into the last unsubmitted 16K batch when possible,
-     * preserving FIFO order and the existing wire-frame cipher boundaries.
-     */
-    /**
-     * Admission under _stateLock: store an eight-byte action in the existing
-     * serializer slot rather than allocating a 16KiB SEND lease behind an
-     * unsealed earlier payload. FIFO order and encryption remain owner-only.
-     */
     private boolean deferForeignActionLocked(int objectId, int actionId) {
         if (_reservedDirect == 0 && _producerLease == null
                 && (int) SOCKET_PENDING.getVolatile(this) == 0
@@ -1970,7 +1627,6 @@ public final class CUserSocket extends CSocket {
         return true;
     }
 
-    /** Convert one FIFO-reserved primitive action to wire bytes on the owner. */
     @Override final void acceptPackedAction(long packed) {
         boolean valid = true;
         boolean resume = false;
@@ -1996,7 +1652,6 @@ public final class CUserSocket extends CSocket {
                     tail._wireLength += 8;
                     ++tail._frameCount;
                     tail._packedFrames = true;
-                    // Mixed packet tails retain their full per-frame cipher walk.
                 } else {
                     final CIOBufferEx lease = _pool.acquireSend(CIOBufferPool.SMALL_SEND_BYTES);
                     if (lease == null) valid = false;
@@ -2034,20 +1689,12 @@ public final class CUserSocket extends CSocket {
             try {
                 if (_closed != 0 || _closing != 0) return false;
                 if (!canAdmitBytes(8)) return rejectSend(REJECT_WIRE_BYTES);
-                // When P6-A deferred only the first SEND, append to that
-                // still-reserved lease under the admission lock instead of
-                // draining the FIFO and reacquiring this lock on action #2.
                 if (appendStagedBurstActionLocked(objectId, actionId)) return true;
-                // The first unsubmitted burst lease already owns its physical slot.
                 if (appendBurstActionLocked(objectId, actionId)) return true;
                 if (deferForeignActionLocked(objectId, actionId)) {
                     deferredAction = true;
                     accepted = true;
                 }
-                // P6-A may leave the first already-published SEND staged until the
-                // burst flush. Before renting another physical lease, let the
-                // existing FIFO drainer attach that SEND so this action can use
-                // the original writable tail. Never drain while holding the lock.
                 if (!deferredAction && !retriedDeferredSend && DEFER_OWNED_BURST_DRAIN
                         && _writing == null && _queued == 0
                         && _stagedSends == 1 && _reservedDirect == 0
@@ -2060,9 +1707,6 @@ public final class CUserSocket extends CSocket {
                             && burst.depth != 0 && !burst.flushing;
                 }
                 if (!deferredAction && !drainDeferredSend) {
-                    // Fast single-frame/READ-pass workloads do not enter the producer
-                    // packing path at all until there is a deferred lease or >8KiB
-                    // pending in this owned burst.
 
                     if (physicalSendFullLocked()) {
                         rejectSend(REJECT_LOCAL_FRAMES);
@@ -2078,10 +1722,6 @@ public final class CUserSocket extends CSocket {
                                 lease._frameCount = 1;
                                 lease._actionOnly = true;
                                 direct = canInlineActionLocked();
-                                // A live READ/handler burst must keep its first SEND
-                                // staged until flush; claiming the idle token here
-                                // defeats deferred burst drain and causes an extra
-                                // owner release/reacquire before WRITE submission.
                                 final SendBurst currentBurst = SEND_BURST.get();
                                 if (!direct && (currentBurst == null
                                         || currentBurst.depth == 0 || currentBurst.flushing)
@@ -2092,8 +1732,6 @@ public final class CUserSocket extends CSocket {
                                         && (int) SOCKET_START_PENDING.getAcquire(this) == 0
                                         && (long) WRITE_EVENT.getVolatile(this) == 0L
                                         && SOCKET_DRAINING.compareAndSet(this, 0, 1)) {
-                                    // A WRITE callback may reserve a FIFO ticket while we
-                                    // attempt the CAS. Check again after owning the token.
                                     idleOwnerClaimed = true;
                                     _socketOwner = Thread.currentThread();
                                     direct = (int) SOCKET_PENDING.getVolatile(this) == 0
@@ -2102,8 +1740,6 @@ public final class CUserSocket extends CSocket {
                                             && (long) WRITE_EVENT.getVolatile(this) == 0L;
                                 }
                                 accepted = stageOutboundFrameLocked(lease, direct);
-                                // Even a rejected stage must release an acquired token.
-                                // An exception before this point is handled in finally.
                                 idleOwnerFinishDeferred = idleOwnerClaimed;
                                 if (accepted) {
                                     stagedLease = lease;
@@ -2121,20 +1757,14 @@ public final class CUserSocket extends CSocket {
             } finally {
                 _stateLock.unlock();
 
-                // Exceptions while staging must not strand the token. The
-                // normal path releases it AFTER commit and WRITE posting.
                 if (idleOwnerClaimed && !idleOwnerFinishDeferred)
                     drainSocketCallbacksAcquired();
             }
             if (deferredAction) {
-                // Primitive NPC action tickets share the same serializer cap.
-                // Retire a ready prefix even when this thread is its owner.
                 drainPublishedSocketCallbacks();
                 return true;
             }
             if (drainDeferredSend) {
-                // Published first SEND is still FIFO-ordered; this consumes it
-                // without starting a WRITE while the owner burst is held.
                 drainSocketCallbacks();
                 retriedDeferredSend = true;
                 continue;
@@ -2144,8 +1774,6 @@ public final class CUserSocket extends CSocket {
                     if (accepted)
                         finishStagedSend(stagedLease, direct, deferDrain);
                 } finally {
-                    // This caller won the token: drain pending completions,
-                    // subsequent reservations, and inline callbacks before release.
                     drainSocketCallbacksAcquired();
                 }
             } else if (accepted) {
@@ -2155,13 +1783,6 @@ public final class CUserSocket extends CSocket {
         }
     }
 
-    /**
-     * Append to the first still-staged P6-A Action without a second serializer
-     * entry or a second state-lock acquisition. The lease is not published
-     * (nor encrypted) until acceptStagedSend takes this same lock. Even if a
-     * foreign drainer has removed the FIFO slot, it must wait for this lock
-     * before touching the lease. A later ticket reservation disables append.
-     */
     private boolean appendStagedBurstActionLocked(int objectId, int actionId) {
         final CIOBufferEx lease = _stagedBurstAction;
         if (lease == null || !DEFER_OWNED_BURST_DRAIN
@@ -2173,8 +1794,6 @@ public final class CUserSocket extends CSocket {
         if (burst == null || burst.thread != Thread.currentThread()
                 || burst.depth == 0 || burst.flushing)
             return false;
-        // The single outstanding ticket is either not consumed yet (head+1),
-        // or is being executed (head). No foreign reservation may precede it.
         final long ticket = (long) SOCKET_TICKET.getVolatile(this);
         final long head = _socketHead;
         if (ticket != head && ticket != head + 1L) return false;
@@ -2195,22 +1814,12 @@ public final class CUserSocket extends CSocket {
         return true;
     }
 
-    /**
-     * The current SendBurst owns the unsubmitted first lease. No foreign
-     * reservation, pending serializer callback, or I/O may precede an append.
-     * Caller holds _stateLock. SEND admission remains FIFO at frame boundaries.
-     */
     private CIOBufferEx writableBurstTailLocked() {
-        // The connection already retains the burst. Avoid a ThreadLocal map
-        // lookup on every 8-byte action; reject a foreign producer explicitly.
         final SendBurst burst = _burstOwner;
         if (burst == null || burst.thread != Thread.currentThread()
                 || burst.depth == 0
                 || _queued != 0 || _stagedSends != 0 || _reservedDirect != 0)
             return null;
-        // The current callback still counts in SOCKET_PENDING until its
-        // handler returns. It may append to its own unpublished burst, but
-        // only when no other callback/ticket was admitted ahead of it.
         if ((int) SOCKET_PENDING.getVolatile(this) != 0
                 && !canInlineActionLocked()) return null;
         final CIOBufferEx tail = _writing;
@@ -2220,12 +1829,6 @@ public final class CUserSocket extends CSocket {
         return tail;
     }
 
-    /**
-     * Reuse a queued, not-yet-encrypted tail even when it is not burst-owned.
-     * The active WRITE must already be in flight, so no kickWrite is required.
-     * This avoids a temporary third lease for a small action appended behind
-     * the currently in-flight WRITE. Called with _stateLock held.
-     */
     private CIOBufferEx writableQueuedActionTailLocked() {
         if (_queued == 0 || _writing == null || !_writing._ioPending
                 || _burstOwner != null || _stagedSends != 0 || _reservedDirect != 0
@@ -2241,7 +1844,6 @@ public final class CUserSocket extends CSocket {
                 ? tail : null;
     }
 
-    /** Append one wire-complete action without a new lease or serializer ticket. */
     private boolean appendBurstActionLocked(int objectId, int actionId) {
         CIOBufferEx tail = writableBurstTailLocked();
         final boolean burstTail = tail != null;
@@ -2260,13 +1862,6 @@ public final class CUserSocket extends CSocket {
         return true;
     }
 
-    /**
-     * Network-only action batch: no allocation, one lock and one watermark
-     * update for N complete 8-byte frames. Only a writable burst-owned tail
-     * permits the batch fast path; otherwise original single-frame FIFO is used.
-     * Existing sendAction/tryWriteAction success and failure contracts remain.
-     * The supplied arrays are borrowed for this call, never retained.
-     */
     public boolean tryWriteActionBatch(int[] objectIds, int[] actionIds,
             int offset, int count) {
         if (objectIds == null || actionIds == null || offset < 0 || count < 0
@@ -2276,18 +1871,12 @@ public final class CUserSocket extends CSocket {
         if (_closing != 0) return false;
         int done = 0;
         while (done < count) {
-            // One lock per successful chunk: append to the owned tail or
-            // encode/publish a private packed lease under that same lock.
             final int appended = tryWriteActionChunk(objectIds, actionIds,
                     offset + done, count - done);
             if (appended != 0) {
                 done += appended;
             } else {
-                // Only fall back to a single frame when a full chunk could
-                // not be admitted under the current flow-control limits.
                 if (!tryWriteAction(objectIds[offset + done], actionIds[offset + done])) {
-                    // Previous frames in this batch cannot be rolled back after
-                    // publication; never keep a partially accepted batch live.
                     if (done != 0 && _closed == 0) close();
                     return false;
                 }
@@ -2297,11 +1886,6 @@ public final class CUserSocket extends CSocket {
         return true;
     }
 
-    /**
-     * Encode an action chunk while holding the admission lock: unlike a generic
-     * packet, no external encoder can delay publication after the chunk is
-     * ordered. One lease, one serializer ticket, N logical encrypted frames.
-     */
     private int tryWriteActionChunk(int[] objectIds, int[] actionIds,
             int offset, int requested) {
         CIOBufferEx lease = null;
@@ -2343,7 +1927,6 @@ public final class CUserSocket extends CSocket {
         return accepted ? frames : 0;
     }
 
-    /** Batch admission and accounting are indivisible under _stateLock. */
     private int appendBurstActionBatchLocked(int[] objectIds, int[] actionIds,
             int offset, int count) {
         if (_closed != 0) return 0;
@@ -2371,9 +1954,6 @@ public final class CUserSocket extends CSocket {
     }
 
     private static void putAction(ByteBuffer out, int position, int objectId, int actionId) {
-        // CIOBufferPool SEND leases are LITTLE_ENDIAN. Encode the complete
-        // 8-byte wire frame with one checked direct-buffer write instead of
-        // four separate absolute stores (including unaligned putInt).
         out.putLong(position,
                 8L | ((Opcodes.S_ACTION & 0xffL) << 16)
                         | ((objectId & 0xffff_ffffL) << 24)
@@ -2384,7 +1964,6 @@ public final class CUserSocket extends CSocket {
         final int opcode = decoded.readUnsignedByte();
         final long stamp = CProfile.Begin(CProfile.RECEIVE);
         if (stamp == 0L) return DispatchPacket(opcode, decoded);
-        // Capture wire length before the callback advances or clears its view.
         final int bytes = decoded.limit() + Integer.BYTES + CIOBufferPool.HEADER_BYTES;
         try {
             return DispatchPacket(opcode, decoded);
@@ -2412,30 +1991,18 @@ public final class CUserSocket extends CSocket {
         return inboundHandlerConnected();
     }
 
-    /** Graceful disconnect is an accepted handler outcome, not a decode error. */
     private boolean inboundHandlerConnected() {
         return _closed == 0 && _disconnecting == 0
                 && (_closing != 0 || this.isConnected());
     }
 
-
     private void dispatchDecodedFrame(UserPacketCallbackMap.PacketFunc callback, Disassemble decoded) {
-        // Even if this handler blocks on game logic or client synchronization,
-        // unrelated SEND ticket owners must be able to drain immediately.
         releaseFusedReadSendOwner();
-        // Only the current socket READ pump can set this flag. A full buffer
-        // owns the SEND burst and its finally always flushes it.
         if (_readPassBurstActive) {
             callback.execute(decoded, this);
-            // With large responses, READ pressure may stop the pass after a
-            // single request. Submit its already accepted output immediately;
-            // do not make that request wait for the outer frame-loop epilogue.
             if (_sendReadPaused) flushSendBurst();
             return;
         }
-        // One ThreadLocal lookup per decoded single-frame handler instead of
-        // begin/flush/end's three lookups. Keep nested scope boundaries and
-        // the same flush-on-error contract; no SEND reorder or extra queue.
         SendBurst burst = SEND_BURST.get();
         if (burst == null) {
             burst = new SendBurst();
@@ -2444,17 +2011,12 @@ public final class CUserSocket extends CSocket {
         ++burst.depth;
         try {
             callback.execute(decoded, this);
-            // The ordinary single-frame path exits the scope below. Its
-            // finally performs the one mandatory flush, including on throw.
-            // Nested dispatch must still flush immediately even while the
-            // outer burst remains active.
             if (burst.depth != 1) burst.flush();
         } finally {
             if (--burst.depth == 0) burst.flush();
         }
     }
 
-    /** Transport close callback is emitted after every in-flight I/O lease is released. */
     public boolean isCloseComplete() {
         return (_closeNotified != 0);
     }
@@ -2475,7 +2037,6 @@ public final class CUserSocket extends CSocket {
                 try {
                     _closedCallback.onClosed(this);
                 } catch (Throwable ignored) {
-                    // Never retain a closed socket when a lifecycle observer fails.
                 }
             }
         }
@@ -2488,39 +2049,34 @@ public final class CUserSocket extends CSocket {
         finishClose(graceful);
     }
 
-    /** Claim the disconnect while the original actor still owns this socket. */
     public void closeIfCurrentCharacter(User pc, int stamp) {
         synchronized (this) {
             if (pc == null || !pc.isItemTransferSession(this, stamp)
                     || !CLOSED.compareAndSet(this, 0, 1)) return;
             _gameSessionReady = false;
         }
-        // Transport teardown has its own locks and must not run under this monitor.
         finishClose(false);
     }
 
     private void finishClose(boolean graceful) {
-        // Session observer / Native packet cleanup can fail independently of
-        // transport shutdown. Neither may strand the SEND/READ leases.
         try { onTransportClosing(); }
         catch (Throwable failure) {
             try { LOG.log(Level.WARNING, "[CIO CLOSE] session cleanup failed", failure); }
-            catch (Throwable ignored) { /* continue closing */ }
+            catch (Throwable ignored) { }
         }
         deadlinesConfigured = false;
         final int reject = _lastSendReject;
         if (reject != 0) {
             try { reportSendRejection(reject); }
-            catch (Throwable ignored) { /* Continue closing after a diagnostic failure. */ }
+            catch (Throwable ignored) { }
         }
         ON_DRAINED.setVolatile(this, null);
         try {
             peer.requestClose(graceful);
         } catch (Throwable failure) {
-            // Native transport close failure must not skip Java FIFO cleanup.
             try { LOG.log(Level.WARNING, "[CIO CLOSE] transport close failed remote="
                     + _remoteAddress, failure); }
-            catch (Throwable ignored) { /* still release the Java FIFO */ }
+            catch (Throwable ignored) { }
         }
         boolean drainProducer;
         Throwable releaseFailure = null;
@@ -2548,7 +2104,7 @@ public final class CUserSocket extends CSocket {
         if (releaseFailure != null) try {
             LOG.log(Level.WARNING, "[CIO CLOSE] queued lease release failed remote="
                     + _remoteAddress, releaseFailure);
-        } catch (Throwable ignored) { /* continue close notifications */ }
+        } catch (Throwable ignored) { }
         if (drainProducer) drainSocketCallbacks();
         _stateLock.lock(); try {
             if (_readActive == 0) releaseReadWhenIdle();
@@ -2558,7 +2114,6 @@ public final class CUserSocket extends CSocket {
         notifyClosedWhenReleased();
     }
 
-    /** Send admission diagnostics must run outside the teardown lock. */
     private void reportSendRejection(int reject) {
         final int wireBytes, leases, queued, staged, encoders, active, logical;
         _stateLock.lock();
@@ -2590,13 +2145,10 @@ public final class CUserSocket extends CSocket {
                 + " poolLargeUsed=" + _pool.usedLargeSendSlots() + "/" + _pool.largeSendSlots());
     }
 
-
-    /** Immutable pooled plaintext -> regular ordered per-socket SEND lease. */
     public boolean sendFrozenWire(ByteBuffer frozenFrame) {
         return sendFrozenWire(frozenFrame, false);
     }
 
-    /** Visual broadcast backpressure may skip this socket without closing it. */
     public boolean sendFrozenWireBestEffort(ByteBuffer frozenFrame) {
         return sendFrozenWire(frozenFrame, true);
     }
@@ -2640,8 +2192,8 @@ public final class CUserSocket extends CSocket {
         if(frame==null)return false;
         boolean committed=false;
         try {
-            final l1j.server.server.model.network.buffer.Assemble writer=frame.buffer();
-            final java.nio.ByteBuffer memory=writer.getBuffer();
+            final Assemble writer=frame.buffer();
+            final ByteBuffer memory=writer.getBuffer();
             memory.position(writer.baseOffset()+writer.position());
             memory.put(frameBytes,CIOBufferPool.HEADER_BYTES,
                     frameBytes.length-CIOBufferPool.HEADER_BYTES);
@@ -2656,14 +2208,8 @@ public final class CUserSocket extends CSocket {
         }
     }
 
-    // L1 game-session state and operations (same socket lifetime).
-
-
-
-
 	private volatile int _packetShard = -1;
 
-	// Authentication-only connections need no separate AtomicBoolean object.
 	private volatile int _shardLogged;
 	private static final VarHandle SHARD_LOGGED;
 	static {
@@ -2679,27 +2225,19 @@ public final class CUserSocket extends CSocket {
 
 	private volatile Account account;
 	private volatile User _activeChar;
-    private String loginRegistryKey; // guarded by this, published by CAccountContainer
-    // Published only after the full asynchronous character-enter completion.
-    // Prevents a half-initialized IN_GAME state from bypassing session guard.
+    private String loginRegistryKey;
     private volatile boolean _gameSessionReady;
 	private int chatCount;
 
-    // Shutdown may dispose the PC only after network drain and asynchronous cleanup.
     public boolean isLogoutComplete() { return isClientCleanupComplete(); }
-	
 
 	private int _packetCount = 0;
 	private long _lastCheckTime = System.currentTimeMillis();
 
-
-    /** An admitted session must have its initial key packet staged for SEND. */
     public boolean onConnected() {
         try {
             if (!isOpen()) return false;
             SetKey(Opcodes.getSeed());
-            // sendPacket(byte[]) swallows staging failures. ACCEPT must not treat
-            // a failed initial SEND reservation as a successful login handshake.
             if (!tryWritePacket(this, new CBytesPacket(Opcodes.S_KEYBYTES))) {
                 clearCipher();
                 return false;
@@ -2717,8 +2255,6 @@ public final class CUserSocket extends CSocket {
 		close();
 	}
 
-
-
 	public void kick() {
 		try {
             logKick();
@@ -2733,8 +2269,6 @@ public final class CUserSocket extends CSocket {
                 getIp(), getAccountName()));
     }
 
-    /** An administrative kick also retires the exact private-store or auto-clan
-     * session after its transport and packets have drained. */
     public void kickAndLogout(User pc, int stamp) {
         tryKickAndLogout(pc, stamp);
     }
@@ -2767,13 +2301,11 @@ public final class CUserSocket extends CSocket {
         return true;
     }
 
-    /** Terminal packet/I/O drain starts one deferred L1 logout operation. */
     private void onTransportClosed() {
         if (!isCloseComplete())
             throw new IllegalStateException("logout before transport/packet drain");
         _gameSessionReady = false;
 		if (!markLifecycle(LOGOUT_STARTED)) {
-			// 종료 과정에서는 여러 경로에서 close()가 재진입할 수 있으므로 로그 도배 방지
 			LOG.fine(String.format(
 					"[GameClient Close Dup] 이미 close 처리 중인 클라이언트 - IP: %s", getIp()));
 			return;
@@ -2798,8 +2330,6 @@ public final class CUserSocket extends CSocket {
         return request != null && request.pc() == pc && request.stamp() == stamp;
     }
 
-    /** A kick arriving after the ordinary release made its decision must still
-     * complete after that release has finished, even if it detached the PC. */
     private void finishForcedLogout() {
         final ForcedLogout request = FORCED_LOGOUT.getAndSet(this, null);
         if (request == null || request.pc().isLogoutStarted()) return;
@@ -2823,7 +2353,6 @@ public final class CUserSocket extends CSocket {
             CSessionLifecycle.release(task);
         } catch (Exception failure) {
             LOG.log(Level.SEVERE, "[GameClient Close] deferred logout admission failed", failure);
-            // Wakes may come from CacheD or a game owner as well as the transport.
             try { Thread.ofVirtual().name("CIO-logout-recovery").start(task); return; }
             catch (Throwable startFailure) {
                 LOG.log(Level.SEVERE, "[GameClient Close] emergency logout thread unavailable", startFailure);
@@ -2831,7 +2360,6 @@ public final class CUserSocket extends CSocket {
             task.run();
         }
     }
-
 
 	private void cleanupAfterLogout(User pc) {
         try { registry.releaseCleanupIp(this); }
@@ -2856,7 +2384,6 @@ public final class CUserSocket extends CSocket {
 		}
 
 		try {
-			// 메모리 제거
 			SC_CRAFT_LIST_ALL_ACK.onDisconnect(this);
             clearCipher();
 			setAccount(null);
@@ -2872,7 +2399,6 @@ public final class CUserSocket extends CSocket {
 		}
 	}
 
-    // Coalesce re-entry requests while the detached merchant is being retired.
     private volatile boolean privateStoreRetirementPending;
     private volatile LoginDbLoad loginDbLoad;
 
@@ -2888,7 +2414,6 @@ public final class CUserSocket extends CSocket {
         privateStoreRetirementPending = false;
     }
 
-    /** A single detached login read owns the socket until its owner completes it. */
     public static final class LoginDbLoad {
         private final CConnectionState state;
         private final Account account;
@@ -2899,13 +2424,8 @@ public final class CUserSocket extends CSocket {
         }
     }
 
-    /** Return an authenticated character-selection socket to the login screen.
-     * Keep the transport/cipher alive; retire only the previous account identity.
-     * The session monitor also owns the login admission and owner completions. */
     public synchronized boolean logoutAccountForRelogin() {
         if (!isConnected() || _activeChar != null || privateStoreRetirementPending) return false;
-        // Invalidate detached reads before publishing a new unauthenticated state.
-        // finishLoginDbLoad checks ticket identity, so old completions cannot clear a new load.
         loginDbLoad = null;
         setActiveChar(null);
         setAccount(null);
@@ -2925,7 +2445,6 @@ public final class CUserSocket extends CSocket {
         return request != null && loginDbLoad == request && matchesLoginState(request.state, request.account);
     }
 
-    /** Reject a failed read only while its own login request still owns the socket. */
     public void closeIfCurrentLogin(LoginDbLoad request) {
         synchronized (this) {
             if (!isCurrentLoginDbLoad(request) || !CLOSED.compareAndSet(this, 0, 1)) return;
@@ -2944,8 +2463,6 @@ public final class CUserSocket extends CSocket {
         return isConnected() && getActiveChar() == null && getConnectionState() == state && getAccount() == account;
     }
 
-    // Boss event UI delivery state, guarded by this monitor.
-    // -1 means the character has not initialized its login snapshot yet.
     private long bossAlarmWatermark = -1L;
 
     public long bossAlarmWatermark() { return bossAlarmWatermark; }
@@ -2955,11 +2472,9 @@ public final class CUserSocket extends CSocket {
 
     public PlayerShopView getPlayerShopView() { return playerShopView; }
 
-    /** Retain only the view whose exact viewer had its list admitted to SEND. */
     public synchronized void publishPlayerShopView(User viewer, PlayerShopView view) {
         if (!view.currentFor(this, viewer)) return;
         playerShopView = view;
-        // Transport closing can clear readiness before acquiring the session monitor.
         if (view.currentFor(this, viewer)) npcShopView = null;
         else playerShopView = null;
     }
@@ -2972,7 +2487,6 @@ public final class CUserSocket extends CSocket {
 
     public NpcShopView getNpcShopView() { return npcShopView; }
 
-    /** Publish only after the matching shop list is admitted to SEND. */
     public synchronized void publishNpcShopView(User pc, NpcShopView view) {
         if (view != null && view.currentFor(this, pc)) {
             playerShopView = null;
@@ -2999,12 +2513,9 @@ public final class CUserSocket extends CSocket {
         if (view != null && !view.currentFor(this, pc)) clearNpcShopView(view);
     }
 
-    // Owned by this session's CIO. Only deferred NPC replies use this state.
     private long npcDialogueTarget;
     private int npcDialogueVersion;
 
-    // The legacy amount reply echoes only the house number. Keep the offered
-    // round on this socket and invalidate it with its NPC conversation.
     private record AuctionOffer(int characterId, int session, int clanId, int npcId,
             long target, int dialogue, int house, long round, long deadline) {}
     private AuctionOffer auctionOffer;
@@ -3014,7 +2525,7 @@ public final class CUserSocket extends CSocket {
         if (roundId <= 0 || deadline <= System.currentTimeMillis() || pc.getClanid() <= 0
                 || !canReplyToNpcDialogue(pc, npcDialogueTarget, npcDialogueVersion)
                 || !(CWorld.getInstance().findObjectBySmartId(npcDialogueTarget)
-                    instanceof l1j.server.server.model.Instance.CAuctionBoard npc)
+                    instanceof CAuctionBoard npc)
                 || npc.getId() != npcId) return false;
         auctionOffer = new AuctionOffer(pc.getId(), pc.getSessionStamp(), pc.getClanid(),
                 npcId, npcDialogueTarget, npcDialogueVersion, houseId, roundId, deadline);
@@ -3048,8 +2559,6 @@ public final class CUserSocket extends CSocket {
         }
     }
 
-    // Warehouse-specific dialogue identity; invalidating it does not cancel unrelated NPC replies.
-    // The volatile fast path avoids a monitor or world lookup for ordinary movement.
     private volatile long warehouseNpcTarget;
     private int warehouseViewGeneration;
     private int warehouseViewObjectId;
@@ -3058,8 +2567,6 @@ public final class CUserSocket extends CSocket {
     private int warehouseViewPassword;
     private int warehouseViewSession;
     private int[] warehouseViewItemIds;
-    // One cold-only continuation for the current dialogue. Cancellation can
-    // run under a CIO shard monitor, so it must not acquire the session monitor.
     private record WarehouseLoad(long ticket, Runnable resume) {}
     private volatile WarehouseLoad warehouseLoad;
     private static final AtomicReferenceFieldUpdater<CUserSocket, WarehouseLoad> WAREHOUSE_LOAD =
@@ -3090,7 +2597,6 @@ public final class CUserSocket extends CSocket {
         }
     }
 
-    // A valid deposit selection supersedes any deferred list or deposit.
     public synchronized void ConsumePendingWarehouseDeposit() {
         if (warehouseLoad != null || warehouseViewKind == -2 || warehouseViewKind == -4 || warehouseViewKind == -8)
             ClearWarehouseView();
@@ -3127,7 +2633,6 @@ public final class CUserSocket extends CSocket {
                     || !(CWorld.getInstance().findObjectBySmartId(warehouseNpcTarget) instanceof CNPC npc)
                     || !IsWarehouseNpc(npc) || !IsInWarehouseRange(pc, npc)) {
                 warehouseNpcTarget = 0L;
-                // A supplementary service uses the character, not this NPC.
                 if (warehouseViewKind != 20 && warehouseViewKind != -20) ClearWarehouseView();
             }
         }
@@ -3151,8 +2656,6 @@ public final class CUserSocket extends CSocket {
                 && Math.abs((long) pc.getY() - npc.getY()) <= 12;
     }
 
-    // Called under the vault monitor by another session. Never take this
-    // socket's monitor here (session -> inventory -> warehouse lock order).
     public boolean IsWarehouseLeaseTargetLive(User pc) {
         final long target = warehouseNpcTarget;
         return target != 0L && IsWarehouseActor(pc)
@@ -3193,8 +2696,6 @@ public final class CUserSocket extends CSocket {
     public synchronized int BeginWarehouseView(User pc, int objectId, int kind,
             int suppliedPassword, int expectedClanId) {
         if (!IsWarehouseActor(pc)) return 0;
-        // Preserve the only admitted cold request on duplicate clicks.
-        // A live pledge withdrawal lease still follows its old close/reopen path.
         if ((kind != 5 || pledgeWarehouseView == null)
                 && warehouseViewKind == -kind && warehouseViewObjectId == objectId
                 && ((kind != 4 && kind != 5) || warehouseViewClanId == expectedClanId)
@@ -3204,12 +2705,11 @@ public final class CUserSocket extends CSocket {
         if (!CanOpenWarehouseView(pc, objectId, kind, suppliedPassword, expectedClanId)) return 0;
         warehouseViewObjectId = objectId;
         warehouseViewClanId = kind == 4 || kind == 5 ? expectedClanId : 0;
-        warehouseViewKind = -kind; // pending list or cold deposit; never grants withdrawal access
+        warehouseViewKind = -kind;
         if (kind == 20) warehouseNpcTarget = 0L;
         return warehouseViewGeneration;
     }
 
-    // Only cold-load continuation, not permission to send or withdraw a pledge list.
     public synchronized boolean IsPendingClanWarehouseLoad(User pc, int objectId,
             int kind, int clanId, int generation) {
         return (kind == 4 || kind == 5) && pledgeWarehouseView == null
@@ -3225,7 +2725,6 @@ public final class CUserSocket extends CSocket {
                 && (kind != 5 || OwnsPledgeWarehouse(pc, pledgeWarehouseView));
     }
 
-    // Call only after the complete list was admitted by the existing SEND path.
     public synchronized boolean BindWarehouseView(User pc, int objectId, int kind,
             int suppliedPassword, int expectedClanId, int generation, int[] listedItemIds) {
         if (generation == 0 || generation != warehouseViewGeneration
@@ -3233,8 +2732,7 @@ public final class CUserSocket extends CSocket {
                 || listedItemIds == null || listedItemIds.length == 0
                 || !CanOpenWarehouseView(pc, objectId, kind, suppliedPassword, expectedClanId)) return false;
         if (kind == 5 && !OwnsPledgeWarehouse(pc, pledgeWarehouseView)) return false;
-        // The list sender transfers this private array only after all frames are queued.
-        java.util.Arrays.sort(listedItemIds);
+        Arrays.sort(listedItemIds);
         warehouseViewItemIds = listedItemIds;
         warehouseViewSession = pc.getSessionStamp();
         warehouseViewClanId = kind == 5 ? expectedClanId : 0;
@@ -3245,11 +2743,10 @@ public final class CUserSocket extends CSocket {
 
     public synchronized boolean IsListedWarehouseItem(int itemId) {
         return itemId > 0 && warehouseViewItemIds != null
-                && java.util.Arrays.binarySearch(warehouseViewItemIds, itemId) >= 0;
+                && Arrays.binarySearch(warehouseViewItemIds, itemId) >= 0;
     }
 
     public synchronized boolean CanUseWarehouse(User pc, int objectId, int kind) {
-        // L1 deposit is selected locally from inventory after NPC dialogue.
         if (kind == 2 || kind == 4 || kind == 8) return IsWarehouseNpcInRange(pc, objectId);
         if (warehouseViewKind != kind || warehouseViewObjectId != objectId) return false;
         if (!IsWarehouseViewTarget(pc, objectId, kind)
@@ -3365,15 +2862,15 @@ public final class CUserSocket extends CSocket {
     }
     public void invalidatePssCache() { pssCacheSettings = null; }
 
-    private volatile l1j.server.server.packets.Protocol.MainServer.PlaySupport.window.PlaySupportWindow.Session pssWindowSession;
+    private volatile PlaySupportWindow.Session pssWindowSession;
 
-    public l1j.server.server.packets.Protocol.MainServer.PlaySupport.window.PlaySupportWindow.Session peekPssWindowSession() {
+    public PlaySupportWindow.Session peekPssWindowSession() {
         return pssWindowSession;
     }
 
-    public synchronized l1j.server.server.packets.Protocol.MainServer.PlaySupport.window.PlaySupportWindow.Session pssWindowSession() {
+    public synchronized PlaySupportWindow.Session pssWindowSession() {
         if (pssWindowSession == null)
-            pssWindowSession = new l1j.server.server.packets.Protocol.MainServer.PlaySupport.window.PlaySupportWindow.Session(this);
+            pssWindowSession = new PlaySupportWindow.Session(this);
         return pssWindowSession;
     }
 
@@ -3406,7 +2903,6 @@ public final class CUserSocket extends CSocket {
                 ? changePlaySupportAutomation(expected, null) : AUTOMATION.compareAndSet(this, expected, null));
     }
 
-    /** CAS replacement keeps PSS running while the persisted daily lease rotates. */
     public boolean replaceAutomation(ClientAutomationSession expected, ClientAutomationSession next) {
         return expected != null && next != null && expected.clientDriven()
                 && next.clientDriven() && changePlaySupportAutomation(expected, next);
@@ -3415,8 +2911,6 @@ public final class CUserSocket extends CSocket {
     private boolean changePlaySupportAutomation(ClientAutomationSession expected, ClientAutomationSession next) {
         final User pc = getActiveChar();
         if (pc == null || !_gameSessionReady) return AUTOMATION.compareAndSet(this, expected, next);
-        // A walk commits under this same monitor, so it cannot leave the
-        // pre-PSS tile before we release that tile's claim.
         synchronized (pc) {
             if (!AUTOMATION.compareAndSet(this, expected, next)) return false;
             if (_gameSessionReady && isCurrentCharacter(pc))
@@ -3466,8 +2960,6 @@ public final class CUserSocket extends CSocket {
         onAccountChanged(account);
 		this.account = account;
 	}
-
-    /** Called by a verified server-side identity provider before authentication. */
 
 	public Account getAccount() {
 		return account;
@@ -3525,12 +3017,6 @@ public final class CUserSocket extends CSocket {
 		}
 	}
 
-	    
-
-    
-
-    
-
     public void sendPacket(ProtoOutputStream stream, boolean isClear) {
 		if (stream == null) return;
 
@@ -3561,11 +3047,6 @@ public final class CUserSocket extends CSocket {
 		}
 	}
 
-
-	// ------------------------------------------------------------------
-	// Game-session operations
-	// ------------------------------------------------------------------
-
 	protected void writePacket(
 			IPacketWriter<CUserSocket> packet) {
 
@@ -3575,12 +3056,6 @@ public final class CUserSocket extends CSocket {
 
 		enqueuePacket(packet);
 	}
-
-
-
-
-
-
 
 	public void close(
 			IPacketWriter<CUserSocket> packet) {
@@ -3605,10 +3080,6 @@ public final class CUserSocket extends CSocket {
 			onDisconnection();
 
 		} catch (Throwable t) {
-			/*
-			 * RWorker owner close path에서도 들어올 수 있다.
-			 * 상위 게임 life-cycle 예외가 owner pump까지 빠져나가지 않게 한다.
-			 */
 			LOG.log(
 					Level.SEVERE,
 					String.format(
@@ -3621,12 +3092,9 @@ public final class CUserSocket extends CSocket {
 		}
 	}
 
-	/** Socket shard chosen when the connection was admitted. */
-
 	public String getHostAddress() {
 		return getRemoteAddress();
 	}
-
 
 	public int incrementEmptyPacketCount() {
 		return ++_emptyPacketCount;
@@ -3652,7 +3120,6 @@ public final class CUserSocket extends CSocket {
 		return _packetShard;
 	}
 
-	// 현재 클라이언트의 연결 상태 (기본값: 최초 접속인 CONNECTED)
 	private volatile CConnectionState _connectionState = CConnectionState.CONNECTED;
 
 	public CConnectionState getConnectionState() {
@@ -3674,11 +3141,6 @@ public final class CUserSocket extends CSocket {
 				|| _connectionState == CConnectionState.OUT_GAME || _connectionState == CConnectionState.DISCONNECTED;
 	}
 
-	// 패킷 도배 방지
-	//
-	// 일반 호출 호환용. network completion hot path는 completion당 한 번 읽은 now를
-	// checkPacketRateLimit(long)으로 넘겨 System.currentTimeMillis()를
-	// 패킷마다 호출하지 않는다.
 	public boolean checkPacketRateLimit() {
 		return checkPacketRateLimit(System.currentTimeMillis());
 	}
@@ -3699,7 +3161,6 @@ public final class CUserSocket extends CSocket {
 		return _packetCount > CIOConfig.PACKET_LIMIT_PER_SEC;
 	}
 
-	// 2차 비번 인증 캐릭터 이름
 	private String _lastSelectedCharName;
 	public String getLastSelectedCharName() {
 		return _lastSelectedCharName;
@@ -3727,8 +3188,6 @@ public final class CUserSocket extends CSocket {
 		secondpasswordfailurecount = 0;
 	}
 
-
-    /** Keep exact actor ownership until admitted receipt work has settled. */
     private final class CUserSocketReleaseTask implements Runnable {
         private final User pc;
         private final int stamp;
@@ -3772,8 +3231,6 @@ public final class CUserSocket extends CSocket {
             waitingForCacheD = true;
             if (cache.deferLogoutForOwnerApply(ownerId, this::ownerApplyFinished)) return true;
             waitingForCacheD = false;
-            // A terminal effect acquires its continuation hold before releasing
-            // the item gate. Read the gate first to observe that handoff.
             return (pc.hasReservedItemTransfer() && !cache.isOwnerPersistenceBlocked(ownerId))
                     || pc.hasItemTransferContinuation();
         }

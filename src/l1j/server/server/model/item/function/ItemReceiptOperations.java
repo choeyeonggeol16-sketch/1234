@@ -1,13 +1,14 @@
+// 재료 소모와 교환 및 강화 결과를 함께 저장한다.
 package l1j.server.server.model.item.function;
 
-
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.item.enchant.AccessoryEnchantCap;
-import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.inventory.CUserInventory;
+import l1j.server.server.model.item.enchant.AccessoryEnchantCap;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.cs.packet.CDB;
 import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
@@ -54,7 +55,7 @@ public final class ItemReceiptOperations {
             if (afterCommitted != null) {
                 try { afterCommitted.run(); }
                 catch (RuntimeException failure) {
-                    ITEM_USE2_LOG.log(java.util.logging.Level.WARNING, "Committed scroll notice failed", failure);
+                    ITEM_USE2_LOG.log(Level.WARNING, "Committed scroll notice failed", failure);
                 }
             }
         });
@@ -84,24 +85,19 @@ public final class ItemReceiptOperations {
                 if (afterCommitted != null) afterCommitted.run();
             });
         } catch (RuntimeException e) {
-            ITEM_USE2_LOG.log(java.util.logging.Level.WARNING,
+            ITEM_USE2_LOG.log(Level.WARNING,
                     "Enchant receipt prepare failed: " + pc.getId(), e);
             ItemTransactionActions.failureNotice(pc, "강화를 처리하지 못했습니다.");
         }
     }
 
     static CInventoryTransaction beginEnchantReceipt(User pc, CItem scroll, CItem target) {
-        // Queue older dirty fields before the receipt verifies its SQL preimages.
         final CUserInventory inventory = pc.getInventory();
         if (scroll.getRecordingColumns() != 0) inventory.saveItem(scroll, CUserInventory.COL_SAVE_ALL);
         if (target.getRecordingColumns() != 0) inventory.saveItem(target, CUserInventory.COL_SAVE_ALL);
         return CUserPacketHandler.CheckAndSetPendingUseETCItem(pc, CacheD.accountOrderKey("item-use:", pc.getId()));
     }
 
-    /** Non-destructive protection scrolls: success changes the target +1 in
-     * the same receipt as scroll consumption; failure consumes only the scroll.
-     * Existing probability checks and limit rules remain in the callers.
-     */
     public static void UseProtectionEnchant(User pc, CItem scroll,
             CItem target, boolean success, boolean announceSuccess) {
         if (!SpecialEnchantScrolls.isOwnedScrollTarget(pc, scroll, target)) return;
@@ -123,7 +119,7 @@ public final class ItemReceiptOperations {
         try {
             SC_SystemMessage.send(pc, message);
         } catch (RuntimeException failure) {
-            ITEM_USE2_LOG.log(java.util.logging.Level.WARNING,
+            ITEM_USE2_LOG.log(Level.WARNING,
                     "Protection enchant result notification failed", failure);
         }
     }
@@ -139,9 +135,9 @@ public final class ItemReceiptOperations {
 
 	public static void UseDurableExchange(User pc, CItem input, int rewardId,
 			int rewardCount, Runnable afterCommitted) {
-		try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+		try (CInventoryTransaction tx =
 				CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
-						l1j.server.server.storage.CacheD.accountOrderKey("item-use:", pc.getId()))) {
+						CacheD.accountOrderKey("item-use:", pc.getId()))) {
 			if (!tx.debit(input, 1)) return;
 			if (tx.grant(rewardId, rewardCount) == null) {
 				SC_ServerMessage.send(pc, 82);
@@ -150,7 +146,7 @@ public final class ItemReceiptOperations {
 			tx.onFailure(() -> ItemTransactionActions.failureNotice(pc, "아이템 교환이 저장되지 않았습니다."));
 			CDB.RequestUseItem(pc, tx, afterCommitted);
 		} catch (RuntimeException failure) {
-			ITEM_USE2_LOG.log(java.util.logging.Level.WARNING, "Item exchange prepare failed: " + pc.getId(), failure);
+			ITEM_USE2_LOG.log(Level.WARNING, "Item exchange prepare failed: " + pc.getId(), failure);
 			ItemTransactionActions.failureNotice(pc, "아이템 교환을 처리하지 못했습니다.");
 		}
 	}
@@ -164,9 +160,9 @@ public final class ItemReceiptOperations {
 			CItem target, int rewardId, int rewardCount, Runnable afterCommitted) {
 		if (catalyst == null || target == null || catalyst == target || rewardCount <= 0)
 			return;
-		try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+		try (CInventoryTransaction tx =
 				CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
-						l1j.server.server.storage.CacheD.accountOrderKey("item-use:", pc.getId()))) {
+						CacheD.accountOrderKey("item-use:", pc.getId()))) {
 			if (!tx.debit(catalyst, 1) || !tx.debit(target, 1)) {
 				SC_SystemMessage.send(pc, "사용할 재료가 부족합니다.");
 				return;
@@ -178,7 +174,7 @@ public final class ItemReceiptOperations {
 			tx.onFailure(() -> ItemTransactionActions.failureNotice(pc, "아이템 교환이 저장되지 않았습니다."));
 			CDB.RequestUseItem(pc, tx, afterCommitted);
 		} catch (RuntimeException failure) {
-			ITEM_USE2_LOG.log(java.util.logging.Level.WARNING, "Two-input item use failed: " + pc.getId() + " / " + rewardId, failure);
+			ITEM_USE2_LOG.log(Level.WARNING, "Two-input item use failed: " + pc.getId() + " / " + rewardId, failure);
 			ItemTransactionActions.failureNotice(pc, "아이템 사용을 처리하지 못했습니다.");
 		}
 	}

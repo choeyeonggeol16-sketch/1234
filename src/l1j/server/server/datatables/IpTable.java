@@ -1,23 +1,7 @@
-/*
- * This program is free software; you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation; either version 2, or (at your option)
- * any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA
- * 02111-1307, USA.
- *
- * http://www.gnu.org/copyleft/gpl.html
- */
+// 접속 제한 대상 주소를 관리한다. (GPL 2 이상, 무보증. src/NOTICE.txt 참조)
 package l1j.server.server.datatables;
 
+import java.awt.List;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -45,10 +29,10 @@ public class IpTable {
 			getIpTable();
 		}
 	}
-	
+
 	public static void reload() {
 		IpTable oldInstance = _instance;
-		java.awt.List view = chocco.iplist;
+		List view = chocco.iplist;
 		if (view != null) view.removeAll();
 		_instance = new IpTable();
 		oldInstance._banip.clear();
@@ -65,7 +49,7 @@ public class IpTable {
 			pstm.setString(1, ip);
 			pstm.execute();
 			_banip.add(ip);
-			java.awt.List view = chocco.iplist;
+			List view = chocco.iplist;
 			if (view != null) view.add(ip);
 		} catch (SQLException e) {
 			e.printStackTrace();
@@ -93,7 +77,7 @@ public class IpTable {
 			while (rs.next()) {
 				String s = rs.getString(1);
 				_banip.add(s);
-				java.awt.List view = chocco.iplist;
+				List view = chocco.iplist;
 				if (view != null) view.add(s);
 			}
 
@@ -120,9 +104,7 @@ public class IpTable {
 			pstm.setString(1, ip);
 			pstm.execute();
 			ret = _banip.remove(ip);
-			// Both the manager and command-line path retire the same display entry.
-			// A display-only removal may already have hidden it.
-			java.awt.List view = chocco.iplist;
+			List view = chocco.iplist;
 			if (view != null) {
 				synchronized (view) {
 					for (int i = view.getItemCount() - 1; i >= 0; i--) {
@@ -147,7 +129,7 @@ public class IpTable {
 			DatabaseFactory.logOperationFailure(IpTable.class, "rangeBanIp", failure);
 		}
 	}
-	
+
 	public void rangeBanIp(String ip) {
 		Connection c = null;
 		PreparedStatement p = null;
@@ -170,7 +152,7 @@ public class IpTable {
 				p.execute();
 				_banip.add(temp);
 			}
-		} catch (Exception e) {// TODO: handle exception
+		} catch (Exception e) {
 		} finally {
 			SQLUtil.close(p);
 			SQLUtil.close(c);

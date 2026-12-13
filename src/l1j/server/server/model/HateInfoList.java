@@ -1,9 +1,11 @@
+// 공격 대상과 경험치 계산용 적대치, 전리품 획득 권리를 구분해 관리한다.
 package l1j.server.server.model;
 
-import java.util.ArrayList;
-import java.util.Arrays;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
+import java.util.ArrayList;
+import java.util.Arrays;
+
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.CYieldLock;
 import l1j.server.server.model.item.drop.CLootPlayer;
@@ -15,29 +17,22 @@ public final class HateInfoList {
         return list == null ? EMPTY : list;
     }
 
-    // The AI/EXP lane and drop lane have independent membership and counters.
-    // One stable CYieldLock protects both; AI pruning never removes drop rights.
-    // Before a second distinct AI target, keep the full signed counters here.
-    // Once promoted, keep the table until reset: slot order also breaks ties.
     private CCreature actor;
     private long pair;
     private CCreature[] keys;
     private long[] values;
     private volatile int size;
-    // First contributor is inline; promote to the legacy hash layout only when
-    // a second distinct actor arrives. Drop membership is cleared at life reset.
     private Object dropActor;
     private long dropPair;
     private Object[] dropKeys;
     private long[] dropValues;
-    private int dropSize; // guarded by lock
+    private int dropSize;
     private volatile CYieldLock lock;
     private static final VarHandle LOCK;
     static {
         try { LOCK = MethodHandles.lookup().findVarHandle(HateInfoList.class, "lock", CYieldLock.class); }
         catch (ReflectiveOperationException e) { throw new ExceptionInInitializerError(e); }
     }
-    // Idle lists allocate neither a table nor a lock. Once installed, lock identity is stable.
     private CYieldLock writeLock() {
         CYieldLock l = lock;
         if (l != null) return l;
@@ -62,8 +57,6 @@ public final class HateInfoList {
         return h ^ (h >>> 16);
     }
 
-    // Returns an occupied matching slot or the first empty slot. At least
-    // one quarter of the table is empty, including after removals.
     private static int find(Object[] table, Object key) {
         final int mask = table.length - 1;
         int slot = hash(key) & mask;
@@ -101,8 +94,6 @@ public final class HateInfoList {
         AddHateInfo(cha, hate, 0, true);
     }
 
-    // HateInfoList::AddHateInfo: two independent signed int counters.
-    // Repeated updates allocate neither entries nor boxed values.
     public void AddHateInfo(CCreature cha, int firstValue, int secondValue,
             boolean accumulate) {
         if (cha == null) return;
@@ -113,16 +104,12 @@ public final class HateInfoList {
         } finally { guard.unlock(); }
     }
 
-    /** Publish the original two contribution updates under one acquisition.
-     * AI/EXP hate can be removed/reinserted independently of the drop lane. */
     public void AddCombatContribution(CCreature cha, int hate, int damage) {
         if (cha == null) return;
         final CYieldLock guard = writeLock();
         guard.lock();
         try {
             addHateInfoInternal(cha, hate, 0, true);
-            // Awareness still drives AI targets. With neither hate nor damage
-            // the entry cannot affect loot routing or pickup rights.
             if (hate != 0 || damage != 0)
                 addDropLocked(cha instanceof User pc ? pc.lootPlayer() : cha, hate, damage);
         } finally { guard.unlock(); }
@@ -145,8 +132,6 @@ public final class HateInfoList {
                 dropPair = accumulateDrop(dropPair, hate, damage);
                 return;
             }
-            // Restore the original first insertion at capacity four. Subsequent
-            // insertion and growth preserve the old snapshot/tie iteration order.
             final Object[] newKeys = new Object[4];
             final long[] newValues = new long[4];
             final int slot = find(newKeys, dropActor);
@@ -234,7 +219,6 @@ public final class HateInfoList {
         } finally { guard.unlock(); }
     }
 
-    // Backward-shift deletion: no tombstones, no retained character references.
     private void removeAt(int hole) {
         if (keys == null) {
             clearHateLocked();
@@ -281,7 +265,6 @@ public final class HateInfoList {
         } finally { guard.unlock(); }
     }
 
-    /** Explicit whole-life reset. Keep the published holder/lock stable. */
     public void RemoveAllCombatInfo() {
         final CYieldLock guard = lock;
         if (guard == null) return;
@@ -296,7 +279,6 @@ public final class HateInfoList {
         } finally { guard.unlock(); }
     }
 
-    /** Drop snapshot is intentionally independent of current AI targets. */
     public Snapshot CopyDropSnapshot() {
         final CYieldLock guard = lock;
         if (guard == null) return Snapshot.EMPTY;
@@ -326,8 +308,6 @@ public final class HateInfoList {
     public boolean IsEmpty() { return size == 0; }
     public int GetCount() { return size; }
 
-    // Recheck the current slot after a deletion because a later key may have
-    // shifted into it. Run before ranking so every surviving entry is visited once.
     private void purgeDead() {
         if (keys == null) {
             if (actor != null && (actor.isDead() || actor.getCurrentHp() <= 0)) clearHateLocked();
@@ -357,8 +337,6 @@ public final class HateInfoList {
         } finally { guard.unlock(); }
     }
 
-    // Common live-target case: one traversal. If deletion shifts slots, retain
-    // the old post-purge tie order by selecting over the final table layout.
     private CCreature selectExtreme(int mode, boolean maximum, boolean prune) {
         if (size == 0) return null;
         CCreature result = null;
@@ -415,7 +393,6 @@ public final class HateInfoList {
         return result;
     }
 
-    // Cold ranking path: sort signed metric + slot index, not boxed Map.Entry objects.
     public CCreature GetNthElement(int mode, int index, boolean ascending) {
         if ((mode != 0 && mode != 1) || index < 0 || size == 0) return null;
         final Snapshot snapshot;
@@ -430,7 +407,6 @@ public final class HateInfoList {
         if (n == 0) return null;
         final long[] ranks = new long[n];
         for (int i = 0; i < n; i++) ranks[i] = pack(metric(snapshot.getPair(i), mode), i);
-        // NC sorts its copied HateInfo vector outside the critical section.
         Arrays.sort(ranks);
         final int nth = Math.min(index, n - 1);
         return snapshot.GetCreature(second(ranks[ascending ? nth : n - 1 - nth]));
@@ -449,7 +425,6 @@ public final class HateInfoList {
         } finally { guard.unlock(); }
     }
 
-    /** Absence must remain distinct from zero or negative hate. */
     public boolean ContainsNonPositiveHate(CCreature creature) {
         final CYieldLock guard = lock;
         if (guard == null || size == 0) return false;
@@ -512,7 +487,6 @@ public final class HateInfoList {
         public abstract int GetCount();
         public abstract CCreature GetCreature(int index);
 
-        /** A drop row may contain the retired player's coordinates and ID in place of the actor. */
         public Object GetDropActor(int index) { return GetCreature(index); }
 
         abstract long getPair(int index);

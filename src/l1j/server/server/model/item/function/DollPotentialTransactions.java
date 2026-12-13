@@ -1,20 +1,21 @@
+// 인형 소환 여부를 확인하고 잠재력 추첨 결과를 저장한다.
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.Instance.CMagicDoll;
-import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
-import l1j.server.server.utils.CommonUtil;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import l1j.server.Config;
-import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CMagicDoll;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-
-
+import l1j.server.server.utils.CommonUtil;
 
 final class DollPotentialTransactions {
-    private static final java.util.logging.Logger LOG =
-            java.util.logging.Logger.getLogger(DollPotentialTransactions.class.getName());
+    private static final Logger LOG =
+            Logger.getLogger(DollPotentialTransactions.class.getName());
     private DollPotentialTransactions() {}
 
     static void useDollPotential(User pc, CItem scroll, CItem doll) {
@@ -100,16 +101,12 @@ final class DollPotentialTransactions {
                 : next >= 53 ? "에 \\aL잠재력: 희귀\\fH가 스며듭니다."
                 : next >= 20 ? "에 \\aH잠재력: 고급\\fH이 스며듭니다."
                 : "에 \\f=잠재력: 일반\\fH이 스며듭니다.");
-        // Old staged upgrades announced heroic/legendary results only when
-        // upgrading from the lower tiers. Forced-scroll upgrades never did.
         final boolean announceHero = mode == 300001 && previous <= 92
                 && heroic && Config.잠재력성공;
         final boolean announceLegend = mode == 300001 && previous <= 130
                 && legendary && Config.잠재력성공1;
 
         try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, scroll.getId())) {
-            // 300001 may be stored in several stacks; the original rule checks
-            // total template count, so debit the full amount across those stacks.
             final boolean debited = mode == 300001 ? tx.debit(300001, count) : tx.debit(scroll, 1);
             if (!debited) {
                 SC_SystemMessage.send(pc, "\\f:잠재력강화 아이템이 부족합니다.");
@@ -120,33 +117,33 @@ final class DollPotentialTransactions {
             tx.commitAfterInventoryRelease(() -> {
                 try { pc.sendPackets(message); }
                 catch (RuntimeException noticeFailure) {
-                    LOG.log(java.util.logging.Level.WARNING,
+                    LOG.log(Level.WARNING,
                             "Committed doll-potential message failed", noticeFailure);
                 }
                 if (announceHero) {
                     if (Config.영웅등급멘트)
                         try { SC_PacketBox.broadcastGreen(pc.getName() + "님의 마법인형이 \\f3[잠재력: 영웅]\\f2으로 강화되었습니다."); }
                         catch (RuntimeException noticeFailure) {
-                            LOG.log(java.util.logging.Level.WARNING,
+                            LOG.log(Level.WARNING,
                                     "Committed doll-potential announcement failed", noticeFailure);
                         }
                     else
                         try { SC_PacketBox.broadcastGreen("아덴 월드 어느 용사의 마법인형이 \\f3[잠재력: 영웅]\\f2으로 강화되었습니다."); }
                         catch (RuntimeException noticeFailure) {
-                            LOG.log(java.util.logging.Level.WARNING,
+                            LOG.log(Level.WARNING,
                                     "Committed doll-potential announcement failed", noticeFailure);
                         }
                 } else if (announceLegend) {
                     if (Config.전설등급멘트)
                         try { SC_PacketBox.broadcastGreen(pc.getName() + "님의 마법인형이 \\f4[잠재력: 전설]\\f2로 강화되었습니다."); }
                         catch (RuntimeException noticeFailure) {
-                            LOG.log(java.util.logging.Level.WARNING,
+                            LOG.log(Level.WARNING,
                                     "Committed doll-potential announcement failed", noticeFailure);
                         }
                     else
                         try { SC_PacketBox.broadcastGreen("아덴 월드 어느 용사의 마법인형이 \\f4[잠재력: 전설]\\f2로 강화되었습니다."); }
                         catch (RuntimeException noticeFailure) {
-                            LOG.log(java.util.logging.Level.WARNING,
+                            LOG.log(Level.WARNING,
                                     "Committed doll-potential announcement failed", noticeFailure);
                         }
                 }

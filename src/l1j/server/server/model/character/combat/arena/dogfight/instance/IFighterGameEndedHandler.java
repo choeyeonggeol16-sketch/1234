@@ -1,3 +1,4 @@
+// 투견 경기 종료 시 선수별 후속 처리 방식을 정의한다.
 package l1j.server.server.model.character.combat.arena.dogfight.instance;
 
 import java.util.ArrayList;

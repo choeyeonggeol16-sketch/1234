@@ -1,41 +1,28 @@
+// 요리별 스킬과 지속 시간, 아이콘 및 능력치 효과를 연결한다.
 package l1j.server.server.model.item.cooking;
-import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus2;
-import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
-import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
 
-import l1j.server.server.model.network.core.sc.packet.SC_MpUpdate;
-import l1j.server.server.model.network.core.sc.packet.SC_HpUpdate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.item.ItemScript;
-
+import l1j.server.server.model.network.core.sc.packet.SC_HpUpdate;
+import l1j.server.server.model.network.core.sc.packet.SC_MpUpdate;
+import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus;
+import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus2;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
-
+import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
 import l1j.server.server.utils.ItemPresentOutStream;
 import l1j.server.server.utils.eKind;
 
-/**
- * 요리 단일 Registry.
- *
- * 하나의 Profile 안에서
- *  - 아이템/스킬 바인딩
- *  - 지속시간
- *  - 요리 아이콘 타입
- *  - COOKING/DESSERT 그룹
- *  - 포만감 조건
- *  - 실제 스탯 적용/해제
- * 를 모두 정의한다.
- *
- * Registry 자체는 static 초기화 후 불변이다.
- * 런타임 PC 적용상태는 WeakHashMap에 그룹별 skillId 2개만 저장하며,
- * 모든 접근을 단일 lock으로 직렬화해 누수/경쟁조건을 막는다.
- */
 public final class CookingRegistry {
 
     private CookingRegistry() {}
@@ -45,10 +32,6 @@ public final class CookingRegistry {
         DESSERT,
         NONE
     }
-
-    // ---------------------------------------------------------------------
-    // 패킷 갱신 마스크
-    // ---------------------------------------------------------------------
 
     private static final int UPD_HP      = 1 << 0;
     private static final int UPD_MP      = 1 << 1;
@@ -376,19 +359,8 @@ public final class CookingRegistry {
     }
 
     public static void initialize() {
-        // Compile the cooking definitions and bind the skill IDs at startup.
     }
 
-    // ---------------------------------------------------------------------
-    // 아이템 옵션 표기 (ItemPresentOutStream)
-    // ---------------------------------------------------------------------
-
-    /**
-     * Registry에 정의된 실제 요리 효과를 아이템 툴팁에 그대로 출력한다.
-     * 실제 효과와 표기 효과가 한 정의를 공유하므로 값 불일치를 막는다.
-     *
-     * @return Registry에 등록된 요리 아이템이면 true
-     */
     public static boolean writeItemOptions(ItemPresentOutStream os, int itemId) {
         if (os == null || itemId <= 0) return false;
 
@@ -411,14 +383,9 @@ public final class CookingRegistry {
         out.writeEffectDuration(definition.getDurationSec());
     }
 
-    /** Registry에 등록된 요리 아이템인지 확인. */
     public static boolean containsItem(int itemId) {
         return itemId > 0 && BY_ITEM_ID.containsKey(itemId);
     }
-
-    // ---------------------------------------------------------------------
-    // 런타임 적용상태
-    // ---------------------------------------------------------------------
 
     private static final Object ACTIVE_LOCK = new Object();
     private static final WeakHashMap<User, ActiveState> ACTIVE = new WeakHashMap<>();
@@ -426,7 +393,7 @@ public final class CookingRegistry {
     private static final class ActiveState {
         int cookingSkillId;
         int dessertSkillId;
-        java.util.HashSet<Integer> extraSkills;
+        HashSet<Integer> extraSkills;
 
         boolean isEmpty() {
             return cookingSkillId == 0
@@ -446,7 +413,7 @@ public final class CookingRegistry {
     }
 
     private static void markExtraActive(ActiveState s, int skillId) {
-        if (s.extraSkills == null) s.extraSkills = new java.util.HashSet<>(4);
+        if (s.extraSkills == null) s.extraSkills = new HashSet<>(4);
         s.extraSkills.add(skillId);
     }
 
@@ -477,10 +444,6 @@ public final class CookingRegistry {
         return BY_ITEM_ID.size();
     }
 
-    /**
-     * 동일 스킬은 재적용하지 않고 true를 반환한다.
-     * 같은 그룹에 다른 Registry 스킬이 이미 적용된 상태라면 false.
-     */
     public static boolean ensureStarted(User pc, int skillId) {
         if (pc == null) return false;
 
@@ -528,9 +491,6 @@ public final class CookingRegistry {
         return true;
     }
 
-    /**
-     * 같은 스킬에 대한 중복 종료 호출은 무시한다.
-     */
     public static boolean end(User pc, int skillId) {
         if (pc == null) return false;
 
@@ -590,7 +550,6 @@ public final class CookingRegistry {
         return true;
     }
 
-    /** 명시적 로그아웃/캐릭터 폐기 시 호출 가능. WeakHashMap이라 필수는 아님. */
     public static void clearRuntimeState(User pc) {
         if (pc == null) return;
         synchronized (ACTIVE_LOCK) {
@@ -662,17 +621,13 @@ public final class CookingRegistry {
             try {
                 e.option.apply(pc, e.value * -sign);
             } catch (Throwable ignored) {
-                // 최초 예외를 보존한다. 롤백 실패는 서버 로그 상위 레이어에서 확인.
             }
         }
     }
 
-    private static final java.util.logging.Logger COOKING_LOG =
-            java.util.logging.Logger.getLogger(CookingRegistry.class.getName());
+    private static final Logger COOKING_LOG =
+            Logger.getLogger(CookingRegistry.class.getName());
 
-    // Registry stat mutations have already succeeded by this point. A broken
-    // client packet or party refresh cannot undo those in-memory effects.
-    // Each notification is independent so later status updates are attempted.
     private static void sendUpdates(User pc, int mask) {
         if ((mask & UPD_HP) != 0) {
             try {
@@ -726,7 +681,7 @@ public final class CookingRegistry {
     }
 
     private static void logUpdateFailure(String kind, RuntimeException failure) {
-        COOKING_LOG.log(java.util.logging.Level.WARNING,
+        COOKING_LOG.log(Level.WARNING,
                 "Committed cooking stat update packet failed: " + kind, failure);
     }
 }

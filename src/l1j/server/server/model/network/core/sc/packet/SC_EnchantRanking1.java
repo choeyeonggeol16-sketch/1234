@@ -1,20 +1,20 @@
+// 캐릭터와 창고의 수표 보유 순위를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.Arrays;
 
 import l1j.server.DatabaseFactory;
 import l1j.server.server.Opcodes;
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.utils.SQLUtil;
-
-
-
 
 public final class SC_EnchantRanking1 {
 
@@ -25,11 +25,10 @@ public final class SC_EnchantRanking1 {
 	private final String[] _name = new String[10];
 	private final int[] _value = new int[10];
 
-	// 레거시 호출부 호환용 생성자
 	private Data(User pc, int number) {
 		_number = number;
 		_date = RankingBoardPacket.date();
-		
+
 		String title = "수표 랭킹";
 		switch (number) {
 			case 1: title = "수표 랭킹"; break;
@@ -41,8 +40,8 @@ public final class SC_EnchantRanking1 {
 	}
 
 	private void loadRankData(int number) {
-        if (number == 1 && !l1j.server.server.datatables.CObjectDB.LoadItem()._etcitems.containsKey(400254)) {
-            java.util.Arrays.fill(_name, "없음.");
+        if (number == 1 && !CObjectDB.LoadItem()._etcitems.containsKey(400254)) {
+            Arrays.fill(_name, "없음.");
             return;
         }
 		Connection con = null;
@@ -78,7 +77,7 @@ public final class SC_EnchantRanking1 {
 					i++;
 				}
 			}
-			
+
 			while (i < 10) {
 				if (_name[i] == null) {
 					_name[i] = "없음.";
@@ -86,7 +85,6 @@ public final class SC_EnchantRanking1 {
 				i++;
 			}
 		} catch (SQLException e) {
-			// 예외 처리
 		} finally {
 			SQLUtil.close(rs);
 			SQLUtil.close(pstm);
@@ -105,10 +103,6 @@ public final class SC_EnchantRanking1 {
 
     }
 
-
-	/**
-	 * 수표 랭킹 게시판 패킷 생성 정적 팩토리
-	 */
 	private static Data loadData(User pc, int number) {
 		return new Data(pc, number);
 	}
@@ -143,6 +137,5 @@ public final class SC_EnchantRanking1 {
             if (!committed) conn.abortDirectFrame(frame);
         }
     }
-
 
 }

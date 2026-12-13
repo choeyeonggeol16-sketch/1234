@@ -1,37 +1,23 @@
+// NPC가 수행할 행동 후보를 우선순위에 따라 관리한다.
 package l1j.server.server.model.npc.ai;
 
-import l1j.server.server.shared.GameRandom;
+import java.util.Arrays;
 
-
-import l1j.server.server.model.Instance.CPet;
-import l1j.server.server.model.Instance.CMonster;
-import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.model.Instance.CNPC;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CCreature;
-import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.Instance.CCastleGuard;
+import l1j.server.server.model.Instance.CGuard;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.CPet;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.ai.core.WorldCollisionHash;
 import l1j.server.server.model.npc.CIceMan;
 import l1j.server.server.model.npc.ai.action.CNpcController;
+import l1j.server.server.shared.GameRandom;
 
-/**
- * Verified retail behavior used here:
- * - default DesirePqSize = 50
- * - warrior NO_DESIRE -> AddMoveAroundDesire(5, 5)
- * - warrior Attack_DecayRatio = 6.6
- * - warrior Attack_BoostValue = 300
- * - warrior UseSkill_DecayRatio = 66000
- * - warrior UseSkill_BoostValue = 100000
- * - desire decay cadence = 5000ms
- * - AddValue accumulates value for the same key
- * - RemoveKey removes the exact desire key
- * - BoostUp/BoostDown adds/subtracts the state's boost value
- * - RandomizeAttackDesire permutes existing ATTACK desire values only
- *
- * No per-tick allocation.
- * Storage is lazy and grows only when a monster actually acquires desires.
- */
 public final class CDesirePQ {
 
     private static final WorldCollisionHash COLLISION =
@@ -68,24 +54,18 @@ public final class CDesirePQ {
     private static final float IMMEDIATE_VALUE = -1.0f;
     private static final int IMMEDIATE_INDEX = -2;
     private static final int INITIAL_SIZE = 4;
-    // First growth tier above the usual 50-entry queue. Never cap live desires.
     private static final int RELEASE_IDLE_CAPACITY = 64;
 
     static final float MOVE_AROUND_VALUE = 5.0f;
     private static final long DECAY_INTERVAL_MS = 5_000L;
 
-    // Pair BoostUp and BoostDown with the same numbers across a GM reload.
     private final CAIParameter parameters;
 
-    // A single ordinary desire needs no backing arrays. Keep small heaps
-    // for reuse and return large ones to inline storage after combat.
     private byte inlineState = PS_MOVE_AROUND;
     private int inlineTargetId;
     private float inlineValue = MOVE_AROUND_VALUE;
     private boolean inlineBoosted;
 
-    // Only the fixed PS_* states enter the heap. Both flags travel with the
-    // slot through swaps and growth. Immediate states keep all eight bits.
     private static final int BOOSTED = 0x80;
     private static final int FORCE_ATTACK = 0x40;
     private static final int STATE_MASK = 0x3f;
@@ -93,9 +73,6 @@ public final class CDesirePQ {
     private int[] targetIds;
     private float[] values;
 
-    // A slot has exactly one action. ATTACK uses [move type, level difference,
-    // boost bits], USE_SKILL uses [skill ID, flags, boost bits]. Ordinary attacks
-    // need no payload until the first custom attack or skill joins the heap.
     private static final int PAYLOAD_WORDS = 3;
     private int[] payload;
     private int immediateAttackMoveType;
@@ -106,32 +83,21 @@ public final class CDesirePQ {
 
     private int size = 1;
 
-    // CDesire::value (+0xA0).  Heap rebuilding is deferred until the next
-    // selection so that several changes in the same AI tick cost one pass.
     private boolean heapDirty;
 
-    // Native CDesirePQ::AddValue(-1.0f) copies a desire to the dedicated
-    // member at +0x50 and sets +0x48. _GetTopDesire returns that member
-    // before consulting the ordinary max heap. Only its key is represented
-    // here until the remaining native desire payloads are integrated.
     private boolean immediatePresent;
     private byte immediateState;
     private int immediateTargetId;
     private int immediateSkillId;
     private boolean activeImmediate;
 
-    /** Current desire identity includes skill id for PS_USE_SKILL. */
     private byte activeState = -1;
     private int activeTargetId;
     private int activeSkillId;
 
-    // L1 admits one nearest ground-item desire at a time. Identity is kept
-    // separately from its primitive heap key so reused IDs never alias.
     private CItem getItemDesire;
     private CItem getItemAction;
 
-    // Temporary target override uses the already allocated desire queue.
-    // Neither actor is inserted into the ordinary hate or attack ledgers here.
     private volatile User cloakFocus;
     private CCreature cloakOriginal;
 
@@ -142,29 +108,20 @@ public final class CDesirePQ {
         lastDecayAt = nowMs;
     }
 
-    /** A patrol can specialize an idle walk only after the normal PQ has picked
-     * it. Never insert a second movement key that could outlive the route. */
     public static boolean canMoveSuperPoint(CNPC npc) {
         return npc != null && npc.getTarget() == null && npc.getMaster() == null
                 && npc.isMovable() && !npc.isRest() && !npc.HasSpecialAction()
                 && npc.getMobGroupInfo() == null && !npc.isDestroyed() && !npc.isDead()
                 && npc.getCurrentHp() > 0 && npc.getHiddenStatus() == CNPC.HIDDEN_STATUS_NONE
                 && (npc instanceof CMonster monster && !hasBlockedAttack(monster)
-                    || npc instanceof l1j.server.server.model.Instance.CGuard
-                    || npc instanceof l1j.server.server.model.Instance.CCastleGuard);
+                    || npc instanceof CGuard
+                    || npc instanceof CCastleGuard);
     }
 
     public static boolean isActive(final CMonster npc) {
         return npc != null && npc._desirePQ != null;
     }
 
-    /**
-     * warrior::NO_DESIRE -> AddMoveAroundDesire(5, 5).
-     *
-     * The old adapter only created CDesirePQ after SEE/ATTACKED, so a monster
-     * with no prior hate event never entered PS_MOVE_AROUND at all.  The AI
-     * dispatcher calls this when it is about to choose a desire.
-     */
     public static void onNoDesire(
             final CMonster npc,
             final long nowMs) {
@@ -193,10 +150,6 @@ public final class CDesirePQ {
         return pq;
     }
 
-    // ------------------------------------------------------------------
-    // Retail script event adapters
-    // ------------------------------------------------------------------
-
     public static void addSightAttack(
             final CMonster npc,
             final CCreature target,
@@ -216,9 +169,6 @@ public final class CDesirePQ {
             final int damage,
             final long nowMs) {
 
-        // warrior::ATTACKED calls AddAttackDesire even for 0 damage.
-        // A zero-valued PS_ATTACK is a real desire key (and may receive
-        // Attack_BoostValue on activation); skipping it loses a hit event.
         if (!validActorTarget(npc, attacker) || damage < 0) {
             return;
         }
@@ -246,7 +196,6 @@ public final class CDesirePQ {
             return false;
         }
 
-        // warrior::CLAN_ATTACKED checks GetLifeTime() > 7.
         if (nowMs - npc._desireCreatedAtMs <= 7_000L) {
             return false;
         }
@@ -267,15 +216,6 @@ public final class CDesirePQ {
         return addAttackDesireEx(npc, attacker, value, nowMs);
     }
 
-    // ------------------------------------------------------------------
-    // L1 body-block -> MOVE_AROUND bridge
-    // ------------------------------------------------------------------
-
-    /**
-     * Keep the ATTACK desire/value intact, but temporarily make this exact
-     * target non-runnable. Another ATTACK desire may take over first; when
-     * none exists, ordinary PS_MOVE_AROUND becomes the runnable fallback.
-     */
     public static void blockAttackForMoveAround(
             final CMonster npc,
             final CCreature target,
@@ -342,12 +282,6 @@ public final class CDesirePQ {
                 npc._desireBlockedAttackTargetId);
     }
 
-    /**
-     * _desireResumeAttackPos is not just bookkeeping: it owns an actual
-     * TileOccupancyNpc reservation. Never zero the fields without cancelling
-     * that reservation first, otherwise a dead/retargeted NPC leaves a ghost
-     * melee slot until the reservation TTL expires.
-     */
     private static void clearResumeReservation(
             final CMonster npc) {
 
@@ -373,17 +307,10 @@ public final class CDesirePQ {
         npc._desireResumeAttackBlockedRetries = 0;
     }
 
-    /**
-     * Release only the temporary runnable gate. The ATTACK desire itself was
-     * never removed, so the next topState() immediately re-evaluates it.
-     */
     public static void releaseBlockedAttack(
             final CMonster npc) {
 
         if (npc != null) {
-            // The blocked ATTACK gate and a newly selected melee claim may
-            // belong to different target IDs. Clearing gate A must not
-            // release a live reservation already acquired for target B.
             final int blockedId = npc._desireBlockedAttackTargetId;
             if (blockedId != 0
                     && npc._desireResumeAttackTargetId == blockedId) {
@@ -414,11 +341,6 @@ public final class CDesirePQ {
         }
     }
 
-    /**
-     * Release the temporarily blocked ATTACK gate after a melee slot has
-     * already been reserved. Unlike releaseBlockedAttack(), this must not
-     * cancel the caller's newly refreshed TileOccupancyNpc claim.
-     */
     public static void releaseBlockedAttackGateOnly(
             final CMonster npc,
             final CCreature target) {
@@ -432,11 +354,6 @@ public final class CDesirePQ {
         npc._desireBlockedAttackMode = BLOCKED_ATTACK_NONE;
     }
 
-    // ------------------------------------------------------------------
-    // CDesirePQ-like operations
-    // ------------------------------------------------------------------
-
-    /** Special CDesirePQ::AddValue(-1.0f) branch, independent of heap size. */
     public static void addImmediateDesire(
             final CMonster npc,
             final byte state,
@@ -449,11 +366,6 @@ public final class CDesirePQ {
         }
     }
 
-    /**
-     * CDesireFactory::MakeAttack (0x0041B520) stores its incoming desire
-     * value without taking an absolute value. The -1.0f case must reach
-     * CDesirePQ::AddValue's dedicated immediate slot unchanged.
-     */
     public static boolean addAttackDesire(
             final CMonster npc,
             final CCreature target,
@@ -504,7 +416,6 @@ public final class CDesirePQ {
                 putPayload(index, moveType, levelDifference, boost);
             }
         } else {
-            // Duplicate targets keep their original move type, offset and boost.
             accumulate(index, desireValue);
         }
         if (flag) {
@@ -522,8 +433,6 @@ public final class CDesirePQ {
             final float desireValue,
             final long nowMs) {
         if (!canAddAttack(npc, target, desireValue)) return false;
-        // Native AddAttackDesireEx adds a secondary master desire *before*
-        // adding the original target desire (0x00485D9D / 0x00485DCC).
         if (target instanceof CNPC) {
             final CCreature master;
             if (target instanceof CPet) {
@@ -543,7 +452,6 @@ public final class CDesirePQ {
         if (payload == null) {
             if (slotTags == null) ensureCapacity(INITIAL_SIZE);
             payload = new int[slotTags.length * PAYLOAD_WORDS];
-            // Preserve the implicit boost of ordinary attacks already in the heap.
             for (int i = 0; i < size; i++) {
                 if (stateAt(i) == PS_ATTACK) {
                     payload[i * PAYLOAD_WORDS + 2] = Float.floatToRawIntBits(parameters.attackBoost());
@@ -556,7 +464,6 @@ public final class CDesirePQ {
         payload[pos + 2] = Float.floatToRawIntBits(boost);
     }
 
-    /** Read fields from the active CDesireFactory::MakeAttack payload. */
     public static int activeAttackMoveType(final CMonster npc) {
         final CDesirePQ pq = npc != null ? npc._desirePQ : null;
         if (pq == null || pq.activeState != PS_ATTACK) return 0;
@@ -604,13 +511,10 @@ public final class CDesirePQ {
                 || !Float.isFinite(value) || !Float.isFinite(boost)) {
             return false;
         }
-        // The dispatcher uses the skill key, flags and boost. Keep moveType
-        // and extra in the factory API without storing them in every heap slot.
         ensure(npc, nowMs).addSkillValue(targetId, skillId, flags, value, boost, nowMs);
         return true;
     }
 
-    /** Snapshot of the currently selected skill desire; never scans the heap. */
     public static int activeSkillId(final CMonster npc) {
         final CDesirePQ pq = npc != null ? npc._desirePQ : null;
         return pq != null && pq.activeState == PS_USE_SKILL
@@ -626,13 +530,12 @@ public final class CDesirePQ {
     public static CCreature activeSkillTarget(final CMonster npc) {
         final int targetId = activeSkillTargetId(npc);
         if (targetId == 0) {
-            return npc; // self-cast desire
+            return npc;
         }
         final CCreature target = resolveTarget(npc, targetId);
         return validActorTarget(npc, target) ? target : null;
     }
 
-    /** Consumes only the executed skill key, leaving ATTACK and other skills. */
     public static boolean removeUseSkillDesire(
             final CMonster npc,
             final int targetId,
@@ -756,7 +659,6 @@ public final class CDesirePQ {
                 && npc.getTarget() == wearer && NpcEventFactory.isCloakFocusCandidate(npc, wearer);
     }
 
-    /** The next attack consumes the resume after the original target is chosen. */
     public static boolean refreshCloakFocus(CMonster npc) {
         final CDesirePQ pq = npc._desirePQ;
         if (pq == null || pq.cloakFocus == null) return false;
@@ -820,11 +722,6 @@ public final class CDesirePQ {
         return topState(npc, nowMs) == PS_MOVE_AROUND;
     }
 
-    /**
-     * Resolve an ATTACK immediately after topState in the same AI decision.
-     * Only the current target of an unchanged, ordinary heap root qualifies.
-     * Recheck after the actor reads as well: they can invalidate the selection.
-     */
     public CCreature GetTopDesire(CMonster npc, CCreature current, long nowMs) {
         if (current != null && isCurrentAttack(npc, current)
                 && isAttackRunnable(npc, current) && isCurrentAttack(npc, current)) {
@@ -892,10 +789,6 @@ public final class CDesirePQ {
         return null;
     }
 
-    /**
-     * Add one ATTACK candidate only when that exact key does not already exist.
-     * BLOCKED retarget applies the sight score as a floor, once.
-     */
     public static boolean ensureAttackCandidate(
             final CMonster npc,
             final CCreature target,
@@ -916,15 +809,6 @@ public final class CDesirePQ {
                         target.getId());
 
         if (index >= 0) {
-            /*
-             * BLOCKED retarget priority:
-             * an ATTACKED event may already have created this key with a very
-             * small value. While the current target is physically blocked,
-             * a recognized alternate target must beat MOVE_AROUND(5) instead
-             * of being ignored behind random-walk.
-             *
-             * Floor only; never add the sight score again on each retry.
-             */
             if (pq.valueAt(index) < pq.parameters.sightAttack()) {
                 pq.setValueAt(index, pq.parameters.sightAttack());
             }
@@ -972,13 +856,6 @@ public final class CDesirePQ {
         return true;
     }
 
-    /**
-     * A creature physically blocking the current lane is an explicit exception:
-     * make that exact ATTACK desire win the next PQ arbitration.
-     *
-     * This is only used for a real occupancy blocker (PC/Pet/Summon/Companion),
-     * never for ordinary alternate-player retargeting.
-     */
     public static boolean promotePhysicalBlocker(
             final CMonster npc,
             final CCreature target,
@@ -1179,12 +1056,6 @@ public final class CDesirePQ {
             return;
         }
 
-        /*
-         * Do not reset the native dMoveAround counter merely because another
-         * desire became active. The counter belongs to CNPC state and is reset
-         * by dMoveAround itself on accepted movement; only L1 adapter runtime
-         * is discarded here.
-         */
         npc._desireMoveAroundDecisionAtMs = 0L;
         npc._desireMoveAroundWaitKind = 0;
         npc._randomMoveDistance = 0;
@@ -1202,8 +1073,6 @@ public final class CDesirePQ {
         decay(nowMs);
 
         if (value == IMMEDIATE_VALUE) {
-            // A raw state has no skill identity. Retire the previous payload
-            // even when both immediate actions happen to be PS_USE_SKILL.
             removeImmediate();
             immediateState = state;
             immediateTargetId = targetId;
@@ -1218,8 +1087,6 @@ public final class CDesirePQ {
             return;
         }
 
-        // DesirePqSize (50). It inserts the new key and may issue a warning
-        // when the configured threshold is exceeded. Keep every distinct key.
         addKey(state, targetId, value);
     }
 
@@ -1242,7 +1109,6 @@ public final class CDesirePQ {
         targetIds[size] = targetId;
         values[size] = value;
         if (payload != null && state == PS_ATTACK) {
-            // Vacated and newly grown slots are zeroed. Only the boost is nonzero.
             payload[size * PAYLOAD_WORDS + 2] = Float.floatToRawIntBits(parameters.attackBoost());
         }
         size++;
@@ -1259,7 +1125,6 @@ public final class CDesirePQ {
 
         decay(nowMs);
         if (value == IMMEDIATE_VALUE) {
-            // Replacing the immediate slot leaves an ordinary active key intact.
             removeImmediate();
             immediatePresent = true;
             immediateState = PS_USE_SKILL;
@@ -1334,7 +1199,6 @@ public final class CDesirePQ {
             return topState;
         }
 
-
         activeState = -1;
         activeTargetId = 0;
         activeSkillId = 0;
@@ -1369,9 +1233,6 @@ public final class CDesirePQ {
     private int findTopRunnableIndex(
             final CMonster npc) {
 
-        // The L1 body-occupancy adapter must still suppress an ATTACK whose
-        // target is temporarily blocked, or immediate A would endlessly
-        // override the fallback heap without a runnable action.
         if (immediatePresent
                 && (immediateState != PS_ATTACK
                         || isAttackRunnable(npc, resolveTarget(
@@ -1386,9 +1247,6 @@ public final class CDesirePQ {
 
         if (isRunnable(npc, stateAt(0), targetIds[0])) return 0;
 
-        // L1-specific body-block adapter: a temporarily unrunnable ATTACK
-        // remains in the reference design heap. Search the rest only in this case;
-        // do not remove, change, or demote its stored desire value.
         int top = -1;
         float topValue = -Float.MAX_VALUE;
         for (int i = 1; i < size; i++) {
@@ -1467,8 +1325,6 @@ public final class CDesirePQ {
             }
         }
 
-        // Invalid ATTACK desires may be pruned before a targetRemove event.
-        // Retire the exact target's reservation and blocked gate as well.
         if (slotTags == null) {
             if (size != 0 && inlineState == PS_ATTACK
                     && !validActorTarget(npc, resolveTarget(npc, inlineTargetId))) {
@@ -1536,26 +1392,17 @@ public final class CDesirePQ {
             final CMonster npc,
             final CCreature target) {
 
-        /*
-         * Native ATTACK desire runnable filtering is hard target validity.
-         * Off-screen zero-hate suppression was an L1 adapter and could hide
-         * the active ATTACK desire while the native action still owned it.
-         */
         return validActorTarget(npc, target)
                 && npc._desireBlockedAttackTargetId
                         != target.getId();
     }
-
 
     private void decay(final long nowMs) {
         if (nowMs - lastDecayAt < DECAY_INTERVAL_MS) {
             return;
         }
 
-        // Retail checks the 5000ms gate and performs one Decay pass.
         lastDecayAt = nowMs;
-        // If the queue filled and drained repeatedly, give its arrays back
-        // at this gate only when it is still idle. Never arm another timer.
         releasedThisPeriod = false;
         if (slotTags != null && size == 1) releaseIdleStorage();
 
@@ -1631,10 +1478,6 @@ public final class CDesirePQ {
         }
     }
 
-    /**
-     * Retail RandomizeDesire behavior: existing values are integer-truncated
-     * and permuted among desires of the same state. No target scan/addition.
-     */
     private void randomize(final byte state) {
         if (size <= 1) return;
         int count = 0;
@@ -1649,8 +1492,6 @@ public final class CDesirePQ {
             return;
         }
 
-
-        // Allocation-free Fisher-Yates over same-state slots.
         for (int logical = count - 1; logical > 0; logical--) {
             final int pick = GameRandom.nextInt(logical + 1);
 
@@ -1741,12 +1582,8 @@ public final class CDesirePQ {
         if (size == 1 && !releasedThisPeriod) releaseIdleStorage();
     }
 
-    // Limit release to one per decay period. A second burst in the same
-    // period keeps its allocation until the next idle check.
     private void releaseIdleStorage() {
         if (slotTags.length >= RELEASE_IDLE_CAPACITY && stateAt(0) == PS_MOVE_AROUND) {
-            // Only the patrol remains. The immediate slot, active key, parameters
-            // and decay clock belong to this queue and must survive the drain.
             inlineState = PS_MOVE_AROUND;
             inlineTargetId = targetIds[0];
             inlineValue = values[0];
@@ -1832,7 +1669,6 @@ public final class CDesirePQ {
         if (next < wanted) {
             next = wanted;
         }
-        // Retaining >50 entries is essential: DesirePqSize is not a cap.
 
         final byte[] newTags = new byte[next];
         final int[] newTargets = new int[next];
@@ -1846,7 +1682,7 @@ public final class CDesirePQ {
         targetIds = newTargets;
         values = newValues;
         if (payload != null) {
-            payload = java.util.Arrays.copyOf(payload, next * PAYLOAD_WORDS);
+            payload = Arrays.copyOf(payload, next * PAYLOAD_WORDS);
         }
     }
 
@@ -1901,18 +1737,6 @@ public final class CDesirePQ {
 
             return false;
         }
-
-//        if (target instanceof User) {
-//            final User pc =
-//                    (User) target;
-//
-//            if (pc.isGm()
-//                    || pc.isGmInvis()
-//                    || pc.isGhost()) {
-//
-//                return false;
-//            }
-//        }
 
         return true;
     }

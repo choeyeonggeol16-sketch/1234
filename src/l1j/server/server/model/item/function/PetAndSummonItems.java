@@ -1,17 +1,15 @@
+// 피리 사용과 몬스터 소환 시 소환 한도를 확인한다.
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.datatables.CObjectDB;
-
 import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.Instance.CSummon;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.templates.CNPCClassConst;
 import l1j.server.server.utils.CommonUtil;
 
-/** Item-specific Utility effects; selected once by ItemActionDispatcher. */
-/** Extracted PetAndSummonItems handlers; effect, consumption and transaction order unchanged. */
 final class PetAndSummonItems {
     private static final int[] SUMMON_IDS = { 7320072, 7320073, 7320074, 7320075, 7320076, 7320077, 7320078, 7320079, 7320080,
                     7320081, 7320000 };
@@ -44,8 +42,6 @@ final class PetAndSummonItems {
             SC_ServerMessage.send(pc, 79);
             return ItemActionResult.STOP;
         }
-        // World effects are not reversible SQL rows. Do not create a summon
-        // until the consumable debit has durably committed and been replayed.
         ItemReceiptOperations.UseDurableConsume(pc, item, () -> {
             try {
                 CSummon summon = new CSummon(template, pc);

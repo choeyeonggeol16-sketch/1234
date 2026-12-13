@@ -1,11 +1,12 @@
+// 매입할 수 없는 아이템에 대한 안내를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
+import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
-import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 
 public final class SC_NoSell {
     private SC_NoSell() {}

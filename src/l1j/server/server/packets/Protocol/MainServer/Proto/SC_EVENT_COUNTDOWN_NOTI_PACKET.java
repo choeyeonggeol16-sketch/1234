@@ -1,12 +1,11 @@
+// 이벤트 카운트다운 정보를 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
+
+import java.io.UnsupportedEncodingException;
 
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 
-/**
- * SC_EVENT_COUNTDOWN_NOTI_PACKET (0x021C) — 이벤트 카운트다운
- *  1 remain_time uint32 [required]  2 event_desc bytes(MS949) [has]
- */
 public final class SC_EVENT_COUNTDOWN_NOTI_PACKET extends ProtoPacket {
 
     private final int _remainTime;
@@ -17,18 +16,16 @@ public final class SC_EVENT_COUNTDOWN_NOTI_PACKET extends ProtoPacket {
         _eventDesc = eventDesc;
     }
 
-    /** server send() 이관  */
     public static void send(User pc, int remainSeconds, String desc){
         SC_EVENT_COUNTDOWN_NOTI_PACKET.sendCreate(pc, remainSeconds, desc);
     }
 
-    /** server create() 이관 */
     public static SC_EVENT_COUNTDOWN_NOTI_PACKET create(int remainSeconds, String desc){
         byte[] descBytes = null;
         if (desc != null) {
             try {
                 descBytes = desc.getBytes("MS949");
-            } catch (java.io.UnsupportedEncodingException e) {
+            } catch (UnsupportedEncodingException e) {
                 descBytes = desc.getBytes();
             }
         }
@@ -40,13 +37,11 @@ public final class SC_EVENT_COUNTDOWN_NOTI_PACKET extends ProtoPacket {
 
     @Override
     protected void body(ProtoWriter w) {
-        w.uint32(1, _remainTime);       // required — 항상
+        w.uint32(1, _remainTime);
         if (_eventDesc != null)
-            w.bytes(2, _eventDesc);     // has — desc 없으면 생략
+            w.bytes(2, _eventDesc);
     }
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, int _remainTime, byte[] _eventDesc) {
         w.uint32(1, _remainTime);
             if (_eventDesc != null) w.bytes(2, _eventDesc);
@@ -88,7 +83,7 @@ public final class SC_EVENT_COUNTDOWN_NOTI_PACKET extends ProtoPacket {
                 if (desc != null) {
                     try {
                         descBytes = desc.getBytes("MS949");
-                    } catch (java.io.UnsupportedEncodingException e) {
+                    } catch (UnsupportedEncodingException e) {
                         descBytes = desc.getBytes();
                     }
                 }

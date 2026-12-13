@@ -1,3 +1,4 @@
+// 자동 입력 방지 문제의 데이터를 보관한다.
 package l1j.server.server.auth.captcha;
 
 import java.sql.ResultSet;
@@ -29,19 +30,17 @@ public class CaptchaData {
     public int get_answer() { return _answer; }
     public boolean is_answer(int answer) { return _answer == answer; }
 
-    /** 직렬화 결과 캐시 — surf_id/문구/색상/시간은 생성 시점에 고정이라 재사용 가능 */
     public byte[] get_bytes() {
         if (_cache == null) {
             _cache = SC_NOTIFICATION_MESSAGE_NOT.of(
                     _surf_id,
                     String.format("[오토방지]좌측 그림의 숫자를  입력해주세요. (%d초)", CaptchaLoadManager.CAPTCHA_INPUT_DURATION),
                     CaptchaLoadManager.CAPTCHA_INPUT_DURATION,
-                    CaptchaLoadManager.CAPTCHA_MESSAGE_COLOR.get_bytes()) 
+                    CaptchaLoadManager.CAPTCHA_MESSAGE_COLOR.get_bytes())
                 .encode();
         }
         return _cache;
     }
-
 
     public void dispose() {
         _cache = null;

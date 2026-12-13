@@ -1,4 +1,9 @@
+// 일반 및 이벤트 변신 주문서의 지역과 레벨 제한을 확인한다.
 package l1j.server.server.model.item.function;
+
+import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableConsume;
+
+import java.util.logging.Level;
 
 import l1j.server.Config;
 import l1j.server.server.model.Instance.CItem;
@@ -8,9 +13,7 @@ import l1j.server.server.model.character.transform.TransformType;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_ShowPolyList;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableConsume;
 
-/** Item-specific action effects dispatched by item ID. */
 final class TransformationScrollItems {
     private TransformationScrollItems() {}
 
@@ -39,7 +42,7 @@ final class TransformationScrollItems {
             try {
                 SC_ShowPolyList.send(pc, pc.getId());
             } catch (RuntimeException outputFailure) {
-                CreatureItemActions.ITEM_USE2_LOG.log(java.util.logging.Level.WARNING,
+                CreatureItemActions.ITEM_USE2_LOG.log(Level.WARNING,
                         "Committed event poly list failed: " + pc.getId(), outputFailure);
             } finally {
                 ItemActionCompletion.finishCommittedConsumable(pc, item);
@@ -80,7 +83,6 @@ final class TransformationScrollItems {
         return ItemActionResult.STOP;
     }
 
-    /** Fixed-form polymorph potions selected by the item dispatcher. */
     static ItemActionResult handleFixedPolyPotion(ItemActionContext use) {
         User pc = use.player();
         if (pc.getLevel() >= 83) {

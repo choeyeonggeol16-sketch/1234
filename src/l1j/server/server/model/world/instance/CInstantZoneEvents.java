@@ -1,3 +1,4 @@
+// 인스턴스 구역의 예약 작업을 실행하고 종료 시 남은 일정을 정리한다.
 package l1j.server.server.model.world.instance;
 
 import java.util.ArrayList;
@@ -12,9 +13,9 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+
 import l1j.server.server.model.network.thread.CServerTimer;
 
-/** Lifetime of instance scripts which wait during their event loop. */
 public final class CInstantZoneEvents {
     private static final Logger LOG = Logger.getLogger(CInstantZoneEvents.class.getName());
     private static final int MAX_EVENTS = 256;
@@ -93,7 +94,6 @@ public final class CInstantZoneEvents {
     }
 
     private static final class BlockingEvent extends FutureTask<Void> {
-        // Reserved, running, retired. Future cancellation does not retire running work.
         private final AtomicInteger state = new AtomicInteger();
         private volatile CServerTimer deadline;
         private volatile Thread eventThread;
@@ -139,8 +139,6 @@ public final class CInstantZoneEvents {
         @Override public boolean cancel(boolean interrupt) {
             final boolean cancelled = super.cancel(interrupt);
             if (!cancelled && interrupt) {
-                // A prior cancel(false) marks the Future cancelled while its
-                // body can still be asleep. Shutdown must interrupt that body.
                 final Thread running = eventThread;
                 if (running != null) running.interrupt();
             }

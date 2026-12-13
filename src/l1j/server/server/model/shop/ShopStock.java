@@ -1,3 +1,4 @@
+// 주문한 상품의 재고를 예약하고 거래 결과에 따라 예약을 확정하거나 해제한다.
 package l1j.server.server.model.shop;
 
 import java.util.Arrays;
@@ -5,7 +6,6 @@ import java.util.List;
 
 import l1j.server.server.templates.CShopItem;
 
-/** Catalog row positions stay stable while the DB worker settles reserved quantities. */
 final class ShopStock {
     private final List<CShopItem> offers;
     private final int[] reserved;

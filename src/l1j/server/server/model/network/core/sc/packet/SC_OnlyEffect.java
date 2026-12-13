@@ -1,8 +1,9 @@
+// 대상에게 표시할 단일 효과를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CCreature;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -10,7 +11,6 @@ import l1j.server.server.model.network.core.connection.CUserSocket;
 
 public final class SC_OnlyEffect {
     private SC_OnlyEffect() {}
-
 
     public static boolean send(CCreature character, int objectId, int effectId) {
         return character instanceof User && send((User) character, objectId, effectId);

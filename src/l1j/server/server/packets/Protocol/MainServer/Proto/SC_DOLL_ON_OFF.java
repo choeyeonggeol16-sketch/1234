@@ -1,14 +1,11 @@
+// 마법인형의 소환 및 해제 상태를 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
-import l1j.server.server.model.Instance.CMagicDoll;
 import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CMagicDoll;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.item.assembly.CItemAssemblerSendToCLNT;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 
 public final class SC_DOLL_ON_OFF extends ProtoPacket {
 
@@ -43,8 +40,6 @@ public final class SC_DOLL_ON_OFF extends ProtoPacket {
 		writeFields(w, _dollTime, _dollType, _itemId, _statusBytes);
 	}
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, int _dollTime, int _dollType, int _itemId, byte[] _statusBytes) {
         w.int32(1, _dollTime)
          .int32(2, _dollType)

@@ -1,8 +1,9 @@
+// 궁수 몬스터의 트리플 애로우 발동 확률과 연속 공격을 처리한다.
 package l1j.server.server.model.npc;
 
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.CCreature;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
@@ -21,7 +22,6 @@ public final class CTripleArrowArcher extends CMonster {
     private static final int SHOT_INTERVAL_MS = 100;
     private static final int FALLBACK_ARROW_GFX = 66;
 
-    // NPC owner state. Holding the registered identity avoids keeping a stale target reference.
     private int shotsRemaining;
     private int volleyNpcId;
     private int volleyGeneration;

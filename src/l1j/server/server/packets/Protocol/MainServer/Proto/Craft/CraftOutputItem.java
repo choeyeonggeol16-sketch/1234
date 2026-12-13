@@ -1,3 +1,4 @@
+// 제작 결과로 지급할 아이템의 속성과 수량을 정의한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto.Craft;
 
 import java.io.IOException;
@@ -6,12 +7,6 @@ import java.util.LinkedList;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Stream.ProtoInputStream;
 
-/**
- * 제작 결과물
- * 1 name_id / 2 count / 3 slot / 4 enchant / 5 bless / 6 elemental_type / 7 elemental_level
- * 8 desc(string) / 9 system_desc / 10 broadcast_desc / 11 iconId / 12 url(string)
- * 13 extra_desc(bytes) / 14 inherit_enchant_from / 15 inherit_elemental_enchant_from / 16 event_id
- */
 public class CraftOutputItem {
 
     private int _nameId;
@@ -46,7 +41,6 @@ public class CraftOutputItem {
         }
     }
 
-    // getter/setter
     public int get_nameId(){ return _nameId; }
     public void set_nameId(int v){ _nameId = v; }
     public int get_count(){ return _count; }

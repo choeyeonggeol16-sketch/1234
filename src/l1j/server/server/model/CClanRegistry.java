@@ -1,5 +1,7 @@
+// 혈맹을 이름과 번호로 등록하고 성의 소유 혈맹을 추적한다.
 package l1j.server.server.model;
 
+import gnu.trove.map.hash.TIntObjectHashMap;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -13,13 +15,9 @@ import java.util.concurrent.ConcurrentSkipListMap;
 import java.util.concurrent.atomic.AtomicReferenceArray;
 import java.util.stream.Stream;
 
-import gnu.trove.map.hash.TIntObjectHashMap;
-
 import l1j.server.server.model.world.siege.War;
 
-/** World-owned clan identity indexes and active wars. */
 final class CClanRegistry {
-    // A detached clan can be edited or moved between worlds under the same lock.
     private static final Object CLAN_LOCK = new Object();
     private static final Comparator<String> NAME_ORDER = Comparator.comparingInt(String::length)
             .thenComparing(String.CASE_INSENSITIVE_ORDER);
@@ -27,7 +25,6 @@ final class CClanRegistry {
     private final CIntRegistry<CPledge> byId = new CIntRegistry<>();
     private final CIntRegistry<CPledge> activeBlessings = new CIntRegistry<>();
     private final CIntRegistry<CPledge[]> houseOwners = new CIntRegistry<>();
-    // Leader IDs cover the character ID space. This compact index is only read with CLAN_LOCK.
     private final TIntObjectHashMap<CPledge[]> clanLeaders = new TIntObjectHashMap<>();
     private final Collection<CPledge> blessings = Collections.unmodifiableCollection(activeBlessings.values());
     private final Collection<CPledge> clans = Collections.unmodifiableCollection(byId.values());
@@ -171,7 +168,6 @@ final class CClanRegistry {
 
     CPledge findHouseOwner(int houseId) {
         if (houseId == 0) {
-            // Zero is the unowned value, so it has no retained index bucket.
             for (CPledge clan : clans) if (clan.getHouseId() == 0) return clan;
         }
         CPledge[] owners = houseOwners.get(houseId);
@@ -225,7 +221,6 @@ final class CClanRegistry {
     private void updateResidenceLocked(CPledge clan, CPledge replaced) {
         int houseId = clan.getHouseId();
         if (replaced != null && replaced.getHouseId() == houseId) {
-            // Keep the owner continuously visible when a reload replaces the same clan in place.
             if (houseId != 0) {
                 CPledge[] updated = houseOwners.get(houseId).clone();
                 for (int i = 0; i < updated.length; i++) {
@@ -272,7 +267,6 @@ final class CClanRegistry {
         else clanLeaders.put(leaderId, remaining);
     }
 
-    // Duplicates remain visible to settlement. Single-owner reads use the old world ID order.
     private static CPledge[] addMatch(CPledge[] matches, CPledge added) {
         if (matches == null) return new CPledge[] {added};
         int index = 0;
@@ -360,7 +354,6 @@ final class CClanRegistry {
 
     private static final class NameMatches {
         private volatile CPledge first;
-        // Old ID iteration selected the lowest unsigned ID. Duplicate keys need an ordered bucket.
         private volatile TreeMap<Integer, CPledge> duplicates;
 
         private NameMatches(CPledge clan) {

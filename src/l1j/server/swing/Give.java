@@ -1,119 +1,125 @@
-/**
- *
- * @author user
- */
-
+// 관리 창에서 선택한 대상에게 아이템을 지급한다.
 package l1j.server.swing;
 
-import l1j.server.server.datatables.CObjectDB;
-import javax.swing.JOptionPane;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
-import l1j.server.server.model.inventory.CInventory;
-import l1j.server.server.model.inventory.CUserInventory;
-import l1j.server.server.model.item.enchant.AccessoryEnchantCap;
+import javax.swing.GroupLayout;
+import javax.swing.JButton;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JTextField;
+import javax.swing.LayoutStyle;
+import javax.swing.SwingConstants;
+import javax.swing.WindowConstants;
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventory;
+import l1j.server.server.model.inventory.CUserInventory;
+import l1j.server.server.model.item.enchant.AccessoryEnchantCap;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.templates.CItemConstInfo;
 
-public class Give extends javax.swing.JFrame {
+public class Give extends JFrame {
 
-	/** Creates new form Give */
 	public Give(User pcc) {
 		initComponents(pcc.getName());
-		setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);        
-		this.setSize(221,this.getHeight()); // 274
+		setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
+		this.setSize(221,this.getHeight());
 		this.setLocation(300, 300);
 		this.setResizable(false);
 		this.setVisible(true);
 	}
 
 	@SuppressWarnings("unchecked")
-	// 
 	private void initComponents(String playerName) {
 
-		PcName = new javax.swing.JLabel();
-		ItemNum1 = new javax.swing.JLabel();
-		ItemCount1 = new javax.swing.JLabel();
-		ItemNum = new javax.swing.JTextField();
-		ItemCount = new javax.swing.JTextField();
-		ItemEn1 = new javax.swing.JLabel();
-		ItemEn = new javax.swing.JTextField();
-		GiveOk = new javax.swing.JButton();
-		GiveCancel = new javax.swing.JButton();
+		PcName = new JLabel();
+		ItemNum1 = new JLabel();
+		ItemCount1 = new JLabel();
+		ItemNum = new JTextField();
+		ItemCount = new JTextField();
+		ItemEn1 = new JLabel();
+		ItemEn = new JTextField();
+		GiveOk = new JButton();
+		GiveCancel = new JButton();
 
 		setTitle("아이템주기");
 
-		PcName.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+		PcName.setHorizontalAlignment(SwingConstants.CENTER);
 		PcName.setText(playerName);
 
-		ItemNum1.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+		ItemNum1.setHorizontalAlignment(SwingConstants.CENTER);
 		ItemNum1.setText("아이템 번호");
 
-		ItemCount1.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+		ItemCount1.setHorizontalAlignment(SwingConstants.CENTER);
 		ItemCount1.setText("아이템 수량");
 
-		ItemEn1.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+		ItemEn1.setHorizontalAlignment(SwingConstants.CENTER);
 		ItemEn1.setText("아이템 인챈");
 		ItemEn.setText("0");
-		
+
 		GiveOk.setText("선물주기");
-		GiveOk.addActionListener(new java.awt.event.ActionListener() {
-			public void actionPerformed(java.awt.event.ActionEvent evt) {
+		GiveOk.addActionListener(new ActionListener() {
+			public void actionPerformed(ActionEvent evt) {
 				GiveOkActionPerformed(evt);
 			}
 		});
 
 		GiveCancel.setText("취소");
-		GiveCancel.addActionListener(new java.awt.event.ActionListener() {
-			public void actionPerformed(java.awt.event.ActionEvent evt) {
+		GiveCancel.addActionListener(new ActionListener() {
+			public void actionPerformed(ActionEvent evt) {
 				GiveCancelActionPerformed(evt);
 			}
 		});
 
-		javax.swing.GroupLayout layout = new javax.swing.GroupLayout(getContentPane());
+		GroupLayout layout = new GroupLayout(getContentPane());
 		getContentPane().setLayout(layout);
 		layout.setHorizontalGroup(
-				layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+				layout.createParallelGroup(GroupLayout.Alignment.LEADING)
 				.addGroup(layout.createSequentialGroup()
 				.addGap(28, 28, 28)
-				.addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING, false)
-				.addComponent(ItemNum1, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-				.addComponent(ItemCount1, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-				.addComponent(ItemEn1, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-				.addComponent(GiveOk, javax.swing.GroupLayout.Alignment.TRAILING))
-				.addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-				.addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.TRAILING)
-				.addComponent(ItemEn, javax.swing.GroupLayout.DEFAULT_SIZE, 81, Short.MAX_VALUE)
-				.addComponent(ItemCount, javax.swing.GroupLayout.DEFAULT_SIZE, 81, Short.MAX_VALUE)
-				.addComponent(ItemNum, javax.swing.GroupLayout.DEFAULT_SIZE, 81, Short.MAX_VALUE)
-				.addComponent(GiveCancel, javax.swing.GroupLayout.DEFAULT_SIZE, 81, Short.MAX_VALUE))
+				.addGroup(layout.createParallelGroup(GroupLayout.Alignment.LEADING, false)
+				.addComponent(ItemNum1, GroupLayout.DEFAULT_SIZE, GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+				.addComponent(ItemCount1, GroupLayout.DEFAULT_SIZE, GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+				.addComponent(ItemEn1, GroupLayout.DEFAULT_SIZE, GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+				.addComponent(GiveOk, GroupLayout.Alignment.TRAILING))
+				.addPreferredGap(LayoutStyle.ComponentPlacement.RELATED)
+				.addGroup(layout.createParallelGroup(GroupLayout.Alignment.TRAILING)
+				.addComponent(ItemEn, GroupLayout.DEFAULT_SIZE, 81, Short.MAX_VALUE)
+				.addComponent(ItemCount, GroupLayout.DEFAULT_SIZE, 81, Short.MAX_VALUE)
+				.addComponent(ItemNum, GroupLayout.DEFAULT_SIZE, 81, Short.MAX_VALUE)
+				.addComponent(GiveCancel, GroupLayout.DEFAULT_SIZE, 81, Short.MAX_VALUE))
 				.addGap(24, 24, 24))
 				.addGroup(layout.createSequentialGroup()
 				.addGap(76, 76, 76)
-				.addComponent(PcName, javax.swing.GroupLayout.PREFERRED_SIZE, 67, javax.swing.GroupLayout.PREFERRED_SIZE)
+				.addComponent(PcName, GroupLayout.PREFERRED_SIZE, 67, GroupLayout.PREFERRED_SIZE)
 				.addContainerGap(78, Short.MAX_VALUE))
 		);
 		layout.setVerticalGroup(
-				layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+				layout.createParallelGroup(GroupLayout.Alignment.LEADING)
 				.addGroup(layout.createSequentialGroup()
 				.addContainerGap()
 				.addComponent(PcName)
 				.addGap(18, 18, 18)
-				.addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+				.addGroup(layout.createParallelGroup(GroupLayout.Alignment.BASELINE)
 				.addComponent(ItemNum1)
-				.addComponent(ItemNum, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
-				.addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-				.addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+				.addComponent(ItemNum, GroupLayout.PREFERRED_SIZE, GroupLayout.DEFAULT_SIZE, GroupLayout.PREFERRED_SIZE))
+				.addPreferredGap(LayoutStyle.ComponentPlacement.RELATED)
+				.addGroup(layout.createParallelGroup(GroupLayout.Alignment.BASELINE)
 				.addComponent(ItemCount1)
-				.addComponent(ItemCount, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
-				.addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-				.addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+				.addComponent(ItemCount, GroupLayout.PREFERRED_SIZE, GroupLayout.DEFAULT_SIZE, GroupLayout.PREFERRED_SIZE))
+				.addPreferredGap(LayoutStyle.ComponentPlacement.RELATED)
+				.addGroup(layout.createParallelGroup(GroupLayout.Alignment.BASELINE)
 				.addComponent(ItemEn1)
-				.addComponent(ItemEn, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
-				.addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-				.addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+				.addComponent(ItemEn, GroupLayout.PREFERRED_SIZE, GroupLayout.DEFAULT_SIZE, GroupLayout.PREFERRED_SIZE))
+				.addPreferredGap(LayoutStyle.ComponentPlacement.RELATED)
+				.addGroup(layout.createParallelGroup(GroupLayout.Alignment.BASELINE)
 				.addComponent(GiveOk)
 				.addComponent(GiveCancel))
 				.addContainerGap(22, Short.MAX_VALUE))
@@ -121,7 +127,7 @@ public class Give extends javax.swing.JFrame {
 		pack();
 	}
 
-	private void GiveOkActionPerformed(java.awt.event.ActionEvent evt) {
+	private void GiveOkActionPerformed(ActionEvent evt) {
 		final int itemId;
 		final int count;
 		final int enchant;
@@ -154,7 +160,7 @@ public class Give extends javax.swing.JFrame {
 		try {
 			granted = grant(pc.getInventory(), template, count, enchant);
 		} catch (RuntimeException failure) {
-			java.util.logging.Logger.getLogger(Give.class.getName()).log(java.util.logging.Level.WARNING,
+			Logger.getLogger(Give.class.getName()).log(Level.WARNING,
 					"Manager grant failed for character " + pc.getId() + ", item " + itemId, failure);
 			JOptionPane.showMessageDialog(this, "지급 중 오류가 발생했습니다. 다시 지급하기 전에 보유 수량을 확인하세요.");
 			dispose();
@@ -179,13 +185,11 @@ public class Give extends javax.swing.JFrame {
 	private static int grant(CUserInventory inventory, CItemConstInfo template, int requested, int enchant) {
 		synchronized (inventory) {
 			if (inventory.getOwner().isLogoutStarted()) return 0;
-			// Probe with a detached image. Only the inventory registers rows it keeps.
 			CItem probe = new CItem(template);
 			int count = Math.min(requested, CInventory.MAX_AMOUNT - inventory.GetItemAmount(template.getItemId()));
 			if (!template.isStackable()) count = Math.min(count, CUserInventory.MAX_SIZE - inventory.getSize());
 			if (count <= 0) return 0;
 			if (inventory.CheckAddable(probe, count, false) != CInventory.OK) {
-				// Preserve partial grants without iterating once per unit of a large stack.
 				int low = 0;
 				int high = count - 1;
 				while (low < high) {
@@ -200,17 +204,17 @@ public class Give extends javax.swing.JFrame {
 		}
 	}
 
-	private void GiveCancelActionPerformed(java.awt.event.ActionEvent evt) {		
+	private void GiveCancelActionPerformed(ActionEvent evt) {
 		dispose();
 	}
 
-	private javax.swing.JButton GiveCancel;
-	private javax.swing.JButton GiveOk;
-	private javax.swing.JTextField ItemCount;
-	private javax.swing.JLabel ItemCount1;
-	private javax.swing.JTextField ItemEn;
-	private javax.swing.JLabel ItemEn1;
-	private javax.swing.JTextField ItemNum;
-	private javax.swing.JLabel ItemNum1;
-	private javax.swing.JLabel PcName;
+	private JButton GiveCancel;
+	private JButton GiveOk;
+	private JTextField ItemCount;
+	private JLabel ItemCount1;
+	private JTextField ItemEn;
+	private JLabel ItemEn1;
+	private JTextField ItemNum;
+	private JLabel ItemNum1;
+	private JLabel PcName;
 }

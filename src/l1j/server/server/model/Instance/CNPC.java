@@ -1,6 +1,5 @@
+// NPC의 상태와 행동 제어, 이벤트 처리에 필요한 공통 기능을 제공한다.
 package l1j.server.server.model.Instance;
-
-import l1j.server.server.packets.Protocol.MainServer.PlaySupport.PlaySupport2019;
 
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
@@ -9,79 +8,82 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicIntegerFieldUpdater;
 import java.util.concurrent.atomic.AtomicLongFieldUpdater;
 import java.util.concurrent.atomic.AtomicReferenceFieldUpdater;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import l1j.server.Config;
-import l1j.server.server.model.world.CWorldWork;
-import l1j.server.server.datatables.MapsTable;
-import l1j.server.server.datatables.CObjectDB;
-import l1j.server.server.model.item.CItemId;
-import l1j.server.server.model.item.drop.DropItemTable;
-import l1j.server.server.model.item.drop.ItemDropStruct;
-import l1j.server.server.templates.CNPCClassConst.DropDefinition;
 import l1j.server.server.datatables.AutoLoot;
-import l1j.server.server.model.npc.spawn.boss.CBossNpcMakerDB;
-import l1j.server.server.model.CParty;
-import l1j.server.server.model.CLocation;
-import l1j.server.server.model.item.drop.CContributeData;
-import l1j.server.server.model.npc.chat.NpcChatTable;
-import l1j.server.server.model.npc.chat.NpcChatSchedule;
+import l1j.server.server.datatables.CObjectDB;
+import l1j.server.server.datatables.MapsTable;
 import l1j.server.server.model.CCreature;
-import l1j.server.server.model.map.CMap;
-import l1j.server.server.model.HateInfoList;
-import l1j.server.server.model.inventory.CInventory;
-import l1j.server.server.model.npc.spawn.group.CMobGroupInfo;
-import l1j.server.server.model.npc.ai.action.CSkillAction2;
-import l1j.server.server.model.npc.ai.TimerData;
+import l1j.server.server.model.CLocation;
 import l1j.server.server.model.CNpcMaker;
+import l1j.server.server.model.CParty;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.world.instance.dungeon.tower.bosscontroller.CDominanceSpawn;
+import l1j.server.server.model.HateInfoList;
 import l1j.server.server.model.ai.core.WorldCollisionHash;
 import l1j.server.server.model.character.TileOccupancy.TileOccupancyNpc;
 import l1j.server.server.model.character.action.CAttackAction;
 import l1j.server.server.model.character.action.CAttackAction.AttackTargetDataType;
-import l1j.server.server.model.npc.dialog.CNpcTalkData;
-import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.character.animation.EActionCodes;
 import l1j.server.server.model.character.effect.action.realize.OnEffectThread;
-import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
+import l1j.server.server.model.character.skill.CSkillEffect_i_heal;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.CSkillUse;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
+import l1j.server.server.model.inventory.CInventory;
+import l1j.server.server.model.item.CItemId;
+import l1j.server.server.model.item.drop.CContributeData;
+import l1j.server.server.model.item.drop.DropItemTable;
+import l1j.server.server.model.item.drop.ItemDropStruct;
+import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_ExplosionNoti;
 import l1j.server.server.model.network.core.sc.packet.SC_MoveChar;
+import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.network.core.sc.packet.SC_RemoveObject;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.npc.ai.ActionSpriteMapper;
 import l1j.server.server.model.npc.ai.CDesirePQ;
-import l1j.server.server.model.npc.ai.CNPCEvent;
 import l1j.server.server.model.npc.ai.CItemDigest;
-import l1j.server.server.model.npc.ai.NpcEventFactory;
-import l1j.server.server.model.npc.ai.CNpcItemUse;
 import l1j.server.server.model.npc.ai.CItemRefine;
+import l1j.server.server.model.npc.ai.CNPCEvent;
 import l1j.server.server.model.npc.ai.CNPCServer;
-import l1j.server.server.model.npc.teleport.CTeleporter;
+import l1j.server.server.model.npc.ai.CNpcItemUse;
 import l1j.server.server.model.npc.ai.CNpcSpecialAction;
+import l1j.server.server.model.npc.ai.CSuperPoint;
+import l1j.server.server.model.npc.ai.NpcEventFactory;
+import l1j.server.server.model.npc.ai.TimerData;
 import l1j.server.server.model.npc.ai.action.CNpcAI;
 import l1j.server.server.model.npc.ai.action.CNpcController;
 import l1j.server.server.model.npc.ai.action.CNpcGetItemAction;
 import l1j.server.server.model.npc.ai.action.CNpcMoveAction;
+import l1j.server.server.model.npc.ai.action.CSkillAction2;
 import l1j.server.server.model.npc.ai.action.SetMoving;
 import l1j.server.server.model.npc.ai.action.dMoveTo;
-import l1j.server.server.shared.GameRandom;
-import l1j.server.server.shared.CObjectType;
-import l1j.server.server.templates.CNPCClassConst;
 import l1j.server.server.model.npc.chat.CNpcChat;
+import l1j.server.server.model.npc.chat.NpcChatSchedule;
+import l1j.server.server.model.npc.chat.NpcChatTable;
+import l1j.server.server.model.npc.dialog.CNpcTalkData;
+import l1j.server.server.model.npc.spawn.boss.CBossNpcMakerDB;
+import l1j.server.server.model.npc.spawn.group.CMobGroupInfo;
+import l1j.server.server.model.npc.teleport.CTeleporter;
+import l1j.server.server.model.world.CWorldWork;
+import l1j.server.server.model.world.instance.dungeon.tower.bosscontroller.CDominanceSpawn;
+import l1j.server.server.packets.Protocol.MainServer.PlaySupport.PlaySupport2019;
+import l1j.server.server.shared.CObjectType;
+import l1j.server.server.shared.GameRandom;
+import l1j.server.server.templates.CNPCClassConst;
+import l1j.server.server.templates.CNPCClassConst.DropDefinition;
 import l1j.server.server.types.Point;
 
 public class CNPC extends CCreature {
-	
+
 	private static final long serialVersionUID = 1L;
 
-    // NPC AI uses stateless action executors. Keep the attack data on the
-    // creature, rather than allocating a PC-style controller for every NPC.
     private static final AtomicReferenceFieldUpdater<CNPC, AttackTargetDataType> NPC_TARGET_DATA =
             AtomicReferenceFieldUpdater.newUpdater(CNPC.class, AttackTargetDataType.class, "m_TargetData");
     private transient volatile AttackTargetDataType m_TargetData;
@@ -89,7 +91,6 @@ public class CNPC extends CCreature {
     public final AttackTargetDataType GetAttackTargetData() {
         AttackTargetDataType data = m_TargetData;
         if (data == null) {
-            // Allocate combat scratch on first attack, including after deserialization.
             data = new AttackTargetDataType();
             if (!NPC_TARGET_DATA.compareAndSet(this, null, data)) data = m_TargetData;
         }
@@ -105,7 +106,6 @@ public class CNPC extends CCreature {
     public static final int CHAT_TIMING_HIDE = 2;
     public static final int CHAT_TIMING_GAME_TIME = 3;
 
-    /** 기존 이벤트 인자. 실제 이벤트 종류는 CNPCEvent.GetEventID()로 판정한다. */
     public static final int HATE_EVENT_SIGHT = Integer.MIN_VALUE;
     public static final int HATE_EVENT_INVISIBILITY = Integer.MIN_VALUE + 1;
     public static final int HATE_EVENT_GROUP_LINK = Integer.MIN_VALUE + 2;
@@ -117,30 +117,21 @@ public class CNPC extends CCreature {
     public static final int HATE_EVENT_HIDE_DRAGON_FLY = Integer.MIN_VALUE + 8;
     public static final int HATE_EVENT_CLOAK_FOCUS = Integer.MIN_VALUE + 9;
 
-    /*
-     * ATTACKED / CLAN_ATTACKED도 pooled CNPCEvent를 그대로 사용한다.
-     * 0x7D = direct ATTACKED, 0x7E = CLAN_ATTACKED, 하위 24bit = damage.
-     * 일반 hate 값과 이벤트 입력을 섞지 않는다.
-     */
     public static final int HATE_EVENT_DAMAGE_TAG_MASK = 0xFF000000;
     public static final int HATE_EVENT_DAMAGE_VALUE_MASK = 0x00FFFFFF;
     public static final int HATE_EVENT_ATTACKED_TAG = 0x7D000000;
     public static final int HATE_EVENT_CLAN_TAG = 0x7E000000;
 
-
     private static final int SEADUN_SHIP_ARRIVAL_Y = 32811;
 
-    /** 지정 구역 이탈 시 귀환시키는 NPC (45912~45916) */
     private static final int RETURN_GUARD_ID_MIN = 45912;
     private static final int RETURN_GUARD_ID_MAX = 45916;
 
-    /** 귀환 구역: 말성 인근 (맵 4) */
     private static final int RETURN_ZONE_MAP_ID = 4;
     private static final int RETURN_ZONE_MIN_X = 32591;
     private static final int RETURN_ZONE_MAX_X = 32644;
     private static final int RETURN_ZONE_MIN_Y = 32643;
     private static final int RETURN_ZONE_MAX_Y = 32688;
-
 
     private static final int[] DIR_DX = {0, 1, 1, 1, 0, -1, -1, -1};
     private static final int[] DIR_DY = {-1, -1, 0, 1, 1, 1, 0, -1};
@@ -153,7 +144,6 @@ public class CNPC extends CCreature {
     private int _spawnNumber;
     private int _petcost;
 
-    /** NPC별 최소 몬스터 스킬 runtime. 정의/실행 객체는 소유하지 않는다. */
     public long _mobSkillSleepTime;
     public int[] _mobSkillUseCount;
 
@@ -171,7 +161,6 @@ public class CNPC extends CCreature {
     public int _randomMoveDistance = 0;
     public int _randomMoveDirection = 0;
 
-    /** dMoveAround random destination adapter. 0/0 means no active random destination. */
     public int _desireMoveAroundTargetX = 0;
     public int _desireMoveAroundTargetY = 0;
 
@@ -182,18 +171,14 @@ public class CNPC extends CCreature {
     private static final AtomicReferenceFieldUpdater<CNPC, HateInfoList> HATE_LIST =
             AtomicReferenceFieldUpdater.newUpdater(CNPC.class, HateInfoList.class, "hateList");
     private volatile HateInfoList hateList;
-    
+
     private volatile CInventory _inventory;
-    // A transferred or disposed inventory must never be recreated by a late reader.
     private volatile boolean inventoryRetired;
-	
+
 	public volatile CCreature _target = null;
     public volatile User _master = null;
     private volatile boolean _deathProcessing = false;
-    // Only reward-bearing deaths publish their existing worker task here.
-    // The existing coalesced NPC wake delivers it after the final hate batch.
     private volatile Runnable _deathSettlement;
-    // Allocated lazily for dialogue. The NPC monitor protects schedule changes.
     private volatile NpcChatSchedule _npcChats;
     private static final int TIMER_CORPSE_DELETE = 0x434F5250;
     private static final int TIMER_EXPLOSION_NOTICE = 0x4558504C;
@@ -201,17 +186,11 @@ public class CNPC extends CCreature {
     private int _corpseTimerGeneration;
     private int _corpseQueuedGeneration;
     private volatile boolean _corpseDeleteStarted;
-    // Group leader succession/deletion can publish from a different owner.
-    // Existing packet/AI readers must observe both metadata updates.
     private volatile CMobGroupInfo _mobGroupInfo = null;
     private volatile int _mobGroupId = 0;
     private int _formationIndex = -1;
-    private int num; /* 버경 관련 */
+    private int num;
 
-
-
-
-    /** 이 몹이 다음 경로탐색을 시도 가능해지는 시각 (경로 실패 시 설정) */
     public long _pathRetryAfter = 0L;
     public  int _stuckCount = 0;
     public volatile long _nextAllowedTickMs = 0L;
@@ -224,21 +203,13 @@ public class CNPC extends CCreature {
     public byte _moveSide = -1;
     public byte _moveHeading = -1;
     public int _moveTargetId = 0;
-    /** Last observed target XY packed as unsigned-16 X/Y; teleport rebase only. */
     public int _moveTargetPos = 0;
     public int _moveContactX = 0;
     public int _moveContactY = 0;
 
-    /*
-     * L1 lattice projection of the active CalcMidDest arrival point.
-     * Native moves continuously toward an FVector arrival.  Keeping the
-     * snapped arrival explicitly prevents timer-based whole-tile overshoot.
-     */
     public int _moveSegmentX = 0;
     public int _moveSegmentY = 0;
 
-    // Flat movement Action payload. One actor owns its current movement
-    // intent; no shared direct-map slot or per-actor helper allocation.
     public long _actionMoveKey;
     public long _actionMoveAnchorPos;
     public long _actionMoveGoalPos;
@@ -251,7 +222,6 @@ public class CNPC extends CCreature {
     public byte _actionMoveRejectedMeleeMask;
     public byte _actionMoveWaitReason;
 
-    // L1 2-D container identity and target identity for native relative chase.
     public int _relativeTargetId = 0;
     public int _relativeMapId = -1;
 
@@ -263,14 +233,8 @@ public class CNPC extends CCreature {
     public volatile int _scriptMoveTargetId;
     public int _scriptMoveStopDistance;
     public int _scriptMoveMapId = -1;
-    // Only explicitly configured patrols allocate this owner-local cursor.
-    public transient l1j.server.server.model.npc.ai.CSuperPoint.MoveSuperPointContext _moveSuperPointContext;
+    public transient CSuperPoint.MoveSuperPointContext _moveSuperPointContext;
 
-    /*
-     * Native dPAttack() consecutive path-find failure counter.
-     * Shared path-fail flag false => reset to 0.
-     * Shared path-fail flag true => ++; fail when count > 30.
-     */
     public int _pathFindFailCount = 0;
     public int _ncAttackLeaderTargetId;
 
@@ -290,19 +254,10 @@ public class CNPC extends CCreature {
 
     private volatile int _aiRegisterQueued;
     private volatile int _aiUnregisterQueued;
-    private volatile int _aiWakeQueued; 
+    private volatile int _aiWakeQueued;
     private volatile int _npcActionTimerGeneration;
-    /** 1 while CIO owns the next action deadline. External AI wake must not bypass it. */
     private volatile int _npcActionCadenceOwned;
-    // Emergency owner handoff uses the already coalesced AI wake ticket.
-    // These primitives are allocated with the NPC, never per queued event.
     private volatile int _npcActionDeferredCancel;
-    // ARM only: duplicate requests may coalesce without changing skill edits.
-    // The existing NPC owner wake ticket delivers this when event leases are full.
-    /** Bounded, non-blocking skill admission for callers that handle overload.
-     * A false result leaves the requested mutation unapplied; no side effects
-     * should be committed by the caller before admission succeeds.
-     */
     public final boolean trySetSkillEffect(int skillId, int timeMillis) {
         return CIOThreadCallback.getInstance().trySubmitNpcSkillSet(this, skillId, timeMillis);
     }
@@ -319,15 +274,11 @@ public class CNPC extends CCreature {
         return CIOThreadCallback.getInstance().trySubmitNpcSkillReplace(this, skillId, timeMillis);
     }
 
-    // Retired-NPC effect cleanup uses the existing coalesced owner wake,
-    // not a bounded skill command lease. One primitive flag per NPC.
     private volatile int _npcSkillDeferredDestroyClear;
     private static final AtomicIntegerFieldUpdater<CNPC> NPC_SKILL_DESTROY_CLEAR =
             AtomicIntegerFieldUpdater.newUpdater(CNPC.class, "_npcSkillDeferredDestroyClear");
 
     private volatile int _npcSkillHeartbeatDeferredArm;
-    // One active skill-expiry generation per NPC. Expiries are dispatched
-    // through the existing coalesced owner wake without renting a corpse event.
     private volatile int _npcSkillHeartbeatDeferredTick;
     private static final AtomicIntegerFieldUpdater<CNPC> NPC_SKILL_HEARTBEAT_DEFERRED_TICK =
             AtomicIntegerFieldUpdater.newUpdater(CNPC.class, "_npcSkillHeartbeatDeferredTick");
@@ -340,8 +291,6 @@ public class CNPC extends CCreature {
             AtomicIntegerFieldUpdater.newUpdater(CNPC.class, "_npcActionDeferredCancel");
     private long _npcActionDeferredDue;
     private volatile int _npcActionDeferredGeneration;
-    // Action cadence belongs to CNPCServer's existing per-NPC owner wheel.
-    // Only the NPC owner thread writes these two primitive fields.
     private long _npcControllerDueMs;
     private int _npcControllerDueGeneration;
 
@@ -363,13 +312,8 @@ public class CNPC extends CCreature {
     }
 
     private volatile CCreature _npcChaseRetarget;
-    /** 외부 event가 owner에게 action 재선택을 요청하는 coalesced hint. */
     private volatile int _aiThinkRequested;
 
-    /*
-     * owner-side primitive AI event state.
-     * 현재는 MOVE body-block -> blocked retarget 사건만 사용한다.
-     */
     public int _aiEventFlags;
     public int _aiBlockedTargetId;
     public int _aiBlockedType;
@@ -380,7 +324,6 @@ public class CNPC extends CCreature {
     private CNPC _aiEngineWheelPrev;
     private CNPC _aiEngineWheelNext;
 
-    // NPC-local recovery deadlines share the existing intrusive owner wheel.
     private volatile long _regenSmartId;
     private volatile long _nextHprAt;
     private volatile long _nextMprAt;
@@ -401,7 +344,7 @@ public class CNPC extends CCreature {
 
     private String Spawn_Location;
 
-    public String getSpawnLocation() {// 하딘 시스템
+    public String getSpawnLocation() {
         return Spawn_Location;
     }
 
@@ -413,8 +356,6 @@ public class CNPC extends CCreature {
         return rate * (ranval - seed);
     }
 
-    // NPC prototype data is shared; only per-creature values are copied.
-    // Also used for morphs and the deferred pet/summon/companion construction.
     protected final void CopyFrom(CNPCClassConst template) {
         if (template == null) throw new IllegalArgumentException("Missing NPC template");
         final CNPCClassConst previous = _npcTemplate;
@@ -424,7 +365,6 @@ public class CNPC extends CCreature {
         setNameId(template.get_nameid());
         final int baseLevel = template.get_level();
         final int configuredRandomLevel = template.get_randomlevel();
-        // Some legacy rows store a nonzero upper bound below their base level.
         final int span = configuredRandomLevel > 0 && configuredRandomLevel > baseLevel
                 ? configuredRandomLevel - baseLevel : 0;
         final int rolled = span > 0 ? GameRandom.nextInt(span + 1) : 0;
@@ -463,7 +403,6 @@ public class CNPC extends CCreature {
         }
     }
 
-    // Initialize the NPC-specific defaults after the common creature parameters.
     private void SetDefaultParameters(CNPCClassConst template, int randomlevel, double rate) {
         setAgro(template.is_agro());
         setAgrocoi(template.is_agrocoi());
@@ -487,7 +426,6 @@ public class CNPC extends CCreature {
         CSkillAction2.resetRuntime(this);
     }
 
-    // Replace only the template's own contribution; other modifiers survive.
     private void SetTemplateAttackBonus(int value) {
         final int delta = value - m_nTemplateAttackBonus;
         if (delta == 0) return;
@@ -557,8 +495,6 @@ public class CNPC extends CCreature {
         }
     }
 
-    /** A deferred timer may outlive this life. Check each state under its
-     * own monitor, without acquiring the digest lock under the NPC lock. */
     public final boolean isPendingNpcTimer(int timerId, int generation) {
         if (timerId == TIMER_CORPSE_DELETE) {
             synchronized (this) {
@@ -651,9 +587,6 @@ public class CNPC extends CCreature {
         CNpcItemUse.OnGetItem(this, item.getItem().getItemId());
     }
 
- //   public void searchTarget() {}
-
-    /** Scripted AI gate; companion/servant types retain their own override. */
     public boolean checkCondition() {
         return CNpcSpecialAction.CheckCondition(this);
     }
@@ -672,11 +605,6 @@ public class CNPC extends CCreature {
                     return;
                 }
 
-                // checkTarget() can run in CIO preflight while MOVE_AROUND
-                // owns the current action. Discarding a dead/stale enemy must
-                // not reset the ongoing 3..6-tile walk or its 6-second rest.
-                // Explicit tagertClear()/allTargetClear() retain their normal
-                // full action-reset contract outside this validation path.
                 if (_aiAction == CNpcController.ACTION_MOVE_AROUND_NATIVE
                         && this instanceof CMonster) {
                     CDesirePQ.removeAttack((CMonster) this, _target);
@@ -684,7 +612,7 @@ public class CNPC extends CCreature {
                     _target = null;
                 } else {
                     tagertClear();
-                    if (_target != null) return; // A temporary cloak action restored its original.
+                    if (_target != null) return;
                 }
             }
 
@@ -728,9 +656,6 @@ public class CNPC extends CCreature {
                 CNpcController.ACTION_THINK;
     }
 
-    /**
-     * 타겟 유효성 판정 
-     */
     private boolean isValidTarget(CCreature t) {
         if (t == null) return false;
         if (t.getMapId() != getMapId()) return false;
@@ -756,7 +681,6 @@ public class CNPC extends CCreature {
             return false;
         }
 
-
         if (t instanceof CPet
                 && ((CPet) t).isDestroyed()) {
             return false;
@@ -771,10 +695,6 @@ public class CNPC extends CCreature {
         return !target.isInvisble() || getNpcTemplate().is_agrocoi();
     }
 
-    /**
-     * 타겟 action용 virtual hook.
-     * subclass override 계약은 유지하고 기본 dispatch만 Controller로 넘긴다.
-     */
     public void onTarget() {
         setActived(true);
         _targetItem = null;
@@ -806,14 +726,10 @@ public class CNPC extends CCreature {
         final int id = getNpcId();
         return id >= 7320012 && id <= 7320017;
     }
-    
 
     protected void onDeath(CCreature lastAttacker) {
     }
 
-    /** Common once-per-life death transition. Subtypes retain their own
-     * animation, tile, inventory, reward and corpse policies.
-     */
     protected final synchronized boolean Die() {
         if (_destroyed || _corpseDeleteStarted || isDead() || _deathProcessing) return false;
         setDeathProcessing(true);
@@ -823,36 +739,24 @@ public class CNPC extends CCreature {
         return true;
     }
 
-    /**
-     * Normal monster death: caller owns the NPC monitor. Publish the terminal
-     * state and invalidate the old action immediately, without entering chat,
-     * digest or scheduler cleanup before the death animation.
-     * Other NPC subclasses and scripted removal keep Die().
-     */
     protected final boolean BeginMonsterDeathTransition() {
         assert Thread.holdsLock(this);
         if (_destroyed || _corpseDeleteStarted || isDead() || _deathProcessing) return false;
         _deathProcessing = true;
         setCurrentHp(0);
-        // CMonster.setDead(true) delegates directly to this base state.
-        // Its pending-party-drop guard applies only to resurrection.
         super.setDead(true);
         setAiRunning(false);
         return true;
     }
 
-    /** Finish normal monster cleanup on the settlement worker before rewards. */
     protected final void CompleteMonsterDeathTransition() {
         synchronized (this) {
             if (_destroyed || !isDead() || !_deathProcessing) return;
             CleanupDeadNpc(true, false);
         }
-        // Digest owns another monitor. Do not nest it inside the NPC monitor;
-        // deathProcessing and zero HP already prohibit new digest mutations.
         cancelDigestItems();
     }
 
-    /** Publish completion before admitting a corpse deadline. */
     protected final synchronized void DeathFinished(boolean deleteCorpse) {
         setDeathProcessing(false);
         if ((deleteCorpse || isSpawnRetired()) && isDead() && !_destroyed) startDeleteTimer();
@@ -867,14 +771,11 @@ public class CNPC extends CCreature {
 
     protected final void SubmitDeathSettlement(Runnable task) {
         if (!CNPCServer.getInstance().postNpcDeath(this, task)) {
-            // Existing mandatory worker fallback when the NPC engine is closed.
             ExecuteDeathSettlement(task);
         }
     }
 
-    /** Called only by the existing NPC shard (including its final drain). */
     public final void DispatchDeathSettlement() {
-        // Normal wake path: no monitor acquisition or task allocation.
         if (_deathSettlement == null) return;
         final Runnable task;
         synchronized (this) {
@@ -895,17 +796,14 @@ public class CNPC extends CCreature {
         try {
             CWorldWork.execute(task);
         } catch (RejectedExecutionException rejected) {
-            // A confirmed death may not lose its mandatory settlement.
             task.run();
         }
     }
 
-    /** Close the inbox without discarding accepted contribution events. */
     public final CNPCEvent TakeDeathEvents() {
         return CNPCEvent.Reverse(NPC_EVENT_INBOX.getAndSet(this, CNPCEvent.CLOSED));
     }
 
-    /** Used by the companion's existing delayed removal, before DB work. */
     protected final synchronized boolean ClaimDeathRemoval(int lifeEpoch, long smartId) {
         if (_destroyed || _corpseDeleteStarted || _deathProcessing || !isDead()
                 || getCurrentHp() > 0 || npcEventEpoch() != lifeEpoch
@@ -914,8 +812,6 @@ public class CNPC extends CCreature {
         return true;
     }
 
-    // No eager queue object or per-event queue node. MPSC producers publish
-    // their own lease with CAS; only the existing NPC owner consumes a batch.
     private volatile CNPCEvent _npcEventInbox;
     private volatile int _npcEventEpoch = 1;
     private static final AtomicReferenceFieldUpdater<CNPC, CNPCEvent> NPC_EVENT_INBOX =
@@ -941,7 +837,6 @@ public class CNPC extends CCreature {
         }
     }
 
-    /** Owner takes a finite FIFO snapshot; arrivals during handling form the next batch. */
     public final CNPCEvent TakeNpcEvents() {
         for (;;) {
             final CNPCEvent head = _npcEventInbox;
@@ -956,18 +851,12 @@ public class CNPC extends CCreature {
         CNPCEvent.ReleaseChain(NPC_EVENT_INBOX.getAndSet(this, CNPCEvent.CLOSED));
     }
 
-    // Called before a successful corpse resurrection while the existing
-    // resurrection monitor is held. Old in-flight producer leases cannot
-    // be applied to the new life, even if their CAS races with reopening.
     private void ReopenNpcEvents() {
         CloseNpcEvents();
         ++_npcEventEpoch;
         NPC_EVENT_INBOX.set(this, null);
     }
 
-    /**
-     * SeeCreature event. 외부/world thread는 candidate만 queue에 싣고 실제 target 변경은 AI owner가 수행한다.
-     */
     public final void seeCreature(CCreature cha) {
         if (cha == null
                 || cha.getId() == getId()
@@ -993,10 +882,6 @@ public class CNPC extends CCreature {
                 NpcEventFactory.CreateHateEvent(this, cha, hate));
     }
 
-    /**
-     * Retail ATTACKED event.
-     * 일반 setHate()와 분리해 실제 receiveDamage 입력만 Desire에 반영한다.
-     */
     public final void setAttackHate(
             CCreature cha,
             int damage) {
@@ -1011,10 +896,6 @@ public class CNPC extends CCreature {
                 NpcEventFactory.CreateAttackedEvent(this, cha, damage));
     }
 
-    /**
-     * Retail CLAN_ATTACKED event.
-     * 피해량과 이벤트 종류는 분리하고 기존 24비트 피해량 상한은 유지한다.
-     */
     public final void setClanHate(
             CCreature cha,
             int damage) {
@@ -1062,19 +943,16 @@ public class CNPC extends CCreature {
                 return;
             }
         }
-        l1j.server.server.model.character.action.CAttackAction.attackNpcTarget(this, target);
+        CAttackAction.attackNpcTarget(this, target);
         setSleepTime(getCurrentSpriteInterval(ActionSpriteMapper.forAttack(this)));
     }
-
 
     private boolean isMasterTeleporting(CCreature cha) {
         if (cha == null) return false;
 
-        //  직접 PC인 경우
         if (cha instanceof User) {
             return ((User) cha).get_teleport();
         }
-        //  펫, 소환수, 컴패니언, 서포트인 경우 마스터 확인
         CCreature master = null;
         if (cha instanceof CSummon) {
             master = ((CSummon) cha).getMaster();
@@ -1091,22 +969,17 @@ public class CNPC extends CCreature {
         return false;
     }
 
-
     public volatile CItem _targetItem = null;
-    // Command-side reset can race with the existing CIO owner search tick.
     public volatile int _itemSearchCooldown = 0;
 
-    /** GetItemAction용 기존 public API/virtual hook 보존. */
     public void tickItemSearchCooldown() {
         CNpcGetItemAction.tickSearchCooldown(this);
     }
 
-    /** GetItemAction용 기존 public API/virtual hook 보존. */
     public void checkTargetItem() {
         CNpcGetItemAction.checkTarget(this);
     }
 
-    /** GetItemAction용 기존 public API/virtual hook 보존. */
     public void searchTargetItem() {
         CNpcGetItemAction.searchTarget(this);
     }
@@ -1115,18 +988,10 @@ public class CNPC extends CCreature {
         NpcEventFactory.requestAirFood(this);
     }
 
-    /**
-     * 기존 subclass override 계약을 보존하는 virtual hook.
-     * 기본 item 접근/획득 구현은 GetItemAction이 담당한다.
-     */
     public void onTargetItem() {
         CNpcGetItemAction.onTargetItem(this);
     }
 
-    /**
-     * 기존 public/override 계약을 보존한다.
-     * 실제 ground inventory transfer는 GetItemAction이 담당한다.
-     */
     public void pickupTargetItem(CItem targetItem) {
         CNpcGetItemAction.pickup(this, targetItem);
     }
@@ -1135,26 +1000,14 @@ public class CNPC extends CCreature {
         return CNpcAI.noTarget(this);
     }
 
-    /**
-     * 기존 subclass override 계약을 보존하는 virtual hook.
-     * 기본 구현만 MoveAction으로 빠진다.
-     */
     public boolean noTargetGroup(CNPC leader) {
         return CNpcMoveAction.followGroup(this, leader);
     }
 
-    /**
-     * 기존 subclass override 계약을 보존하는 virtual hook.
-     * 기본 wander 구현은 MoveAction이 담당한다.
-     */
     public void noTargetNormal() {
         CNpcMoveAction.move(this);
     }
 
-    /**
-     * 기존 subclass override 계약을 보존하는 virtual hook.
-     * 기본 master follow 구현은 MoveAction이 담당한다.
-     */
     public boolean noTargetMaster() {
         return CNpcMoveAction.followMaster(this);
     }
@@ -1223,9 +1076,6 @@ public class CNPC extends CCreature {
             _aiEventFlags = 0;
             _aiBlockedTargetId = 0;
             _aiBlockedType = 0;
-            // Removing an obsolete hate entry must not interrupt a random
-            // segment/rest already owned by MOVE_AROUND. Full target resets
-            // remain unchanged for ATTACK/CHASE and explicit clear-all.
             if (_aiAction != CNpcController.ACTION_MOVE_AROUND_NATIVE
                     || !(this instanceof CMonster)) {
                 clearNativeMoveState();
@@ -1273,7 +1123,6 @@ public class CNPC extends CCreature {
         CItemRefine.RefineItem(this);
     }
 
-    /** Writable list. Queries and removals can use the shared empty view. */
     public HateInfoList GetHateInfoList() {
         final HateInfoList list = hateList;
         return list != null ? list : createHateInfoList();
@@ -1287,8 +1136,6 @@ public class CNPC extends CCreature {
         return GetHateInfoListOrEmpty().CopyDropSnapshot();
     }
 
-    // Keep the published holder stable so an in-flight writer can never lose
-    // its update to a detached list when a target is cleared.
     private HateInfoList createHateInfoList() {
         final HateInfoList list = new HateInfoList();
         return HATE_LIST.compareAndSet(this, null, list) ? list : HATE_LIST.get(this);
@@ -1304,7 +1151,6 @@ public class CNPC extends CCreature {
         return _paralysisTime;
     }
 
-    // Packet command publishers and the CIO NPC owner may differ.
     private volatile boolean _pickupItem;
 
     public boolean isPickupItem() {
@@ -1330,17 +1176,14 @@ public class CNPC extends CCreature {
         }
     }
 
-    /** Read-only lookup: an unused NPC must not acquire an empty inventory. */
     public final CInventory getInventoryIfPresent() { return _inventory; }
 
     public final boolean isInventoryRetired() { return inventoryRetired || _destroyed; }
 
-
-    private static final java.util.logging.Logger DROP_LOG =
-            java.util.logging.Logger.getLogger(CNPC.class.getName());
+    private static final Logger DROP_LOG =
+            Logger.getLogger(CNPC.class.getName());
     private static final long MAX_DROP_STACKABLE = 2_000_000_000L;
 
-    /** CNPC-style generation: read the captured class definition and populate the owned inventory. */
     public final void DropItemAdenaToInventory(CInventory inventory, DropDefinition definition) {
         if (inventory != null) RollAdenaDrop(inventory, definition);
     }
@@ -1404,8 +1247,6 @@ public class CNPC extends CCreature {
         return Math.min(count, MAX_DROP_STACKABLE);
     }
 
-    /** Retain the existing CreateOrAddItem path and roll semantics. A merged
-     * or rejected newly registered object must not remain in CWorld. */
     private CInventory StoreGeneratedItem(CInventory inventory, int itemId, long count) {
         final CItem item = CObjectDB.CreateItem(itemId, false);
         if (item == null) return inventory;
@@ -1414,7 +1255,7 @@ public class CNPC extends CCreature {
             if (inventory == null) inventory = getInventory();
             if (inventory != null) inventory.CreateOrAddItem(item);
         } catch (RuntimeException failure) {
-            DROP_LOG.log(java.util.logging.Level.WARNING, "NPC drop insertion failed: " + itemId, failure);
+            DROP_LOG.log(Level.WARNING, "NPC drop insertion failed: " + itemId, failure);
         } finally {
             if (inventory == null || !inventory.Have(item)) CWorld.getInstance().removeObject(item);
         }
@@ -1428,10 +1269,8 @@ public class CNPC extends CCreature {
                 ? getInventoryIfPresent() : getInventory();
         if (source == null) return;
         final CWorld world = CWorld.getInstance();
-        final var log = java.util.logging.Logger.getLogger(CNPC.class.getName());
+        final var log = Logger.getLogger(CNPC.class.getName());
         try {
-            // Monster death preparation owns both reward lanes. Other NPC types
-            // retain the original adena entry point.
             if (!(this instanceof CMonster))
                 DropItemAdenaToInventory(source, getNpcTemplate().GetDropDefinition());
             final List<CItem> items = source.getItemSnapshot();
@@ -1467,14 +1306,14 @@ public class CNPC extends CCreature {
                                 admittedParty, admittedMembers);
                     }
                 } catch (RuntimeException failure) {
-                    log.log(java.util.logging.Level.WARNING, "NPC drop routing failed: " + item.getId(), failure);
+                    log.log(Level.WARNING, "NPC drop routing failed: " + item.getId(), failure);
                 }
                 if (source.GetByServerID(item.getId()) == item && item.getCount() > 0) {
                     try {
                         if (!world.RecoverNpcDrop(origin, source, item))
                             log.warning("NPC drop remains in source: " + item.getId() + ", count=" + item.getCount());
                     } catch (RuntimeException failure) {
-                        log.log(java.util.logging.Level.SEVERE, "NPC drop recovery failed: " + item.getId(), failure);
+                        log.log(Level.SEVERE, "NPC drop recovery failed: " + item.getId(), failure);
                     }
                 }
             }
@@ -1539,7 +1378,6 @@ public class CNPC extends CCreature {
         return _spawn;
     }
 
-    /** All actors in one spawned group carry the same Maker slot epoch. */
     public final void assignSpawn(CNpcMaker maker, int slot, long epoch) {
         _spawnNumber = slot;
         _spawnEpoch = epoch;
@@ -1571,7 +1409,6 @@ public class CNPC extends CCreature {
         return maker != null && maker.isRetired();
     }
 
-    /** A reload removes settled actors. Death completion retires pending settlements. */
     public final void retireSpawnActor() {
         synchronized (this) {
             if (!isSpawnRetired() || _destroyed || _corpseDeleteStarted || _deathProcessing
@@ -1626,7 +1463,6 @@ public class CNPC extends CCreature {
         super.dispose();
     }
 
-    /** Shared normal attack entry for monster and siege catapult. */
     protected final void attackWhenAlive(User pc) {
         if (pc == null) return;
         if (getCurrentHp() > 0 && !isDead()) {
@@ -1642,11 +1478,6 @@ public class CNPC extends CCreature {
         }
     }
 
-    /**
-     * Direct removals bypass the ordinary death and decay sequence. Publish the
-     * terminal state first, then let the NPC owner unlink any pending deadline.
-     * A second caller must not run inventory cleanup or send removal twice.
-     */
     protected final boolean BeginDirectDelete() {
         synchronized (this) {
             if (_destroyed) return false;
@@ -1656,7 +1487,6 @@ public class CNPC extends CCreature {
         return true;
     }
 
-    /** Crowns and control towers share the same cleanup and recipient policy. */
     protected final void DeleteCrownOrTower() {
         if (!BeginDirectDelete()) return;
         final var inventory = getInventoryIfPresent();
@@ -1666,7 +1496,6 @@ public class CNPC extends CCreature {
         RemoveRecognizedObject();
     }
 
-    /** Shared legacy removal path for field objects and furniture only. */
     protected final void deleteFieldOrFurnitureObject() {
         _destroyed = true;
         CNPCServer.getInstance().unregister(this);
@@ -1708,7 +1537,6 @@ public class CNPC extends CCreature {
             _corpseDeleteStarted = true;
             cancelCorpseTimer();
         }
-        // Retire the owner wheel even when no regen/chat deadline was active.
         CNPCServer.getInstance().unregister(this);
 
         cancelDigestItems();
@@ -1717,7 +1545,7 @@ public class CNPC extends CCreature {
             inv.clearItems();
         }
         allTargetClear();
-        
+
         try (var players = CWorld.getInstance().GetNeighborUsers(this, -1)) {
             CWorld.getInstance().leaveAndRemoveObject(this);
 
@@ -1735,15 +1563,15 @@ public class CNPC extends CCreature {
                                     shared.send(client, pc.getId());
                                 }
                             } catch (RuntimeException noticeFailure) {
-                                java.util.logging.Logger.getLogger(CNPC.class.getName()).log(
-                                        java.util.logging.Level.WARNING, "NPC removal recipient failed", noticeFailure);
+                                Logger.getLogger(CNPC.class.getName()).log(
+                                        Level.WARNING, "NPC removal recipient failed", noticeFailure);
                             }
                         }
                     }
                 }
             } catch (RuntimeException noticeFailure) {
-                java.util.logging.Logger.getLogger(CNPC.class.getName()).log(
-                        java.util.logging.Level.WARNING, "NPC removal broadcast failed", noticeFailure);
+                Logger.getLogger(CNPC.class.getName()).log(
+                        Level.WARNING, "NPC removal broadcast failed", noticeFailure);
             } finally {
                 try {
                     removeAllKnownObjects();
@@ -1762,7 +1590,6 @@ public class CNPC extends CCreature {
         try {
             synchronized (this) {
                 if (_destroyed) return;
-                // Explicit scripted removal retains its original force semantics.
                 if (!isDead() && !Die()) return;
                 setExp(0);
                 setKarma(0);
@@ -1774,7 +1601,7 @@ public class CNPC extends CCreature {
         } catch (Exception e) {
         }
     }
-    
+
     public int receiveManaDrain(CCreature attacker, int amount) {
         return drainWeaponProcMp(amount);
     }
@@ -1786,7 +1613,6 @@ public class CNPC extends CCreature {
     public void receiveDamage(CCreature attacker, int damage) {
     }
 
-    /** Inanimate/unsupported NPCs retain their existing damage behavior, without HP credit. */
     public void receiveSpellHpDrain(CCreature attacker, int damage, boolean showDamageMotion) {
         if (showDamageMotion) receiveDamageWithMotion(attacker, damage);
         else receiveDamage(attacker, damage);
@@ -1804,11 +1630,10 @@ public class CNPC extends CCreature {
         }
     }
 
-    /** Preserve the existing virtual callback for pet/summon/companion. */
     public void onGetItem(CItem item, int acquiredCount) {
         onGetItem(item);
     }
-    
+
     public void approachPlayer(User pc) {
         if (pc == null)
             return;
@@ -1839,7 +1664,7 @@ public class CNPC extends CCreature {
 
     protected void on_moved(){}
 
-    public long setDirectionMove(int dir) { 
+    public long setDirectionMove(int dir) {
         if (dir < 0 || dir > 7 || isDead() || _destroyed) {
             return getCurrentSpriteInterval(EActionCodes.walk);
         }
@@ -1869,7 +1694,6 @@ public class CNPC extends CCreature {
         try {
             moved = CWorld.getInstance().commitNpcWalk(this, terrain, fromX, fromY, toX, toY);
             if (!moved) return walkInterval;
-            // A death/teleport may win while the post-commit AOI is running.
             if (isDead() || _destroyed || getMap() != terrain || getX() != toX || getY() != toY)
                 return walkInterval;
             NpcEventFactory.onNpcWorldEvent(this);
@@ -1890,7 +1714,6 @@ public class CNPC extends CCreature {
         return walkInterval;
     }
 
-    /** 씨던 호선 NPC — 배 운항 특수 처리 대상 */
     private static final boolean isSeadunShip(int npcId) {
         return npcId == 91234 || npcId == 91236 || npcId == 91237;
     }
@@ -1905,7 +1728,6 @@ public class CNPC extends CCreature {
         return true;
     }
 
-    /** 이동 반경 제한 NPC(경비/성경비/상인/몬스터)가 집에서 너무 멀어지면 귀환 */
     private void teleportHomeIfTooFar() {
         if (getMovementDistance() <= 0) {
             return;
@@ -1920,7 +1742,6 @@ public class CNPC extends CCreature {
         }
     }
 
-    /** 지정 구역 담당 NPC(45912~45916)가 구역을 이탈하면 귀환 */
     private void teleportHomeIfEscapedZone() {
         final int npcId = getNpcTemplate().get_npcId();
         if (npcId < RETURN_GUARD_ID_MIN || npcId > RETURN_GUARD_ID_MAX) {
@@ -1942,7 +1763,6 @@ public class CNPC extends CCreature {
     public int moveDirection(int x, int y, double d) {
         return CNpcMoveAction.direction(this, x, y, d);
     }
-
 
     public int targetReverseDirection(int tx, int ty) {
         int dir = targetDirection(tx, ty);
@@ -2005,31 +1825,27 @@ public class CNPC extends CCreature {
 
     private List<User> borrowTeleportViewers(CWorld world) {
         final int range = Config.PC_RECOGNIZE_RANGE;
-        // The default screen shape is asymmetric. Collect the full radius and
-        // let the viewer's known-object list identify who actually saw us.
         return world.borrowVisiblePlayerFast(this, range < 0 ? Point.SCREEN_RADIUS : range);
     }
 
     private void publishTeleport(CWorld world, List<User> previousViewers) {
-        // Notify the old audience only after a successful move. A packet
-        // failure must not repeat the teleport or charge MP a second time.
         try {
             broadcastTeleportDeparture(previousViewers);
         } catch (RuntimeException failure) {
-            java.util.logging.Logger.getLogger(CNPC.class.getName())
-                    .log(java.util.logging.Level.WARNING, "NPC teleport departure failed", failure);
+            Logger.getLogger(CNPC.class.getName())
+                    .log(Level.WARNING, "NPC teleport departure failed", failure);
         }
         try {
             world.reconcileNpcTeleportArrival(this);
         } catch (RuntimeException failure) {
-            java.util.logging.Logger.getLogger(CNPC.class.getName())
-                    .log(java.util.logging.Level.WARNING, "NPC teleport arrival failed", failure);
+            Logger.getLogger(CNPC.class.getName())
+                    .log(Level.WARNING, "NPC teleport arrival failed", failure);
         }
         try {
             NpcEventFactory.onNpcWorldEvent(this);
         } catch (RuntimeException failure) {
-            java.util.logging.Logger.getLogger(CNPC.class.getName())
-                    .log(java.util.logging.Level.WARNING, "NPC teleport visibility event failed", failure);
+            Logger.getLogger(CNPC.class.getName())
+                    .log(Level.WARNING, "NPC teleport visibility event failed", failure);
         }
     }
 
@@ -2047,8 +1863,8 @@ public class CNPC extends CCreature {
                         shared.send(socket, pc.getId());
                     }
                 } catch (RuntimeException failure) {
-                    java.util.logging.Logger.getLogger(CNPC.class.getName())
-                            .log(java.util.logging.Level.WARNING, "NPC teleport departure recipient failed", failure);
+                    Logger.getLogger(CNPC.class.getName())
+                            .log(Level.WARNING, "NPC teleport departure recipient failed", failure);
                 } finally {
                     pc.removeKnownObject(this);
                 }
@@ -2073,7 +1889,6 @@ public class CNPC extends CCreature {
         }
     }
 
-    // ----------From CCreature-------------
     private String _nameId;
     private boolean _Agro;
     private boolean _Agrocoi;
@@ -2092,7 +1907,6 @@ public class CNPC extends CCreature {
     @Override
     public void setName(String name) {
         super.setName(name);
-        // CopyFrom also calls this after assigning a new prototype.
         CWorld.npcIdentityChanged(this);
     }
 
@@ -2177,7 +1991,6 @@ public class CNPC extends CCreature {
         if (previous != i) requestTimedChatRefresh();
     }
 
-    /** A live NPC changes runtime hide state only on its existing AI owner. */
     public final boolean tryChangeHiddenStatus(int expected, int next) {
         if (!CNPCServer.getInstance().isOwnerThread(this)
                 || isDestroyed() || isDead() || isDeathProcessing()
@@ -2185,7 +1998,6 @@ public class CNPC extends CCreature {
                 || !HIDDEN_STATUS.compareAndSet(this, expected, next)) {
             return false;
         }
-        // Retire commands admitted for the preceding visible/hidden state.
         NPC_ACTION_ADMISSION_EPOCH.incrementAndGet(this);
         requestTimedChatRefresh();
         return true;
@@ -2251,11 +2063,6 @@ public class CNPC extends CCreature {
         return _aiAction;
     }
 
-    // ---------------------------------------------------------------------
-    // NpcAiEngine bridge. Wheel mutation is performed only by the shard owner.
-    // ---------------------------------------------------------------------
-    // No more than one outstanding register/unregister ticket of each type
-    // per NPC. Deadline/state are read when the owner drains the ticket.
     public final boolean aiEngineTryQueueRegister() {
         return AI_REGISTER_QUEUED.compareAndSet(this, 0, 1);
     }
@@ -2273,7 +2080,6 @@ public class CNPC extends CCreature {
     }
 
     public final boolean aiEngineTryQueueWake() {
-        // 외부 producer는 AI decision만 요청한다. action state는 CIO owner만 바꾼다.
         _aiThinkRequested = 1;
         return AI_WAKE_QUEUED.compareAndSet(this, 0, 1);
     }
@@ -2342,8 +2148,6 @@ public class CNPC extends CCreature {
     }
 
     public final void npcSkillHeartbeatRequestDeferredTick(int generation) {
-        // Only one generation may be live. An out-of-order stale CIO timer
-        // must never overwrite a newer expiration already published.
         if (generation == 0) return;
         for (;;) {
             if (!skillEffectHeartbeatValid(generation)) return;
@@ -2377,14 +2181,11 @@ public class CNPC extends CCreature {
     }
 
     public final synchronized void npcActionDeferArm(int generation, long deadlineMs) {
-        // An older producer must not overwrite a newer timer that already
-        // reached the owner fallback while the event pool was saturated.
         if (generation == 0 || generation != npcActionGeneration()) return;
         _npcActionDeferredDue = deadlineMs;
         _npcActionDeferredGeneration = generation;
     }
 
-    // Called by the NPC owner in the coalesced wake drain.
     public final void npcActionApplyDeferredArm() {
         if (_npcActionDeferredGeneration == 0) return;
         synchronized (this) {
@@ -2485,8 +2286,6 @@ public class CNPC extends CCreature {
     }
 
     protected final int applyNpcHpDelta(long delta, boolean showDamageMotion) {
-        // A miss/zero delta has no mutation to serialize. Keep the existing
-        // clamp path if a concurrent max-HP change has not yet converged.
         if (delta == 0L) {
             if (_destroyed || isDead()) return -1;
             final int current = getCurrentHp();
@@ -2497,7 +2296,6 @@ public class CNPC extends CCreature {
             }
         }
         final int hp;
-        // A companion's lethal HP change shares its regeneration monitor.
         final boolean monster = this instanceof CMonster;
         if (monster || this instanceof CPet) {
             synchronized (this) {
@@ -2515,10 +2313,9 @@ public class CNPC extends CCreature {
         return hp;
     }
 
-    /** The drain-only path retains both HP values from the actual atomic debit. */
     protected final int applyNpcHpDelta(long delta, boolean showDamageMotion, CCreature drainCaster) {
         if (drainCaster == null || delta >= 0L) return applyNpcHpDelta(delta, showDamageMotion);
-        final long sourceLife = l1j.server.server.model.character.skill.CSkillEffect_i_heal.drainLifeOf(drainCaster);
+        final long sourceLife = CSkillEffect_i_heal.drainLifeOf(drainCaster);
         final long change;
         final boolean monster = this instanceof CMonster;
         if (monster || this instanceof CPet) {
@@ -2535,7 +2332,7 @@ public class CNPC extends CCreature {
         onNpcAtomicHpChanged(hp);
         if (showDamageMotion) showAcceptedDamageMotion();
         final int hpLoss = Math.max(0, (int) (change >>> 32) - hp);
-        l1j.server.server.model.character.skill.CSkillEffect_i_heal.creditSpellDrain(drainCaster,
+        CSkillEffect_i_heal.creditSpellDrain(drainCaster,
                 this, (int) Math.min(-delta, Integer.MAX_VALUE), hpLoss, sourceLife);
         return hp;
     }
@@ -2568,8 +2365,6 @@ public class CNPC extends CCreature {
         final boolean wasProcessing = _deathProcessing;
         _deathProcessing = deathProcessing;
         if (wasProcessing && !deathProcessing && isDead() && !_destroyed) {
-            // Explicit completion, not a repeated wait for the reward worker.
-            // The existing owner cancellation path also works with AI stopped.
             CIOThreadCallback.getInstance().cancelNpcAction(this);
         }
     }
@@ -2607,8 +2402,6 @@ public class CNPC extends CCreature {
     public synchronized void setDead(boolean dead) {
         final boolean wasDead = isDead();
         if (wasDead && !dead) {
-            // Direct life resets bypass resurrectNpc. Retire both deadlines
-            // before publishing a live actor to the digest owner.
             cancelCorpseTimer();
             cancelDigestItems();
         }
@@ -2616,12 +2409,9 @@ public class CNPC extends CCreature {
         if (dead) {
             CleanupDeadNpc(!wasDead, true);
         } else if (wasDead) {
-            // Retire old death commands before the next life starts.
             NPC_ACTION_ADMISSION_EPOCH.incrementAndGet(this);
             npcActionClearDeferredCommands();
             npcActionInvalidateGeneration();
-            // Death cancellation may not have reached the owner yet. Preserve
-            // the previous life's skill and movement cleanup before reopening.
             CSkillAction2.resetAllSkillUseCount(this);
             CNpcMoveAction.resetMoveBlockedState(this);
             firstFound = true;
@@ -2632,14 +2422,11 @@ public class CNPC extends CCreature {
         }
     }
 
-    /** Caller owns the NPC monitor. The fast monster path already stopped AI. */
     private void CleanupDeadNpc(boolean firstDeath, boolean stopAi) {
         StopRegeneration();
         if (!firstDeath) return;
         if (_npcChats != null) _npcChats.prune(this);
         requestTimedChatRefresh();
-        // A dead NPC is excluded from ordinary wheel ticks. Invalidate its
-        // action before the animation; normal setDead keeps its original order.
         if (stopAi) setAiRunning(false);
         CIOThreadCallback.getInstance().cancelNpcAction(this);
         CNPCServer.getInstance().unregister(this);
@@ -2697,7 +2484,6 @@ public class CNPC extends CCreature {
 
     @Override
     public synchronized void resurrect(int hp) {
-        // Do not reopen a life while its XP/drop/inventory settlement owns it.
         if (_destroyed || _corpseDeleteStarted || _deathProcessing || isSpawnRetired()) {
             return;
         }
@@ -2708,7 +2494,6 @@ public class CNPC extends CCreature {
         }
     }
 
-    // Caller owns the NPC monitor. Only odd generations have an armed timer.
     private void cancelCorpseTimer() {
         if ((_corpseTimerGeneration & 1) != 0) {
             ++_corpseTimerGeneration;
@@ -2718,13 +2503,11 @@ public class CNPC extends CCreature {
 
     private void resurrectNpc(int hp) {
         if (isDead()) {
-            // Retire the previous life's targets before reopening its inbox.
-            // A delayed owner cancellation must not clear a resurrected NPC.
             allTargetClear();
             _deathProcessing = false;
             clearNpcChats();
         }
-        super.resurrect(hp);        
+        super.resurrect(hp);
         CSkillUse.cast(
                 null,
                 CSkillId.CANCELLATION,
@@ -2782,7 +2565,6 @@ public class CNPC extends CCreature {
         if (d != null) d.Add(item, acquiredCount, seconds);
     }
 
-    /** NPC owner dispatch also covers subclasses with their own TimerExpired. */
     public final boolean handleDigestTimer(int timerId, int generation) {
         if (timerId != CItemDigest.TIMER_DIGEST) return false;
         final CItemDigest d = _itemDigest;
@@ -2812,8 +2594,6 @@ public class CNPC extends CCreature {
         _mobGroupInfo = m;
     }
 
-    // Published before the volatile group reference by CMobGroupInfo.
-    // Slots do not change while a member is attached.
     public int getFormationIndex() {
         return _formationIndex;
     }
@@ -2850,7 +2630,6 @@ public class CNPC extends CCreature {
         CNPCServer.getInstance().register(this);
     }
 
-    /** Publish through the existing coalesced NPC register command. No work for ordinary NPCs. */
     public final void requestTimedChatRefresh() {
         final var table = NpcChatTable.current();
         final CNPCClassConst template = getNpcTemplate();
@@ -2859,7 +2638,6 @@ public class CNPC extends CCreature {
         requestTimedChatRefresh(configured);
     }
 
-    /** Invalidate the prior SmartID without allocating state when an NPC is removed. */
     public final void retireTimedChatRegistration() {
         requestTimedChatRefresh(false);
     }
@@ -2879,7 +2657,6 @@ public class CNPC extends CCreature {
         CNPCServer.getInstance().register(this);
     }
 
-    /** Called by the owner when draining its existing register queue. */
     public final void refreshTimedChatFromOwner(long nowMs) {
         final NpcChatSchedule pending = _npcChats;
         if (pending == null || !pending.needsRefresh()) return;
@@ -2902,7 +2679,6 @@ public class CNPC extends CCreature {
         return schedule == null || _destroyed ? 0L : schedule.deadline();
     }
 
-    /** The daily trigger and one due line share the NPC's existing wheel visit. */
     public final void tickNpcChat(long nowMs) {
         if (!CNPCServer.getInstance().isOwnerThread(this)) return;
         final NpcChatSchedule schedule;
@@ -2957,7 +2733,6 @@ public class CNPC extends CCreature {
             group.removeMember(this);
         }
 
-        // Retire the owner wheel even when no regen/chat deadline was active.
         CNPCServer.getInstance().unregister(this);
 
         cancelDigestItems();
@@ -3085,7 +2860,6 @@ public class CNPC extends CCreature {
         TileOccupancyNpc.getInstance().cancelMove(terrain, x, y, getId());
     }
 
-    /** Called by CWorld under the NPC/identity locks, after all move admission checks. */
     public final boolean commitNpcMove(int sx, int sy, int dx, int dy) {
         assert Thread.holdsLock(this);
         if (isPassableNpc()) {
@@ -3106,7 +2880,7 @@ public class CNPC extends CCreature {
             CMonster.class, CSummon.class,  CCastleGuard.class, CGuardian.class, CGuard.class,
             CShopKeeper.class, CTeleporter.class, CDwarf.class, CPet.class, CPeople.class
     };
-    
+
     public boolean shouldUseNpcOccupancy() {
         if (isPassableNpc()) {
             return false;
@@ -3123,7 +2897,6 @@ public class CNPC extends CCreature {
         return false;
     }
 
-    /** Register only after the NPC has a canonical world identity. */
     public final synchronized void StartRegeneration() {
         if (_destroyed || isDead() || getId() <= 0) return;
         final CNPCClassConst template = getNpcTemplate();
@@ -3148,11 +2921,9 @@ public class CNPC extends CCreature {
         _nextHprAt = 0L;
         _nextMprAt = 0L;
         if (this instanceof CPet companion) companion.stopCompanionRegeneration();
-        // Recompute the existing wheel link, even when AI is asleep.
         CNPCServer.getInstance().register(this);
     }
 
-    /** World removal/replacement can race a fresh registration. */
     public final synchronized void StopRegenerationIfUnregistered() {
         if (_regenSmartId != 0L && CWorld.getInstance().smartIdOf(this) != _regenSmartId) {
             StopRegeneration();
@@ -3171,7 +2942,6 @@ public class CNPC extends CCreature {
         return templateDeadline;
     }
 
-    /** Only the NPC owner may advance recovery deadlines or mutate resources. */
     public final synchronized void tickRegeneration(long nowMs) {
         if (!CNPCServer.getInstance().isOwnerThread(this) || _regenSmartId == 0L) return;
         if (_destroyed || isDead()
@@ -3198,7 +2968,6 @@ public class CNPC extends CCreature {
             }
         }
 
-        // HP callbacks may change the NPC's incarnation or template.
         if (_regenSmartId != smartId || getNpcTemplate() != template || _destroyed || isDead()) return;
         if (companion != null && !companion.hasCompanionRegeneration(smartId, template, companionGeneration)) return;
         if (_nextMprAt != 0L && nowMs >= _nextMprAt) {
@@ -3216,7 +2985,7 @@ public class CNPC extends CCreature {
             StopRegeneration();
         }
     }
-    
+
     public final void aiEngineClearQueuedWake() {
         _aiWakeQueued = 0;
     }

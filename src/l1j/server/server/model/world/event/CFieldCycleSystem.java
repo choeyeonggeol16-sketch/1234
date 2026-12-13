@@ -1,3 +1,4 @@
+// 사냥터별 초기 개방 설정과 입장 경로를 관리한다.
 package l1j.server.server.model.world.event;
 
 import java.util.ArrayList;
@@ -11,7 +12,6 @@ import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.action.listener.ActionListenerLoader;
 import l1j.server.server.model.character.action.listener.npc.TeleporterActionListener;
 
-/** Builds one field event for all NPC routes to the same destination. */
 public final class CFieldCycleSystem {
     private static final int[] INIT_NPCS = {70086, 77103, 77108, 7320148, 7320177,
             7320179, 7320183, 7320190, 50000020};

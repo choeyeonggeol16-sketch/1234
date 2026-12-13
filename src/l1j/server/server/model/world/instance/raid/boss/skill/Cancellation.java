@@ -1,3 +1,4 @@
+// 레이드 보스가 대상의 마법 효과를 해제하는 기술을 처리한다.
 package l1j.server.server.model.world.instance.raid.boss.skill;
 
 import static l1j.server.server.model.character.skill.CSkillId.COOKING_BEGIN;
@@ -9,7 +10,6 @@ import static l1j.server.server.model.character.skill.CSkillId.STATUS_CANCLEEND;
 import static l1j.server.server.model.character.skill.CSkillId.STATUS_FREEZE;
 import static l1j.server.server.model.character.skill.CSkillId.STATUS_UNDERWATER_BREATH;
 
-
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
@@ -20,6 +20,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_RemoveObject;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillHaste;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillIconBlessOfEva;
 import l1j.server.server.model.network.core.sc.packet.SC_Sound;
+
 public class Cancellation extends TargetedRaidBossSkill{
     @Override
     public String toString(){

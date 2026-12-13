@@ -1,21 +1,22 @@
+// 낚시 시작 요청과 성장의 릴 충전을 처리한다.
 package l1j.server.server.model.item.function;
 
 import static l1j.server.server.model.item.function.CreatureItemActions.ITEM_USE2_LOG;
 import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableTwoInput;
-import static l1j.server.server.model.item.function.PotionEffects.useFruit;
 import static l1j.server.server.model.item.function.SpecialEnchantScrolls.isOwnedScrollTarget;
+
+import java.util.logging.Level;
 
 import l1j.server.Config;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.network.core.cs.packet.CDB;
 import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.storage.CacheD;
 
-/** Item-specific Utility effects; selected once by ItemActionDispatcher. */
-/** Extracted FishingUtilityItems handlers; effect, consumption and transaction order unchanged. */
 final class FishingUtilityItems {
     private FishingUtilityItems() {}
 
@@ -51,7 +52,7 @@ final class FishingUtilityItems {
                     return ItemActionResult.STOP;
                 }
                 final int newCharge = Math.min(10000, charge + 100);
-                try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+                try (CInventoryTransaction tx =
                         CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
                                 CacheD.accountOrderKey("item-use:", pc.getId()))) {
                     if (!tx.debit(item, 1)) return ItemActionResult.STOP;
@@ -60,7 +61,7 @@ final class FishingUtilityItems {
                     CDB.RequestUseItem(pc, tx,
                             () -> ItemActionCompletion.finishCommittedConsumable(pc, item));
                 } catch (RuntimeException failure) {
-                    ITEM_USE2_LOG.log(java.util.logging.Level.WARNING,
+                    ITEM_USE2_LOG.log(Level.WARNING,
                             "Growth reel charge prepare failed: " + pc.getId(), failure);
                     SC_SystemMessage.send(pc, "성장의 릴 충전을 처리하지 못했습니다.");
                 }

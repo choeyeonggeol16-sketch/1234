@@ -1,17 +1,18 @@
+// 순간이동 조건을 다시 확인하고 이동 비용을 차감한다.
 package l1j.server.server.model.item.function;
 
 import java.sql.SQLException;
+import java.util.function.BooleanSupplier;
 import java.util.logging.Level;
 
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.storage.CacheD;
 
-/** A consumable receipt and its delayed teleport use the same captured map generation. */
 public final class TeleportItemPayment {
     private TeleportItemPayment() {}
 
@@ -66,7 +67,6 @@ public final class TeleportItemPayment {
         return false;
     }
 
-    /** NPC portals can debit quantities across separate stacks of the same item. */
     public static boolean chargePortal(User pc, int itemId, int count, int x, int y, int mapId) {
         return chargePortal(pc, itemId, count, x, y, mapId, false, null);
     }
@@ -102,7 +102,7 @@ public final class TeleportItemPayment {
     }
 
     public static boolean chargeFieldEntry(User pc, int itemId, int count,
-            User.PaidTeleport request, java.util.function.BooleanSupplier fieldOpen, Runnable arrived) {
+            User.PaidTeleport request, BooleanSupplier fieldOpen, Runnable arrived) {
         if (!fieldOpen.getAsBoolean()) return false;
         final var inputs = pc.getInventory().GetUnequippedItemListByClassID(itemId);
         if (!hasCost(inputs, count)) return false;

@@ -1,41 +1,18 @@
+// 재사용 시간을 확인하고 군주 주변 대상에게 광역 기절을 적용한다.
 package l1j.server.server.model.item.function;
 
 import static l1j.server.server.model.character.skill.CSkillId.SHOCK_STUN;
-import static l1j.server.server.model.item.function.BossSummonWandItems.*;
-import static l1j.server.server.model.item.function.ChargedRewardBoxItems.*;
-import static l1j.server.server.model.item.function.CombatAbilityItems.*;
-import static l1j.server.server.model.item.function.CreatureItemActions.*;
-import static l1j.server.server.model.item.function.DollEffectItems.*;
-import static l1j.server.server.model.item.function.DurabilityRepairItems.*;
-import static l1j.server.server.model.item.function.ElixirStatTransactions.*;
-import static l1j.server.server.model.item.function.EnchantedBagTransactions.*;
-import static l1j.server.server.model.item.function.EnchantmentItems.*;
-import static l1j.server.server.model.item.function.EquipmentItemActions.*;
-import static l1j.server.server.model.item.function.FurniturePlacementItems.*;
-import static l1j.server.server.model.item.function.ImmuneBladeSkillItems.*;
-import static l1j.server.server.model.item.function.InventorySlotExpansionItems.*;
-import static l1j.server.server.model.item.function.ItemReceiptOperations.*;
-import static l1j.server.server.model.item.function.LawfulPotionTransactions.*;
-import static l1j.server.server.model.item.function.PetVoucherTransactions.*;
-import static l1j.server.server.model.item.function.PotionEffects.*;
-import static l1j.server.server.model.item.function.ReceiptCraftingItems.*;
-import static l1j.server.server.model.item.function.RevivalScrollCraftingItems.*;
-import static l1j.server.server.model.item.function.SpecialEnchantScrolls.*;
-import static l1j.server.server.model.item.function.SpellBookItems.*;
-import static l1j.server.server.model.item.function.TowerCharmCraftingItems.*;
-import static l1j.server.server.model.item.function.TowerTeleportAmulets.*;
-import static l1j.server.server.model.item.function.TransformationItems.*;
 
+import java.util.concurrent.RejectedExecutionException;
 
 import l1j.server.server.ActionCodes;
 import l1j.server.server.model.AreaBasedRule;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.CNPC;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.Instance.CSummon;
-import l1j.server.server.model.world.effect.CEffectSpawn;
-import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
@@ -44,15 +21,15 @@ import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillIconGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.world.effect.CEffectSpawn;
 import l1j.server.server.shared.GameRandom;
 
-/** Item-specific effect extracted without changing its original execution body. */
 final class CrownAreaStunItemEffect {
     private CrownAreaStunItemEffect() {}
 
     public static void 군주광역스턴(User pc) {
         if (pc.isCrown() || pc.isGm()) {
-            if (pc.hasSkillEffect(CSkillId.DELAY)) { // 딜레이
+            if (pc.hasSkillEffect(CSkillId.DELAY)) {
                 SC_SystemMessage.send(pc, "아직 광역 스턴을 사용할 수 없습니다.");
                 return;
             }
@@ -69,8 +46,7 @@ final class CrownAreaStunItemEffect {
                 return;
             }
             if (pc.getCurrentMp() < 30) {
-                SC_ServerMessage.send(pc, 278); // \f1MP가 부족해 마법을 사용할
-                // 수 있지 않습니다.
+                SC_ServerMessage.send(pc, 278);
                 return;
             }
             pc.setCurrentMp(pc.getCurrentMp() - 30);
@@ -87,9 +63,6 @@ final class CrownAreaStunItemEffect {
                     pc,
                     actionId);
 
-            // One RNG per owner-thread invocation, no per-target Random or
-            // 5-element duration array. Duration and hit probability match the
-            // original 5-way and 1..100 distributions exactly.
             for (CWorldObject obj : CWorld.getInstance().getClusterGrid().queryNearby(pc, 10)) {
                 final int stunDuration = 2000 + 500 * GameRandom.nextInt(5);
                 final int probability = GameRandom.nextInt(100) + 1;
@@ -105,14 +78,14 @@ final class CrownAreaStunItemEffect {
                                 CEffectSpawn.getInstance().spawnEffect(81162, _shockStunDuration, target.getX(), target.getY(), target.getMapId());
                                 SC_Paralysis.send(target, SC_Paralysis.TYPE_STUN, true);
                                 target.setSkillEffect(SHOCK_STUN, _shockStunDuration);
-                                SC_SkillSound.send(target, target.getId(), 15101); // 스턴
+                                SC_SkillSound.send(target, target.getId(), 15101);
                                 SC_SkillSound.broadcast(target, target.getId(), 15101);
                             }
                         }
                     } else if (obj instanceof CMonster || obj instanceof CSummon) {
                         CNPC targetnpc = (CNPC) obj;
                         if (!targetnpc.trySetSkillEffect(SHOCK_STUN, _shockStunDuration)) {
-                            throw new java.util.concurrent.RejectedExecutionException("NPC SHOCK_STUN admission exhausted");
+                            throw new RejectedExecutionException("NPC SHOCK_STUN admission exhausted");
                         }
                         CEffectSpawn.getInstance().spawnEffect(81162, _shockStunDuration, targetnpc.getX(),
                                 targetnpc.getY(), targetnpc.getMapId());

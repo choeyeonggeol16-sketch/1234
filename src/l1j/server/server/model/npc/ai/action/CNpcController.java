@@ -1,24 +1,16 @@
+// NPC의 행동 요청을 받아 실행 시점과 진행 상태를 관리한다.
 package l1j.server.server.model.npc.ai.action;
 
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.Instance.CCastleGuard;
 import l1j.server.server.model.Instance.CGuard;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.CNPC;
-import l1j.server.server.model.CCreature;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.npc.ai.CDesirePQ;
 import l1j.server.server.model.npc.ai.CNPCServer;
 
-/**
- * NPC creature action controller.
- *
- * reference design ownership split:
- * - CNpcAI chooses the next primitive action id.
- * - this controller executes only on the NPC's fixed CIO owner.
- * - current/pending state stays on CNPC; no per-NPC controller object.
- * - action cadence is driven by CIO shared wheel, not AiEngine polling.
- */
 public final class CNpcController {
 
     public static final byte ACTION_NONE           = -1;
@@ -52,10 +44,6 @@ public final class CNpcController {
     private CNpcController() {
     }
 
-    // ---------------------------------------------------------------------
-    // AI -> CIO request entry
-    // ---------------------------------------------------------------------
-
     public static void submit(
             final CNPC creature,
             final byte action) {
@@ -72,16 +60,10 @@ public final class CNpcController {
             return;
         }
 
-        // Hidden NPCs resume only through their existing appearance event.
         if (creature.getHiddenStatus() != CNPC.HIDDEN_STATUS_NONE) {
             return;
         }
 
-        /*
-         * Claim the current action deadline before crossing threads. This keeps
-         * a second external AI wake from submitting another immediate action
-         * before the CIO owner has consumed this command.
-         */
         creature.npcActionClaimCadence();
 
         CIOThreadCallback.getInstance()
@@ -91,10 +73,6 @@ public final class CNpcController {
                         pendingAction);
     }
 
-    /**
-     * CIO owner only. Applies an AI decision and immediately performs the same
-     * first action tick the old CNpcAI -> CCreatureController.tick path did.
-     */
     public static void acceptFromAi(
             final CNPC creature,
             final byte action,
@@ -103,7 +81,6 @@ public final class CNpcController {
         if (creature != null) acceptFromAi(creature, action, pendingAction, creature.npcActionAdmissionEpoch());
     }
 
-    /** Pooled commands carry the epoch captured when their submission began. */
     public static void acceptFromAi(CNPC creature, byte action, byte pendingAction, int admissionEpoch) {
         if (creature == null || creature.npcActionAdmissionEpoch() != admissionEpoch) return;
         int generation = creature.npcActionGeneration();
@@ -114,15 +91,12 @@ public final class CNpcController {
                 return;
             }
 
-            // An already queued ordinary AI decision must not replace an
-            // absolute return. Explicit cancellation still enters cancelFromAi.
             if (dMoveTo.isReturningHome(creature)
                     && action != ACTION_MOVE_TO_POINT) {
                 return;
             }
 
             if (action == ACTION_THINK && currentAction(creature) == ACTION_MOVE_AROUND_NATIVE) {
-                // Retain the current random segment/rest while it is still the highest desire.
                 if (creature instanceof CMonster monster && CDesirePQ.isActive(monster)
                         && CDesirePQ.isMoveAroundTop(monster, System.currentTimeMillis())) {
                     return;
@@ -145,9 +119,6 @@ public final class CNpcController {
         }
     }
 
-    /**
-     * CIO shared-wheel callback. Stale generations are ignored in O(1).
-     */
     public static void TimerExpired(
             final CNPC creature,
             final int generation) {
@@ -172,7 +143,6 @@ public final class CNpcController {
         }
     }
 
-    /** Compatibility entry. Execution only; no action selection here. */
     public static boolean tick(
             final CNPC creature,
             final long nowMs) {
@@ -233,7 +203,6 @@ public final class CNpcController {
                 return;
             }
         } else {
-            // First action tick still respects async cast/freeze/paralysis gates.
             if (creature.isCastingSkill()) {
                 creature.setSleepTime(200L);
                 armNext(creature, generation, nowMs);
@@ -301,7 +270,6 @@ public final class CNpcController {
                     + " pos=" + creature.getX() + "," + creature.getY());
         }
 
-        // Keep the legacy visible deadline for event-side cooldown gating.
         creature._nextAllowedTickMs = nowMs + delay;
 
         CIOThreadCallback.getInstance()
@@ -316,8 +284,6 @@ public final class CNpcController {
             final byte action,
             final byte pendingAction) {
 
-        // A group follow completes one step then returns to THINK. Retain
-        // its goal across that boundary, but not when a different action wins.
         if (action != ACTION_FOLLOW_GROUP && action != ACTION_THINK
                 && creature.getMobGroupInfo() != null) {
             dMoveFormation.clearIfActive(creature);
@@ -393,18 +359,10 @@ public final class CNpcController {
         }
     }
 
-    // ---------------------------------------------------------------------
-    // Owner-side action execution
-    // ---------------------------------------------------------------------
-
-    // A virtual hook may cancel or replace an action before its tick returns.
-    // Check both fields: an inline transition can keep the generation, while
-    // a new owner command can reuse the very same action id.
     private static boolean stillOwnsAction(CNPC creature, int generation, byte action) {
         return generation == creature.npcActionGeneration() && action == currentAction(creature);
     }
 
-    // A target switch can leave both the action and its timer generation intact.
     static boolean ownsTargetAction(CNPC creature, CCreature target, int generation, byte action) {
         return creature.getTarget() == target && stillOwnsAction(creature, generation, action);
     }
@@ -464,7 +422,6 @@ public final class CNpcController {
                     creature,
                     current);
 
-            // An obsolete INVALID must not stop the successor's AI either.
             if (result == RESULT_RUNNING || !stillOwnsAction(creature, generation, current)) {
                 return false;
             }
@@ -487,8 +444,6 @@ public final class CNpcController {
         }
 
         case ACTION_NOTHING: {
-            // Guards now use their own return/stand path rather than the
-            // companion stop branch. Preserve its pending-hate wake checks.
             if (CStandAction.isGuard(creature)
                     && (creature.hasPendingHate() || creature.getTarget() != null)) {
                 rethinkNow(creature);
@@ -512,31 +467,12 @@ public final class CNpcController {
         }
 
         case ACTION_COMPANION: {
-            /*
-             * Preserve the original virtual contract exactly, but execute it
-             * on the CIO owner so its movement/item side effects are serialized
-             * with every other NPC action.
-             */
             final boolean stop = creature.noTarget();
             if (!stillOwnsAction(creature, generation, current)) {
                 return false;
             }
             if (stop) {
 
-                /*
-                 * Guard reaction race:
-                 *
-                 * Guard / CastleGuard can receive damage while this idle
-                 * ACTION_COMPANION tick is about to transition into
-                 * CNothingAction(STOP). receiveDamage() has already queued the
-                 * attacker in the hate queue, but STOP here would unregister
-                 * the AI before that queued hate is drained.
-                 *
-                 * Do not change ordinary NPC/monster idle behavior. Only the
-                 * two guard classes cancel this STOP when a hate event is
-                 * already pending, then return to THINK so CNpcAI drains it
-                 * and selects MOVE_TO_TARGET / ATTACK normally.
-                 */
                 if ((creature instanceof CGuard
                         || creature instanceof CCastleGuard)
                         && creature.hasPendingHate()) {
@@ -549,12 +485,6 @@ public final class CNpcController {
 
                 final byte result = CNothingAction.onTick(creature);
 
-                /*
-                 * Close the same race once more after CNothingAction was
-                 * selected. This covers damage queued between noTarget() and
-                 * the STOP result without changing the guard's normal idle
-                 * STOP semantics when there is no event.
-                 */
                 if ((creature instanceof CGuard
                         || creature instanceof CCastleGuard)
                         && creature.hasPendingHate()) {
@@ -589,8 +519,6 @@ public final class CNpcController {
             think(creature);
             return;
         }
-        // The first CIO tick skips legacy preflight. Apply the same actor
-        // gate before any CHASE/ESCAPE/ATTACK ability or movement side effect.
         if (creature.isDead()
                 || creature.getCurrentHp() <= 0
                 || creature.getHiddenStatus()
@@ -599,10 +527,6 @@ public final class CNpcController {
             return;
         }
 
-        // A target may have been replaced after onTarget() captured it.
-        // Never run a combat/movement primitive against the obsolete target.
-        // The current owner action and its pending choice are left intact;
-        // the next owner tick will consume the current target.
         if (creature.getTarget() != target) {
             return;
         }
@@ -751,7 +675,6 @@ public final class CNpcController {
         }
         if (previous == ACTION_MOVE_TO_TARGET
                 || previous == ACTION_MOVE_TO_TARGET_RELATIVE) {
-            // WAIT retains movement path state, but never an attack-slot claim.
             CNpcMoveToTargetAction.onInterrupted(
                     creature,
                     nextAction == ACTION_MOVE_TO_TARGET_WAIT);
@@ -765,7 +688,6 @@ public final class CNpcController {
                 creature._moveSuperPointContext.blocked = 0;
             }
         } else if (previous == ACTION_MOVE_AROUND_NATIVE) {
-            // Preserve the reserved ring hand-off to the new chase action.
             CMoveAroundAction.onInterrupted(creature);
         } else if (previous == ACTION_GET_ITEM) {
             CNpcGetItemAction.onInterrupted(creature);
@@ -778,8 +700,6 @@ public final class CNpcController {
                 && nextAction != ACTION_MOVE_TO_POINT
                 && nextAction != ACTION_MOVE_TO_OBJECT
                 && creature._scriptMoveMapId != -1) {
-            // A combat event or cancelled script retires only this
-            // noncombat destination, never the new ATTACK target/desire.
             CNpcMoveAction.clearScriptMove(creature);
         }
     }
@@ -819,13 +739,6 @@ public final class CNpcController {
         CNpcController.currentAction(creature, ACTION_THINK);
     }
 
-
-    /**
-     * An already-admitted alternate ATTACK can become runnable while the
-     * current chase is blocked. Retire the old CIO action generation before
-     * waking the existing NPC desire owner; a pending old timer must not
-     * re-arm the blocked chase or postpone the new target decision.
-     */
     public static void rethinkNow(final CNPC creature) {
         if (creature == null) {
             return;
@@ -837,10 +750,6 @@ public final class CNpcController {
         CNPCServer.getInstance().wake(creature);
     }
 
-    /**
-     * AI stop/delete bridge. The fixed CIO owner retires movement action
-     * payload and its owner-local PathFinder state together.
-     */
     public static void cancelFromAi(final CNPC creature) {
         if (creature == null) {
             return;
@@ -852,9 +761,6 @@ public final class CNpcController {
         CNpcMoveToTargetAction.clearBlocked(creature);
         CNpcMoveToTargetWaitAction.clear(creature);
         CMoveToTargetRelativeAction.clear(creature);
-        // Cancellation does not invoke transitionFrom(). The normal exit
-        // from a random walk does, so mirror its cleanup here before this
-        // NPC can be reactivated or have its object id reused.
         SetMoving.clearActionMoveState(creature);
         if (CNpcController.currentAction(creature) == ACTION_MOVE_AROUND_NATIVE) {
             CMoveAroundAction.onInterrupted(creature);
@@ -870,8 +776,6 @@ public final class CNpcController {
         CNpcController.pendingAction(creature, ACTION_NONE);
         CNpcController.currentAction(creature, ACTION_THINK);
 
-        // Death confirmation and reward completion both reuse this owner
-        // cancellation. Do not clear contribution while rewards are pending.
         if (creature.isDead() && !creature.isDestroyed()) {
             CSkillAction2.resetAllSkillUseCount(creature);
             if (!creature.isDeathProcessing()) {

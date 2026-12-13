@@ -1,18 +1,9 @@
+// 공성전 남은 시간과 수성 혈맹 정보를 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 
-/**
- * SC_SIEGE_INJURY_TIME_NOIT (0x004C) — 공성 남은시간/수성혈맹 알림
- *  1 siege_kind   enum: 1=수성(DEFENCE), 2=공성(ATTACK)  [required]
- *  2 remain_second sint32 (zigzag)                      [required]
- *  3 pledge_name   string (MS949)
- */
 public final class SC_SIEGE_INJURY_TIME_NOIT extends ProtoPacket {
 
     public enum SiegeKind {
@@ -40,12 +31,10 @@ public final class SC_SIEGE_INJURY_TIME_NOIT extends ProtoPacket {
     @Override
     protected void body(ProtoWriter w) {
         w.int32(1, _kind.toInt())
-         .sint32(2, _remainSecond)      
-         .string(3, _pledgeName);     
+         .sint32(2, _remainSecond)
+         .string(3, _pledgeName);
     }
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, SiegeKind _kind, int _remainSecond, String _pledgeName) {
         w.int32(1, _kind.toInt()).sint32(2, _remainSecond).string(3, _pledgeName);
     }

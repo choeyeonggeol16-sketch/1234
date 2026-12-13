@@ -1,20 +1,10 @@
+// 대상에게 접근할 자리가 날 때까지 NPC의 대기 상태를 관리한다.
 package l1j.server.server.model.npc.ai.action;
 
 import l1j.server.server.model.CCreature;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.CNPC;
 
-/**
- * Verified native semantics:
- * - OnStart: 777ms initial timer.
- * - OnTick: while current owner-target Euclidean distance <= saved distance,
- *           schedule another 555ms and keep waiting.
- * - when target moves outside the saved distance, recreate CMoveToTargetAction.
- * Monsters also resume when the target is already in a usable attack position.
- *
- * This is NOT the body-collision retry action. Body collision stays inside
- * SetMoving. OnStart does not clear SetMoving/PathFind state.
- */
 public final class CNpcMoveToTargetWaitAction {
 
     private static final long START_WAIT_MS = 777L;
@@ -34,9 +24,6 @@ public final class CNpcMoveToTargetWaitAction {
         }
 
         final int distance = Math.max(0, savedDistance);
-        // Preserve the original wait deadline when the same waiting action
-        // is selected again; a genuine target/range/pending change starts a
-        // fresh wait. Repeated SEE/ATTACKED events must not postpone chase.
         if (CNpcController.currentAction(creature)
                     == CNpcController.ACTION_MOVE_TO_TARGET_WAIT
                 && creature.getTarget() == target
@@ -65,7 +52,6 @@ public final class CNpcMoveToTargetWaitAction {
             return;
         }
 
-        /* Native OnStart only arms the initial wait timer. */
         CNpcController.sleep(
                 creature,
                 START_WAIT_MS);
@@ -79,8 +65,6 @@ public final class CNpcMoveToTargetWaitAction {
             return CNpcController.RESULT_INVALID;
         }
 
-        // A queued tick must never resume a successor action. The owner may
-        // have switched targets or retired this WAIT during a target read.
         if (CNpcController.currentAction(creature)
                 != CNpcController.ACTION_MOVE_TO_TARGET_WAIT) {
             return CNpcController.RESULT_RUNNING;
@@ -103,13 +87,8 @@ public final class CNpcMoveToTargetWaitAction {
                 && creature instanceof CMonster
                 && creature.isAttackPosition(target, creature.getAttackRange());
         final boolean hold = withinSavedDistance && !attackPositionOpened;
-        // Read the map before the final owner check. A cancellation during
-        // this lookup must not promote a retired WAIT back into a chase.
         final boolean sameMap = !hold && target.getMapId() == creature.getMapId();
 
-        // The target getters above are not an atomic snapshot of the action.
-        // Never arm a stale WAIT timer or promote its old target into a new
-        // MOVE_TO_TARGET if another action took ownership in between.
         if (creature.isDead()
                 || creature._waitTargetId != target.getId()
                 || creature.getTarget() != target
@@ -127,8 +106,6 @@ public final class CNpcMoveToTargetWaitAction {
         }
 
         final byte pending = creature._waitPendingAction;
-        // Native WAIT chooses relative chase only when both objects have a
-        // compatible world/container. L1's 2-D container is its map id.
         clear(creature);
         if (sameMap) {
             CMoveToTargetRelativeAction.set(creature, target, pending);
@@ -154,28 +131,18 @@ public final class CNpcMoveToTargetWaitAction {
         final CCreature current = creature.getTarget();
         final int waitingFor = creature._waitTargetId;
         if (current != null && current != target) {
-            // A different target took over while this tick ran. Never retire
-            // a newer WAIT that already belongs to that target.
             if (waitingFor == current.getId()) {
                 return;
             }
-            // This is still the old WAIT (or it no longer names a live
-            // target). Retire its cadence and reschedule desire selection for
-            // the new target; otherwise INVALID repeats forever on every tick.
             CNpcController.rethinkNow(creature);
             return;
         }
 
         if (current != null && waitingFor != current.getId()) {
-            // The target changed *before* onTick took its snapshot, so the
-            // saved WAIT id and current target disagree even though the tick
-            // was dispatched with that current target.
             CNpcController.rethinkNow(creature);
             return;
         }
 
-        // A genuinely invalid current WAIT may retire its own target.
-        // Never clear an unrelated successor through a stale callback.
         clear(creature);
         if (current == target) {
             creature.tagertClear();

@@ -1,3 +1,4 @@
+// 펫 훈련 주기를 계산하고 훈련 기록을 초기화한다.
 package l1j.server.server.model.character.companion.instance;
 
 import java.sql.Connection;
@@ -7,7 +8,6 @@ import java.util.concurrent.TimeUnit;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.storage.cached.CTransaction;
 
-/** The daily calendar and durable manual reset used by every pet training claim. */
 public final class CompanionTraining {
     private static final long DAY_MS = TimeUnit.DAYS.toMillis(1);
     private static final String RESET_ROW = "SELECT reset_at, bootstrap_at FROM companion_training_reset WHERE id=1";

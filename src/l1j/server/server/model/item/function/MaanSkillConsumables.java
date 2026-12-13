@@ -1,12 +1,13 @@
+// 마안 아이템을 사용해 캐릭터 자신에게 스킬 효과를 적용한다.
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.CSkillUse;
-import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.item.function.SpecialConsumableRouter.Result;
+import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
 final class MaanSkillConsumables {
     private MaanSkillConsumables() {}

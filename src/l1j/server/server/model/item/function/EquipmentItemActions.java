@@ -1,3 +1,4 @@
+// 대상 장비가 전설 무기인지 판별한다.
 package l1j.server.server.model.item.function;
 
 public final class EquipmentItemActions {

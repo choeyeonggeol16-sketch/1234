@@ -1,10 +1,10 @@
+// 캐릭터 비밀번호 입력 화면과 인증 결과를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.network.buffer.Assemble;
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
-import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 
 public final class SC_CharPass {
     private SC_CharPass() {}
@@ -19,7 +19,6 @@ public static final int _케릭선택창진입 = 0x40;
 	public static final int _비번변경답변 = 0x13;
 	public static final int _비번인증완료 = 0x3f;
 
-	
     public static boolean send(CUserSocket client, int value) { return send0(client, value, false, false, false, 0, 0); }
     public static boolean send(CUserSocket client, int value, boolean check) { return send0(client, value, true, check, false, 0, 0); }
     public static boolean sendFailedPassword(CUserSocket client, int failures, int maximum) {

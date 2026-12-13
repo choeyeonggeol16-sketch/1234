@@ -1,19 +1,16 @@
+// 거래할 아이템의 속성과 수량을 패킷 필드로 구성한다.
 package l1j.server.server.packets.Protocol.MainServer.Inventory.Proto;
 
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
 
-/**
- * 거래 아이템 정보 서브메시지 — 0x0407(개인상점)/0x0409(교환) 공용.
- * index(1) count(2) price(3) item_info(4) trade_info(5) buy_count(6)
- */
 public final class TradeItemInfo {
 
-    private Integer index;      // 1 int32
-    private Integer count;      // 2 int32
-    private Integer price;      // 3 int32
-    private ItemInfo itemInfo;  // 4 message
-    private Integer tradeInfo;  // 5 int32
-    private Integer buyCount;   // 6 int32
+    private Integer index;
+    private Integer count;
+    private Integer price;
+    private ItemInfo itemInfo;
+    private Integer tradeInfo;
+    private Integer buyCount;
 
     private TradeItemInfo() {}
     public static TradeItemInfo newInstance() { return new TradeItemInfo(); }

@@ -1,12 +1,15 @@
+// 대화창에서 선택한 명령을 해석하고 실행한다.
 package l1j.server.server.model.network.core.cs.packet;
 
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import l1j.server.Config;
 import l1j.server.server.datatables.NpcActionTable;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
@@ -21,7 +24,7 @@ import l1j.server.server.shared.CObjectType;
 final class HtmlCmdHandler {
 
     private static final byte[] EMPTY_BYTES = new byte[0];
-    private static final java.util.logging.Logger LOG = java.util.logging.Logger.getLogger(HtmlCmdHandler.class.getName());
+    private static final Logger LOG = Logger.getLogger(HtmlCmdHandler.class.getName());
 
     private HtmlCmdHandler() {
     }
@@ -35,7 +38,6 @@ final class HtmlCmdHandler {
 
         if (client == null) return;
 
-        // 게임중이 아니면
         if (client.getConnectionState() != CConnectionState.IN_GAME) {
             return;
         }
@@ -53,7 +55,6 @@ final class HtmlCmdHandler {
             if (!canInteractWithNpc(client, pc))
                 return;
 
-        //	System.out.println("Action : " + s);
             CWorldObject obj = CWorld.getInstance().findObject(objid);
             if (!dispatchTarget(pc, obj, objid, s)) return;
             if (obj instanceof CNPC npc) trackDialogue(client, npc, false);
@@ -67,7 +68,7 @@ final class HtmlCmdHandler {
             }
             NpcServiceHtmlCommands.handle(client, pc, obj, objid, s, s2, htmlid, npc.getNpcId());
         } catch (Exception e) {
-            LOG.log(java.util.logging.Level.WARNING, "NPC command execution failed", e);
+            LOG.log(Level.WARNING, "NPC command execution failed", e);
         }
     }
 
@@ -94,8 +95,6 @@ final class HtmlCmdHandler {
                 && !pc.is무인상점() && !pc.isAutoClanjoin();
     }
 
-    /** Shared live target admission for ordinary HTML and XML amount commands.
-     * Shared by talk, HTML, and amount admission; full talk-channel lifecycle is separate. */
     static boolean isNpcTargetInRange(User pc, CNPC npc) {
         return pc.getMapId() == npc.getMapId()
                 && Math.abs((long) pc.getX() - npc.getX()) <= 6
@@ -111,19 +110,16 @@ final class HtmlCmdHandler {
         return client != null && client.canReplyToNpcDialogue(pc, target, version);
     }
 
-    /** Existing target policy and pre-dispatch side effects; false stops the packet. */
     private static boolean dispatchTarget(User pc, CWorldObject obj, int objid, String s) {
         if (obj != null) {
             if (obj instanceof CNPC) {
                 CNPC npc = (CNPC) obj;
                 int nd = Config.네쥬던전초기화;
 
-                // 보안 체크: 맵 일치 및 거리 확인
                 if (!isNpcTargetInRange(pc, npc)) return false;
 
-    //
                 final int templateId = npc.getNpcId();
-                if (templateId == 7000020 || templateId == 460000378 || templateId == 460000379) { //기감 시간 초기화 에러 방지 neige
+                if (templateId == 7000020 || templateId == 460000378 || templateId == 460000379) {
                     if(pc.getAccount().gethero21() != nd ){
                         if(Config.네쥬던전체킹 == 1){
                             pc.initialize_dungeon_progress();
@@ -156,7 +152,6 @@ final class HtmlCmdHandler {
         return true;
     }
 
-    /** Existing inn and XML handlers have the same precedence; true consumes the packet. */
     private static boolean dispatchRegisteredAction(User pc, CWorldObject obj, String s, byte[] actionData) {
         if(obj.instanceOf(CObjectType.NPC)){
             if(InnHelperLoader.getInstance().onAction((CNPC)obj, pc, s))
@@ -171,6 +166,5 @@ final class HtmlCmdHandler {
 
         return false;
     }
-
 
 }

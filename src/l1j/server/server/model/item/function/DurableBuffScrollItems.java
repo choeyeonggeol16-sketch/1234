@@ -1,13 +1,16 @@
+// 버프 주문서를 소모하고 해당 강화 효과를 적용한다.
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.Instance.User;
+import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableConsume;
+
+import java.util.logging.Level;
+
 import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.CSkillUse;
 import l1j.server.server.model.network.core.sc.packet.SC_InventoryIcon;
-import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableConsume;
 
-/** Dedicated durable-item skill effects, keeping debit and effect order unchanged. */
 final class DurableBuffScrollItems {
     private DurableBuffScrollItems() {}
 
@@ -39,7 +42,7 @@ final class DurableBuffScrollItems {
                     try {
                         SC_InventoryIcon.icoNew(pc, CSkillId.루돌프의버프, 5087, 3600, true);
                     } catch (RuntimeException outputFailure) {
-                        CreatureItemActions.ITEM_USE2_LOG.log(java.util.logging.Level.WARNING,
+                        CreatureItemActions.ITEM_USE2_LOG.log(Level.WARNING,
                                 "Committed Rudolph buff icon failed: " + pc.getId(), outputFailure);
                     }
                 } finally {

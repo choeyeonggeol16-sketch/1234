@@ -1,19 +1,17 @@
+// 패키지 대상 직업을 확인하고 구성품 지급 결과를 저장한다.
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.network.core.cs.packet.CDB;
-import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import l1j.server.server.model.inventory.CInventoryTransaction;
+
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.item.CItemId;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.network.core.cs.packet.CDB;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.storage.CacheD;
 
-/** Dedicated item action; original transaction and effect ordering preserved. */
 final class ClassPackageRewardReceipt {
     private ClassPackageRewardReceipt() {}
     private static final Logger LOG = Logger.getLogger("l1j.server.server.model.item.function.EconomyRewardItems");
@@ -40,7 +38,6 @@ final class ClassPackageRewardReceipt {
         try (CInventoryTransaction tx = CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
                 CacheD.accountOrderKey("item-use:", pc.getId()))) {
             if (!tx.debit(packageItem, 1)) return;
-            // Exactly the old package: class item, four materials, two 600202, one 600204.
             if (tx.grant(classItem, 1) == null
                     || tx.grant(600198, 1) == null
                     || tx.grant(600199, 1) == null

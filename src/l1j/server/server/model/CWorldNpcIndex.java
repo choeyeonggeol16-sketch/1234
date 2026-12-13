@@ -1,5 +1,7 @@
+// NPC의 종류와 이름별 색인을 유지하고 소환 등록을 관리한다.
 package l1j.server.server.model;
 
+import gnu.trove.map.hash.TIntObjectHashMap;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
@@ -9,18 +11,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentSkipListMap;
-import gnu.trove.map.hash.TIntObjectHashMap;
 
-import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CFurniture;
-import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.CMerchant;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CSummon;
 import l1j.server.server.templates.CNPCClassConst;
 
-/** Secondary keys for registered NPCs. Name and template may both change while spawned. */
 final class CWorldNpcIndex {
-    /** Shared registration state. The key is immutable; refs is index-monitor owned. */
     private static final class Keys {
         final String name;
         final CNPCClassConst template;
@@ -47,8 +46,6 @@ final class CWorldNpcIndex {
     private final CIntRegistry<CMerchant> shopsById = new CIntRegistry<>();
     private final CIntRegistry<CPet> companionsById = new CIntRegistry<>();
     private final CIntRegistry<CSummon> summonsById = new CIntRegistry<>();
-    // Only live summon registrations. Keys are character IDs, values are
-    // generation-qualified world IDs; neither one retains a disconnected PC.
     private final TIntObjectHashMap<long[]> m_mapSummonSID = new TIntObjectHashMap<>();
     private static final long[] NO_SUMMONS = new long[0];
     final Collection<CNPC> all = Collections.unmodifiableCollection(byId.values());
@@ -57,7 +54,6 @@ final class CWorldNpcIndex {
     final Collection<CSummon> allSummons = Collections.unmodifiableCollection(summonsById.values());
     final CWorldFurniture furniture = new CWorldFurniture();
     private final IdentityHashMap<CNPC, Keys> registrations = new IdentityHashMap<>();
-    // Only live registration tuples are retained; identical spawn keys share one record.
     private final HashMap<Keys, Keys> sharedKeys = new HashMap<>();
     private final CIntRegistry<Bucket> templates = new CIntRegistry<>();
     private final Map<String, Bucket> names = new ConcurrentSkipListMap<>(String.CASE_INSENSITIVE_ORDER);
@@ -80,8 +76,6 @@ final class CWorldNpcIndex {
         return companionsById.containsKey(id);
     }
 
-    // Called with the registration monitor and the world's ID writer lock.
-    // A summon can be installed twice. Preserve the old registry's ID order.
     private void ReserveSummon(int owner, long sid) {
         if (owner <= 0 || sid == 0L) return;
         final long[] ids = m_mapSummonSID.get(owner);
@@ -129,7 +123,6 @@ final class CWorldNpcIndex {
     synchronized void templateChanged(CNPCClassConst template, int previousId) {
         final Bucket previous = templates.get(previousId);
         if (previous == null) return;
-        // Several prototype objects may share a number. Rekey only this prototype's actors.
         for (CNPC npc : previous.snapshot()) {
             if (npc.getNpcTemplate() == template) update(npc, registrations.get(npc));
         }
@@ -236,8 +229,6 @@ final class CWorldNpcIndex {
     }
 
     private static final class Bucket {
-        // One NPC needs no backing array. Multiple NPCs use a sorted dense array.
-        // Mutations retain the old bucket monitor; find() still reads a volatile first.
         private volatile CNPC first;
         private CNPC[] sorted;
         private int size = 1;
@@ -265,7 +256,7 @@ final class CWorldNpcIndex {
                     size = 1;
                 } else {
                     final int cmp = Integer.compareUnsigned(first.getId(), id);
-                    if (cmp == 0) return; // TreeSet comparator identity
+                    if (cmp == 0) return;
                     sorted = cmp < 0 ? new CNPC[]{first, npc}
                             : new CNPC[]{npc, first};
                     size = 2;

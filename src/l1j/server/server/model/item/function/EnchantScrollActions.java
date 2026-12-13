@@ -1,8 +1,8 @@
+// 대상 장비의 소유 여부를 확인하고 무기나 방어구를 강화한다.
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.item.enchant.CEnchantOptionDB;
 
-/** Shared scroll entrypoint; target checks precede class-specific restrictions. */
 final class EnchantScrollActions {
     private EnchantScrollActions() {}
 

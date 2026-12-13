@@ -1,18 +1,17 @@
+// 성 번호와 지도 좌표로 성의 위치와 관할 구역을 찾는다.
 package l1j.server.server.model;
 
-import l1j.server.server.shared.GameRandom;
-
+import java.util.Calendar;
 
 import l1j.server.server.model.gametime.CDateTime;
-import l1j.server.server.model.gametime.CTimeListener;
 import l1j.server.server.model.gametime.CGameTime;
+import l1j.server.server.model.gametime.CTimeListener;
 import l1j.server.server.model.world.siege.CCastle;
 import l1j.server.server.model.world.siege.CCastleSiegeManager;
-
+import l1j.server.server.shared.GameRandom;
 
 public class CCastleLocation {
 
-	// castle_id
 	public static final int KENT_CASTLE_ID  = 1;
 	public static final int OT_CASTLE_ID    = 2;
 	public static final int WW_CASTLE_ID    = 3;
@@ -22,7 +21,6 @@ public class CCastleLocation {
 	public static final int ADEN_CASTLE_ID  = 7;
 	public static final int DIAD_CASTLE_ID  = 8;
 
-	// Tower coords
 	public static final int  KENT_TOWER_X = 33168;
 	public static final int  KENT_TOWER_Y = 32779;
 	public static final short KENT_TOWER_MAP = 4;
@@ -55,7 +53,6 @@ public class CCastleLocation {
 	public static final int  DIAD_TOWER_Y = 32895;
 	public static final short DIAD_TOWER_MAP = 320;
 
-	// War areas (x1,y1,x2,y2,map)
 	public static final int KENT_X1 = 33089, KENT_X2 = 33219, KENT_Y1 = 32717, KENT_Y2 = 32827; public static final short KENT_MAP = 4;
 	public static final int OT_X1   = 32750, OT_X2   = 32850, OT_Y1   = 32250, OT_Y2   = 32350; public static final short OT_MAP   = 4;
 	public static final int WW_X1   = 32571, WW_X2   = 32721, WW_Y1   = 33350, WW_Y2   = 33460; public static final short WW_MAP   = 4;
@@ -65,7 +62,6 @@ public class CCastleLocation {
 	public static final int ADEN_X1 = 34007, ADEN_X2 = 34162, ADEN_Y1 = 33172, ADEN_Y2 = 33332; public static final short ADEN_MAP = 4;
 	public static final int DIAD_X1 = 32888, DIAD_X2 = 33070, DIAD_Y1 = 32839, DIAD_Y2 = 32953; public static final short DIAD_MAP = 320;
 
-	// Inner castle maps
 	public static final short KENT_INNER_CASTLE_MAP  = 15;
 	public static final short WW_INNER_CASTLE_MAP    = 29;
 	public static final short GIRAN_INNER_CASTLE_MAP = 52;
@@ -73,19 +69,14 @@ public class CCastleLocation {
 	public static final short ADEN_INNER_CASTLE_MAP  = 300;
 	public static final short DIAD_INNER_CASTLE_MAP  = 330;
 
-	// Aden Sub Towers
 	public static final int ADEN_SUB_TOWER1_X = 34057, ADEN_SUB_TOWER1_Y = 33291;
 	public static final int ADEN_SUB_TOWER2_X = 34123, ADEN_SUB_TOWER2_Y = 33291;
 	public static final int ADEN_SUB_TOWER3_X = 34057, ADEN_SUB_TOWER3_Y = 33230;
 	public static final int ADEN_SUB_TOWER4_X = 34123, ADEN_SUB_TOWER4_Y = 33230;
 
-	// =========================
-	// 배열 캐시 (castleId 1~8)
-	// =========================
 	private static final CLocation[] TOWERS = new CLocation[9];
 	private static final CMapArea[]  AREAS  = new CMapArea[9];
 
-	// innerMapId -> castleId 
 	private static int castleIdByInnerMapId(short mapId) {
 		switch (mapId) {
 		case KENT_INNER_CASTLE_MAP:  return KENT_CASTLE_ID;
@@ -98,16 +89,13 @@ public class CCastleLocation {
 		}
 	}
 
-	// sub tower [1..4]
 	private static final CLocation[] SUB_TOWERS = new CLocation[5];
 
-	// shop tax rate [1..8]
 	private static volatile int[] CASTLE_TAX_RATE = new int[9];
 
 	private static final CTimeListener CASTLE_TAX_CLOCK = new CResidenceTaxListener();
 
 	static {
-		// towers
 		TOWERS[KENT_CASTLE_ID]  = new CLocation(KENT_TOWER_X,  KENT_TOWER_Y,  KENT_TOWER_MAP);
 		TOWERS[OT_CASTLE_ID]    = new CLocation(OT_TOWER_X,    OT_TOWER_Y,    OT_TOWER_MAP);
 		TOWERS[WW_CASTLE_ID]    = new CLocation(WW_TOWER_X,    WW_TOWER_Y,    WW_TOWER_MAP);
@@ -117,7 +105,6 @@ public class CCastleLocation {
 		TOWERS[ADEN_CASTLE_ID]  = new CLocation(ADEN_TOWER_X,  ADEN_TOWER_Y,  ADEN_TOWER_MAP);
 		TOWERS[DIAD_CASTLE_ID]  = new CLocation(DIAD_TOWER_X,  DIAD_TOWER_Y,  DIAD_TOWER_MAP);
 
-		// areas
 		AREAS[KENT_CASTLE_ID]  = new CMapArea(KENT_X1,  KENT_Y1,  KENT_X2,  KENT_Y2,  KENT_MAP);
 		AREAS[OT_CASTLE_ID]    = new CMapArea(OT_X1,    OT_Y1,    OT_X2,    OT_Y2,    OT_MAP);
 		AREAS[WW_CASTLE_ID]    = new CMapArea(WW_X1,    WW_Y1,    WW_X2,    WW_Y2,    WW_MAP);
@@ -127,7 +114,6 @@ public class CCastleLocation {
 		AREAS[ADEN_CASTLE_ID]  = new CMapArea(ADEN_X1,  ADEN_Y1,  ADEN_X2,  ADEN_Y2,  ADEN_MAP);
 		AREAS[DIAD_CASTLE_ID]  = new CMapArea(DIAD_X1,  DIAD_Y1,  DIAD_X2,  DIAD_Y2,  DIAD_MAP);
 
-		// sub towers
 		SUB_TOWERS[1] = new CLocation(ADEN_SUB_TOWER1_X, ADEN_SUB_TOWER1_Y, ADEN_TOWER_MAP);
 		SUB_TOWERS[2] = new CLocation(ADEN_SUB_TOWER2_X, ADEN_SUB_TOWER2_Y, ADEN_TOWER_MAP);
 		SUB_TOWERS[3] = new CLocation(ADEN_SUB_TOWER3_X, ADEN_SUB_TOWER3_Y, ADEN_TOWER_MAP);
@@ -136,9 +122,6 @@ public class CCastleLocation {
 
 	private CCastleLocation() {}
 
-	// =========================
-	// ID helpers
-	// =========================
 	public static int getCastleId(CLocation loc) {
 		if (loc == null) return 0;
 		return getCastleId(loc.getX(), loc.getY(), (short) loc.getMapId());
@@ -182,8 +165,6 @@ public class CCastleLocation {
 	}
 
 	public static int getCastleIdByArea(int x, int y, short mapId) {
-		// 1) 외부 전쟁영역 체크
-		// mapId가 다르면 바로 컷(contains(int,int,short) 사용)
 		if (AREAS[KENT_CASTLE_ID].contains(x, y, mapId))  return KENT_CASTLE_ID;
 		if (AREAS[OT_CASTLE_ID].contains(x, y, mapId))    return OT_CASTLE_ID;
 		if (AREAS[WW_CASTLE_ID].contains(x, y, mapId))    return WW_CASTLE_ID;
@@ -193,7 +174,6 @@ public class CCastleLocation {
 		if (AREAS[ADEN_CASTLE_ID].contains(x, y, mapId))  return ADEN_CASTLE_ID;
 		if (AREAS[DIAD_CASTLE_ID].contains(x, y, mapId))  return DIAD_CASTLE_ID;
 
-		// 2) 내부성 맵 체크
 		return castleIdByInnerMapId(mapId);
 	}
 
@@ -214,9 +194,6 @@ public class CCastleLocation {
 		return getCastleIdByArea(x, y, mapId) != 0;
 	}
 
-	// =========================
-	// Locations
-	// =========================
 	public static int[] getTowerLoc(int castleId) {
 		int[] result = new int[3];
 		if (castleId < 1 || castleId > 8) return result;
@@ -288,9 +265,6 @@ public class CCastleLocation {
 		}
 	}
 
-	// =========================
-	// Npc -> castle
-	// =========================
 	public static int getCastleIdByNpcid(int npcid) {
 		int town_id = CTownLocation.getTownIdByNpcid(npcid);
 		switch (town_id) {
@@ -334,7 +308,7 @@ public class CCastleLocation {
 
     public static void setCastleTaxRate() {
         refreshCastleTaxRates();
-        CGameTime.getInstance().addGameListener(CASTLE_TAX_CLOCK, java.util.Calendar.DAY_OF_MONTH);
+        CGameTime.getInstance().addGameListener(CASTLE_TAX_CLOCK, Calendar.DAY_OF_MONTH);
     }
 
     private static void refreshCastleTaxRates() {

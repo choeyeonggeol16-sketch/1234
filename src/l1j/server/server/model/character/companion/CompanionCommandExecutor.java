@@ -1,11 +1,12 @@
+// 펫의 레벨과 친밀도 등을 조정하는 운영 명령을 처리한다.
 package l1j.server.server.model.character.companion;
 
 import java.util.ArrayList;
 
 import l1j.server.server.datatables.ExpTable;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.companion.basic.buff.CompanionBuffInfo;
 import l1j.server.server.model.character.companion.basic.classinfo.CompanionClassInfo;
 import l1j.server.server.model.character.companion.basic.exp.CompanionExpPenalty;
@@ -13,8 +14,8 @@ import l1j.server.server.model.character.companion.basic.friendship.CompanionFri
 import l1j.server.server.model.character.companion.basic.huntingground.CompanionHuntingGround;
 import l1j.server.server.model.character.companion.basic.joke.CompanionJokeInfo;
 import l1j.server.server.model.character.companion.basic.potion.CompanionPotionInfo;
-import l1j.server.server.model.character.companion.basic.skills.CompanionSkillEnchantInfo;
 import l1j.server.server.model.character.companion.basic.skills.CompanionClassSkillInfo;
+import l1j.server.server.model.character.companion.basic.skills.CompanionSkillEnchantInfo;
 import l1j.server.server.model.character.companion.basic.skills.CompanionSkillInfo;
 import l1j.server.server.model.character.companion.basic.skills.CompanionSkillTierOpenInfo;
 import l1j.server.server.model.character.companion.basic.stat.CompanionStatEffect;
@@ -32,10 +33,10 @@ public class CompanionCommandExecutor implements Command{
 	public static void exec(CommandArgs args){
 		new CompanionCommandExecutor().execute(args);
 	}
-	
+
 	@Override
 	public void execute(CommandArgs args) {
-		
+
 		try{
 			switch(args.nextInt()){
 			case 1:
@@ -63,15 +64,15 @@ public class CompanionCommandExecutor implements Command{
 				do_enchant_skill(args);
 				break;
 			}
-			
+
 		}catch(Exception e){
 			args.notify(".펫  [1.리로드][2.레벨업][3.우정포인트 지급]");
 			args.notify(".펫  [4.망각][5.스초][6.경험치복구]");
 			args.notify(".펫  [7.훈련초기화][8.스킬인챈트]");
-			
+
 		}
 	}
-	
+
 	private CPet find_companion(CommandArgs args, String name) throws CommandArgsIndexException{
 		User pc = CWorld.getInstance().getPlayer(name);
 		if(pc == null){
@@ -85,7 +86,7 @@ public class CompanionCommandExecutor implements Command{
 		}
 		return companion;
 	}
-	
+
 	private void do_levelup_companion(CommandArgs args){
 		try{
 			String name = args.nextString();
@@ -97,7 +98,7 @@ public class CompanionCommandExecutor implements Command{
 			CPet companion = find_companion(args, name);
 			if(companion == null)
 				return;
-			
+
 			int exp = (ExpTable.getExpByLevel(level) + 1);
 			companion.update_exp(exp, CompanionUpdateFlag.UPDATE_ALL);
 			args.notify(String.format("%s의 펫 %s(%d) 레벨을 %d로 조정하였습니다.", name, companion.getName(), companion.getId(), companion.getLevel()));
@@ -105,7 +106,7 @@ public class CompanionCommandExecutor implements Command{
 			args.notify(".펫 2(레벨업) [펫주인이름] [레벨]");
 		}
 	}
-	
+
 	private void do_give_friend_ship(CommandArgs args){
 		try{
 			String name = args.nextString();
@@ -113,7 +114,7 @@ public class CompanionCommandExecutor implements Command{
 			CPet companion = find_companion(args, name);
 			if(companion == null)
 				return;
-			
+
 			companion.set_friend_ship_marble(companion.get_friend_ship_marble() + count);
 			companion.update_instance();
 			SC_COMPANION_STATUS_NOTI.send(companion.get_master(), companion, CompanionUpdateFlag.UPDATE_FRIEND_SHIP);
@@ -122,14 +123,14 @@ public class CompanionCommandExecutor implements Command{
 			args.notify(".펫 3(우정포인트지급) [펫주인이름] [갯수]");
 		}
 	}
-	
+
 	private void do_oblivion(CommandArgs args){
 		try{
 			String name = args.nextString();
 			CPet companion = find_companion(args, name);
 			if(companion == null)
 				return;
-			
+
 			if (!companion.do_oblivion(true)) {
                 args.notify("펫 망각 저장에 실패했습니다.");
                 return;
@@ -139,35 +140,35 @@ public class CompanionCommandExecutor implements Command{
 			args.notify(".펫 4(망각) [펫주인이름]");
 		}
 	}
-	
+
 	private void do_stats_initialized(CommandArgs args){
 		try{
 			String name = args.nextString();
 			CPet companion = find_companion(args, name);
 			if(companion == null)
 				return;
-			
+
 			companion.do_stats_initialized();
 			args.notify(String.format("%s의 펫 %s(%d)의 스탯을 초기화하였습니다.", name, companion.getName(), companion.getId()));
 		}catch(Exception e){
 			args.notify(".펫 5(스탯초기화) [펫주인이름]");
 		}
 	}
-	
+
 	private void do_restore_exp(CommandArgs args){
 		try{
 			String name = args.nextString();
 			CPet companion = find_companion(args, name);
 			if(companion == null)
 				return;
-			
+
 			companion.do_restore_keep_exp(true);
 			args.notify(String.format("%s의 펫 %s(%d)의 경험치를 복구하였습니다.", name, companion.getName(), companion.getId()));
 		}catch(Exception e){
 			args.notify(".펫 6(경험치 복구) [펫주인이름]");
 		}
 	}
-	
+
 	private void do_traning_initialized(CommandArgs args){
 		final User caller = args.getOwner();
 		final int session = caller == null ? 0 : caller.getSessionStamp();
@@ -178,14 +179,14 @@ public class CompanionCommandExecutor implements Command{
 			}
 		});
 	}
-	
+
 	private void do_enchant_skill(CommandArgs args){
 		try{
 			String name = args.nextString();
 			CPet companion = find_companion(args, name);
 			if(companion == null)
 				return;
-			
+
 			ArrayList<Skill> skills = companion.get_all_skills();
 			for(Skill sk : skills)
 				sk.set_enchant(10);
@@ -193,13 +194,13 @@ public class CompanionCommandExecutor implements Command{
 			SC_COMPANION_SKILL_NOTI.send(companion.get_master(), companion);
 			companion.update_skill_effect();
 			SC_COMPANION_STATUS_NOTI.send(companion.get_master(), companion, CompanionUpdateFlag.UPDATE_ALL);
-			
+
 			args.notify(String.format("%s의 펫 %s(%d)의 스킬들을 10으로 인챈트 시켰습니다.", name, companion.getName(), companion.getId()));
 		}catch(Exception e){
 			args.notify(".펫 8(스킬인챈트) [펫주인이름]");
 		}
 	}
-	
+
 	private void do_reload_commands(CommandArgs args){
 		try{
 			switch(args.nextInt()){
@@ -230,7 +231,7 @@ public class CompanionCommandExecutor implements Command{
 				for(CPet companion : CWorld.getInstance().getAllCompanions()){
 					if(companion == null)
 						continue;
-					
+
 					companion.update_skill_effect();
 					SC_COMPANION_STATUS_NOTI.send(companion.get_master(), companion, CompanionUpdateFlag.UPDATE_ALL);
 				}
@@ -252,7 +253,7 @@ public class CompanionCommandExecutor implements Command{
 				for(CPet companion : CWorld.getInstance().getAllCompanions()){
 					if(companion == null)
 						continue;
-					
+
 					companion.update_stats();
 					SC_COMPANION_STATUS_NOTI.send(companion.get_master(), companion, CompanionUpdateFlag.UPDATE_ALL);
 				}
@@ -266,12 +267,12 @@ public class CompanionCommandExecutor implements Command{
 			}
 			case 10:{
 				CompanionBuffInfo.do_load();
-				args.notify("companion_buff 테이블이 리로드 되었습니다.");				
+				args.notify("companion_buff 테이블이 리로드 되었습니다.");
 				break;
 			}
 			case 11:{
 				CompanionFriendShipBonus.do_load();
-				args.notify("companion_friend_ship_bonus 테이블이 리로드 되었습니다.");								
+				args.notify("companion_friend_ship_bonus 테이블이 리로드 되었습니다.");
 				break;
 			}
 			case 12:{
@@ -287,7 +288,7 @@ public class CompanionCommandExecutor implements Command{
 			default:
 				throw new Exception();
 			}
-			
+
 		}catch(Exception e){
 			args.notify(".펫 1(리로드) [1.클래스정보][2.셋팅][3.사냥터]");
 			args.notify(".펫 1(리로드) [4.조크][5.스킬효과][6.스킬인챈트]");

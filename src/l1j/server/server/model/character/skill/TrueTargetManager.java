@@ -1,8 +1,9 @@
+// 트루 타겟의 대상 표식을 부여하고 해제한다.
 package l1j.server.server.model.character.skill;
 
 import l1j.server.server.model.CCreature;
-import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.User;
 
 public final class TrueTargetManager {
@@ -10,18 +11,6 @@ public final class TrueTargetManager {
     private TrueTargetManager() {
     }
 
-    /**
-     * 캐스터의 트루타겟 지정.
-     * 같은 타겟:
-     * - 기존 효과 제거 안 함
-     * - 지속시간만 갱신
-     * 
-     * 다른 타겟:
-     * - 이전 타겟 효과 제거
-     * - 새 타겟 적용
-     *
-     * 자기 자신도 정상 처리.
-     */
     public static void apply(
             final User caster,
             final CCreature newTarget,
@@ -34,17 +23,11 @@ public final class TrueTargetManager {
         final int newTargetId = newTarget.getId();
         final int oldTargetId = caster.getTrueTargetId();
 
-        // =====================================================
-        // 같은 타겟 재지정
-        // =====================================================
         if (oldTargetId == newTargetId) {
             newTarget.setSkillEffect(CSkillId.TRUE_TARGET, durationMs);
             return;
         }
 
-        // =====================================================
-        // 기존 타겟이 있을 경우
-        // =====================================================
         if (oldTargetId != 0) {
 
             final CWorldObject oldObj =
@@ -64,18 +47,11 @@ public final class TrueTargetManager {
             }
         }
 
-        // =====================================================
-        // 새 타겟 저장
-        // =====================================================
         caster.setTrueTargetId(newTargetId);
 
-        // 새 효과 적용
         newTarget.setSkillEffect( CSkillId.TRUE_TARGET, durationMs);
     }
 
-    /**
-     * 캐스터의 현재 트루타겟 완전 해제.
-     */
     public static void clear(
             final User caster) {
 

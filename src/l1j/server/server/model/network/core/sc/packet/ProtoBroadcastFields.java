@@ -1,3 +1,4 @@
+// 여러 사용자에게 보낼 확장 패킷의 공통 필드를 구성한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import java.nio.ByteBuffer;
@@ -6,7 +7,6 @@ import java.nio.charset.Charset;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CIOBufferPool;
 
-/** The field layout shared by the direct and fanout protobuf encoders. */
 final class ProtoBroadcastFields {
     static final byte[] EMPTY = new byte[0];
     private static final Charset MS949 = Charset.forName("MS949");

@@ -1,16 +1,15 @@
+// 토마호크의 출혈 피해를 주기적으로 적용하고 종료한다.
 package l1j.server.server.model.character.skill;
 
 import l1j.server.server.model.CCreature;
-import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.network.core.sc.packet.SC_NewCreateItem;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-/**
- * 토마호크 출혈.
- */
+import l1j.server.server.model.network.thread.CIOThreadCallback;
+
 public final class TomahawkBleedService {
 
     private static final TomahawkBleedService INSTANCE =
@@ -23,13 +22,6 @@ public final class TomahawkBleedService {
     private TomahawkBleedService() {
     }
 
-    /**
-     * 토마호크 시작/갱신.
-     *
-     *   ticks = 2 + nextInt(5) -> 2~6틱 랜덤
-     *   totalBleed = casterLevel * 2
-     *   총 데미지를 랜덤 tick 수에 균등 분배
-     */
     public void start(
             final CSkillUse su,
             final User caster,
@@ -44,20 +36,17 @@ public final class TomahawkBleedService {
             return;
         }
 
-        // 2 ~ 6틱 랜덤. 6초 고정 아님.
         final int ticks = 2 + su.hdRandom().nextInt(5);
 
         startResolvedFromOwner(target, caster.getId(), casterLv, ticks);
     }
 
-    /** Already on the recipient controller; no extra worker or per-tick allocation. */
     void startResolvedFromOwner(final CCreature target, final int attackerId,
             final int attackerLevel, final int ticks) {
         if (target == null || attackerLevel <= 0 || ticks < 2 || ticks > 6) return;
         final int totalBleed = Math.max(1, attackerLevel * 2);
         final int baseDamage = totalBleed / ticks;
         final int remainder = totalBleed % ticks;
-        // The generation must be started by the victim's execution owner.
         final long token = target.beginTomahawkState();
         if (target instanceof User pc) sendIconOn(pc);
         CIOThreadCallback.getInstance().markTomahawkActive(
@@ -65,9 +54,6 @@ public final class TomahawkBleedService {
                 baseDamage, remainder, token);
     }
 
-    /**
-     * objectId 기반 강제 취소.
-     */
     public void cancel(final int targetId) {
         if (targetId <= 0) {
             return;
@@ -81,9 +67,6 @@ public final class TomahawkBleedService {
         }
     }
 
-    /**
-     * 객체를 이미 가진 곳에서 world lookup 없이 취소.
-     */
     public void cancel(final CCreature target) {
         if (target == null) {
             return;
@@ -98,11 +81,6 @@ public final class TomahawkBleedService {
         }
     }
 
-    /**
-     * CharacterActionRunner에서 1초마다 호출.
-     * @return true  다음 1초 tick 필요
-     *         false 종료
-     */
     public boolean processWheelTick(
             final CCreature target,
             final int attackerId,
@@ -117,15 +95,10 @@ public final class TomahawkBleedService {
             return false;
         }
 
-        // 재시전 또는 강제취소된 이전 node.
         if (!target.isTomahawkState(token)) {
             return false;
         }
 
-        /*
-         * 월드에서 사라졌거나 objectId가 다른 객체로 바뀐 경우 종료.
-         * node가 target 참조를 가지고 있으므로 identity까지 확인한다.
-         */
         final CWorldObject live =
                 CWorld.getInstance().findObject(target.getId());
 
@@ -139,7 +112,6 @@ public final class TomahawkBleedService {
             return false;
         }
 
-        // 앱솔/어바/아이스랜스 등 기존 중단 조건 그대로.
         if (isTomaHowk(target)) {
             finish(target, token);
             return false;
@@ -155,7 +127,6 @@ public final class TomahawkBleedService {
             }
         }
 
-        // attacker resolve 사이 재시전됐으면 old tick 폐기.
         if (!target.isTomahawkState(token)) {
             return false;
         }
@@ -169,7 +140,6 @@ public final class TomahawkBleedService {
             applyBleed(attacker, target, damage, showMotion);
         }
 
-        // 랜덤으로 뽑힌 totalTicks에 도달하면 종료.
         if (tickIndex >= totalTicks) {
             finish(target, token);
             return false;
@@ -186,10 +156,6 @@ public final class TomahawkBleedService {
             return;
         }
 
-        /*
-         * 아직 이 generation이 현재 것일 때만 종료.
-         * 새 토마호크가 이미 들어왔으면 새 아이콘/상태를 건드리지 않는다.
-         */
         if (!target.finishTomahawkState(token)) {
             return;
         }

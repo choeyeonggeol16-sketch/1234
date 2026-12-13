@@ -1,28 +1,26 @@
+// 새로 획득한 아이템의 소지품 정보를 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Inventory.Proto;
 
-import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Objects;
 
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
-import l1j.server.server.packets.Protocol.MainServer.Inventory.Proto.ItemInfo;
 
-/**
- * 인벤토리 아이템 추가 통지 (0x024C)
- * repeated ItemInfo(1) + on_start(bool 2) + owner_oid(uint32 3)
- */
 public final class SC_ADD_INVENTORY_NOTI extends ProtoPacket {
 
 	private final List<ItemInfo> _items = new LinkedList<>();
 
 	private final List<byte[]> _rawItems = new LinkedList<>();
 
-	private Boolean _onStart;    // null = 미전송
-	private Integer _ownerOid;   // null = 미전송
+	private Boolean _onStart;
+	private Integer _ownerOid;
 
 	public SC_ADD_INVENTORY_NOTI add_encoded_item(byte[] encodedBody) {
 		_rawItems.add(encodedBody);
@@ -54,8 +52,6 @@ public final class SC_ADD_INVENTORY_NOTI extends ProtoPacket {
 		if (_ownerOid != null) w.uint32(3, _ownerOid);
 	}
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, long presentMask, List<ItemInfo> _items, List<byte[]> _rawItems, boolean _onStart, int _ownerOid) {
         for (ItemInfo item : _items) {
                 w.msg(1);
@@ -103,9 +99,8 @@ public final class SC_ADD_INVENTORY_NOTI extends ProtoPacket {
 
     public static boolean sendConstructed(User protoRecipient) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection()); }
 
-
     public static boolean sendItem(User recipient,
-            l1j.server.server.model.Instance.CItem item, boolean onStart, int ownerOid) {
+            CItem item, boolean onStart, int ownerOid) {
         return ItemInfo.sendAddedItem(recipient, item, onStart, ownerOid);
     }
 
@@ -125,7 +120,6 @@ public final class SC_ADD_INVENTORY_NOTI extends ProtoPacket {
         }
     }
 
-    /** Existing login snapshot, written as a range without packet/list wrappers. */
     public static boolean sendEncoded(User recipient, byte[][] bodies,
             int from, int to, boolean onStart, int ownerOid) {
         return sendEncoded(recipient == null ? null : recipient.getNetConnection(), bodies, from, to, onStart, ownerOid);
@@ -133,7 +127,7 @@ public final class SC_ADD_INVENTORY_NOTI extends ProtoPacket {
 
     public static boolean sendEncoded(CUserSocket recipient, byte[][] bodies,
             int from, int to, boolean onStart, int ownerOid) {
-        java.util.Objects.checkFromToIndex(from, to, bodies.length);
+        Objects.checkFromToIndex(from, to, bodies.length);
         long capacity = 32L;
         for (int i = from; i < to; i++)
             if (bodies[i] != null) capacity += ItemInfo.encodedWireSize(bodies[i]);

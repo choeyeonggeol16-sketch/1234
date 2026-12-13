@@ -1,21 +1,22 @@
+// 개인 상점 거래에서 물품과 대금을 정산한다.
 package l1j.server.server.model.network.core.cs.packet;
 
+import it.unimi.dsi.fastutil.ints.Int2ObjectLinkedOpenHashMap;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import it.unimi.dsi.fastutil.ints.Int2ObjectLinkedOpenHashMap;
-
 import l1j.server.Config;
 import l1j.server.server.datatables.NoTradable;
+import l1j.server.server.logd.CLogD;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.companion.instance.CPetDB;
 import l1j.server.server.model.inventory.CInventory;
-import l1j.server.server.model.inventory.CTrade;
 import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.inventory.CTrade;
 import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
@@ -23,7 +24,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.shop.PlayerShopView;
 import l1j.server.server.model.shop.dynamic.DynamicShopItem;
 import l1j.server.server.model.shop.dynamic.DynamicShopStorage;
-import l1j.server.server.logd.CLogD;
 
 public final class PlayerShopTransactions {
     private static final Logger LOG = Logger.getLogger(PlayerShopTransactions.class.getName());
@@ -105,8 +105,6 @@ public final class PlayerShopTransactions {
                     } else if (!matchesListing(transfer.item, debit.expected)) {
                         return;
                     }
-                    // One source stack can supply several separately displayed buy orders.
-                    // Debit each order and move the total quantity of that stack once.
                     if ((long) transfer.count + count > transfer.item.getCount()
                             || (long) debit.count + count > debit.expected.count
                             || (!transfer.item.isStackable() && transfer.count != 0)) return;
@@ -269,7 +267,6 @@ public final class PlayerShopTransactions {
                 && (!listing.isPurchase || MatchesPrivateStoreBuyRecord(item, listing));
     }
 
-    // Shared by display and settlement, including each later order served by one stack.
     private static boolean MatchesPrivateStoreBuyRecord(CItem item, DynamicShopItem record) {
         return item.getChargeCount() == record.chargeCount && item.get_durability() == record.durability;
     }

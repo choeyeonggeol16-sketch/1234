@@ -1,3 +1,4 @@
+// 마법인형 잠재력으로 증가한 능력치와 방어 효과를 제거한다.
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.Instance.User;
@@ -9,26 +10,22 @@ import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI.eNotiType;
 
-/** Retires each potential through its skill lifetime while preserving the replacement notices. */
 final class DollPotentialRemoval {
     private DollPotentialRemoval() { }
 
     static void remove(User pc) {
-        // Numeric potential modifiers belong to the skill source and are removed by its stop handler.
         removeVitalDefense(pc);
         removeAttributes(pc);
         removeCombat(pc);
         removeResistances(pc);
     }
 
-    /** Original END notification layout and bit mask; emitted after each stat change. */
     private static void sendEnd(User pc, int skillId) {
         SC_SPELL_BUFF_NOTI.sendFields(pc, eNotiType.END, skillId, 0, null, 0, 976,
                 0, 0, 0, 0, true, 0, 0, 0, 1063);
     }
 
     private static void removeVitalDefense(User pc) {
-        // The managed stop already removes its HP/MP bonus.
 		if(pc.hasSkillEffect(CSkillId.hp300)) {
 			pc.removeSkillEffect(CSkillId.hp300);
 			SC_HpUpdate.send(pc, pc.getCurrentHp(), pc.getMaxHp());
@@ -78,7 +75,7 @@ final class DollPotentialRemoval {
             sendEnd(pc, CSkillId.모든속성저항20);
 			SC_OwnCharAttrDef.send(pc);
 		}
-    
+
     }
 
     private static void removeAttributes(User pc) {
@@ -111,7 +108,7 @@ final class DollPotentialRemoval {
             sendEnd(pc, CSkillId.인트3);
 			SC_OwnCharAttrDef.send(pc);
 		}
-    
+
     }
 
     private static void removeCombat(User pc) {
@@ -162,7 +159,7 @@ final class DollPotentialRemoval {
             sendEnd(pc, CSkillId.마법적중5);
 			SC_OwnCharAttrDef.send(pc);
 		}
-    
+
     }
 
     private static void removeResistances(User pc) {
@@ -231,6 +228,6 @@ final class DollPotentialRemoval {
             sendEnd(pc, CSkillId.경험치보너스20);
 			SC_OwnCharAttrDef.send(pc);
 		}
-    
+
     }
 }

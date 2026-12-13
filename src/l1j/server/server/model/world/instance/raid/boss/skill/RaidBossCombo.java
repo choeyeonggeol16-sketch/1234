@@ -1,3 +1,4 @@
+// 레이드 진행 단계에 맞춰 보스의 연속 기술을 순서대로 실행한다.
 package l1j.server.server.model.world.instance.raid.boss.skill;
 
 import java.util.ArrayList;
@@ -14,30 +15,30 @@ public class RaidBossCombo {
 	public RaidBossCombo(){
 		_combos = new ArrayList<RaidBossSkill>(2);
 	}
-	
+
 	public void add(RaidBossSkill skill){
 		_combos.add(skill);
 	}
-	
+
 	public void setPhase(int i){
 		_phase = i;
 	}
-	
+
 	public int getPhase(){
 		return _phase;
 	}
-	
+
 	public void setNameId(String s){
 		_nameId = s;
 	}
 	public String getNameId(){
 		return _nameId;
 	}
-	
+
 	public void action(CNPC own, ArrayList<User> pcs){
 		if(_combos == null)
 			return;
-		
+
 		int size = _combos.size();
 		RaidBossSkill skill = null;
 		own.setParalyzed(true);
@@ -48,7 +49,7 @@ public class RaidBossCombo {
 				skill = _combos.get(i);
 				if(skill == null)
 					continue;
-				
+
 				skill.actionNoDelay(own, pcs);
 				Thread.sleep(RaidLoadManager.MRS_CB_DELAY);
 			}
@@ -57,7 +58,7 @@ public class RaidBossCombo {
 		}
 		own.setParalyzed(false);
 	}
-	
+
 	@Override
 	public String toString(){
 		StringBuilder sb = new StringBuilder(64);

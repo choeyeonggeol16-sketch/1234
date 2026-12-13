@@ -1,13 +1,9 @@
+// 일괄 제작 창을 열기 전에 제작 대상과 수량을 확인한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
-
 
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 
-
-/**
- * CS_CRAFT_BATCH_REQ (0x005C) 
- */
 public final class CS_CRAFT_BATCH_REQ {
     private CS_CRAFT_BATCH_REQ() {}
 
@@ -35,7 +31,6 @@ public final class CS_CRAFT_BATCH_REQ {
                 SC_CRAFT_BATCH_ACK.send(pc, SC_CRAFT_BATCH_ACK.RP_FAILURE, 0);
                 return;
             }
-            // This ACK opens the batch UI; only MAKE can admit a settlement.
             SC_CRAFT_BATCH_ACK.send(pc, SC_CRAFT_BATCH_ACK.RP_SUCCESS, SC_CRAFT_LIST_ALL_ACK.nextBatchTransaction());
         } catch (Exception e) {
             e.printStackTrace();

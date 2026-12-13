@@ -1,24 +1,6 @@
-/*
- * This program is free software; you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation; either version 2, or (at your option)
- * any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA
- * 02111-1307, USA.
- *
- * http://www.gnu.org/copyleft/gpl.html
- */
+// 무한대전의 라운드 진행과 참가자 관리, 보급품 배치를 처리한다. (GPL 2 이상, 무보증. src/NOTICE.txt 참조)
 package l1j.server.server.model;
 
-import l1j.server.server.datatables.CObjectDB;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -33,22 +15,22 @@ import java.util.logging.Logger;
 
 import l1j.server.Config;
 import l1j.server.server.ActionCodes;
-import l1j.server.server.model.network.thread.CServerTimer;
-import l1j.server.server.model.world.instance.CInstantZoneWork;
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.datatables.UBSpawnTable;
 import l1j.server.server.datatables.UBTable;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CGroundInventory;
+import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.item.CItemId;
+import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.network.thread.CServerTimer;
+import l1j.server.server.model.world.instance.CInstantZoneWork;
 import l1j.server.server.templates.CItemConstInfo;
 import l1j.server.server.utils.IntRange;
-import l1j.server.server.model.inventory.CInventory;
-import l1j.server.server.model.inventory.CGroundInventory;
-
-// Referenced classes of package l1j.server.server.model:
-// CUltimateBattle
 
 public class CUltimateBattle {
 	private int _locX;
@@ -127,22 +109,22 @@ public class CUltimateBattle {
 		case 3:
 		case 5:
 			if (curRound == 1) {
-				sendMessage("콜롯세움 관리인: 제 1 군 투입!"); // 스타트
+				sendMessage("콜롯세움 관리인: 제 1 군 투입!");
 			} else if (curRound == 2) {
-				sendMessage("콜롯세움 관리인: 제 2 군 투입!"); // 스타트
+				sendMessage("콜롯세움 관리인: 제 2 군 투입!");
 			} else if (curRound == 3) {
-				sendMessage("콜롯세움 관리인: 제 3 군 투입!"); // 스타트
+				sendMessage("콜롯세움 관리인: 제 3 군 투입!");
 			} else if (curRound == 4) {
-				sendMessage("콜롯세움 관리인: 최종전 개시! 제한 시간은 5분 입니다"); // 스타트
+				sendMessage("콜롯세움 관리인: 최종전 개시! 제한 시간은 5분 입니다");
 			}
 			break;
 		case 4:
 			if (curRound == 1) {
-				sendMessage("콜롯세움 관리인: 제 1 군 투입!"); // 스타트
+				sendMessage("콜롯세움 관리인: 제 1 군 투입!");
 			} else if (curRound == 2) {
-				sendMessage("콜롯세움 관리인: 제 2 군 투입!"); // 스타트
+				sendMessage("콜롯세움 관리인: 제 2 군 투입!");
 			} else if (curRound == 3) {
-				sendMessage("콜롯세움 관리인: 최종전 개시! 제한 시간은 5분 입니다"); // 스타트
+				sendMessage("콜롯세움 관리인: 최종전 개시! 제한 시간은 5분 입니다");
 			}
 			break;
 		}
@@ -198,16 +180,15 @@ public class CUltimateBattle {
     }
 
     private void removeRetiredMembers() {
-        // An accepted transfer may still be on its source map when admission closes.
         _members.removeIf(pc -> pc.isLogoutStarted() || pc.getOnlineStatus() == 0
                 || (pc.getMapId() != _mapId && !pc.IsTeleportingTo(_mapId) && pc.getMapId() != _mapId));
     }
 
 	private void sendMessage(String msg) {
-		try(var shared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
+		try(var shared=new CAsyncSendConstBuffer(
        SC_SystemMessage.nativeWriter(msg),Integer.MIN_VALUE,Integer.MAX_VALUE)) {
 for (User pc : getMembersArray()) {
-			l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(shared,pc);
+			CSharedBroadcast.sendRecipient(shared,pc);
 		}
 }
 	}
@@ -234,8 +215,6 @@ for (User pc : getMembersArray()) {
 						ground.CreateOrAddItem(item);
 					}
 				} finally {
-					// A failed ground insert or stack merge cannot retain a
-					// world-registered, unowned temporary item.
 					if (ground.GetByServerID(item.getId()) != item) {
 						CWorld.getInstance().removeObject(item);
 					}
@@ -252,8 +231,6 @@ for (User pc : getMembersArray()) {
 							ground.CreateOrAddItem(item);
 						}
 					} finally {
-						// A failed ground insert or stack merge cannot retain a
-						// world-registered, unowned temporary item.
 						if (ground.GetByServerID(item.getId()) != item) {
 							CWorld.getInstance().removeObject(item);
 						}
@@ -386,7 +363,6 @@ for (User pc : getMembersArray()) {
     }
 
     public synchronized void StartScheduledBattle(long now) {
-        // A late callback within the admission minute must not shift the first round.
         StartBattle(Math.floorMod(now, 60_000L));
     }
 
@@ -412,7 +388,6 @@ for (User pc : getMembersArray()) {
         StopBattle(true);
     }
 
-    /** Server shutdown owns character evacuation separately. */
     public synchronized void StopBattle(boolean returnPlayers) {
         final CUltimateBattleTimer current = battleTimer;
         battleTimer = null;
@@ -443,7 +418,6 @@ for (User pc : getMembersArray()) {
         }
     }
 
-    /** Capacity, the first-round fence, and stop all use this same arena monitor. */
     public synchronized String EnterEventMatch(User pc) {
         if (!isActive() || pc.isLogoutStarted() || pc.getOnlineStatus() == 0 || !canPcEnter(pc)) return "colos2";
         if (isNowUb()) return "colos1";
@@ -689,12 +663,12 @@ for (User pc : getMembersArray()) {
 			return false;
 		}
 
-		if (!((pc.isCrown() && _enterRoyal) 
+		if (!((pc.isCrown() && _enterRoyal)
 	|| (pc.isKnight() && _enterKnight)
 	|| (pc.isWizard() && _enterMage)
 	|| (pc.isElf() && _enterElf)
 	|| (pc.isDarkelf() && _enterDarkelf)
-	|| (pc.isDragonknight() && _enterDragonknight) 
+	|| (pc.isDragonknight() && _enterDragonknight)
 	|| (pc.isBlackwizard() && _enterBlackwizard)
 	|| (pc.isWarrior() && _enter전사))) {
 			return false;

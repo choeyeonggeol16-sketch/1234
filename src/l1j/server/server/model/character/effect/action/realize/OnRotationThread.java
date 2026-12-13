@@ -1,3 +1,4 @@
+// 중심점 주위를 회전하는 시각 효과의 좌표를 갱신한다.
 package l1j.server.server.model.character.effect.action.realize;
 
 import l1j.server.server.model.Instance.CNPC;

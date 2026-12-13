@@ -1,3 +1,4 @@
+// 공격에 사용할 화살이나 스팅을 선택한다.
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.Instance.CItem;
@@ -5,7 +6,6 @@ import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_ItemName;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 
-/** Ammunition choice only; the caller retains the normal dispatch and completion policy. */
 final class AmmunitionSelectionItems {
     private AmmunitionSelectionItems() {}
 
@@ -21,8 +21,6 @@ final class AmmunitionSelectionItems {
                 SC_ItemName.send(pc, item);
             }
         } else {
-            // getArrow() can already locate a preferred stack; do not
-            // perform the same inventory lookup a second time.
             final CItem previous = pc.getInventory().getArrow();
             pc.getInventory().setArrow(item.getItem().getItemId());
             if (previous != null) SC_ItemName.send(pc, previous);

@@ -1,16 +1,16 @@
+// 회복 및 경험치 물약의 종류별 효과를 처리한다.
 package l1j.server.server.model.item.function;
+
+import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableConsume;
 
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableConsume;
 
-/** Compatibility facade and zero-allocation potion item-domain dispatch. */
 public final class PotionEffects {
     private PotionEffects() {}
-    // true: legacy item handler stops before delay bookkeeping.
     public static boolean usePotionCase(User pc, CItem itemInstance, int itemId) {
         switch (itemId) {
         case 7007:
@@ -115,7 +115,6 @@ public final class PotionEffects {
         }
     }
 
-    // The caller's outer item-ID switch already selects this family.
     private static boolean useHealingPotion(User pc, CItem item, int itemId) {
         if (itemId == 30062) {
             if (!(pc.getMapId() >= 1005 && pc.getMapId() <= 1022
@@ -150,8 +149,6 @@ public final class PotionEffects {
         return false;
     }
 
-    // Shared by admission and the committed effect. Unknown potions must not
-    // reach the debit or install the zero-duration (permanent) effect.
     static int GetAbnormalTime(int skillId, int itemId) {
         return switch (skillId) {
             case CSkillId.STATUS_HASTE -> switch (itemId) {
@@ -195,7 +192,6 @@ public final class PotionEffects {
     }
 
     private static boolean useMovementPotion(User pc, CItem item, int itemId) {
-        // A blocked potion is neither debited nor charged delay bookkeeping.
         if (pc.hasSkillEffect(CSkillId.DECAY_POTION)) {
             SC_ServerMessage.send(pc, 698);
             return true;
@@ -282,7 +278,6 @@ public final class PotionEffects {
 	public static void useBravePotion(User pc, int item_id) {
 		MovementPotionEffects.useBravePotion(pc, item_id);
 	}
-
 
 	public static void useFruit(User pc, int item_id) {
 		MovementPotionEffects.useFruit(pc, item_id);

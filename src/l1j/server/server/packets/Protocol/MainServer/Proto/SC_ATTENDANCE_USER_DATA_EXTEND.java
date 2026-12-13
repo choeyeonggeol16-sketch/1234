@@ -1,20 +1,23 @@
+// 사용자별 출석 현황을 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import java.io.IOException;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.util.ArrayList;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import l1j.server.DatabaseFactory;
-import l1j.server.server.model.Attendance.AttendanceLoadManager;
 import l1j.server.server.model.Attendance.AttendanceEpoch;
+import l1j.server.server.model.Attendance.AttendanceLoadManager;
 import l1j.server.server.model.Attendance.AttendanceRewardClaims;
 import l1j.server.server.model.Attendance.AttendanceScheduler;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Attend.AttendanceGroupType;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Attend.AttendanceUserFlag;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Attend.UserAttendanceDataExtend;
@@ -23,19 +26,11 @@ import l1j.server.server.packets.Protocol.MainServer.Proto.Attend.UserAttendance
 import l1j.server.server.packets.Protocol.MainServer.Proto.Attend.UserAttendanceTimeStatus;
 import l1j.server.server.storage.CacheD;
 
-/**
- * SC_ATTENDANCE_USER_DATA_EXTEND (0x0221)
- * 유저별 출석 데이터 본체 + DB 로드/저장 + 전송.
- *
- * 와이어: 1 groups(repeated msg) / 2 user_flag(enum) / 3 active_group(repeated enum)
- */
 public class SC_ATTENDANCE_USER_DATA_EXTEND extends ProtoPacket {
     private static final String READ_SNAPSHOT =
             "SELECT attendance_data, attendance_indices, attendance_calendar FROM attendance_userinfo WHERE account=?";
     private static final String UPDATE_SNAPSHOT =
             "UPDATE attendance_userinfo SET attendance_data=?, attendance_indices=?, attendance_calendar=? WHERE account=?";
-
-    // ────────────── 전송 ──────────────
 
     public static void send(User pc) {
         if (pc == null || AttendanceLoadManager.isResetting()) return;
@@ -46,8 +41,6 @@ public class SC_ATTENDANCE_USER_DATA_EXTEND extends ProtoPacket {
             if (AttendanceLoadManager.accepts(data.generation) && pc.getAttendanceData() == data) Proto.send(pc, data);
             return;
         }
-        // A packet sender runs on a game/CIO owner. Never synchronously
-        // query JDBC here when the login snapshot is absent.
         final CUserSocket socket = pc.getNetConnection();
         if (socket == null || !socket.isConnected()) return;
         final String account = pc.getAccountName();
@@ -56,7 +49,7 @@ public class SC_ATTENDANCE_USER_DATA_EXTEND extends ProtoPacket {
             CacheD.getInstance().submitDbJobOrdered(account, () -> {
                 try {
                     final LoginSnapshot loaded = readLoginSnapshot(account);
-                    if (!l1j.server.server.model.network.thread.CIOThreadCallback.getInstance()
+                    if (!CIOThreadCallback.getInstance()
                             .completeSessionReply(socket, () -> {
                         if (!socket.isConnected() || socket.getActiveChar() != pc
                                 || !account.equals(pc.getAccountName())) return;
@@ -64,21 +57,19 @@ public class SC_ATTENDANCE_USER_DATA_EXTEND extends ProtoPacket {
                         final SC_ATTENDANCE_USER_DATA_EXTEND current = pc.getAttendanceData();
                         if (current != null && AttendanceLoadManager.accepts(current.generation)) Proto.send(pc, current);
                     })) {
-                        java.util.logging.Logger.getLogger(SC_ATTENDANCE_USER_DATA_EXTEND.class.getName())
+                        Logger.getLogger(SC_ATTENDANCE_USER_DATA_EXTEND.class.getName())
                                 .warning("Attendance snapshot callback rejected: " + account);
                     }
                 } catch (RuntimeException e) {
-                    java.util.logging.Logger.getLogger(SC_ATTENDANCE_USER_DATA_EXTEND.class.getName())
-                            .log(java.util.logging.Level.WARNING, "Attendance snapshot load failed: " + account, e);
+                    Logger.getLogger(SC_ATTENDANCE_USER_DATA_EXTEND.class.getName())
+                            .log(Level.WARNING, "Attendance snapshot load failed: " + account, e);
                 }
             });
         } catch (RuntimeException rejected) {
-            java.util.logging.Logger.getLogger(SC_ATTENDANCE_USER_DATA_EXTEND.class.getName())
-                    .log(java.util.logging.Level.WARNING, "Attendance snapshot admission rejected: " + account, rejected);
+            Logger.getLogger(SC_ATTENDANCE_USER_DATA_EXTEND.class.getName())
+                    .log(Level.WARNING, "Attendance snapshot admission rejected: " + account, rejected);
         }
     }
-
-    // ────────────── DB: update ──────────────
 
     public static void update(String account, SC_ATTENDANCE_USER_DATA_EXTEND userData) {
         if (account == null || userData == null) return;
@@ -97,7 +88,6 @@ public class SC_ATTENDANCE_USER_DATA_EXTEND extends ProtoPacket {
                 () -> saveSnapshot(account, bytes, indices, day, expected));
     }
 
-    /** Stage exactly one claim on the caller's inventory receipt connection. */
     public static boolean stageRewardClaim(Connection con, String account, AttendanceGroupType type,
             int indexZeroBased, long expected) throws SQLException {
         if (expected == 0L || AttendanceEpoch.lockShared(con) != expected) return false;
@@ -127,8 +117,6 @@ public class SC_ATTENDANCE_USER_DATA_EXTEND extends ProtoPacket {
                 }
                 final LoginSnapshot saved = readSnapshot(con, account, true, expected);
                 final long savedDay = saved.dayMillis();
-                // Only the first login creates a row. A queued snapshot cannot
-                // recreate data that an administrator explicitly cleared.
                 if (saved.present && savedDay <= day) {
                     if (saved.data != null && saved.data.length > 0) {
                         final SC_ATTENDANCE_USER_DATA_EXTEND incoming = decodeSnapshot(bytes);
@@ -360,8 +348,6 @@ public class SC_ATTENDANCE_USER_DATA_EXTEND extends ProtoPacket {
         }
     }
 
-    // ────────────── 갱신 (타이머) ──────────────
-
     private boolean initialSnapshotPending;
     private boolean elapsedSnapshotPending;
 
@@ -411,8 +397,6 @@ public class SC_ATTENDANCE_USER_DATA_EXTEND extends ProtoPacket {
         return group == null ? -1 : group.secondsUntilCompletion();
     }
 
-    // ────────────── indices ──────────────
-
     public synchronized String createIndices() {
         if (_groups == null || _groups.isEmpty()) {
             return "";
@@ -425,8 +409,6 @@ public class SC_ATTENDANCE_USER_DATA_EXTEND extends ProtoPacket {
         }
         return sb.toString();
     }
-
-    // ────────────── 본체 ──────────────
 
     public static SC_ATTENDANCE_USER_DATA_EXTEND newInstance() {
         return new SC_ATTENDANCE_USER_DATA_EXTEND();
@@ -491,8 +473,6 @@ public class SC_ATTENDANCE_USER_DATA_EXTEND extends ProtoPacket {
         _active_group.add(val);
     }
 
-    // ────────────── 직렬화 ──────────────
-
     @Override
     public int msgId() {
         return ProtoMsg.SC_ATTENDANCE_USER_DATA_EXTEND;
@@ -503,15 +483,12 @@ public class SC_ATTENDANCE_USER_DATA_EXTEND extends ProtoPacket {
         writeFields(w, _groups, _userFlag, _active_group);
     }
 
-    /** DB 저장용 body만 */
     public byte[] bodyBytes() {
         try (ProtoWriter w = ProtoWriter.borrow()) {
             body(w);
             return w.bodyBytes();
         }
     }
-
-    // ────────────── 역직렬화 (DB blob) ──────────────
 
     public void readFrom(byte[] blob) {
         ProtoReader r = new ProtoReader(blob, 0, blob.length);
@@ -534,8 +511,6 @@ public class SC_ATTENDANCE_USER_DATA_EXTEND extends ProtoPacket {
         }
     }
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, ArrayList<UserAttendanceDataGroup> _groups, AttendanceUserFlag _userFlag, ArrayList<AttendanceGroupType> _active_group) {
         if (_groups != null) {
                 for (UserAttendanceDataGroup val : _groups) {
@@ -579,7 +554,6 @@ public class SC_ATTENDANCE_USER_DATA_EXTEND extends ProtoPacket {
         ArrayList<UserAttendanceDataGroup> proto17_groups = null;
         AttendanceUserFlag proto17_userFlag = null;
         ArrayList<AttendanceGroupType> proto17_active_group = null;
-
 
         return sendFields(protoRecipient, proto17_groups, proto17_userFlag, proto17_active_group);
     }

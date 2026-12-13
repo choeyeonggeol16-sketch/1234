@@ -1,3 +1,4 @@
+// 수집한 서버 기록을 출력 형식에 맞게 변환한다.
 package l1j.server.server.logd;
 
 import java.time.Instant;
@@ -10,7 +11,6 @@ import l1j.server.server.datatables.MapsTable;
 import l1j.server.server.logd.CLogRecord.Chat;
 import l1j.server.server.logd.CLogRecord.DirectedChat;
 import l1j.server.server.logd.CLogRecord.DogFightTicket;
-import l1j.server.server.logd.CLogRecord.Pvp;
 import l1j.server.server.logd.CLogRecord.FileKey;
 import l1j.server.server.logd.CLogRecord.ItemAction;
 import l1j.server.server.logd.CLogRecord.ItemOutcome;
@@ -18,6 +18,7 @@ import l1j.server.server.logd.CLogRecord.ItemRecord;
 import l1j.server.server.logd.CLogRecord.Kind;
 import l1j.server.server.logd.CLogRecord.Level;
 import l1j.server.server.logd.CLogRecord.Line;
+import l1j.server.server.logd.CLogRecord.Pvp;
 import l1j.server.server.logd.CLogRecord.Shop;
 import l1j.server.server.logd.CLogRecord.Text;
 import l1j.server.server.logd.CLogRecord.Trade;
@@ -155,7 +156,6 @@ final class CLogFormatter {
                 return;
             }
         } catch (RuntimeException unavailable) {
-            // Map data can be unavailable during startup or shutdown.
         }
         out.append(id);
     }

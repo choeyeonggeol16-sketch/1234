@@ -1,4 +1,6 @@
+// 선택한 캐릭터의 월드 입장 절차를 진행한다.
 package l1j.server.server.model.network.core.cs.packet;
+
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -9,35 +11,26 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import javax.swing.SwingUtilities;
 
+import javax.swing.SwingUtilities;
 import l1j.server.Config;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.Account;
-import l1j.server.server.model.network.core.session.CSessionLifecycle;
 import l1j.server.server.ActionCodes;
-import l1j.server.server.model.npc.spawn.boss.CBossNpcMaker;
-import l1j.server.server.authd.CAccountContainer;
 import l1j.server.server.BuilderCmdHandler;
-import l1j.server.server.storage.CUserDb;
-import l1j.server.server.storage.cached.CUser;
-import l1j.server.server.model.network.core.cs.packet.CDB.LoginVitals;
+import l1j.server.server.authd.CAccountContainer;
 import l1j.server.server.datatables.ExpTable;
-import l1j.server.server.model.character.skill.acquire.CSkillAcquisition;
-import l1j.server.server.storage.mysql.CSkillAcquireStorage;
-import l1j.server.server.model.monsterbook.UserMonsterBookDB;
-import l1j.server.server.model.monsterbook.UserMonsterBook;
-import l1j.server.server.model.DungeonRandom;
-import l1j.server.server.model.CSetting;
-import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.Instance.CSummon;
+import l1j.server.server.logd.CLogD;
 import l1j.server.server.model.CCastleLocation;
-import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CExcludingList;
-import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.quest.CQuestSystem;
+import l1j.server.server.model.CPledge;
+import l1j.server.server.model.CSetting;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.DungeonRandom;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CSummon;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.combat.statistics.CUserKillDeathDB;
 import l1j.server.server.model.character.experience.amplifier.ExpAmplifierLoader;
 import l1j.server.server.model.character.login.skill.BuffRestoreRegistry;
@@ -46,13 +39,19 @@ import l1j.server.server.model.character.skill.CSkillDB;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.CSkillInfo;
 import l1j.server.server.model.character.skill.CSkillUse;
+import l1j.server.server.model.character.skill.acquire.CSkillAcquisition;
 import l1j.server.server.model.character.skill.passive.PassiveID;
 import l1j.server.server.model.character.skill.passive.PassiveLoader;
 import l1j.server.server.model.item.Card.CCardCollection;
 import l1j.server.server.model.item.cooking.CookingRegistry;
 import l1j.server.server.model.item.tam.TamFruitUseService;
 import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.monsterbook.UserMonsterBook;
+import l1j.server.server.model.monsterbook.UserMonsterBookDB;
+import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.model.network.core.cs.packet.CDB.LoginVitals;
 import l1j.server.server.model.network.core.sc.packet.SC_ActionUI;
 import l1j.server.server.model.network.core.sc.packet.SC_ActionUI2;
 import l1j.server.server.model.network.core.sc.packet.SC_AddSkill;
@@ -82,8 +81,11 @@ import l1j.server.server.model.network.core.sc.packet.SC_Unknown1;
 import l1j.server.server.model.network.core.sc.packet.SC_Weather;
 import l1j.server.server.model.network.core.sc.packet.SC_Weight;
 import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
+import l1j.server.server.model.network.core.session.CSessionLifecycle;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.network.utill.CConnectionState;
+import l1j.server.server.model.npc.spawn.boss.CBossNpcMaker;
+import l1j.server.server.model.quest.CQuestSystem;
 import l1j.server.server.model.rank.loader.RankUserLoader;
 import l1j.server.server.model.world.instance.dungeon.time.loader.DungeonTimeProgressLoader;
 import l1j.server.server.model.world.instance.dungeon.time.progress.DungeonTimeProgress;
@@ -91,7 +93,6 @@ import l1j.server.server.model.world.instance.raid.RaidSpace;
 import l1j.server.server.model.world.siege.CCastle;
 import l1j.server.server.model.world.siege.CCastleSiegeManager;
 import l1j.server.server.model.world.siege.War;
-import l1j.server.server.logd.CLogD;
 import l1j.server.server.packets.Protocol.MainServer.Inventory.Proto.ItemInfo;
 import l1j.server.server.packets.Protocol.MainServer.Inventory.Proto.SC_ADD_INVENTORY_NOTI;
 import l1j.server.server.packets.Protocol.MainServer.Pledge.Proto.SC_REST_EXP_INFO_NOTI;
@@ -103,11 +104,16 @@ import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SLOT_CHANGE;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_WORLD_PUT_OBJECT_NOTI;
 import l1j.server.server.shared.EPcStatus;
 import l1j.server.server.shared.observer.CopyMapObservable;
+import l1j.server.server.storage.CUserDb;
 import l1j.server.server.storage.CacheD;
+import l1j.server.server.storage.cached.CUser;
+import l1j.server.server.storage.mysql.CSkillAcquireStorage;
 import l1j.server.server.templates.BookmarkSlot;
+import l1j.server.server.templates.CCharName;
 import l1j.server.server.templates.CItemBookmark;
 import l1j.server.server.utils.CheckInitStat;
 import l1j.server.swing.chocco;
+
 public final class CS_EnterWorld {
 
 	static class BuffInfo {
@@ -121,7 +127,6 @@ public final class CS_EnterWorld {
 	private CS_EnterWorld() {
 	}
 
-	
     public static void handle(CUserSocket client, String charName) {
         if (client == null || charName == null || charName.isEmpty() || client.isLoginDbLoadPending()) {
 			return;
@@ -137,7 +142,6 @@ public final class CS_EnterWorld {
 				return;
 			}
 		} catch (Exception e) {
-			// 기존 readImpl()과 동일하게 인증 보조 분기 예외는 삼킨다.
 		}
 
 		doEnterWorld(charName, client);
@@ -151,8 +155,7 @@ public final class CS_EnterWorld {
 			clnt.kick();
 		}
 	}
-	
-	
+
     private static final class EnterData {
         final LoginVitals vitals = new LoginVitals();
         User pc;
@@ -191,7 +194,7 @@ public final class CS_EnterWorld {
             retirePrivateStoreForLogin(charName, client, sessionAccount, expectedWorld, previousShop);
             return;
         }
-        final l1j.server.server.templates.CCharName known = CUserDb.getInstance().GetCharName(charName);
+        final CCharName known = CUserDb.getInstance().GetCharName(charName);
         final int charId = known == null ? 0 : known.getId();
         final int accountKey = CacheD.accountOrderKey(sessionAccount.getName());
         final int specialKey = CacheD.accountOrderKey("special:" + (known == null ? charName : known.getName()));
@@ -266,9 +269,6 @@ public final class CS_EnterWorld {
         return old == null || (!old.isConnected() && old.isLogoutComplete());
     }
 
-    /** Retire the old owner before loading the detached login snapshot.
-     * Existing instant worker runs logout; the CIO does not wait for JDBC.
-     */
     private static void retirePrivateStoreForLogin(String charName, CUserSocket client, Account account,
             CWorld world, User shop) {
         if (!currentPrivateStoreLogin(client, account)) return;
@@ -322,8 +322,6 @@ public final class CS_EnterWorld {
         data.pc = CDB.RequestLoadCharacter(charName, data.vitals);
         if (data.pc == null || data.pc.getAccountName() == null || !data.pc.getAccountName().equals(sessionAccount.getName())) return data;
         data.items = CDB.RequestLoadItemSnapshot(data.pc.getId());
-        // Bookmark metadata belongs to these detached item images. Its SQL
-        // must finish before the CIO installs the inventory/world state.
         ArrayList<CItem> savedOrbs = null;
         for (CItem item : data.items) {
             if (item.getItemId() == 700023) {
@@ -359,7 +357,6 @@ public final class CS_EnterWorld {
     }
 
     private static void readLoginSkillsAndInbox(EnterData data) throws SQLException {
-        // Keep the skill and buff snapshot together on the ordered login job.
         final int charId = data.pc.getId();
         try (Connection con = DatabaseFactory.getInstance().getConnection()) {
             data.acquiredSkills = CSkillAcquireStorage.load(con, charId);
@@ -377,7 +374,6 @@ public final class CS_EnterWorld {
         final int charId = data.pc.getId();
         boolean reload = false;
         for (BuffInfo buff : data.buffs) {
-            // The legacy skillbook transaction persisted a permanent 0/0 row as its entitlement.
             if (buff.remainTime != 0 || buff.polyId != 0) continue;
             final int normalId = CSkillId.normalSkillForRemovedPassive(buff.skillId);
             if (normalId == 0 || CSkillId.restoredActiveSkillClass(normalId) != classType
@@ -407,10 +403,7 @@ public final class CS_EnterWorld {
             pc.getQuest().applySnapshot(data.questSteps);
             pc.applyLevelGiftSnapshot(data.levelGiftLevels);
             applyEnterLocation(pc);
-            // A detached login SELECT may predate a committed offline oust.
             pc.RestoreAcquiredSkills(data.acquiredSkills);
-            // Validate before world publication, under the same short pledge
-            // monitor as offline receipt admission. A stale image must reload.
             final CPledge loginClan = CWorld.getInstance().getClan(pc.getClanid());
             if (pc.getClanid() != 0) {
                 if (loginClan == null)
@@ -432,11 +425,8 @@ public final class CS_EnterWorld {
             postEnterProcess(pc, client, data);
             finalizeEnter(pc, client);
             data.vitals.restore(pc);
-            // Map, self object and all login initialization packets precede ground sprites.
             pc.resumeGroundSight();
             client.publishGameSessionReady(pc);
-            // Repair level rewards after crash/relog, only after world/inventory
-            // restoration and the session's CacheD owner lane are ready.
             pc.settleOutstandingLevelGifts();
         } catch (Exception e) {
             _log.log(Level.SEVERE, "doEnterWorld 실패: " + charName, e);
@@ -456,7 +446,6 @@ public final class CS_EnterWorld {
             return null;
         }
 
-        // 계정 로드 + 세션 정합
         Account account = client.getAccount();
         if (account == null || client.getAccount() == null || !pc.getAccountName().equals(client.getAccount().getName())) {
             _log.warning(String.format("계정 정합 실패: char=%s", charName));
@@ -464,14 +453,12 @@ public final class CS_EnterWorld {
             return null;
         }
 
-        // 이미 활성 캐릭 보유한 클라 (중복 진입)
         if (client.getActiveChar() != null) {
             _log.info(String.format("중복 진입 차단: %s", client.getIp()));
             client.close();
             return null;
         }
 
-        // 로그인 컨트롤러 정합
         CUserSocket sessionClient = CAccountContainer.getInstance().getClientByAccount(client.getAccountName());
         if (sessionClient != client) {
             _log.warning(String.format("세션 불일치 차단: %s", client.getIp()));
@@ -479,7 +466,6 @@ public final class CS_EnterWorld {
             return null;
         }
 
-        // 월드 내 중복 캐릭 
         User other = CWorld.getInstance().getPlayer(charName);
         if (other != null) {
             boolean exceptionCase = !other.isPrivateShop() && other.isAutoClanjoin();
@@ -488,47 +474,40 @@ public final class CS_EnterWorld {
                 return null;
             }
         }
-        // 소유 계정 일치
         if (!client.getAccountName().equals(pc.getAccountName())) {
             _log.warning(String.format("타계정 캐릭 접속 시도: char=%s", charName));
             client.close();
             return null;
         }
-        // --- 치트/비정상 상태 체크 ---
         if (cheatChecks(pc, client)) {
-            return null;   // 내부에서 kick/ban 처리됨
+            return null;
         }
         return pc;
     }
     private static boolean cheatChecks(User pc, CUserSocket client) {
-        // 렙다운
         if (!pc.isGm() && Config.LEVEL_DOWN_RANGE != 0
                 && pc.getHighLevel() - pc.getLevel() >= Config.LEVEL_DOWN_RANGE) {
             _log.info(String.format("렙다운 초과: %s 계정=%s", pc.getName(), client.getAccountName()));
             client.close();
             return true;
         }
-        // 방어구 버그
         if (pc.getAc() < -Config.ACLEVEL) {
             banLoginAccountAsync(pc.getAccountName(), SC_LoginResult.BANNED_REASON_HACK);
             client.close();
             _log.info("방어구버그 압류: " + pc.getName());
             return true;
         }
-        // 레벨 버그
         if (pc.getLevel() > pc.getHighLevel()) {
             client.close();
             _log.info("레벨버그 추방: " + pc.getName());
             return true;
         }
-        // 컨피그 레벨 캡
         if (pc.getLevel() >= Config.LIMITLEVEL && !pc.isGm()) {
             banLoginAccountAsync(pc.getAccountName(), SC_LoginResult.BANNED_REASON_HACK);
             client.close();
             _log.info("레벨캡 초과 압류: " + pc.getName());
             return true;
         }
-        // 스탯 버그 (레벨별 상한)
         if (!pc.isGm()) {
             final int cap = (pc.getLevel() >= 90 || pc.getHighLevel() >= 90) ? 50 : 45;
             if (pc.GetStatCon() > cap || pc.GetStatStr() > cap
@@ -540,7 +519,6 @@ public final class CS_EnterWorld {
                 return true;
             }
         }
-        // 삭제 요청 캐릭
         if (pc.getType() < 0 || pc.getType() > 7) {
             client.close();
             _log.info("삭제요청 캐릭 접속 추방: " + pc.getName());
@@ -548,7 +526,7 @@ public final class CS_EnterWorld {
         }
         return false;
     }
-    
+
     private static void applyEnterLocation(User pc) {
         if (pc.is무인상점()) {
             pc.removeSkillEffect(CSkillId.램페이지);
@@ -569,7 +547,7 @@ public final class CS_EnterWorld {
         pc.setY(settings.GetRestartY(point));
         pc.setMap((short) settings.GetRestartMap(point));
     }
-    
+
     private static void registerToWorld(User pc, CUserSocket client, List<CItem> loadedItems) {
         final CacheD cache = CacheD.getInstance();
         final long epoch = cache.registerLoadedCharacterSession(pc.getAccountName(), pc.getName(), pc.getId(), loadedItems);
@@ -588,7 +566,7 @@ public final class CS_EnterWorld {
             if (client.getActiveChar() != pc) cache.requestCharacterItemOwnerRelease(pc.getId(), epoch);
         }
     }
-    
+
     private static void sendEnterData(User pc, CUserSocket client, EnterData data) {
         if (data.characterConfig != null) SC_CharacterConfig.send(pc, data.characterConfig);
         CDB.RestoreCharacterSlots(pc, data.slotItems);
@@ -605,8 +583,7 @@ public final class CS_EnterWorld {
         SC_ActionUI2.send(pc, SC_ActionUI2.Elixir, pc.getElixirStats());
         CopyMapObservable.getInstance().resetPosition(pc);
         RaidSpace.getInstance().getBackPc(pc);
-       
-        // --- 성 전쟁 중 겟백 ---
+
         applyCastleGetBack(pc);
 
         CMap currentMap = pc.getMap();
@@ -630,7 +607,6 @@ public final class CS_EnterWorld {
         final List<CItem> loadedEquipment = CDB.RestoreInventory(pc, data.items);
         data.items = null;
         sendItemPacketChunked(pc);
-        // Publish unlocked slots before the first restored equipment frame.
         SC_SlotOpen.sendCurrent(pc);
         pc.RestoreEquippedItems(loadedEquipment);
         RankUserLoader.getInstance().onUser(pc);
@@ -641,7 +617,7 @@ public final class CS_EnterWorld {
         SC_PacketBox.send(pc, SC_PacketBox.LOGIN_UNKNOWN3);
         SC_PacketBox.send(pc, SC_PacketBox.EMERALD_ICON, 0);
         SC_PacketBox.send(pc, SC_PacketBox.EMERALD_ICON, 1);
-        
+
         safetyzone(pc);
 
         List<BuffInfo> buffList = data.buffs;
@@ -651,8 +627,6 @@ public final class CS_EnterWorld {
             pc.refreshHalphasDivineIcon();
         }
 
-
-        // 기억의 구슬 목록 전송
         for (CItem item : pc.getInventory().GetItemListByClassID(700024)) {
             SC_PacketBox.send(pc, SC_PacketBox.BOOKMARK, item.getItemId(),
                     "$13719", data.templateOrbBookmarks);
@@ -673,7 +647,6 @@ public final class CS_EnterWorld {
             pc.포우브레이브(true);
         }
 
-        // 존재 정합 최종 확인
         if (CWorld.getInstance().getPlayer(pc.getName()) == null) {
             SC_SystemMessage.send(pc, "존재버그 강제종료! 재접속하세요");
             client.kick();
@@ -687,12 +660,10 @@ public final class CS_EnterWorld {
             pc.setStatus(ActionCodes.ACTION_Die);
         }
 
-        // 미분배 스탯 안내
         if (pc.getReturnStat() == 0 && pc.getLevel() >= 51 && pc.getLevel() - 50 > pc.getBonusStats()
                 && pc.GetStatAmount() < 150) {
             SC_MessageYN.send(pc, 479, Integer.toString((pc.getLevel() - 50) - pc.getBonusStats()));
         }
-        // 귀환 스탯 리셋 대기
         if (pc.getReturnStat() != 0) {
             if (pc.getWeapon() != null) {
                 pc.UnequipItem(pc.getWeapon());
@@ -700,31 +671,27 @@ public final class CS_EnterWorld {
             for (CItem armor : pc.getInventory().GetEquippedItems()) {
                 pc.UnequipItem(armor);
             }
-            // The reset window opens once, after login restores buffs and equipment.
         }
 
         SC_PacketBox.send(pc, SC_PacketBox.인벤저장);
         SC_NewCreateItem.sendTypeCk(pc, SC_NewCreateItem.퀘스트3, false);
         SC_NewCreateItem.sendTypeCk(pc, SC_NewCreateItem.퀘스트4, false);
 
-        // One-time canonical scene reconciliation at login. The owner-local
-        // spatial replica can lag canonical NPC/signboard publication; known
-        // objects are not retransmitted, and failed sends remain retryable.
         for (CWorldObject visible : CWorld.getInstance().getVisibleObjects(pc)) {
             if (visible != null) {
                 pc.reconcileSight(visible);
             }
         }
     }
-    
+
     private static void clampHpMp(User pc) {
         int maxHp = pc.getMaxHp(); int maxMp = pc.getMaxMp();
         if (pc.getCurrentHp() > maxHp) pc.setCurrentHp(maxHp);
         if (pc.getCurrentMp() > maxMp) pc.setCurrentMp(maxMp);
     }
-    
+
     private static void postEnterProcess(User pc, CUserSocket client, EnterData data) {
-    	
+
         if (data.excludes != null)
             if (data.excludes != null) data.excludes.forEach(pc::AddBlockList);
 
@@ -750,11 +717,11 @@ public final class CS_EnterWorld {
                 }
                 if (pc.getClanid() == clan.getClanId()
                         && pc.getClanname().toLowerCase().equals(clan.getClanName().toLowerCase())) {
-                    try(var shared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
+                    try(var shared=new CAsyncSendConstBuffer(
        SC_ServerMessage.nativeWriter(843,pc.getName()),Integer.MIN_VALUE,Integer.MAX_VALUE)) {
 for (User member : clan.getOnlineClanMember()) {
                         if (member.getId() != pc.getId()) {
-                            l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(shared,member);
+                            CSharedBroadcast.sendRecipient(shared,member);
                         }
                     }
 }
@@ -790,7 +757,7 @@ for (User member : clan.getOnlineClanMember()) {
         pc.setSkillEffect(CSkillId.SetBuff, 30 * 1000);
 
         pc.restoreBapoLevel();
-        
+
         if (pc.getLevel() <= Config.Start_Char_Boho) {
             SC_InventoryIcon.iconNewUnLimit(pc, CSkillId.Start_BUFF, 3804, true);
         } else {
@@ -803,7 +770,6 @@ for (User member : clan.getOnlineClanMember()) {
         pc.RenewStat();
         SC_Weight.send(pc);
 
-        // 운영 GUI 
         final String name = pc.getName();
         SwingUtilities.invokeLater(() -> {
             try {
@@ -814,13 +780,9 @@ for (User member : clan.getOnlineClanMember()) {
             } catch (Throwable ignore) {}
         });
 
-
-        // The login UI packets above can rebuild the equipment window. Set
-        // its unlocked slots before replaying the final equipped-item frames.
         SC_SlotOpen.sendCurrent(pc);
         pc.getInventory().sendEquipmentWindow();
 
-        // 이벤트 맵 만료 아이템 정리
         if (pc.getInventory().HaveItemAmount(810006)) pc.getInventory().DeleteItemInInventory(810006);
         if (pc.getInventory().HaveItemAmount(810007)) pc.getInventory().DeleteItemInInventory(810007);
 
@@ -828,11 +790,8 @@ for (User member : clan.getOnlineClanMember()) {
 
         SC_ReturnedStat.sendSlot(pc, SC_ReturnedStat.RING_RUNE_SLOT, SC_ReturnedStat.SUBTYPE_RUNE, 1);
 
-        // 이벤트 사냥터 시간 체크
-
-
         applyPcBangBuff(pc);
-        
+
         if (pc.PC방_버프) {
             SC_ActionUI.send(pc, SC_ActionUI.PCBANG_SET, true);
         } else {
@@ -844,7 +803,6 @@ for (User member : clan.getOnlineClanMember()) {
             SC_ServerMessage.send(pc, 428);
         }
         pc.LoadCheckStatus();
-        // 보스몬스터 이벤트 알람
         CBossNpcMaker.sendBossEventSnapshot(pc);
         SC_SLOT_CHANGE.sendCreate(pc, SC_SLOT_CHANGE.SLOT_CHANGE, pc);
 
@@ -855,7 +813,7 @@ for (User member : clan.getOnlineClanMember()) {
 
         notifySupplementaryWarehouse(pc, data.supplementaryItems);
         pc.onWorldMove(pc.getMapId(), pc.getX(), pc.getY());
-        
+
         if (Config.USE_ATTENDANCE_SYSTEM && pc.getLevel() >= 50) {
 			SC_ATTENDANCE_BONUS_INFO_EXTEND.send(pc);
 			SC_ATTENDANCE_BONUS_GROUP_INFO.send(pc);
@@ -863,7 +821,7 @@ for (User member : clan.getOnlineClanMember()) {
 			SC_ATTENDANCE_USER_DATA_EXTEND.send(pc);
         }
         CLogD.getInstance().addConnection("접속 캐릭=" + client.getActiveChar().getName() + "	계정=" + client.getAccountName() + "	IP=" + client.getHostname());
-        
+
         CCardCollection.Join(pc);
     }
 
@@ -872,7 +830,7 @@ for (User member : clan.getOnlineClanMember()) {
             SC_ReturnedStat.sendPc(pc, SC_ReturnedStat.START);
         }
     }
-    
+
     private static void applyCastleGetBack(User pc) {
         int castle_id = CCastleLocation.getCastleIdByArea(pc);
         if (pc.getMapId() == 66) {
@@ -899,10 +857,7 @@ for (User member : clan.getOnlineClanMember()) {
     private static void applyEinhasad(User pc) {
         if (pc.getLevel() <= 5) return;
 
-        // Only time after the last logout is offline recovery. Using the old
-        // login time also counted the online interval already handled by the
-        // character timer. Keep existing internal-unit increment/cap policies.
-        final java.sql.Timestamp loggedOut = pc.getAccount().getLastLogOut();
+        final Timestamp loggedOut = pc.getAccount().getLastLogOut();
         final long elapsed = loggedOut == null ? 0L
                 : Math.max(0L, System.currentTimeMillis() - loggedOut.getTime());
         int einhasad = pc.getAccount().recoverBlessOfAin(elapsed / (15 * 60 * 1000L), 50000000);
@@ -956,7 +911,6 @@ for (User member : clan.getOnlineClanMember()) {
         pc.setPC방_버프(false);
     }
 
-
     private static void applySealScroll(User pc) {
         if (pc.getSealScrollTime() <= 0) return;
 
@@ -991,7 +945,7 @@ for (User member : clan.getOnlineClanMember()) {
             SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, "부가 아이템 창고 : 수령하지 않은 아이템이 있습니다.\\aA 부가 아이템 창고 확인.");
         }
     }
-    
+
     private static void banLoginAccountAsync(String account, int reason) {
         final String name = account;
         CacheD.getInstance().submitDbJobOrdered(CacheD.accountOrderKey(name), () -> Account.ban(name, reason));
@@ -1099,7 +1053,6 @@ for (User member : clan.getOnlineClanMember()) {
 		try {
 			CSkillUse.cast(pc, CSkillId.CANCELLATION, pc.getId(), pc.getX(), pc.getY(), null, 0,
 					CSkillUse.TYPE_LOGIN);
-			
 
 			if (pc.getWeapon() != null) {
 				pc.UnequipItem(pc.getWeapon());
@@ -1142,8 +1095,6 @@ for (User member : clan.getOnlineClanMember()) {
 	            togoSeconds = Math.max(togoSeconds, remaining_time);
 	            continue;
 	        }
-	        // Only one dessert can be active. Never let a stale soup row fall
-	        // through to a generic cast and install a second or permanent bonus.
 	        switch (skillid) {
 	        case CSkillId.COOKING_1_7_N, CSkillId.COOKING_1_7_S,
 	             CSkillId.COOKING_1_15_N, CSkillId.COOKING_1_15_S,
@@ -1159,14 +1110,9 @@ for (User member : clan.getOnlineClanMember()) {
 	            continue;
 	        }
 	        if (skillid == CSkillId.정상의가호 || skillid == CSkillId.TOP_RANKER) {
-	            // 40005 was saved for the old item timer, but refers to an NPC
-	            // attack in the spell catalog. Resolve only this saved-player alias.
 	            normalBlessingSeconds = Math.max(normalBlessingSeconds, remaining_time);
 	            continue;
 	        }
-	        // Zero is a legitimate persisted permanent buff. Negative values are not:
-	        // a stale -1 or an overflowing millisecond conversion must not resurrect
-	        // an invalid row as a permanent status on this character.
 	        if (skillid <= 0 || remaining_time < 0 || CSkillId.isRemovedPassiveConversion(skillid)
 	                || CSkillId.isRetiredPlayerActiveSkill(skillid)) continue;
 	        if (skillid == CSkillId.BLOW_ATTACK && !pc.getEquipment().hasAppliedArmor(7)) continue;
@@ -1183,18 +1129,12 @@ for (User member : clan.getOnlineClanMember()) {
 	            remaining_time = Integer.MAX_VALUE / 1000;
 	        }
 
-	        // =====================================================
-	        // 요리 / 스프 / 특수 요리
-	        // =====================================================
 	        if (CookingRegistry.containsSkill(skillid) || skillid == 1541) {
 	            if (CookingRegistry.restoreLogin(pc, skillid, remaining_time)) {
 	                pc.setSkillEffect(skillid, remaining_time * 1000);
 	                continue;
 	            }
 	        }
-	        // =====================================================
-	        // 일반 버프
-	        // =====================================================
 	        if (skillid == CSkillId.SetBuff) {
 	            remaining_time = 30;
 	        }
@@ -1212,8 +1152,6 @@ for (User member : clan.getOnlineClanMember()) {
 	                Math.min(normalBlessingSeconds, CSkillInfo.TOP_RANKER_BLESSING_SECONDS), icon);
 	    }
 
-	    // The transform callback owns both effects. Restore the ring variant once,
-	    // even if the database returns the plain transform row after the ring row.
 	    if (ring != null)
 	        BuffRestoreRegistry.find(ring.skillId).restore(pc, ring.skillId, ring.polyId, ring.remainTime, icon);
 	    if (shape != null && !pc.hasSkillEffect(CSkillId.POLY_RING_MASTER))
@@ -1221,7 +1159,6 @@ for (User member : clan.getOnlineClanMember()) {
 
 	    SC_UnityIcon.send(pc, icon);
 	}
-
 
     private static List<CExcludingList.Entry> readExcludeList(Connection con, int charId) throws SQLException {
         final ArrayList<CExcludingList.Entry> rows = new ArrayList<>();
@@ -1313,7 +1250,7 @@ public static void loadNBuff(User pc) {
 			pstm.setInt(3, isAccountBuff ? pc.getAccount().getAccountId() : pc.getId());
 
 			try (ResultSet rs = pstm.executeQuery()) {
-				PreparedStatement delPs = null;  
+				PreparedStatement delPs = null;
 				try {
 					while (rs.next()) {
 						int skillId = rs.getInt("skill_id");
@@ -1335,15 +1272,13 @@ public static void loadNBuff(User pc) {
 						if (pc.hasSkillEffect(skillId)) {
 							continue;
 						}
-						// Preserve a positive skill lifetime even for persisted 30-day N-shop buffs.
-                        // The current skill API takes int milliseconds internally.
                         long remainingSeconds = (expirationTime.getTime() - now) / 1000L;
                         if (remainingSeconds <= 0L) continue;
                         int time = (int) Math.min(remainingSeconds, Integer.MAX_VALUE / 1000L);
                         CSkillUse.cast(pc, skillId, pc.getId(), pc.getX(), pc.getY(), null, time, 1);
 					}
 					if (delPs != null) {
-						delPs.executeBatch();  
+						delPs.executeBatch();
 					}
 				} finally {
 					if (delPs != null) delPs.close();
@@ -1393,7 +1328,6 @@ public static void loadNBuff(User pc) {
 
 	        final int addBytes = ItemInfo.encodedWireSize(body);
 
-	        // 단일 아이템이 청크 한도 초과 → 독립 전송
 	        if (addBytes >= INVENTORY_NOTI_MAX_BYTES) {
 	            if (cntInChunk > 0) {
 	                flushInvChunk(pc, encoded, chunkStart, i, ++chunkNo, cntInChunk, bytesInChunk, sentTotal, total, lastItem);
@@ -1423,7 +1357,6 @@ public static void loadNBuff(User pc) {
 	            continue;
 	        }
 
-	        // 청크 한도 도달 → flush 후 새 청크
 	        if (cntInChunk > 0 && (cntInChunk >= INVENTORY_NOTI_CHUNK || (bytesInChunk + addBytes) >= INVENTORY_NOTI_MAX_BYTES)) {
 	            flushInvChunk(pc, encoded, chunkStart, i, ++chunkNo, cntInChunk, bytesInChunk, sentTotal, total, lastItem);
 	            sentTotal += cntInChunk;
@@ -1433,7 +1366,6 @@ public static void loadNBuff(User pc) {
 	            lastItem = null;
 	        }
 
-	        // The encoded snapshot already owns this entry; no per-chunk list node.
 	        cntInChunk++;
 	        bytesInChunk += addBytes;
 	        lastItem = item;
@@ -1477,7 +1409,7 @@ public static void loadNBuff(User pc) {
 
 	private static void applyReturnStatReset(User pc, boolean doSave) {
 		try {
-			
+
 			CSkillUse.cast(pc, CSkillId.CANCELLATION, pc.getId(), pc.getX(), pc.getY(), null, 0, CSkillUse.TYPE_LOGIN);
 
 			if (pc.getWeapon() != null) {
@@ -1498,8 +1430,6 @@ public static void loadNBuff(User pc) {
 			t.printStackTrace();
 		}
 	}
-
-
 
 	private static int safeObjId(CItem it) { try { return it != null ? it.getId() : 0; } catch (Throwable t) { return 0; } }
 	private static int safeItemId(CItem it) { try { return it != null ? it.getItemId() : 0; } catch (Throwable t) { return 0; } }

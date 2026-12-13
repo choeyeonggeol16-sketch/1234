@@ -1,11 +1,12 @@
+// 승강문의 개폐 상태와 통과 동작을 관리하고 주변에 표시한다.
 package l1j.server.server.model.world.instance.shared;
 
 import java.util.List;
 
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.Instance.CSupport;
-import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.Instance.CSupport;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.map.CWorldMap;
 import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
@@ -15,8 +16,8 @@ import l1j.server.server.model.network.core.sc.packet.SC_ChangeAttr;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_RemoveObject;
 import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
-import l1j.server.server.shared.CObjectType;
 import l1j.server.server.model.world.instance.CInstantZoneWork;
+import l1j.server.server.shared.CObjectType;
 import l1j.server.server.utils.BytesOutputStream;
 
 public class CLiftGate extends CWorldObject{
@@ -142,14 +143,12 @@ public class CLiftGate extends CWorldObject{
 			_worldPutBody = serialize();
 	}
 
-
 	private boolean hasCurrentTerrain() {
 		final CMap terrain = getMap();
 		return CWorldMap.getInstance().findMap(terrain.getId()) == terrain;
 	}
 
 	private void onPass(boolean passable) {
-		// Delayed work must update the gate's own map generation.
 		final CMap terrain = getMap();
 		final int x = getX(), y = getY();
 		final int diff = (_weight - 1) / 2;
@@ -187,8 +186,6 @@ public class CLiftGate extends CWorldObject{
                     if(pc==null)continue;
                     pc.removeKnownObject(this);
                     final var client=pc.getNetConnection();
-                    // Preserve original order: known-object removal, tile attributes,
-                    // action and finally object removal for each specific player.
                     sendSharedAttrs(attrFrames,client,pc.getId());
                     if (client != null && client.isConnected()) {
                         CSharedBroadcast.sendRecipientBestEffort(actionFrame, pc);
@@ -215,7 +212,6 @@ public class CLiftGate extends CWorldObject{
                 for(User pc:viewers) {
                     if(pc==null)continue;
                     final var client=pc.getNetConnection();
-                    // Preserve original order: action first, then tile attributes.
                     CSharedBroadcast.sendRecipientBestEffort(actionFrame, pc);
                     sendSharedAttrs(attrFrames,client,pc.getId());
                 }
@@ -225,10 +221,6 @@ public class CLiftGate extends CWorldObject{
             throw failure;
         } finally { closeSharedAttrs(attrFrames, primaryFailure); }
     }
-
-	
-
-	
 
 	public void takeClose(long l){
 		down();
@@ -244,23 +236,23 @@ public class CLiftGate extends CWorldObject{
 		BytesOutputStream s = new BytesOutputStream(256);
 		byte[] 				b = null;
 		try{
-			s.write(0x08);				// point
+			s.write(0x08);
 			s.writePoint(getX(), getY());
-			s.write(0x10);				// objectnumber
+			s.write(0x10);
 			s.writeBit(getId());
-			s.write(0x18); 				// objectsprite
+			s.write(0x18);
 			s.writeBit(getGfx());
-			s.write(0x20); 				// action
+			s.write(0x20);
 			s.writeBit(getAction());
-			s.write(0x28); 				// direction
+			s.write(0x28);
 			s.writeBit(getHeading());
-			s.write(0x30); 				// lightRadius
+			s.write(0x30);
 			s.writeBit(15);
-			s.write(0x38); 				// objectcount
+			s.write(0x38);
 			s.write(1);
-			s.write(0x40); 				// alignment(lawful)
+			s.write(0x40);
 			s.writeBit(0);
-			s.write(0x4A);				// desc
+			s.write(0x4A);
 			s.write(0x00);
 			writeStaticWorldObjectTail(s);
 			b = s.toArray();
@@ -282,8 +274,6 @@ public class CLiftGate extends CWorldObject{
 		return _instanceType == -1 ? _instanceType = super.getObjectTypeMask() | CObjectType.LIFT : _instanceType;
 	}
 
-
-    /** One const buffer per unchanged tile attribute packet per gate event. */
     private CAsyncSendConstBuffer[]
             createSharedAttrs(boolean closed) {
         final int count=_attrCoordinates.length>>>1;
@@ -304,7 +294,6 @@ public class CLiftGate extends CWorldObject{
         }
     }
 
-    /** Return every frame even when one Native source release fails. */
     private static void closeSharedAttrs(
             CAsyncSendConstBuffer[] frames,
             Throwable pending) {

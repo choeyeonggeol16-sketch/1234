@@ -1,8 +1,8 @@
+// 서버에서 발생한 로그 한 건의 정보를 담는다.
 package l1j.server.server.logd;
 
 import java.time.LocalDate;
 
-/** Captures only the immutable fields each kind of event needs. */
 sealed interface CLogRecord {
     Kind kind();
     long timestamp();
@@ -49,7 +49,6 @@ sealed interface CLogRecord {
 
     record Chat(Kind kind, String character, String message, long timestamp) implements CLogRecord {}
 
-    // Clan name/character for clan chat, sender/recipient for whisper.
     record DirectedChat(Kind kind, String first, String second, String message, long timestamp)
             implements CLogRecord {}
 

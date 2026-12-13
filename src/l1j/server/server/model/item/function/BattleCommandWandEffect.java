@@ -1,20 +1,19 @@
+// 투명 상태와 지정 대상을 확인하고 전투지휘봉 효과를 적용한다.
 package l1j.server.server.model.item.function;
 
-import static l1j.server.server.model.character.skill.CSkillId.COUNTER_MAGIC;
-import static l1j.server.server.model.item.function.CreatureItemActions.*;
-
 import l1j.server.server.ActionCodes;
-import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CParty;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_AttackPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_TrueTargetNew;
 
-/** Item-specific effect extracted without changing its original execution body. */
 final class BattleCommandWandEffect {
     private BattleCommandWandEffect() {}
 
@@ -47,20 +46,20 @@ final class BattleCommandWandEffect {
                             }
                         }
                     }
-                    try(var shared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
+                    try(var shared=new CAsyncSendConstBuffer(
 SC_SystemMessage.nativeWriter("\\f2[전투 지휘자: " + pc.getName() + "] 지목상대: \\fH[" + member.getName() + "] \\f2 지목!"),Integer.MIN_VALUE,Integer.MAX_VALUE)) {
-try(var targetShared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
+try(var targetShared=new CAsyncSendConstBuffer(
     SC_TrueTargetNew.nativeWriter(target.getId(),true),Integer.MIN_VALUE,Integer.MAX_VALUE)) {
 for (User partymember : pc.getParty().getMembers()) {
                         if (partymember.getId() == member.getId()) {
                             SC_SystemMessage.send(pc, "\\aH파티원에게는 사용할 수 없습니다.");
                             return;
                         }
-                        l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(targetShared,partymember);
+                        CSharedBroadcast.sendRecipient(targetShared,partymember);
                         if (!(pc.is_combat_field())) {
-                            l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(shared,partymember);
+                            CSharedBroadcast.sendRecipient(shared,partymember);
                         } else {
-                            l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(shared,partymember);
+                            CSharedBroadcast.sendRecipient(shared,partymember);
                         }
                     }
 }

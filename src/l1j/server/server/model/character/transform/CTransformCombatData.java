@@ -1,10 +1,10 @@
+// 변신 상태에서 장비 착용과 맨손 공격이 가능한지 판정한다.
 package l1j.server.server.model.character.transform;
 
 import l1j.server.server.model.CCreature;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
 
-/** Existing L1 equipment masks and combat restrictions for a form. */
 public record CTransformCombatData(int weaponMask, int armorMask, boolean canUseSkill) {
     private static final int BOW = 256;
     private static final int[] WEAPONS = {0, 2, 1, 4, BOW, 16, 8, 32, BOW, BOW, BOW, 128, 64,
@@ -27,7 +27,6 @@ public record CTransformCombatData(int weaponMask, int armorMask, boolean canUse
         return weaponMask != BOW;
     }
 
-    /** A dragon knight's native chainsword action is actor-specific. */
     public static int weaponAction(CCreature actor, CItem weapon) {
         var template = weapon.getItem();
         int action = template.getType1();

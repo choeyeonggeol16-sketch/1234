@@ -1,10 +1,10 @@
+// 던전 이용 정보를 보내고 무인 상점의 종료를 예약한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 
-/** CS_USER_PLAY_INFO */
 public final class CS_USER_PLAY_INFO_REQ {
     private CS_USER_PLAY_INFO_REQ() {}
 

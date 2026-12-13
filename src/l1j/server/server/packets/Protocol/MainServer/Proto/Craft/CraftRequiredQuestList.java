@@ -1,3 +1,4 @@
+// 제작에 필요한 퀘스트 목록을 담는다.
 package l1j.server.server.packets.Protocol.MainServer.Proto.Craft;
 
 import java.io.IOException;
@@ -5,10 +6,6 @@ import java.io.IOException;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Stream.ProtoInputStream;
 
-/**
- * 제작 필요 퀘스트 조건
- * 1 and_or(bool) / 2 count / 3 flag(msg: flag1/flag2 int64)
- */
 public class CraftRequiredQuestList {
 
     private boolean _andOr;
@@ -16,7 +13,6 @@ public class CraftRequiredQuestList {
     private long _flag1;
     private long _flag2;
 
-    // getter/setter
     public boolean get_andOr(){ return _andOr; }
     public void set_andOr(boolean v){ _andOr = v; }
     public int get_count(){ return _count; }
@@ -26,7 +22,6 @@ public class CraftRequiredQuestList {
     public long get_flag2(){ return _flag2; }
     public void set_flag2(long v){ _flag2 = v; }
 
-    // ── 역직렬화 ──
     public static CraftRequiredQuestList parse(ProtoInputStream in) throws IOException {
         CraftRequiredQuestList q = new CraftRequiredQuestList();
         while(!in.isAtEnd()){
@@ -54,11 +49,10 @@ public class CraftRequiredQuestList {
         }
     }
 
-    // ── 직렬화 ──
     public void writeTo(ProtoWriter w){
         w.bool(1, _andOr);
         w.int32(2, _count);
-        w.msg(3);                       // flag 서브메시지
+        w.msg(3);
         w.int64(1, _flag1);
         w.int64(2, _flag2);
         w.end();

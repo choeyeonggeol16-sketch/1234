@@ -1,9 +1,10 @@
+// 확장 패킷의 메시지 번호와 본문을 전송 형식으로 변환한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.network.buffer.Assemble;
-import l1j.server.server.model.network.packet.CServerPacket;
 import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.model.network.packet.CServerPacket;
 
 public abstract class ProtoPacket extends CServerPacket {
 
@@ -29,7 +30,6 @@ public abstract class ProtoPacket extends CServerPacket {
 		}
 	}
 
-	/** 캐시가 필요한 경우에만 byte[] 생성 */
 	public final byte[] encode() {
 		try (ProtoWriter w = ProtoWriter.borrow()) {
 			body(w);

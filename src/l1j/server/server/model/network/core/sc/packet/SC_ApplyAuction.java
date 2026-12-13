@@ -1,13 +1,16 @@
+// 경매 입찰 신청 정보를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
+import java.nio.charset.Charset;
+
+import l1j.server.server.Opcodes;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.inventory.CInventory;
+import l1j.server.server.model.network.buffer.Assemble;
+import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.world.residence.AuctionBoardTable;
 import l1j.server.server.model.world.residence.CAuctionBoardData;
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.Opcodes;
-import l1j.server.server.model.network.buffer.Assemble;
-import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 
 public final class SC_ApplyAuction {
 
@@ -27,12 +30,10 @@ public final class SC_ApplyAuction {
         final int price;
         synchronized (board) {
             if (board.getDeadline() == null || board.getPrice() >= CInventory.MAX_AMOUNT) return false;
-            price = board.getPrice() + 1; // Every bid must exceed the current price.
+            price = board.getPrice() + 1;
             round = board.getAuctionId();
             deadline = board.getDeadline().getTimeInMillis();
         }
-        // Use the same committed board image for the packet and its one-use
-        // acknowledgement. A delayed SQL response cannot replace a later offer.
         synchronized (client) {
             if (!client.offerAuction(receiver, objectId, houseId, round, deadline)) return false;
             boolean sent = false;
@@ -46,7 +47,7 @@ public final class SC_ApplyAuction {
     }
 
     private static int bytesOf(String s) {
-        return (s == null ? 0 : s.getBytes(java.nio.charset.Charset.forName("MS949")).length) + 1;
+        return (s == null ? 0 : s.getBytes(Charset.forName("MS949")).length) + 1;
     }
 
     private static boolean sendPrepared(CUserSocket conn, int objectId, String houseNumber, int targetPrice) {

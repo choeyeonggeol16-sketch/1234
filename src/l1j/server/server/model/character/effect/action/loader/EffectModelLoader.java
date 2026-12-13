@@ -1,6 +1,5 @@
+// 동작별 시각 효과 설정을 불러오고 갱신한다.
 package l1j.server.server.model.character.effect.action.loader;
-
-import l1j.server.server.model.item.CDefinitionScript;
 
 import java.util.Collections;
 import java.util.HashMap;
@@ -10,6 +9,7 @@ import java.util.logging.Logger;
 
 import l1j.server.server.model.character.effect.action.EffectModel;
 import l1j.server.server.model.character.effect.action.realize.OnEffectThread;
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.storage.CacheD;
 

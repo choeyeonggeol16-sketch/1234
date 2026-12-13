@@ -1,8 +1,8 @@
+// 기타 아이템의 기본 옵션 설정을 읽고 검증한다.
 package l1j.server.server.model.item;
 
 import gnu.trove.map.hash.TIntObjectHashMap;
 
-/** Per-template ETC options loaded before an item catalog is published. */
 public final class EtcItemBaseOptions {
     public record Row(int hit, int damage, int minLevel, int maxLevel, int maxCharges, int delayTime, int foodVolume) {}
 

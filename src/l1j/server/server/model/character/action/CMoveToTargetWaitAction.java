@@ -1,3 +1,4 @@
+// 대상 추적 중 다음 이동까지의 대기를 처리한다.
 package l1j.server.server.model.character.action;
 
 import l1j.server.server.model.Instance.User;

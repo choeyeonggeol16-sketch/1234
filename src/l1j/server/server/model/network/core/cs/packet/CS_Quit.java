@@ -1,3 +1,4 @@
+// 게임 종료 요청에 따라 연결을 닫는다.
 package l1j.server.server.model.network.core.cs.packet;
 
 import l1j.server.server.model.network.core.connection.CUserSocket;

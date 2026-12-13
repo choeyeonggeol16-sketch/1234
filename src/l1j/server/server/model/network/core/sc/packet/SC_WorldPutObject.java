@@ -1,5 +1,7 @@
+// 주변에 새로 나타난 월드 객체의 표시 정보를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
+import java.nio.BufferOverflowException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
@@ -8,16 +10,15 @@ import l1j.server.server.ActionCodes;
 import l1j.server.server.IdFactory;
 import l1j.server.server.Opcodes;
 import l1j.server.server.datatables.NpcMarkTable;
-import l1j.server.server.model.Instance.CFieldObject;
-import l1j.server.server.model.Instance.CShopKeeper;
-import l1j.server.server.model.Instance.CMonster;
-import l1j.server.server.model.Instance.CNPC;
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.Instance.CSignBoard;
 import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CPledge;
-import l1j.server.server.model.npc.dialog.CNpcTalkData;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.CFieldObject;
+import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.CShopKeeper;
+import l1j.server.server.model.Instance.CSignBoard;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.animation.loader.CSpriteTimingTable;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.passive.PassiveID;
@@ -27,48 +28,23 @@ import l1j.server.server.model.network.core.config.CIOConfig;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.npc.CDoppelganger;
+import l1j.server.server.model.npc.dialog.CNpcTalkData;
 import l1j.server.server.model.npc.dialog.NPCTalkDataTable;
 import l1j.server.server.model.world.siege.War;
 import l1j.server.server.packets.Protocol.MainServer.PlaySupport.PlaySupport2019;
 
-/**
- * Objectless direct serializer for S_WorldPutObject.
- *
- * No CServerPacket / Snapshot object is created. The producer shard captures the
- * required state into local primitives/references and serializes the complete
- * plaintext wire frame directly into its shard-local ROutboundPipe.
- *
- * Test version: no legacy fallback.
- */
 public final class SC_WorldPutObject {
 
     public static final boolean IS_PRESENTATION_MARK = true;
 
     private static final int SC_WORLD_PUT_OBJECT_NOTI = 0x77;
 
-    /*
-     * Full PC/NPC/Builder messages are protobuf-like and variable sized.
-     * Every writeS2 field is capped at 255 encoded bytes by Assemble.
-     * 4096 bytes covers all fixed fields + all S2 strings with ample headroom.
-     * PC adds the current shop-chat byte length because that field is raw bytes.
-     */
-    /*
-     * Variable WorldPut frames cannot use one guessed fixed reserve.
-     * Assemble.writeS2() reserves up to 2 bytes per UTF-16 code unit before
-     * MS949 encoding, so calculate a safe upper bound from the actual strings.
-     * FIXED_COMPLEX_RESERVE covers headers, protobuf keys/varints/bools/trailer.
-     */
     private static final int FIXED_COMPLEX_RESERVE = 1024;
     private static final int MINIMAL_RESERVE = 256;
 
     private SC_WorldPutObject() {
     }
 
-    // =====================================================================
-    // COMPATIBILITY-SHAPED DIRECT ENTRY POINTS
-    // =====================================================================
-
-    /** Old: pc.sendPackets(S_WorldPutObject.put(pc)); */
     public static boolean put(
             CUserSocket client,
             User pc) {
@@ -80,7 +56,6 @@ public final class SC_WorldPutObject {
                 false);
     }
 
-    /** Old: pc.sendPackets(S_WorldPutObject.get(npc)); */
     public static boolean get(
             CUserSocket client,
             CNPC npc) {
@@ -88,7 +63,6 @@ public final class SC_WorldPutObject {
         return sendNpc(client, npc);
     }
 
-    /** Old: pc.sendPackets(S_WorldPutObject.get(builder)); */
     public static boolean get(
             CUserSocket client,
             WorldPutBuilder builder) {
@@ -96,7 +70,6 @@ public final class SC_WorldPutObject {
         return sendBuilder(client, builder);
     }
 
-    /** Old: pc.sendPackets(S_WorldPutObject.gets(target)); */
     public static boolean gets(
             CUserSocket client,
             User pc) {
@@ -104,7 +77,6 @@ public final class SC_WorldPutObject {
         return sendPcGets(client, pc);
     }
 
-    /** Old: pc.sendPackets(S_WorldPutObject.get(target)); */
     public static boolean get(
             CUserSocket client,
             User pc) {
@@ -116,7 +88,6 @@ public final class SC_WorldPutObject {
                 false);
     }
 
-    /** Old: pc.sendPackets(S_WorldPutObject.get(target, a)); */
     public static boolean get(
             CUserSocket client,
             User pc,
@@ -125,7 +96,6 @@ public final class SC_WorldPutObject {
         return sendPcMinimal(client, pc);
     }
 
-    /** Old: pc.sendPackets(S_WorldPutObject.getinvis(target, invis)); */
     public static boolean getinvis(
             CUserSocket client,
             User pc,
@@ -138,7 +108,6 @@ public final class SC_WorldPutObject {
                 false);
     }
 
-    /** Old: pc.sendPackets(S_WorldPutObject.getDetectedInvis(target)); */
     public static boolean getDetectedInvis(
             CUserSocket client,
             User pc) {
@@ -150,7 +119,6 @@ public final class SC_WorldPutObject {
                 true);
     }
 
-    /** Old: pc.sendPackets(S_WorldPutObject.get(target, isClan)); */
     public static boolean get(
             CUserSocket client,
             User pc,
@@ -163,7 +131,6 @@ public final class SC_WorldPutObject {
                 false);
     }
 
-    /** Old: pc.sendPackets(S_WorldPutObject.get(target, name, isClan)); */
     public static boolean get(
             CUserSocket client,
             User pc,
@@ -177,7 +144,6 @@ public final class SC_WorldPutObject {
                 false);
     }
 
-    /** Old: pc.sendPackets(S_WorldPutObject.get(target, name, isClan, a)); */
     public static boolean get(
             CUserSocket client,
             User pc,
@@ -188,17 +154,12 @@ public final class SC_WorldPutObject {
         return sendPcMinimal(client, pc);
     }
 
-    /** Old: pc.sendPackets(S_WorldPutObject.get(body)); */
     public static boolean get(
             CUserSocket client,
             byte[] body) {
 
         return sendRaw(client, body);
     }
-
-    // =====================================================================
-    // DIRECT SEND - PC FULL
-    // =====================================================================
 
     public static boolean sendPcFull(
             CUserSocket client,
@@ -222,7 +183,6 @@ public final class SC_WorldPutObject {
 
     private static boolean writePcFull(CUserSocket connection, ByteBuffer output,
             User pc, String requestedName, boolean revealInvisibleName) {
-        /* Capture once. No snapshot object. */
         final int objectId = pc.getId();
         if (objectId == 0) {
             if (connection == null) throw new IllegalArgumentException("zero WorldPut object id");
@@ -239,7 +199,6 @@ public final class SC_WorldPutObject {
         final int lightRadius = pc.getOwnLightSize();
         final int lawful = pc.getLawful();
         final int level = pc.getLevel();
-        // Broadcast captures speed here. Direct sends sample it only after reserving their FIFO slot.
         int speedData = 0;
         int emotion = 0;
         if (connection == null) {
@@ -365,10 +324,6 @@ public final class SC_WorldPutObject {
         }
     }
 
-    // =====================================================================
-    // DIRECT SEND - NPC
-    // =====================================================================
-
     public static boolean sendNpc(
             CUserSocket client,
             CNPC npc) {
@@ -378,7 +333,6 @@ public final class SC_WorldPutObject {
 
     private static boolean writeNpc(CUserSocket connection, ByteBuffer output,
             CNPC npc) {
-        /* Capture once. No NpcSnapshot allocation. */
         final int objectId = npc.getId();
         if (objectId == 0) {
             if (connection == null) throw new IllegalArgumentException("zero WorldPut object id");
@@ -512,10 +466,6 @@ public final class SC_WorldPutObject {
         }
     }
 
-    // =====================================================================
-    // DIRECT SEND - PC PARTIAL
-    // =====================================================================
-
     public static boolean sendPcGets(
             CUserSocket client,
             User pc) {
@@ -589,7 +539,6 @@ public final class SC_WorldPutObject {
             return false;
         }
 
-
         final CIOFrame frame =
                 connection.beginDirectFrame(
                         MINIMAL_RESERVE);
@@ -630,10 +579,6 @@ public final class SC_WorldPutObject {
             }
         }
     }
-
-    // =====================================================================
-    // DIRECT SEND - BUILDER
-    // =====================================================================
 
     public static boolean sendBuilder(
             CUserSocket client,
@@ -747,10 +692,6 @@ public final class SC_WorldPutObject {
         }
     }
 
-    // =====================================================================
-    // DIRECT SEND - RAW BODY
-    // =====================================================================
-
     public static boolean sendRaw(
             CUserSocket client,
             byte[] body) {
@@ -779,7 +720,6 @@ public final class SC_WorldPutObject {
                 || !connection.isClientConnected()) {
             return false;
         }
-
 
         final CIOFrame frame =
                 connection.beginDirectFrame(
@@ -813,11 +753,6 @@ public final class SC_WorldPutObject {
         }
     }
 
-    // =====================================================================
-    // BROADCAST
-    // =====================================================================
-
-    /** Test version: direct only, no S_WorldPutObject fallback. */
     public static void broadcastNpc(
             CNPC npc) {
         if(npc==null)return;
@@ -827,7 +762,6 @@ public final class SC_WorldPutObject {
         if (npc instanceof CMonster monster) PlaySupport2019.broadcastMonsterHuntState(monster);
     }
 
-    /** Test version: direct only, no S_WorldPutObject fallback. */
     public static void broadcastPc(
             User pc) {
 
@@ -885,10 +819,6 @@ public final class SC_WorldPutObject {
                 ? 0L
                 : ((long) value.length() << 1);
     }
-
-    // =====================================================================
-    // WIRE HELPERS - IDENTICAL FIELD ORDER TO S_WorldPutObject
-    // =====================================================================
 
     private static void writeHeader(
             Assemble b) {
@@ -985,10 +915,6 @@ public final class SC_WorldPutObject {
 
         b.writeH(0);
     }
-
-    // =====================================================================
-    // PC HELPERS
-    // =====================================================================
 
     private static int computePcAction(User pc, boolean storeOpen) {
 
@@ -1164,10 +1090,6 @@ public final class SC_WorldPutObject {
         }
     }
 
-    // =====================================================================
-    // NPC HELPERS
-    // =====================================================================
-
     private static int computeNpcAction(
             CNPC npc, int spriteId, CDoppelganger.Form form) {
 
@@ -1303,10 +1225,6 @@ public final class SC_WorldPutObject {
         return value != null ? value : "";
     }
 
-    // =====================================================================
-    // BUILDER
-    // =====================================================================
-
     public static final class WorldPutBuilder {
 
         int object_id;
@@ -1439,7 +1357,6 @@ public final class SC_WorldPutObject {
             return this;
         }
 
-        /** Direct replacement for old build()+sendPackets(). */
         public boolean send(CUserSocket client) {
             return SC_WorldPutObject.sendBuilder(
                     client,
@@ -1453,7 +1370,6 @@ public final class SC_WorldPutObject {
         }
     }
 
-    // A shared broadcast already owns its buffer. Direct sends own a reserved socket frame.
     private static Assemble beginBroadcast(ByteBuffer output) {
         Assemble buffer = new Assemble();
         buffer.armExternal(output.order(ByteOrder.LITTLE_ENDIAN), 0, output.capacity());
@@ -1465,7 +1381,7 @@ public final class SC_WorldPutObject {
     private static boolean finishFrame(CUserSocket connection, CIOFrame frame, ByteBuffer output, Assemble buffer) {
         if (frame != null) return connection.commitDirectFrame(frame);
         int length = buffer.position();
-        if (length > output.capacity()) throw new java.nio.BufferOverflowException();
+        if (length > output.capacity()) throw new BufferOverflowException();
         output.position(length);
         return true;
     }
@@ -1481,7 +1397,6 @@ public final class SC_WorldPutObject {
         }
     }
 
-
     private static void writeNativePcFull(ByteBuffer output, User pc, String requestedName, boolean revealInvisibleName) {
         if (pc == null) throw new IllegalArgumentException("null WorldPut source");
         try {
@@ -1492,7 +1407,6 @@ public final class SC_WorldPutObject {
             throw new IllegalStateException("Native WorldPut PcFull encoding failed", failure);
         }
     }
-
 
     private static void writeNativeBuilder(ByteBuffer output, WorldPutBuilder s) {
         if (s == null) throw new IllegalArgumentException("null WorldPut source");

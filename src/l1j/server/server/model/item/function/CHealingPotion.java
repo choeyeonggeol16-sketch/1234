@@ -1,24 +1,9 @@
-/*
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- * 
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- * 
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <http://www.gnu.org/licenses/>.
- */
+// 회복 물약별 회복량 범위와 연출 정보를 불러온다. (GPL 3 이상, 무보증. src/NOTICE.txt 참조)
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.datatables.CObjectDB;
-import java.io.File;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import java.io.File;
 import java.util.Iterator;
 import java.util.List;
 import java.util.logging.Level;
@@ -32,12 +17,14 @@ import javax.xml.bind.annotation.XmlAttribute;
 import javax.xml.bind.annotation.XmlElement;
 import javax.xml.bind.annotation.XmlRootElement;
 import l1j.server.Config;
-import l1j.server.server.model.inventory.CUserInventory;
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
+import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.utils.CPCParamDB;
 
@@ -45,7 +32,6 @@ import l1j.server.server.utils.CPCParamDB;
 public class CHealingPotion {
 
 	private static final Logger _log = Logger.getLogger(CHealingPotion.class.getName());
-
 
 	@XmlAccessorType(XmlAccessType.FIELD)
 	@XmlRootElement(name = "ItemEffectList")
@@ -91,7 +77,6 @@ public class CHealingPotion {
 
 	private static final String _path = "./data/xml/Item/HealingPotion.xml";
 
-	// Construct off-thread, publish once, then read without mutation or boxed IDs.
 	private static volatile Int2ObjectMap<CHealingPotion> _dataMap = new Int2ObjectOpenHashMap<>();
 
 	public static CHealingPotion get(int id) {
@@ -120,7 +105,6 @@ public class CHealingPotion {
 	}
 
 	private static boolean loadXml(Int2ObjectMap<CHealingPotion> dataMap) {
-		// System.out.print("■ 물약회복량 데이터 .......................... ");
 		try {
 			JAXBContext context = JAXBContext.newInstance(CHealingPotion.ItemEffectList.class);
 
@@ -141,7 +125,6 @@ public class CHealingPotion {
 			_log.log(Level.SEVERE, _path + "의 로드에 실패.", e);
 			return false;
 		}
-		// System.out.println("■ 로딩 정상 완료 " + timer.get() + "ms");
 	}
 
 	public static synchronized void load() {
@@ -159,7 +142,7 @@ public class CHealingPotion {
 				|| pc.getInventory().GetByServerID(item.getId()) != item
 				|| item.getCount() <= 0) return false;
 		if (pc.hasSkillEffect(CSkillId.DECAY_POTION)) {
-			SC_ServerMessage.send(pc, 698); // 마력에 의해 아무것도 마실 수가 없습니다.
+			SC_ServerMessage.send(pc, 698);
 			return false;
 		}
 
@@ -192,31 +175,28 @@ public class CHealingPotion {
 		long ss = SC_SkillSound.pack(pc.getId(), effect.getGfxId());
 		SC_SkillSound.sendPacked(pc, ss);
 		SC_SkillSound.broadcastPacked(pc, ss);
-		
+
 		SC_ServerMessage.send(pc, 77);
-		
+
 		int chance = effect.getMax() - effect.getMin();
 		double healHp = effect.getMin();
 		if (chance > 0) {
 			healHp += GameRandom.nextInt(chance) + 1;
 		}
 
-		//  물약 회복률(%)
 		int addHealHpPer = pc.GetPotionRecRate() + CPCParamDB.hpPotionRecoveryBonus(pc.GetTotalStatCon(), pc.GetStatCon());
 
-		// 추가 물약 회복량
-		int addHealHp = pc.GetPotionRecAmt(); 
-		
+		int addHealHp = pc.GetPotionRecAmt();
+
 		addHealHpPer = Math.min(100, addHealHpPer);
 
 		healHp += (int)(healHp * (addHealHpPer / 100.0)) + addHealHp;
-		
-		// 데스페라도
+
 		if (pc.hasSkillEffect(CSkillId.DESPERADO)) {
-			
+
 			int 데페공격자레벨 = pc.Desperadolevel;
-			
-			int 회복악화방어 = pc.GetHealDefence(); 
+
+			int 회복악화방어 = pc.GetHealDefence();
 
 			double 저하율 = ((100.0 - 데페공격자레벨) + 회복악화방어) / 100.0;
 
@@ -225,29 +205,24 @@ public class CHealingPotion {
 			healHp = (int) (healHp * 저하율);
 		}
 
-		// 폴루트 워터 (회복량 1/2배)
 		if (pc.hasSkillEffect(CSkillId.POLLUTE_WATER)) {
 			healHp /= 2;
 		}
-			
-		// 게일 디버프
+
 		if (pc.hasSkillEffect(CSkillId.게일디버프)) {
 			healHp -= healHp * (Config.게일디버프 * 0.01);
 		}
-		
-		// 혈맹 버프 회복
+
 		if (pc.hasSkillEffect(CSkillId.혈맹버프회복)) {
-			healHp +=  healHp *  (Config.혈맹버프회복 * 0.01);  
+			healHp +=  healHp *  (Config.혈맹버프회복 * 0.01);
 		}
 
-		// 몬스터 데스 포션
 		if (pc.hasSkillEffect(CSkillId.PAP_DEATH_PORTION)) {
 			pc.receiveDamage(pc, (int) healHp);
 		} else {
             pc.healHp((int) healHp);
-		}	
-		
-		// 아이템 차감 처리
+		}
+
 		if (getRemove() > 0) {
 			if (chargeCount > 0) {
 				item.setChargeCount(chargeCount - getRemove());
@@ -258,9 +233,8 @@ public class CHealingPotion {
 		}
 		return true;
 	}
-	
 
-	private void cancelAbsoluteBarrier(User pc) { // 아브소르트바리아의 해제
+	private void cancelAbsoluteBarrier(User pc) {
 		if (pc.hasSkillEffect(CSkillId.ABSOLUTE_BARRIER)) {
 			pc.removeSkillEffect(CSkillId.ABSOLUTE_BARRIER);
 			SC_PacketBox.send(pc, SC_PacketBox.UNLIMITED_ICON1, 43, false);

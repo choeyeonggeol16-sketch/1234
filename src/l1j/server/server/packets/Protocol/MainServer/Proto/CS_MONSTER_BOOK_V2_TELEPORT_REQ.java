@@ -1,19 +1,15 @@
+// 몬스터 도감 지역 이동 요청을 처리한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.monsterbook.MonsterBookCard;
-import l1j.server.server.model.monsterbook.MonsterBookScript;
-import l1j.server.server.model.monsterbook.MonsterBookManager;
-import l1j.server.server.model.monsterbook.WeeklyMonsterBookDeckDB;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.monsterbook.MonsterBookCard;
+import l1j.server.server.model.monsterbook.MonsterBookManager;
+import l1j.server.server.model.monsterbook.MonsterBookScript;
+import l1j.server.server.model.monsterbook.WeeklyMonsterBookDeckDB;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.MonsterBook.MonsterBookV2Info;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_MONSTER_BOOK_V2_TELEPORT_ACK.eResultCode;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoReader;
 
-/**
- * CS_MONSTER_BOOK_V2_TELEPORT_REQ (0x032F) — 도감 주간퀘스트 텔레포트 요청.
- * 와이어: deck_index(f1, varint), card_index(f2, varint)
- */
 public final class CS_MONSTER_BOOK_V2_TELEPORT_REQ {
     private CS_MONSTER_BOOK_V2_TELEPORT_REQ() {}
 
@@ -23,7 +19,6 @@ public final class CS_MONSTER_BOOK_V2_TELEPORT_REQ {
         boolean hasDeck = false, hasCard = false;
 
         try {
-            // ---------- 파싱 ----------
             while (!r.isAtEnd()) {
                 final int tag = r.tag();
                 switch (tag) {
@@ -33,10 +28,8 @@ public final class CS_MONSTER_BOOK_V2_TELEPORT_REQ {
                 }
             }
 
-            // ---------- 필수 필드 검증 ----------
             if (!hasDeck || !hasCard) return;
 
-            // ---------- 처리 로직 ----------
             final User pc = client.getActiveChar();
             if (pc == null) return;
 
@@ -46,7 +39,6 @@ public final class CS_MONSTER_BOOK_V2_TELEPORT_REQ {
                 return;
             }
 
-            //        조작 음수값이 findDeck 내부로 들어가는 걸 입구에서 차단
             if (deckIndex < 0 || cardIndex < 0
                     || deckIndex >= MonsterBookManager.BQS_WQ_HEIGHT || cardIndex >= MonsterBookManager.BQS_WQ_WIDTH) {
                 SC_MONSTER_BOOK_V2_TELEPORT_ACK.send(pc, deckIndex, cardIndex, eResultCode.TELEPORT_FAIL);

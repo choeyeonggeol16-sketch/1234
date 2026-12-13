@@ -1,5 +1,5 @@
+// 공성전 왕관에 접근한 캐릭터의 획득 조건을 확인한다.
 package l1j.server.server.model.Instance;
-
 
 import l1j.server.server.model.CCastleLocation;
 import l1j.server.server.model.CPledge;
@@ -11,9 +11,6 @@ import l1j.server.server.model.world.siege.CCastleSiegeManager;
 import l1j.server.server.templates.CNPCClassConst;
 
 public class CCrown extends CNPC {
-	/**
-	 * 
-	 */
 	private static final long serialVersionUID = 1L;
 	public CCrown(CNPCClassConst template) {
 		super(template);
@@ -28,36 +25,32 @@ public class CCrown extends CNPC {
 			if(clan == null || clan.getCurrentWar() == null){
 				return;
 			}
-			
-//			}
 
-		
 			if(player.getClanid() == 0 || !player.isCrown())
 				return;
 			if (player.getCurrentSpriteId() != 0 && player.getCurrentSpriteId() != 1) {
 				SC_SystemMessage.send(player, "변신을 해제 하셔야 면류관 획득이 가능합니다.");
-			
+
 				return;
-			} 
-			
+			}
+
 			clan = CWorld.getInstance().getClan(player.getClanid());
 			if(clan == null || clan.getLeaderId() != player.getId())
 				return;
 			else if(clan.getCastleId() != 0){
-				SC_ServerMessage.send(player, 474);	// 이미 성을 보유
+				SC_ServerMessage.send(player, 474);
 				return;
 			}
 			if(!checkRange(player))
 				return;
 
-			// 크라운의 좌표로부터 castle_id를 취득
 			int castle_id = CCastleLocation.getCastleId(getX(), getY(), getMapId());
 			if (!(clan.getCurrentWar() instanceof CCastle siege)
 					|| siege.getCastleId() != castle_id) {
 				SC_SystemMessage.send(player, "선포되어 있지 않습니다.");
 				return;
 			}
-			
+
 			if (!CCastleSiegeManager.getInstance().requestCapture(siege, clan, this)) {
 				SC_SystemMessage.send(player, "성 점령을 처리할 수 없습니다. 잠시 후 다시 시도해 주세요.");
 			}

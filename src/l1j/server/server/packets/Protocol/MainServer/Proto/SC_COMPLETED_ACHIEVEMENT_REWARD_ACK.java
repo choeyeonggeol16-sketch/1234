@@ -1,16 +1,9 @@
+// 완료한 업적의 보상 수령 결과를 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 
-/**
- * SC_COMPLETED_ACHIEVEMENT_REWARD_ACK — 도감(업적) 보상 수령 결과
- * wire: [1]=result enum(varint), [2]=achievement_id uint32
- */
 public final class SC_COMPLETED_ACHIEVEMENT_REWARD_ACK extends ProtoPacket {
 
     public enum eResultCode {
@@ -34,15 +27,14 @@ public final class SC_COMPLETED_ACHIEVEMENT_REWARD_ACK extends ProtoPacket {
         }
     }
 
-    private final int _result;          // 와이어는 varint라 int 보관
+    private final int _result;
     private final int _achievementId;
 
     public SC_COMPLETED_ACHIEVEMENT_REWARD_ACK(eResultCode result, int achievementId) {
-        _result = result != null ? result.toInt() : 0;   // 구 fromInt null 방어 계승
+        _result = result != null ? result.toInt() : 0;
         _achievementId = achievementId;
     }
 
-    /** 구 static send() 대응 — 호출부 시그니처 동일 (pc, id, result) */
     public static void send(User pc, int achievementId, eResultCode result) {
         SC_COMPLETED_ACHIEVEMENT_REWARD_ACK.sendConstructed(pc, result, achievementId);
     }
@@ -52,12 +44,10 @@ public final class SC_COMPLETED_ACHIEVEMENT_REWARD_ACK extends ProtoPacket {
 
     @Override
     protected void body(ProtoWriter w) {
-        w.enumV(1, _result);          // 구: writeEnum(1, _result.toInt())
-        w.uint32(2, _achievementId);  // 구: writeUInt32(2, ...)
+        w.enumV(1, _result);
+        w.uint32(2, _achievementId);
     }
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, int _result, int _achievementId) {
         w.enumV(1, _result);
             w.uint32(2, _achievementId);

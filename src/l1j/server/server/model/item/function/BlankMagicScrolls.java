@@ -1,20 +1,20 @@
+// 빈 주문서에 선택한 마법을 기록하고 결과를 저장한다.
 package l1j.server.server.model.item.function;
-import l1j.server.server.model.network.core.cs.packet.CDB;
-import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.server.model.character.skill.CSkillDB;
-import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillDB;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.network.core.cs.packet.CDB;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.templates.CSkillData;
 
-/** Empty level 1-5 spell scrolls: inputs and the written scroll share one receipt. */
 public final class BlankMagicScrolls {
     private static final Logger LOG = Logger.getLogger(BlankMagicScrolls.class.getName());
     private static final int[] MAX_SKILL_INDEX = {7, 15, 22, 31, 39};
@@ -73,7 +73,6 @@ public final class BlankMagicScrolls {
             final String resultName = result.getName();
             tx.onFailure(() -> SC_SystemMessage.send(pc, "마법 기록 저장에 실패했습니다."));
             CDB.RequestUseItem(pc, tx, () -> {
-                // Character resources are live game state. Deduct only after item receipt.
                 pc.setCurrentHp(Math.max(0, pc.getCurrentHp() - hpCost));
                 pc.setCurrentMp(Math.max(0, pc.getCurrentMp() - mpCost));
                 long lawful = (long) pc.getLawful() + lawfulDelta;

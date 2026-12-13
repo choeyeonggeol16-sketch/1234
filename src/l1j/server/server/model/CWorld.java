@@ -1,5 +1,7 @@
+// 월드 객체의 등록과 입장, 퇴장 및 주변 객체 조회를 처리한다.
 package l1j.server.server.model;
 
+import it.unimi.dsi.fastutil.longs.LongArrays;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -7,53 +9,43 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BooleanSupplier;
 import java.util.stream.Stream;
 
-import it.unimi.dsi.fastutil.longs.LongArrays;
 import l1j.server.Config;
 import l1j.server.server.appcenter.AppCenterService;
 import l1j.server.server.datatables.CNpcMakerDB;
 import l1j.server.server.datatables.MapsTable;
-import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CFurniture;
 import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.CMagicDoll;
 import l1j.server.server.model.Instance.CMerchant;
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.world.trap.CWorldTrap;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CSummon;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.ai.core.WorldCollisionHash;
-import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.inventory.CGroundInventory;
+import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.map.CWorldMap;
+import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.npc.ai.NpcEventFactory;
+import l1j.server.server.model.npc.chat.NpcChatTable;
 import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.world.instance.CInstantZone;
 import l1j.server.server.model.world.instance.CInstantZoneManager;
-import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.npc.chat.NpcChatTable;
-import l1j.server.server.model.npc.ai.NpcEventFactory;
 import l1j.server.server.model.world.instance.inn.InnHelper;
 import l1j.server.server.model.world.instance.inn.InnRoom;
 import l1j.server.server.model.world.siege.War;
-import l1j.server.server.shared.CObjectType;
+import l1j.server.server.model.world.trap.CWorldTrap;
 import l1j.server.server.templates.CNPCClassConst;
 
-/**
- * Owns the world registries and spatial indexes. Synchronous mutations keep
- * their identity and spatial locks. Async operations use a ticket serializer.
- * The first submitting thread drains other producers in FIFO order and
- * executes nested submissions on that same thread.
- * No worker, scheduler or CIO command lane is created.
- */
 public final class CWorld {
     private final CWorldMapObjects mapObjects;
     private final CWorldGroundItems groundItems;
     private final CWorldUsers users = new CWorldUsers();
-    // Login can precede cell publication and a named player can already have
-    // exit coordinates while its old visible body is being retired.
     private final Set<User> playersOutsideCells = ConcurrentHashMap.newKeySet();
 
     private final CClanRegistry clanRegistry = new CClanRegistry();
@@ -62,7 +54,6 @@ public final class CWorld {
     private volatile int _weather = 4;
 
     private volatile boolean _worldChatEnabled = true;
-
 
     static final int MAX_MAP_ID = 32768;
 
@@ -105,7 +96,6 @@ public final class CWorld {
     private static final int EXEC_MOVE = 6;
     private static final int EXEC_ITEM_TIMER = 7;
 
-    /** World jobs are admitted without routing through the CIO command FIFO. */
     public boolean AsyncStoreObject(CWorldObject object) {
         return publishWorld(EXEC_STORE, object, 0, 0, null);
     }
@@ -130,7 +120,6 @@ public final class CWorld {
         return object != null && publishWorld(EXEC_MOVE, object, x, y, CWorldMap.getInstance().findMap(mapId));
     }
 
-    /** Ground item expiry shares the same world identity serializer as removal. */
     public boolean AsyncItemTimer(CItem item, int timerId, int generation) {
         return publishWorld(EXEC_ITEM_TIMER, item, timerId, generation, null);
     }
@@ -144,9 +133,6 @@ public final class CWorld {
     }
 
     void executeWorld(int operation, CWorldObject object, int x, int y, CMap destination, long identity) {
-        // A queued STORE followed by ENTER may have been admitted before the first
-        // registration existed. Bind that dependency now, then validate under the
-        // factory stripe at the actual mutation (same Java object can be reinstalled).
         if (identity == 0 && operation != EXEC_STORE && operation != EXEC_STORE_ENTER) {
             identity = objectFactory.worldIdentityOf(object);
             if (identity == 0) return;
@@ -156,7 +142,6 @@ public final class CWorld {
             installObject(object, identity);
             break;
         case EXEC_REMOVE:
-            // Remove both registries and visibility as one transition.
             leaveAndRemoveObject(object, identity);
             break;
         case EXEC_STORE_ENTER:
@@ -180,8 +165,6 @@ public final class CWorld {
             throw new IllegalArgumentException("invalid world executable " + operation);
         }
     }
-
-    // World mutations commit canonical spatial data synchronously.
 
     public LocalWorldMap getClusterGrid() {
         return clusterGrid;
@@ -220,7 +203,6 @@ public final class CWorld {
         if (world != null) world.npcLookup.furniture.rekey(furniture);
     }
 
-    /** Read only published counters. Do not initialize maps or actors from the manager. */
     public static String GetNpcCount() {
         final CWorld world = _instance;
         if (world == null) return "월드 초기화 전";
@@ -252,19 +234,14 @@ public final class CWorld {
         return objectFactory.size();
     }
 
-    // World object identity and its secondary registries must change in one
-    // serial operation. Reuse the factory's existing ID writer monitor instead
-    // of creating a global lock, worker, task object, or new queue.
     public void storeObject(CWorldObject object) {
         installObject(object, 0L);
     }
 
-    /** Synchronous registration and entry; callers can use the actor immediately. */
     public void storeAndEnterWorld(CWorldObject object) {
         installAndEnterWorld(object, 0L);
     }
 
-    /** Spawn registration must not take an ID already owned by another actor. */
     public boolean storeAndEnterWorldIfAbsent(CWorldObject object) {
         final long installed = installObject(object, 0L, true);
         if (installed == 0L) return false;
@@ -272,7 +249,6 @@ public final class CWorld {
         return true;
     }
 
-    /** Remove the identity and its visibility as one generation transition. */
     public void leaveAndRemoveObject(CWorldObject object) {
         leaveAndRemoveObject(object, 0L);
     }
@@ -281,7 +257,6 @@ public final class CWorld {
         leaveAndRemoveObject(object, expected, true);
     }
 
-    /** Unload a saved key at logout. The room keeps only its ID for the next login. */
     public void unloadInnKey(CItem key) {
         if (key.getItemId() != InnHelper.INN_KEYID) throw new IllegalArgumentException("Expected an inn key");
         leaveAndRemoveObject(key, 0L, false);
@@ -291,11 +266,6 @@ public final class CWorld {
         if (object == null) {
             throw new NullPointerException("object");
         }
-        // The same instance can be removed and re-registered under its old ID.
-        // Keep the object's relocation lock and the existing ID writer lock
-        // across both operations, otherwise a delayed leave can erase the new
-        // registration's visibility/occupancy after the ID has been reinstalled.
-        // Object -> ID stripe is also the order used by relocation and visibility.
         if (object instanceof CGroundInventory) {
             removeVisibleObject(object, expected);
             return;
@@ -321,9 +291,6 @@ public final class CWorld {
         }
     }
 
-    // The previous actor must be captured under the same ID writer lock
-    // used for replacement; a read outside the lock can miss an intervening
-    // registration and strand its visible entry on another map.
     private void installAndEnterWorld(CWorldObject object, long expected) {
         final long installed = installObject(object, expected);
         if (installed != 0) addVisibleObject0(object, true, installed);
@@ -353,7 +320,6 @@ public final class CWorld {
             installSecondary(object);
             installed = objectFactory.worldIdentityOf(object);
         }
-        // Keep NPC regeneration and chat initialization outside the registry page monitor.
         if (object instanceof CNPC npc) {
             npc.StartRegeneration();
             npc.requestTimedChatRefresh();
@@ -364,10 +330,6 @@ public final class CWorld {
         return installed;
     }
 
-    // An earlier registration can lose its ID, then regain it before the
-    // replacement's delayed visibility cleanup runs. In that case it is live
-    // again and its occupancy/view must not be removed. Recheck the canonical
-    // ID under the same per-object -> ID stripe order used by relocation.
     private void retireReplacedVisible(CWorldObject previous) {
         long oldPos = -1L;
         synchronized (previous) {
@@ -407,8 +369,6 @@ public final class CWorld {
             if (pc.isPrivateShop()) AppCenterService.privateShopChanged(pc);
         } else if (object instanceof CNPC npc) {
             npcLookup.remove(npc);
-            // ID replacement bypasses deleteMe(). Never remove a successor
-            // that happens to use the same object number.
             if (npc instanceof CSummon summon) summon.UnlinkSummonedNpc();
         }
     }
@@ -417,7 +377,6 @@ public final class CWorld {
     static final int PICK_INVENTORY = 1;
     static final int PICK_GROUND = 2;
 
-    /** Carries the generation at death even when the terrain of a borrowed base room is reused. */
     public static class DropOrigin extends CLocation {
         private final CInstantZone<?> generation;
 
@@ -476,7 +435,6 @@ public final class CWorld {
         final long newPos;
         synchronized (object) {
             if (object instanceof CGroundInventory && !registeredOnly) {
-                // Ground tiles have coordinate-derived IDs and no factory registration.
                 if (!mapObjects.enter(object, false)) return;
                 newPos = clusterGrid.enterSilently(object);
             } else {
@@ -484,15 +442,12 @@ public final class CWorld {
                 synchronized (objectFactory.slotLock(id)) {
                     if (expected != 0 && objectFactory.findByWorldIdentity(expected) != object) return;
                     final CWorldObject owner = objectFactory.find(id);
-                    // Traps and certain item publications legitimately have no factory entry.
-                    // A registered actor's late enter must never displace its replacement.
                     final boolean canonical = owner == object;
                     if (!canonical && (registeredOnly || object instanceof User || object instanceof CNPC || object instanceof CMagicDoll))
                         return;
                     final CWorldObject local = canonical ? null : mapObjects.mapOnlyOwner(id);
                     if ((!canonical && owner != null) || (local != null && local != object)
                             || !mapObjects.enter(object, canonical)) {
-                        // The inventory insertion path uses failure to undo the staged item and its timer.
                         if (!registeredOnly && object instanceof CItem)
                             throw new IllegalStateException("Conflicting ground item visibility: " + id);
                         return;
@@ -545,8 +500,6 @@ public final class CWorld {
         clusterGrid.reconcileLeave(object, oldPos);
     }
 
-    // Called under the object monitor. Keep numeric collision ownership and map membership
-    // ordered with ID replacements, while ground tiles require no factory page.
     private long removeVisibleObjectLocked(CWorldObject object) {
         if (object instanceof CGroundInventory) {
             mapObjects.remove(object, object.getClusterMapId());
@@ -564,8 +517,6 @@ public final class CWorld {
                 boolean removed = mapObjects.remove(object, map);
                 if (object instanceof User || object instanceof CNPC) {
                     final CWorldObject current = removed ? null : objectFactory.find(object.getId());
-                    // The collision table stores numeric IDs. Retiring an old actor at
-                    // the replacement's exact tile must preserve the new occupancy.
                     if (current == null || LocalWorldMap.publishedPosition(current) != old
                             || (object instanceof User) != (current instanceof User)) {
                         collision.leaveCreature(object, LocalWorldMap.publishedTerrain(object), LocalWorldMap.positionX(old), LocalWorldMap.positionY(old));
@@ -576,7 +527,6 @@ public final class CWorld {
         }
     }
 
-    /** Respawn a hidden, map-only trap on the same published terrain. */
     public boolean relocateTrap(CWorldTrap trap, int x, int y) {
         synchronized (trap) {
             final CMap map = trap.getMap();
@@ -599,7 +549,6 @@ public final class CWorld {
         }
     }
 
-    /** Update saved exit coordinates without moving the live world body. */
     public static void setPlayerExitPosition(User pc, int x, int y, int mapId) {
         final CMap terrain = CWorldMap.getInstance().getMap((short) mapId);
         final CWorld world = _instance;
@@ -608,8 +557,6 @@ public final class CWorld {
             return;
         }
         synchronized (pc) {
-            // Logout, character selection, forced disconnect and position
-            // recovery may all set the exit before normal teleport cleanup.
             if (pc.getMap() != terrain) CInstantZone.LeaveZoneWithoutTeleport(pc, pc.getMap());
             synchronized (world.objectFactory.slotLock(pc.getId())) {
                 if (world.objectFactory.find(pc.getId()) != pc) {
@@ -634,17 +581,14 @@ public final class CWorld {
             relocateVisibleObject(object, x, y, CWorldMap.getInstance().findMap(mapId));
     }
 
-    /** A delayed caller holding a recycled terrain reference cannot enter the replacement. */
     public boolean relocateVisibleObject(CWorldObject object, int x, int y, CMap destination) {
         return relocateVisibleObject(object, x, y, destination, 0L);
     }
 
-    /** Claim the landing tile before publishing the new position. Keep the old tile on refusal. */
     public boolean teleportVisibleObject(CCreature actor, int x, int y, CMap destination) {
         return tryTeleportVisibleObject(actor, x, y, destination) == TeleportResult.MOVED;
     }
 
-    /** Publish the landing through the viewer controllers after the NPC's departure has been sent. */
     public void reconcileNpcTeleportArrival(CNPC npc) {
         if (npc.isDestroyed() || objectFactory.find(npc.getId()) != npc) return;
         clusterGrid.reconcileEnter(npc, LocalWorldMap.publishedPosition(npc));
@@ -679,7 +623,6 @@ public final class CWorld {
                     if (useOccupancy && !sameTile) collision.leaveCreature(actor, destination, x, y);
                     return TeleportResult.REFUSED;
                 }
-                // Even on the same terrain, an accepted teleport retires delayed attacks.
                 actor.advanceTeleportPublicationRevision();
                 if (actor instanceof User pc) {
                     final int oldMapId = pc.getMapId();
@@ -691,8 +634,6 @@ public final class CWorld {
                     clusterGrid.relocateSilently(actor);
                 }
                 if (!sameTile || !useOccupancy) collision.leaveCreature(actor, sourceMap, oldX, oldY);
-                // Crossing a map boundary always checks the landing. If a
-                // still-installed lease applies there, release the landing claim.
                 if ((sourceMap != destination || forceLandingClaim) && actor instanceof User pc
                         && pc.isPlaySupportHuntingOnMap(destination.getId())) {
                     collision.leaveCreature(pc, destination, x, y);
@@ -718,7 +659,6 @@ public final class CWorld {
         return canRelocate(actor, x, y, destination, 0L) && mapObjects.canMove(actor, destination.getId());
     }
 
-    /** Apply a PSS start or stop at the actor's current published tile. */
     public void refreshPlaySupportOccupancy(User pc, CUserSocket session) {
         synchronized (pc) {
             synchronized (objectFactory.slotLock(pc.getId())) {
@@ -748,7 +688,6 @@ public final class CWorld {
         return true;
     }
 
-    /** Move with the ordinary old/new visibility notification after the structural locks are released. */
     public boolean moveVisibleObject(CWorldObject object, int x, int y, CMap destination) {
         if (object == null) return false;
         final long previous, current;
@@ -795,12 +734,6 @@ public final class CWorld {
                 && CWorldMap.getInstance().findMap(destination.getId()) == destination;
     }
 
-    /**
-     * Commit a same-map PC step with the existing object/slot lock order.
-     * All fallible map/identity checks precede the occupancy commit; a refused
-     * world move cannot leave the actor occupying its rejected destination.
-     * The caller owns the PC action serializer and reserves the destination for an ordinary walk.
-     */
     public boolean commitPcWalk(User pc, CUserSocket session, int stamp, int teleportEpoch,
             CMap terrain, int sx, int sy, int nx, int ny, int heading, boolean playSupportHunting) {
         if (pc == null || session == null || terrain == null || (heading & ~7) != 0
@@ -821,7 +754,6 @@ public final class CWorld {
                         || LocalWorldMap.positionX(previous) != sx
                         || LocalWorldMap.positionY(previous) != sy
                         || !mapObjects.move(pc, terrain.getId(), nx, ny)) return false;
-                // Same-map mapObjects.move is a pure admission predicate.
                 if (!playSupportHunting && !collision.commitPcMove(terrain.getId(), sx, sy, nx, ny, pc.getId()))
                     return false;
                 pc.setHeading(heading);
@@ -830,7 +762,6 @@ public final class CWorld {
                 steppedAtNanos = System.nanoTime();
             }
         }
-        // A post-commit notification failure is not a rejected walk.
         try { pc.AddPassingPos(sx, sy, nx, ny, terrain.getId()); }
         catch (RuntimeException failure) { failure.printStackTrace(); }
         try { pc.CheckWarehouseRange(); }
@@ -840,11 +771,6 @@ public final class CWorld {
         return true;
     }
 
-    /**
-     * Same-map NPC step. Commit occupancy, location, and canonical membership
-     * under the existing lock order; ordinary movement reconciles AOI outside.
-     * No per-step context object or new queue is required.
-     */
     public boolean commitNpcWalk(CNPC npc, CMap terrain, int sx, int sy, int nx, int ny) {
         if (npc == null || terrain == null
                 || Math.max(Math.abs((long) nx - sx), Math.abs((long) ny - sy)) != 1L) return false;
@@ -862,22 +788,18 @@ public final class CWorld {
                         || LocalWorldMap.positionX(previous) != sx
                         || LocalWorldMap.positionY(previous) != sy
                         || !mapObjects.move(npc, mapId, nx, ny)) return false;
-                // Same-map move above is a predicate, not a new membership.
                 if (!npc.commitNpcMove(sx, sy, nx, ny)) return false;
                 npc.SetPos(nx, ny);
                 current = clusterGrid.relocateSilently(npc);
             }
-            // Keep the passing trail ordered with a competing teleport/reset.
             try { npc.AddPassingPos(sx, sy, nx, ny, mapId); }
             catch (RuntimeException failure) { failure.printStackTrace(); }
         }
-        // Like commitPcWalk, a notification failure is not a rejected move.
         try { clusterGrid.reconcileMove(npc, previous, current, terrain); }
         catch (RuntimeException failure) { failure.printStackTrace(); }
         return true;
     }
 
-    /** Caller has already updated its location; reconcile from the last published tile. */
     public void moveTo(CWorldObject object, int oldMap, int oldX, int oldY) {
         if (object == null) return;
         final long previous, current;
@@ -950,7 +872,6 @@ public final class CWorld {
         target.onAction(attacker);
     }
 
-
     public ArrayList<CWorldObject> getVisibleLineObjects(CWorldObject src, CWorldObject target) {
         final CMap map = target.getMap();
         final CIntRegistry<CWorldObject> visible = visibleMap((short) map.getId(), false);
@@ -960,7 +881,6 @@ public final class CWorld {
         return result;
     }
 
-    /** Borrow the same ordered line snapshot for a scoped skill query. */
     public List<CWorldObject> borrowVisibleLineObjects(CWorldObject source, CWorldObject target) {
         final CMap map = target.getMap();
         final CIntRegistry<CWorldObject> visible = visibleMap((short) map.getId(), false);
@@ -981,7 +901,6 @@ public final class CWorld {
         return result;
     }
 
-    /** Ordered directional snapshot. Release a non-null result with releaseVisibleObjects. */
     public List<CWorldObject> borrowVisibleBoxObjects(CWorldObject origin, int heading, int width, int height) {
         final CMap map = origin.getMap();
         final CIntRegistry<CWorldObject> visible = visibleMap((short) map.getId(), false);
@@ -1018,7 +937,6 @@ public final class CWorld {
         return false;
     }
 
-    /** The same named sessions as getAllPlayers, scoped to one map, including unpublished actors. */
     public List<User> getOnlinePlayersOnMap(int mapId) {
         final List<User> players = mapObjects.players(mapId, null);
         players.removeIf(pc -> pc.getMapId() != mapId || !isOnlinePlayer(pc));
@@ -1034,7 +952,6 @@ public final class CWorld {
         return terrain != null && !terrain.isNull() && mapObjects.hasOtherPlayer(terrain, except);
     }
 
-    /** Snapshot one terrain generation before running actor callbacks outside the registry. */
     public List<CWorldObject> snapshotZoneOccupants(CMap expected) {
         if (expected == null) throw new NullPointerException("expected");
         final CIntRegistry<CWorldObject> visible = visibleMap(expected.getId(), false);
@@ -1076,10 +993,6 @@ public final class CWorld {
     private static final ThreadLocal<VisibleScratch> VISIBLE_SCRATCH =
             ThreadLocal.withInitial(VisibleScratch::new);
 
-    /**
-     * Synchronous, thread-local view. Use try-with-resources and never retain
-     * the view past close. Reentrant broadcasts use another stack level.
-     */
     public static final class CNeighborUsers implements AutoCloseable {
         private ArrayList<User> players = new ArrayList<>();
         private int limit;
@@ -1089,8 +1002,6 @@ public final class CWorld {
         public int size() { return players.size(); }
         public User get(int index) { return players.get(index); }
 
-        // Multiple anchors may reuse one inner list. Remember any oversized
-        // scan even when the last anchor has only a handful of recipients.
         public void Collect(CWorldObject anchor, int radius) {
             if (VISIBLE_SCRATCH.get().current() != this)
                 throw new IllegalStateException("AOI snapshot refill out of order");
@@ -1103,7 +1014,6 @@ public final class CWorld {
         }
     }
 
-    /** Empty inner view for a sequence of neighbor queries. */
     public CNeighborUsers GetNeighborUsers() {
         return VISIBLE_SCRATCH.get().acquire(LocalWorldMap.RETAINED_SCAN_SIZE);
     }
@@ -1123,7 +1033,6 @@ public final class CWorld {
         }
     }
 
-    /** Older synchronous callers return the list with releaseVisiblePlayerFast in finally. */
     public List<User> borrowVisiblePlayerFast(CWorldObject object) {
         return borrowVisiblePlayerFast(object, -1);
     }
@@ -1159,8 +1068,6 @@ public final class CWorld {
         return users.online().size();
     }
 
-    // The map registry enumerates unsigned world IDs. Skills that choose the
-    // first matching target must see the same order after a spatial lookup.
     private static void sortByWorldId(List<CWorldObject> objects) {
         if (objects.size() > 1) {
             objects.sort((left, right) -> Integer.compareUnsigned(left.getId(), right.getId()));
@@ -1186,8 +1093,6 @@ public final class CWorld {
                 for (int i = 0; i < size; i++) {
                     final CWorldObject object = objects.get(i);
                     snapshot[i] = object;
-                    // Signed long ordering of the high word gives unsigned
-                    // object IDs. The original index makes equal IDs stable.
                     order[i] = ((long) (object.getId() ^ Integer.MIN_VALUE) << Integer.SIZE) | i;
                 }
                 LongArrays.quickSort(order, 0, size);
@@ -1217,7 +1122,6 @@ public final class CWorld {
         }
     }
 
-    /** Borrow the ordered screen snapshot and release it on the calling thread. */
     public List<CWorldObject> borrowVisibleObjects(CWorldObject object) {
         return sortBorrowedByWorldId(clusterGrid.borrowNearby(object, -1));
     }
@@ -1262,12 +1166,10 @@ public final class CWorld {
         return result;
     }
 
-    /** Replace the destination with players currently present in the visible cells. */
     public void collectVisiblePlayers(CWorldObject object, int radius, List<User> result) {
         clusterGrid.collectVisiblePlayers(object, radius, result);
     }
 
-    /** Legacy overload returns all spatial object types within a tile radius. */
     public ArrayList<CWorldObject> getVisiblePlayer(CWorldObject object, int radius, int unused) {
         return radius < 0 ? new ArrayList<>() : getVisibleObjects(object, radius);
     }
@@ -1308,7 +1210,6 @@ public final class CWorld {
         return getOnlineClanCandidates(clanId).revision();
     }
 
-    /** Character creation/loading can set names before the world exists. */
     public static void playerKeysChanged(User pc) {
         CWorld world = _instance;
         if (world != null) {
@@ -1361,7 +1262,6 @@ public final class CWorld {
         return npcLookup.allShops;
     }
 
-
     public Collection<CPet> getAllCompanions() {
         return npcLookup.allCompanions;
     }
@@ -1378,9 +1278,7 @@ public final class CWorld {
         return npcLookup.GetAllSummonedNpc(ownerId);
     }
 
-    /** Serialize a login link against withdrawal and ID reuse. The caller
-     * owns the summon monitor; notifications stay outside the ID stripe. */
-    public boolean LinkSummonedNpc(CSummon summon, long sid, java.util.function.BooleanSupplier link) {
+    public boolean LinkSummonedNpc(CSummon summon, long sid, BooleanSupplier link) {
         if (!Thread.holdsLock(summon)) throw new IllegalMonitorStateException();
         synchronized (objectFactory.slotLock(summon.getId())) {
             return objectFactory.findBySmartId(sid) == summon && summon.isPublishedIn(summon.getMap())
@@ -1389,7 +1287,6 @@ public final class CWorld {
         }
     }
 
-    /** Map-wide, read-only ID-order traversal. A read of a cold map does not allocate a registry. */
     public Collection<CWorldObject> getMapObjects(int mapId) {
         return mapObjects.members(mapId);
     }
@@ -1478,7 +1375,6 @@ public final class CWorld {
         return allObjects.toArray(CWorldObject[]::new);
     }
 
-    /** Compatibility entry point for administrative spawn reloads. */
     public void getMapObject(int mapId) {
         CNpcMakerDB.despawnForReload(getMapObjects(mapId), mapId);
     }
@@ -1487,7 +1383,6 @@ public final class CWorld {
         SC_SystemMessage.broadcast(message);
     }
 
-    // Legacy callers pass template IDs, not world object IDs.
     public CNPC findNpc(int id) {
         return findNpcByNpcId(id);
     }
@@ -1535,6 +1430,5 @@ public final class CWorld {
 
         if (out != null) clusterGrid.queryNearby(origin, radius, limit, out);
     }
-
 
 }

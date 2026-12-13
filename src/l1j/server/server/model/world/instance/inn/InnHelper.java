@@ -1,11 +1,12 @@
+// 여관 주인과의 대화를 통해 객실 대여와 열쇠 반납을 처리한다.
 package l1j.server.server.model.world.instance.inn;
 
-import l1j.server.server.datatables.CObjectDB;
 import java.io.IOException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.Opcodes;
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
@@ -19,44 +20,43 @@ import l1j.server.server.templates.CItemConstInfo;
 
 public class InnHelper {
     private static final Logger LOG = Logger.getLogger(InnHelper.class.getName());
-	public static final int 	INN_KEYID 			= 40312;		// 여관 열쇠 아이템 아이디
-	public static final int 	INN_PRICE 			= 300;		// 여관 빌리는 가격(열쇠 하나당)
-	public static final int 	HALL_PRICE 			= 600;		// 홀 빌리는 가격(열쇠 하나당)
-	public static final int	SELL_PRICE			= 10;			// 되팔았을때의 가격
-	public static int 			USAGECOUNT;						// 여관 룸 최대 생성갯수(마을마다 그리고 홀/여관 따로 각각 적용된다.)
-	public static final long RENTAL_MINUTE 	= 240;		// 빌리고 반환될때까지의 유지시간(분)
+	public static final int 	INN_KEYID 			= 40312;
+	public static final int 	INN_PRICE 			= 300;
+	public static final int 	HALL_PRICE 			= 600;
+	public static final int	SELL_PRICE			= 10;
+	public static int 			USAGECOUNT;
+	public static final long RENTAL_MINUTE 	= 240;
 	public static InnHelper create(){
 		return new InnHelper();
 	}
-	
+
 	private int 			_helperId;
 	private int				_innId;
 	private InnMapInfo[]	_mInfo;
-	
-	
+
 	private InnHelper(){
 	}
-	
+
 	public void setHelperId(int helperid){
 		_helperId = helperid;
 	}
-	
+
 	public int getHelperId(){
 		return _helperId;
 	}
-	
+
 	public void setInnId(int innid){
 		_innId = innid;
 	}
-	
+
 	public int getInnId(){
 		return _innId;
 	}
-	
+
 	public void setMapInfo(InnMapInfo[] mInfo){
 		_mInfo = mInfo;
 	}
-	
+
     private static final int MAX_RENTAL_KEYS = 20;
 
     public void onResult(CNPC npc, User pc, String s, int amount) throws IOException {
@@ -102,7 +102,6 @@ public class InnHelper {
             for (int i = 0; i < amount; i++) {
                 CItem key = tx.grant(INN_KEYID, 1);
                 if (key == null || key.isStackable()) return;
-                // grant() preserves the 180-minute expiry of storeItem().
                 key.setHotel_Town(info.town);
                 ids[i] = key.getId();
             }
@@ -116,7 +115,6 @@ public class InnHelper {
                 room.notifyObservable();
                 pc.sendPackets("여관 임대를 완료하지 못했습니다.");
             });
-            // Publish key identities only after durable commit. No packets here.
             tx.onDurableCommit(() -> room.finishRental(ids));
             tx.commitAfterInventoryRelease(() -> sendNormal(pc, objectId, "inn4"));
             submitted = true;
@@ -139,8 +137,6 @@ public class InnHelper {
             }
             if (tx.grant(CItemId.ADENA, price) == null) return;
             final int refund = price;
-            // Committed replay removes world objects and room registrations
-            // through CWorld.removeObject, once per key.
             tx.onFailure(() -> pc.sendPackets("여관 열쇠 반환을 완료하지 못했습니다."));
             tx.commitAfterInventoryRelease(() -> sendReturn(pc, objectId, name, refund));
         } catch (RuntimeException failure) {
@@ -156,25 +152,25 @@ public class InnHelper {
 			e.printStackTrace();
 		}
 	}
-	
+
 	public void onAction(CNPC npc, User pc, String s) throws IOException{
         if (pc.isItemTransferBusy()) return;
 		CItem[] keys = pc.getInventory().GetItemListByClassID(INN_KEYID);
-		
+
 		switch(s){
-		
+
 		case "room":
 			if(keys != null && keys.length > 0){
 				sendNormal(pc, npc.getId(), "inn5");
 				break;
 			}
-			
+
 			if(_mInfo == null || _mInfo.length == 0 || _mInfo[0] == null
                     || _mInfo[0].usageCount.get() >= USAGECOUNT){
 				sendNormal(pc, npc.getId(), "inn6");
 				break;
 			}
-			
+
             sendInput(pc, npc.getId(), INN_PRICE, "inn2", npc.getName());
 			break;
 		case "hall":
@@ -182,13 +178,13 @@ public class InnHelper {
 				sendNormal(pc, npc.getId(), "inn15");
 				break;
 			}
-			
+
 			if(_mInfo == null || _mInfo.length <= 1 || _mInfo[1] == null
                     || _mInfo[1].usageCount.get() >= USAGECOUNT){
 				sendNormal(pc, npc.getId(), "inn6");
 				break;
 			}
-			
+
             if (pc.isCrown()) sendInput(pc, npc.getId(), HALL_PRICE, "inn12", npc.getName());
             else sendNormal(pc, npc.getId(), "inn10");
             break;
@@ -198,12 +194,12 @@ public class InnHelper {
 		case "enter":
 			if(keys == null || keys.length <= 0)
 				return;
-			
+
 			InnRoom.input(keys, pc, true);
 			break;
 		}
 	}
-	
+
     private static boolean sendNormal(User pc, int objId, String html) {
         if (pc == null || html == null) return false;
         final CUserSocket socket = pc.getNetConnection();

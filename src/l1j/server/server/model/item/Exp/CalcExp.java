@@ -1,3 +1,4 @@
+// 전투 기여도를 계산해 참여자에게 경험치를 분배한다.
 package l1j.server.server.model.item.Exp;
 
 import java.util.Arrays;
@@ -7,14 +8,13 @@ import l1j.server.server.datatables.ExpTable;
 import l1j.server.server.model.CParty;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.HateInfoList;
-import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CNPC;
-import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CSummon;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.companion.CompanionSettings;
 import l1j.server.server.model.item.drop.CContributeData;
 
-/** Hunting rewards. Loot ownership continues to use the separate damage snapshot. */
 public final class CalcExp {
     public static final int MAX_EXP = ExpTable.getExpByLevel(100) - 1;
     private static final ThreadLocal<ContributeTargets> TARGETS = ThreadLocal.withInitial(ContributeTargets::new);
@@ -31,7 +31,6 @@ public final class CalcExp {
         pc.ExpInc(earned, true);
     }
 
-    /** 클라우디아 경험치 지급용 */
     public static void AddExp(User pc, int exp) {
         if (pc == null || Config.STANDBY_SERVER || pc.isDead() || exp <= 0) return;
         final int maxLevel = Config.LIMITLEVEL;
@@ -60,7 +59,6 @@ public final class CalcExp {
             return;
         }
 
-        // A level-up callback can itself award EXP. Use the same calculation with independent scratch.
         ContributeTargets targets = TARGETS.get();
         if (targets.busy) targets = new ContributeTargets();
         targets.busy = true;
@@ -103,8 +101,6 @@ public final class CalcExp {
             index = new int[capacity * 2];
         }
 
-        // Identity comparison keeps a replacement session separate from an old combat entry.
-        // Zero is an empty bucket, positive indices point to the first occurrence in snapshot order.
         private int GetContributor(User owner) {
             final int mask = index.length - 1;
             int slot = (owner.getId() * 0x9e3779b9) >>> Integer.numberOfLeadingZeros(mask);
@@ -127,8 +123,6 @@ public final class CalcExp {
                 final int hate = snapshot.GetHateValue(i);
                 if (actor == null || hate <= 0) continue;
                 final var owner = CContributeData.GetUserOrMaster(actor);
-                // Companion combat has always been credited to its master. Ordinary summons
-                // contribute to the pool but do not grant their share to the owner.
                 if (actor instanceof CPet && owner != null) {
                     if (!CParty.CanGetExpSp(owner)) continue;
                 } else if (actor.isDead() || (owner != null && !CParty.CanGetExpSp(owner))) {
@@ -174,7 +168,6 @@ public final class CalcExp {
 
         private void DistributeToOneContributor(int i, long weight, int exp, int lawful) {
             if (weight <= 0) return;
-            // Credited summons add EXP only. The lawful pool counts PC and companion hits.
             AddExp(owners[i], Share(exp, weight, totalHate), Share(lawful, direct[i], totalLawfulHate));
         }
 
@@ -196,7 +189,6 @@ public final class CalcExp {
             long partyHate = 0, partyLawfulHate = 0;
             for (int i = 0; i < count; i++) {
                 if (!roster.IsMember(owners[i])) {
-                    // In party mode the legacy non-party path only credits direct hits.
                     DistributeToOneContributor(i, direct[i], exp, lawful);
                     continue;
                 }
@@ -214,7 +206,6 @@ public final class CalcExp {
             if (Config.IS_PARTY_EXP) {
                 double rate = Config.ADD_PARTY_EXP;
                 if (!Double.isFinite(rate) || rate <= 0) return;
-                // Correct a one-ULP decimal multiplication error (5800 * 1.15), then truncate.
                 pool = (int) Math.nextUp(pool * rate);
             }
             final int partyLawful = Share(lawful, partyLawfulHate, totalLawfulHate);
@@ -231,7 +222,6 @@ public final class CalcExp {
         private static int Share(int value, long part, long total) {
             if (total <= 0 || part <= 0 || value == 0) return 0;
             if (part == total) return value;
-            // The sum of several positive int contributions can exceed one int.
             if (part <= Long.MAX_VALUE / Math.abs((long) value)) return (int) (part * value / total);
             return (int) (value * ((double) part / total));
         }

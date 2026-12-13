@@ -1,18 +1,11 @@
+// 변경된 출석 데이터를 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Attend.AttendanceGroupType;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Attend.UserAttendanceState;
 
-/**
- * SC_ATTENDANCE_DATA_UPDATE_EXTEND (0x0223) — 단일 보상 수령 갱신 통보
- * 원본 필드: 1=index int32 / 2=state int32 / 3=group enum
- */
 public final class SC_ATTENDANCE_DATA_UPDATE_EXTEND extends ProtoPacket {
 
     private final int _index;
@@ -33,12 +26,10 @@ public final class SC_ATTENDANCE_DATA_UPDATE_EXTEND extends ProtoPacket {
     @Override
     protected void body(ProtoWriter w) {
         w.int32(1, _index);
-        w.int32(2, _state.toInt());     // ← state가 2번
-        w.enumV(3, _group.toInt());     // ← group이 3번
+        w.int32(2, _state.toInt());
+        w.enumV(3, _group.toInt());
     }
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, int _index, UserAttendanceState _state, AttendanceGroupType _group) {
         w.int32(1, _index);
             w.int32(2, _state.toInt());

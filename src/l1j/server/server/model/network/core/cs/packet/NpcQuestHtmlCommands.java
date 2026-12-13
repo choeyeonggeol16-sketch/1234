@@ -1,26 +1,23 @@
+// 퀘스트 대화창의 선택을 처리한다.
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.server.model.item.function.TeleportItemPayment;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_CURSE_BARLOG;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_CURSE_YAHEE;
 
-import l1j.server.Config;
-import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.model.Instance.CNPC;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CCastleLocation;
 import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.quest.CQuestSystem;
-import l1j.server.server.model.item.CItemId;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.item.function.TeleportItemPayment;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_Karma;
 import l1j.server.server.model.network.core.sc.packet.SC_NpcChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.model.network.core.connection.CUserSocket;
-import static l1j.server.server.model.character.skill.CSkillId.STATUS_CURSE_BARLOG;
-import static l1j.server.server.model.character.skill.CSkillId.STATUS_CURSE_YAHEE;
+import l1j.server.server.model.quest.CQuestSystem;
 
-/** Quest dialogue, exchanges and event commands. */
 final class NpcQuestHtmlCommands {
     private NpcQuestHtmlCommands() {}
 
@@ -44,7 +41,6 @@ final class NpcQuestHtmlCommands {
             }
         } else if (templateId == 71080) {
             if (s.equalsIgnoreCase("teleportURL")) {
-                // htmlid = "amisoo2";
                 SC_SystemMessage.send(pc, "하이네성 던전은 폐쇠 되었습니다.");
             }
         } else if (templateId == 80049) {
@@ -81,11 +77,10 @@ final class NpcQuestHtmlCommands {
                 if (pc.hasSkillEffect(STATUS_CURSE_YAHEE)) {
                     SC_ServerMessage.send(pc, 79);
                 } else {
-                    pc.setSkillEffect(STATUS_CURSE_BARLOG, 1020 * 1000); // 1020
+                    pc.setSkillEffect(STATUS_CURSE_BARLOG, 1020 * 1000);
                     SC_PacketBox.send(pc, SC_PacketBox.ICON_AURA, 1, 1020);
                     SC_SkillSound.send(pc, pc.getId(), 750);
                     SC_SkillSound.broadcast(pc, pc.getId(), 750);
-//						pc.sendPackets(new SC_ServerMessage(1127));
                      SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, "야히의 군사들은 이곳 저곳에 배치가 되어있습니다.");
                     pc.sendPackets("권한 부여: 거대한 마족 공격 가능(발록)");
                 }
@@ -196,9 +191,6 @@ final class NpcQuestHtmlCommands {
                 }
             }
         } else if (templateId == 71168) {
-            // 지.상.의.타.락.을.막.기.위.해.서.라.도.
-            // 그.대.와.나.더.이.상.적.일.수.만.은.없.으.리.
-            // 어.서.나.를.그.곳.으.로
             if (s.equalsIgnoreCase("a")) {
                 TeleportItemPayment.chargePortal(pc, 41028, 1, 32648, 32921, 535);
             } else {
@@ -228,26 +220,11 @@ final class NpcQuestHtmlCommands {
             } else if (NpcQuestTransactions.exchangeCrystalForKarma(pc, (CNPC) obj, s, false)) {
                 return;
             } else if (s.equalsIgnoreCase("d")) {
-                if (pc.getInventory().HaveItemByClassId(40066) // 잠시 송편으로 대체하자! 송편이있을경우
-                                                        // 안날라가지게~
-                /*
-                 * || pc.getInventory().checkItem(40910) ||
-                 * pc.getInventory().checkItem(40911) ||
-                 * pc.getInventory().checkItem(40912) ||
-                 * pc.getInventory().checkItem(40913) ||
-                 * pc.getInventory().checkItem(40914) ||
-                 * pc.getInventory().checkItem(40915) ||
-                 * pc.getInventory().checkItem(40916) ||
-                 * pc.getInventory().checkItem(40917) ||
-                 * pc.getInventory().checkItem(40918) ||
-                 * pc.getInventory().checkItem(40919) ||
-                 * pc.getInventory().checkItem(40920) ||
-                 * pc.getInventory().checkItem(40921)
-                 */) {
+                if (pc.getInventory().HaveItemByClassId(40066)
+                 ) {
                     htmlid = "";
                 } else {
                     if (pc.GetKarmaLevel() > 1) {
-                        // true);
                         pc.TeleportToLocation(32674, 32832, 602, 2, 169, true, false);
                     }
                 }
@@ -272,7 +249,6 @@ final class NpcQuestHtmlCommands {
                     SC_PacketBox.send(pc, SC_PacketBox.ICON_AURA, 2, 1020);
                     SC_SkillSound.send(pc, pc.getId(), 750);
                     SC_SkillSound.broadcast(pc, pc.getId(), 750);
-//						pc.sendPackets(new SC_ServerMessage(1127));
                     pc.sendPackets("권한 부여: 거대한 마족 공격 가능(혼돈-죽음-타락-야히)");
                 }
             }
@@ -353,15 +329,7 @@ final class NpcQuestHtmlCommands {
                 success_htmlid = "";
                 failure_htmlid = "lsmithhh";
             }
-        } else if (templateId == 205) {// 테베문지기
-//				if (s.equalsIgnoreCase("e") && CrockController.getInstance().isBoss()) {
-//					if (CrockController.getInstance().add(pc)) {
-//						if (pc.getInventory().checkItem(100036, 1)) {
-//							pc.getInventory().consumeItem(100036, 1);
-//							pc.TeleportToLocation(32735, 32831, 782, 5, 169, true, false);
-//						}
-//					}
-//				}
+        } else if (templateId == 205) {
         } else if (templateId == 7000021) {
             CNPC npc = (CNPC) obj;
             if (pc.isInvisble()) {
@@ -453,32 +421,25 @@ final class NpcQuestHtmlCommands {
             } else if (s.equalsIgnoreCase("4")) {
                 NpcGameEventActions.giveComaBuff(pc, objid);
             }
-        } else if (templateId == 500062) { // 조우 티칼
+        } else if (templateId == 500062) {
             if (s.equalsIgnoreCase("A")) {
                 htmlid = NpcExchangeCommands.tikalExchange(pc, objid, ((CNPC) obj).getNpcTemplate().get_name());
             } else if (s.equalsIgnoreCase("B")) {
                 pc.TeleportToLocation(34090, 33168, 4, 5, 169, true, false);
             }
-        } else if (templateId == 500063) {// 티칼
-//				if (s.equalsIgnoreCase("e") && CrockController.getInstance().isBoss())
-//					if (pc.getInventory().checkItem(500210, 1)) {
-//						pc.getInventory().consumeItem(500210);
-//						CrockController.getInstance().add(pc);
-//						pc.TeleportToLocation(32732, 32862, 784, 5, 169, true, false);
-//					}
-        } else if (templateId == 500064) {// 티칼
+        } else if (templateId == 500063) {
+        } else if (templateId == 500064) {
             if (s.equalsIgnoreCase("1")) {
                 NpcQuestTransactions.grantMissingNpcItem(pc, (CNPC) obj, 500211, null, null, true);
                 return;
             }
-            // 라폰스시작
         } else if (templateId == 80074) {
             CNPC npc = (CNPC) obj;
             if (pc.GetKarma() >= 10000000) {
                 NpcQuestTransactions.getSoulCrystalByKarma(pc, npc, s);
             }
             htmlid = "";
-        } else if (templateId == 50007) { // 에스메랄다
+        } else if (templateId == 50007) {
             NpcTravelCommands.esmeralda(pc, s);
         } else if (templateId == 80057) {
             htmlid = NpcQuestTransactions.karmaLevelToHtmlId(pc.GetKarmaLevel());

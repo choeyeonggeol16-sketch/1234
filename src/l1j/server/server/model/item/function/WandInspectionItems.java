@@ -1,44 +1,15 @@
+// 조사용 막대로 대상의 외형 번호와 위치, 드롭 목록을 조회한다.
 package l1j.server.server.model.item.function;
 
-
-import static l1j.server.server.model.character.skill.CSkillId.EARTH_BIND;
-import static l1j.server.server.model.character.skill.CSkillId.ICE_LANCE;
-import static l1j.server.server.model.character.skill.CSkillId.SHOCK_STUN;
-import static l1j.server.server.model.item.function.BossSummonWandItems.*;
-import static l1j.server.server.model.item.function.ChargedRewardBoxItems.*;
-import static l1j.server.server.model.item.function.CombatAbilityItems.*;
-import static l1j.server.server.model.item.function.CreatureItemActions.*;
-import static l1j.server.server.model.item.function.DollEffectItems.*;
-import static l1j.server.server.model.item.function.DurabilityRepairItems.*;
-import static l1j.server.server.model.item.function.ElixirStatTransactions.*;
-import static l1j.server.server.model.item.function.EnchantedBagTransactions.*;
-import static l1j.server.server.model.item.function.EnchantmentItems.*;
-import static l1j.server.server.model.item.function.EquipmentItemActions.*;
-import static l1j.server.server.model.item.function.FurniturePlacementItems.*;
-import static l1j.server.server.model.item.function.ImmuneBladeSkillItems.*;
-import static l1j.server.server.model.item.function.InventorySlotExpansionItems.*;
-import static l1j.server.server.model.item.function.ItemReceiptOperations.*;
-import static l1j.server.server.model.item.function.LawfulPotionTransactions.*;
-import static l1j.server.server.model.item.function.PetVoucherTransactions.*;
-import static l1j.server.server.model.item.function.PotionEffects.*;
-import static l1j.server.server.model.item.function.ReceiptCraftingItems.*;
-import static l1j.server.server.model.item.function.RevivalScrollCraftingItems.*;
-import static l1j.server.server.model.item.function.SpecialEnchantScrolls.*;
-import static l1j.server.server.model.item.function.SpellBookItems.*;
-import static l1j.server.server.model.item.function.TowerCharmCraftingItems.*;
-import static l1j.server.server.model.item.function.TowerTeleportAmulets.*;
-import static l1j.server.server.model.item.function.TransformationItems.*;
-
 import l1j.server.server.ActionCodes;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.inventory.CUserInventory;
-import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.sc.packet.SC_AttackPacket;
-import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_Serchdrop2;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
@@ -53,14 +24,7 @@ public final class WandInspectionItems {
 			SC_SystemMessage.send(pc, "\\f;NPC이름: \\aA"+npc.getName());
 			SC_SystemMessage.send(pc, "\\f;NPC번호: \\aA"+npc.getNpcId()+"  \\f;이미지번호(GfxId) : \\aA"+npc.getCurrentSpriteId());
 			SC_SystemMessage.send(pc, "\\f;해당위치: \\aAX - " + npc.getX() + " \\f;/ \\aAY - " + npc.getY() + " \\f;/ \\aAMap - " + npc.getMapId());
-			
-			
-//			(new SC_ChatPacket(pc,"번호 : (" + npc.getNpcId() + "-" + targetId + ") // " + "이름 : (" + npc.getName() + ")")).send(pc);
-//			(new SC_ChatPacket(pc, "위치 : " + "(x:" + npc.getX() + "), (y:" + npc.getY() + "), (" + "Map:"+ npc.getMapId() + ") // GfxId : (" + npc.getCurrentSpriteId() + ")")).send(pc);
-//			
-//			
-//			(new SC_ChatPacket(pc,"번호 : (" + npc.getNpcId() + "-" + targetId + ") // " + "이름 : (" + npc.getName() + ")")).send(pc);
-//			(new SC_ChatPacket(pc, "위치 : " + "(x:" + npc.getX() + "), (y:" + npc.getY() + "), (" + "Map:"+ npc.getMapId() + ") // GfxId : (" + npc.getCurrentSpriteId() + ")")).send(pc);
+
 			pc.getInventory().updateItem(item, CUserInventory.COL_CHARGE_COUNT);
 		}
 	}

@@ -1,35 +1,25 @@
+// 지배의 탑에서 귀환 주문서의 조건과 이동을 처리한다.
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.AreaBasedRule;
-
 import l1j.server.server.model.CSetting;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
-/**
- * 지배의 탑 전용 귀환 로직 핸들러
- */
 public class DominationTowerReturnHandler {
 
     private static final DominationTowerReturnHandler instance = new DominationTowerReturnHandler();
     public static DominationTowerReturnHandler getInstance() { return instance; }
 
-    // 12852~12862: immutable tower destinations; no HashMap or per-floor int[] retained.
     private DominationTowerReturnHandler() {}
 
-    /**
-     * 귀환 주문서 실행 메인 메서드
-     * @return 귀환 성공 여부
-     */
     public boolean handleReturn(User pc, CItem item) {
         if (pc == null || item == null) return false;
 
-        // 텔포 금지 스킬 체크
         if (TowerTeleportRestriction.rejectIfBlocked(pc)) return false;
 
-        // 특수 맵 체크 
         if (pc.getMapId() == 13005) {
             SC_SystemMessage.send(pc, "이곳에서 사용할 수 없습니다.");
             return false;
@@ -50,7 +40,6 @@ public class DominationTowerReturnHandler {
             case 12861 -> { destX = 32732; destY = 32802; destMap = 12861; }
             case 12862 -> { destX = 32639; destY = 32797; destMap = 12862; }
             default -> {
-                // Check whether this floor allows a scroll to use its ordinary escape point.
                 if (!AreaBasedRule.canEscapeOrGm(pc)) {
                     SC_ServerMessage.send(pc, 647);
                     return false;

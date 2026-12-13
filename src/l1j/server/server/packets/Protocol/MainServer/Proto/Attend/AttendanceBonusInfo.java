@@ -1,21 +1,15 @@
+// 출석 보상의 지급 조건과 내용을 정의한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto.Attend;
 
-import l1j.server.server.model.item.CDefinitionScript;
-
-import l1j.server.server.datatables.CObjectDB;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
 import l1j.server.server.templates.CItemConstInfo;
 
-/**
- * 출석 보상 아이템 정보 (0x0224의 반복 요소 내부)
- *  1 bonus_type enum, 2 item_id, 3 item_count, 4 item_name(string),
- *  5 item_interact_type, 6 item_icon, 7 item_bless, 8 item_desc(string),
- *  9 item_extra_desc(bytes), 10 item_attr — 전부 required
- */
 public class AttendanceBonusInfo {
 
     public static AttendanceBonusInfo newInstance(ResultSet rs) throws SQLException {
@@ -74,7 +68,6 @@ public class AttendanceBonusInfo {
     public byte[] get_itemExtraDesc(){ return _itemExtraDesc; }
     public int get_itemAttr(){ return _itemAttr; }
 
-    /** 신규 직렬화 — 전 필드 required, 항상 방출 */
     public void writeTo(ProtoWriter w){
         w.int32(1, _bonusType.toInt())
          .int32(2, _itemId)

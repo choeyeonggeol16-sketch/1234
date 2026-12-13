@@ -1,3 +1,4 @@
+// 일정에 따라 사냥터를 열고 닫으며 입장 가능 여부를 확인한다.
 package l1j.server.server.model.world.event;
 
 import java.util.List;
@@ -8,7 +9,6 @@ import l1j.server.server.model.map.CWorldMap;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
-/** Owns the operating state for every timed entry to one field. */
 public final class CFieldCycle extends CEvent_World {
     private final short[] maps;
     private final String destination;
@@ -120,7 +120,6 @@ public final class CFieldCycle extends CEvent_World {
         SC_PacketBox.broadcastGreen(message);
     }
 
-    /** A paid entry admitted before closure may finish its receipt on a later owner turn. */
     public void OnArrival(User pc, CMap source, Object token) {
         if (token != null && pc.getMap() == source && !Accepts(token, source.getId())) CFieldReturn.Request(source);
     }

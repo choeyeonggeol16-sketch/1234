@@ -1,3 +1,4 @@
+// 지배의 탑 각 층에서 보스의 출현과 처치 사실을 알린다.
 package l1j.server.server.model.world.instance.dungeon.tower.bosscontroller;
 
 import java.util.concurrent.Future;
@@ -11,7 +12,6 @@ import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.world.instance.CInstantZoneEvents;
 
-/** Floors 1–10 have the same encounter flow and different client text IDs. */
 final class CDominanceFloor implements Runnable {
     private static final Logger LOG = Logger.getLogger(CDominanceFloor.class.getName());
     private static final int[] APPEAR = {27422, 27432, 27442, 27452, 27462, 27472, 27482, 27649, 27659, 27669};

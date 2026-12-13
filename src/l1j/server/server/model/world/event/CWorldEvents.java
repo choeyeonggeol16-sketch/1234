@@ -1,20 +1,20 @@
+// 서버 시작 시 경주와 선박 운항, 예약 공지 등 월드 일정을 등록한다.
 package l1j.server.server.model.world.event;
 
 import l1j.server.Config;
 import l1j.server.server.Controller.잊섬Controller;
-import l1j.server.server.model.world.event.bugrace.CBugRace;
 import l1j.server.server.model.gametime.CGameTime;
 import l1j.server.server.model.npc.spawn.boss.CBossNpcMaker;
 import l1j.server.server.model.rank.CPledgeRanking;
 import l1j.server.server.model.shop.NpcShopManager;
 import l1j.server.server.model.world.announcement.CAnnounceTimer;
 import l1j.server.server.model.world.announcement.CReservationAnnounceTimer;
+import l1j.server.server.model.world.event.bugrace.CBugRace;
 import l1j.server.server.model.world.instance.dungeon.tower.bosscontroller.CReservationNPCSpawnTimer;
 import l1j.server.server.model.world.residence.CWorldAgitTimer;
 import l1j.server.server.model.world.town.CResidenceSettlement;
 import l1j.server.server.model.world.transport.CShipController;
 
-/** Installs the server's built-in world event sources after the game data loads. */
 public final class CWorldEvents {
     private CWorldEvents() {}
 

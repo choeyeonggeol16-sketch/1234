@@ -1,18 +1,20 @@
+// NPC를 통한 순간이동의 도착 지점과 이동 조건을 처리한다.
 package l1j.server.server.model.character.action.listener.npc;
 
-import l1j.server.server.model.item.CDefinitionScript;
-
-import l1j.server.server.datatables.CObjectDB;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.List;
 
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.action.listener.ActionListener;
-import l1j.server.server.model.map.CMap;
-import l1j.server.server.model.world.event.CFieldCycle;
+import l1j.server.server.model.character.action.listener.ActionListenerLoader;
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.model.item.function.TeleportItemPayment;
+import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.map.CWorldMap;
+import l1j.server.server.model.world.event.CFieldCycle;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.shared.arrangement.ArrangeParseeFactory;
 import l1j.server.server.shared.arrangement.ArrangeParser;
@@ -37,21 +39,21 @@ public class TeleporterActionListener extends EntryActionListener {
 				.set_teleport_map_id(rs.getString("teleport_map_id"))
 				.set_range(rs.getInt("range"));
 	}
-		
+
 	public static TeleporterActionListener newInstance(NpcActionListener listener){
 		return (TeleporterActionListener) newInstance().drain(listener);
 	}
-	
+
 	public static TeleporterActionListener newInstance(){
 		return new TeleporterActionListener();
 	}
-	
+
 	private String _destination_name;
 	private int _teleport_x;
 	private int _teleport_y;
 	private short[] _teleport_map_id;
 	private int _range;
-    private record LandingPoints(CMap map, java.util.List<GamePoint> positions) {}
+    private record LandingPoints(CMap map, List<GamePoint> positions) {}
     private volatile LandingPoints landingPoints;
     private CFieldCycle fieldCycle;
 
@@ -96,7 +98,7 @@ public class TeleporterActionListener extends EntryActionListener {
     }
 
     private boolean acceptsFieldRoute(Object token, int mapId) {
-        final var listener = l1j.server.server.model.character.action.listener.ActionListenerLoader
+        final var listener = ActionListenerLoader
                 .getInstance().findListener(get_npc_id(), get_action_name());
         return listener instanceof TeleporterActionListener route && route.fieldCycle != null
                 && route._teleport_map_id.length > 0 && route._teleport_map_id[0] == mapId
@@ -107,12 +109,12 @@ public class TeleporterActionListener extends EntryActionListener {
     }
 
 	protected TeleporterActionListener(){}
-	
+
 	@Override
 	public ActionListener deep_copy(){
 		return deep_copy(newInstance());
 	}
-	
+
 	@Override
 	public ActionListener drain(ActionListener listener){
 		if(listener instanceof TeleporterActionListener){
@@ -125,80 +127,80 @@ public class TeleporterActionListener extends EntryActionListener {
 		}
 		return super.drain(listener);
 	}
-	
+
 	@Override
 	public void dispose(){
 		super.dispose();
 		_destination_name = null;
 	}
-	
+
 	public TeleporterActionListener set_destination_name(String destination_name){
 		_destination_name = destination_name;
 		return this;
 	}
-	
+
 	public String get_destination_name(){
 		return _destination_name;
 	}
-	
+
 	public TeleporterActionListener set_teleport_x(int teleport_x){
 		_teleport_x = teleport_x;
 		return this;
 	}
-	
+
 	public int get_teleport_x(){
 		return _teleport_x;
 	}
-	
+
 	public TeleporterActionListener set_teleport_y(int teleport_y){
 		_teleport_y = teleport_y;
 		return this;
 	}
-	
+
 	public int get_teleport_y(){
 		return _teleport_y;
 	}
-	
+
 	public TeleporterActionListener set_teleport_map_id(short[] teleport_map_id){
 		_teleport_map_id = teleport_map_id;
 		return this;
 	}
-		
+
 	public TeleporterActionListener set_teleport_map_id(String teleport_map_ids){
 		Integer[] ids = (Integer[])ArrangeParser.parsing(teleport_map_ids, ",", ArrangeParseeFactory.createIntArrange()).result();
-		
+
 		int size = ids.length;
 		_teleport_map_id = new short[size];
 		for(int i= size - 1; i>=0; --i)
 			_teleport_map_id[i] = ids[i].shortValue();
 		return this;
 	}
-	
+
 	public short[] get_teleport_map_id(){
 		return _teleport_map_id;
 	}
-	
+
 	public TeleporterActionListener set_range(int range){
 		_range = range;
 		return this;
 	}
-	
+
 	public int get_range(){
 		return _range;
 	}
-	
+
 	@Override
 	public String result_un_opened(User pc){
 		pc.sendPackets(String.format("%s 은(는) 현재 오픈 중이지 않습니다.", get_destination_name()));
 		return super.result_un_opened(pc);
 	}
-	
+
 	@Override
 	public String result_short_level(User pc){
-		pc.sendPackets(String.format("%s 은(는) %d레벨 부터 입장이 가능합니다.", get_destination_name(), get_need_level())); 
+		pc.sendPackets(String.format("%s 은(는) %d레벨 부터 입장이 가능합니다.", get_destination_name(), get_need_level()));
 		return super.result_short_level(pc);
 	}
-	
+
 	@Override
 	public String result_short_item(User pc){
 		CItemConstInfo item = CObjectDB.GetItem(get_need_item_id());
@@ -209,7 +211,7 @@ public class TeleporterActionListener extends EntryActionListener {
 			pc.sendPackets(String.format("%s 이(가) 없습니다.", item.getName()));
 		return super.result_short_item(pc);
 	}
-	
+
 	@Override
 	public String result_success(User pc){
 		if (fieldCycle != null) return enterField(pc, 0, 0);
@@ -220,21 +222,14 @@ public class TeleporterActionListener extends EntryActionListener {
 		if(pt.mapId == 5490) {
 			pc.CancelTransform();
 		}
-/*		int range_x = GameRandom.next(get_range());
-		if(GameRandom.isBoolean())
-			range_x *= -1;
-		int range_y = GameRandom.next(get_range());
-		if(GameRandom.isBoolean())
-			range_y *= -1;
-		pc.TeleportToLocation(get_teleport_x() + range_x, get_teleport_y() + range_y, get_teleport_map_id()[0], pc.getHeading(), 169, true, false);*/
 		return super.result_success(pc);
 	}
-	
+
     public void makePassableMap() {
         passablePoints(CWorldMap.getInstance().getMap(get_teleport_map_id()[0]));
     }
 
-    private java.util.List<GamePoint> passablePoints(CMap map) {
+    private List<GamePoint> passablePoints(CMap map) {
         final LandingPoints existing = landingPoints;
         if (existing != null && existing.map() == map) return existing.positions();
         final int range = Math.max(0, get_range());
@@ -249,7 +244,7 @@ public class TeleporterActionListener extends EntryActionListener {
                 points.add(point);
             }
         }
-        final var ready = java.util.List.copyOf(points);
+        final var ready = List.copyOf(points);
         landingPoints = new LandingPoints(map, ready);
         return ready;
     }
@@ -260,24 +255,6 @@ public class TeleporterActionListener extends EntryActionListener {
         GamePoint pt = points.get(GameRandom.next(points.size()));
 		pc.TeleportToLocation(pt.x, pt.y, pt.mapId, pc.getHeading(), 169, true, false);
 		return true;
-		/*
-		CMap map = CWorldMap.getInstance().getMap(get_teleport_map_id()[0]);
-		int try_count = 0;
-		int r = get_range();
-		int cx = 0;
-		int cy = 0;
-		int x = get_teleport_x();
-		int y = get_teleport_y();
-		do{
-			cx = x + (GameRandom.isBoolean() ? GameRandom.next(r) : -GameRandom.next(r));
-			cy = y + (GameRandom.isBoolean() ? GameRandom.next(r) : -GameRandom.next(r));
-		}while(!GamePoint.isValidPosition(map, cx, cy) && ++try_count < 10);
-		
-		if(try_count >= 10){
-			cx = x;
-			cy = y;
-		}
-		pc.TeleportToLocation(cx, cy, map.getId(), pc.getHeading(), 169, true, false);
-		return true;*/
+
 	}
 }

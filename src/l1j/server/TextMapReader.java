@@ -1,3 +1,4 @@
+// 텍스트 파일에서 지형 정보를 읽는다.
 package l1j.server;
 
 import java.io.BufferedReader;
@@ -12,34 +13,16 @@ import l1j.server.server.datatables.MapsTable;
 import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.map.CTileMap;
 
-/**
- * 텍스트 맵(maps/\d*.txt)을 읽어들인다.
- */
 public class TextMapReader extends MapReader {
 
-    /** 맵 홀더. */
     private static final String MAP_DIR = "./maps/";
 
-    /** MAP_INFO용 맵 번호 위치. */
     public static final int MAPINFO_MAP_NO = 0;
-    /** MAP_INFO용 개시 X좌표의 위치. */
     public static final int MAPINFO_START_X = 1;
-    /** MAP_INFO용 최종 X좌표의 위치. */
     public static final int MAPINFO_END_X = 2;
-    /** MAP_INFO용 개시 Y좌표의 위치. */
     public static final int MAPINFO_START_Y = 3;
-    /** MAP_INFO용 최종 Y좌표의 위치. */
     public static final int MAPINFO_END_Y = 4;
 
-
-
-    /**
-     * 지정의 맵 번호의 텍스트 맵을 읽어들인다.
-     *
-     * @param mapId 맵 번호
-     * @param xSize X좌표 사이즈
-     * @param ySize Y좌표 사이즈
-     */
     public byte[][] read(final int mapId, final int xSize, final int ySize) throws IOException {
         if (xSize <= 0 || ySize <= 0) {
             throw new IOException("Invalid map size: id=" + mapId + " xSize=" + xSize + " ySize=" + ySize);
@@ -55,10 +38,9 @@ public class TextMapReader extends MapReader {
             while ((line = br.readLine()) != null) {
                 line = line.trim();
                 if (line.isEmpty()) continue;
-                if (line.charAt(0) == '#') continue; // "   #"도 trim으로 처리됨
+                if (line.charAt(0) == '#') continue;
 
                 if (y >= ySize) {
-                    // 파일 라인이 ySize보다 많음 = 맵데이터 이상
                     throw new IOException("Map text has too many rows: id=" + mapId + " y=" + y + " ySize=" + ySize);
                 }
 
@@ -67,7 +49,6 @@ public class TextMapReader extends MapReader {
 
                 while (tok.hasMoreTokens()) {
                     if (x >= xSize) {
-                        // 한 줄의 토큰이 xSize보다 많음 = 맵데이터 이상
                         throw new IOException("Map text has too many columns: id=" + mapId + " y=" + y + " xSize=" + xSize);
                     }
 
@@ -78,12 +59,10 @@ public class TextMapReader extends MapReader {
                     x++;
                 }
 
-                // 토큰이 xSize보다 적으면 나머지는 0(기본값) 유지
                 y++;
             }
         }
 
-        // 파일 라인이 ySize보다 적으면 나머지 0(기본값) 유지
         return map;
     }
 
@@ -132,7 +111,6 @@ public class TextMapReader extends MapReader {
     public Map<Integer, CMap> read() throws IOException {
         final MapsTable mt = MapsTable.getInstance();
 
-        // MAP_INFO 개수 기반으로 초기 용량 대충 잡기
         final Map<Integer, CMap> maps = new HashMap<>(Math.max(16, (int) (MAP_INFO.length / 0.75f) + 1));
 
         for (int[] info : MAP_INFO) {
@@ -164,7 +142,6 @@ public class TextMapReader extends MapReader {
 
                 maps.put(mapId, map);
             } catch (IOException e) {
-                // 개별 맵만 실패해도 전체 부팅은 살리고 싶으면 로그만
                 e.printStackTrace();
             }
         }
@@ -172,10 +149,6 @@ public class TextMapReader extends MapReader {
         return maps;
     }
 
-	/**
-	 * mapInfo：맵 No, 맵 사이즈를 보관 유지하고 있다. 1 레코드가{mapNo, StartX, EndX, StartY,
-	 * EndY}로 구성되어 있다.
-	 */
 	private static final int[][] MAP_INFO = {
 			{0, 32256, 32767, 32768, 33279},
 			{1, 32576, 32831, 32704, 32959},
@@ -1037,31 +1010,26 @@ public class TextMapReader extends MapReader {
 			{99, 32704, 32767, 32768, 32831},
 			{997, 32704, 32767, 32768, 32831},
 			{998, 32704, 32767, 32768, 32831},
-			
+
 			{730, 32704,32895,32768,32959},
 			{731, 32704,32895,32768,32959},
-			
-			// 새로운맵 추가
+
 			{3474, 32576,32895,32832,32959},
 			{3475, 32832,32959,32832,32895},
 			{10503,32768,32959,32704,32895},
 			{10504,33472,33727,32704,32959},
-			{10505, 32576,32959,32640,33023},		
-			{12143,33408,33535,32704,32831},	
-			{12144,32768,33215,32768,33023},	
-			{12145,32704,32895,32704,32831},	
-			{15400,32704,32831,32576,32831},	
-			{15441,32704,32895,32768,32959},	
-			{15442,32704,32895,32768,32959},	
-			{15443,32704,32895,32768,32959},	
-			{15444,32704,32895,32768,32959},	
-			
+			{10505, 32576,32959,32640,33023},
+			{12143,33408,33535,32704,32831},
+			{12144,32768,33215,32768,33023},
+			{12145,32704,32895,32704,32831},
+			{15400,32704,32831,32576,32831},
+			{15441,32704,32895,32768,32959},
+			{15442,32704,32895,32768,32959},
+			{15443,32704,32895,32768,32959},
+			{15444,32704,32895,32768,32959},
+
 	};
 
-    
-    // =========================
-    // MAP_INFO 인덱스 (O(1) lookup)
-    // =========================
     private static final Map<Integer, int[]> MAP_INFO_BY_ID = new HashMap<>((int)(MAP_INFO.length / 0.75f) + 1);
     static {
         for (int[] info : MAP_INFO) {

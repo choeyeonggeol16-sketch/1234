@@ -1,19 +1,22 @@
+// 전체 순위를 확인하고 정상의 가호 효과를 적용한다.
 package l1j.server.server.model.item.function;
+
+import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableConsume;
 
 import java.sql.Timestamp;
 import java.util.Calendar;
+import java.util.logging.Level;
 import java.util.logging.Logger;
+
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.character.skill.CSkillInfo;
 import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.character.skill.CSkillInfo;
 import l1j.server.server.model.gametime.CGameTime;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableConsume;
 
-/** Domain-specific item handler; original transaction ordering preserved. */
 final class TopRankerBlessingItems {
     private static final Logger LOG = Logger.getLogger(TopRankerBlessingItems.class.getName());
     private TopRankerBlessingItems() {}
@@ -54,18 +57,14 @@ static void 정상의가호2(User pc, CItem useItem) {
     }
 
     UseDurableConsume(pc, useItem, () -> {
-        // First publish committed gameplay state; optional sound packets must
-        // not turn a successfully consumed blessing into a quarantined receipt.
         CSkillInfo.pumpStartFromOwner(pc, CSkillId.정상의가호, CSkillInfo.TOP_RANKER_BLESSING_SECONDS);
         pc.setLastTopBless(new Timestamp(now));
         try {
             pc.save();
         } catch (RuntimeException saveFailure) {
-            LOG.log(java.util.logging.Level.WARNING,
+            LOG.log(Level.WARNING,
                     "Committed top-ranker blessing: character save admission failed", saveFailure);
         }
-        // The dispatcher returns STOP: apply common delay exactly once,
-        // after the durable debit has committed, not while its gate is held.
         ItemActionCompletion.finishCommittedConsumable(pc, useItem);
         sendBlessingNotices(pc);
     });
@@ -76,12 +75,12 @@ private static void sendBlessingNotices(User pc) {
         SC_PacketBox.send(pc, SC_PacketBox.BUFFICON, 12536, CSkillInfo.TOP_RANKER_BLESSING_SECONDS);
         SC_SkillSound.send(pc, pc.getId(), 12536);
     } catch (RuntimeException noticeFailure) {
-        LOG.log(java.util.logging.Level.WARNING, "Top-ranker blessing: self notice failed", noticeFailure);
+        LOG.log(Level.WARNING, "Top-ranker blessing: self notice failed", noticeFailure);
     }
     try {
         SC_SkillSound.broadcast(pc, pc.getId(), 12536);
     } catch (RuntimeException noticeFailure) {
-        LOG.log(java.util.logging.Level.WARNING, "Top-ranker blessing: broadcast sound failed", noticeFailure);
+        LOG.log(Level.WARNING, "Top-ranker blessing: broadcast sound failed", noticeFailure);
     }
 }
 }

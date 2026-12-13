@@ -1,5 +1,5 @@
+// 사용자의 출석 보상 수령 상태를 관리한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto.Attend;
-
 
 public enum UserAttendanceState{
 	INIT(0),

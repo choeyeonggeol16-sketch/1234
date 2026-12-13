@@ -1,12 +1,13 @@
+// 혈맹에 적용된 아인하사드 강화 효과를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.*;
-import l1j.server.server.model.network.buffer.Assemble;
-import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.network.buffer.Assemble;
+import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 
 public final class SC_EinhasadClanBuff {
     private SC_EinhasadClanBuff() {}
@@ -37,8 +38,8 @@ public final class SC_EinhasadClanBuff {
 
                     if (!hasClan) {
                         buffer.writeC(0xfb);
-                        buffer.writeC(0x03);            
-                        buffer.writeC(0x0a); 
+                        buffer.writeC(0x03);
+                        buffer.writeC(0x0a);
                         buffer.writeC(0x00);
                         buffer.writeH(0x00);
 
@@ -46,17 +47,17 @@ public final class SC_EinhasadClanBuff {
 
                      else {
             if (buffFirst != 0) {
-                        buffer.writeC(0x0a); //넘버 
-                        buffer.writeC(0x05); //사이즈
-                        buffer.writeC(0x08); //구분자
-                        buffer.writeBit(buffFirst); //메세지 넘버
-                        buffer.writeC(0x10); //구분자
+                        buffer.writeC(0x0a);
+                        buffer.writeC(0x05);
+                        buffer.writeC(0x08);
+                        buffer.writeBit(buffFirst);
+                        buffer.writeC(0x10);
                         if (einhasadBlessBuff == 0) {
-                            buffer.writeC(0x01); //온 오프
+                            buffer.writeC(0x01);
                         } else if (einhasadBlessBuff == buffFirst) {
-                            buffer.writeC(0x02); //온 오프
+                            buffer.writeC(0x02);
                         } else {
-                            buffer.writeC(0x03); //온 오프
+                            buffer.writeC(0x03);
                         }
                     }
 
@@ -67,11 +68,11 @@ public final class SC_EinhasadClanBuff {
                         buffer.writeBit(buffSecond);
                         buffer.writeC(0x10);
                         if (einhasadBlessBuff == 0) {
-                            buffer.writeC(0x01); //온 오프
+                            buffer.writeC(0x01);
                         } else if (einhasadBlessBuff == buffSecond) {
-                            buffer.writeC(0x02); //온 오프
+                            buffer.writeC(0x02);
                         } else {
-                            buffer.writeC(0x03); //온 오프
+                            buffer.writeC(0x03);
                         }
                     }
 
@@ -82,16 +83,16 @@ public final class SC_EinhasadClanBuff {
                         buffer.writeBit(buffThird);
                         buffer.writeC(0x10);
                         if (einhasadBlessBuff == 0) {
-                            buffer.writeC(0x01); //온 오프
+                            buffer.writeC(0x01);
                         } else if (einhasadBlessBuff == buffThird) {
-                            buffer.writeC(0x02); //온 오프
+                            buffer.writeC(0x02);
                         } else {
-                            buffer.writeC(0x03); //온 오프
+                            buffer.writeC(0x03);
                         }
                     }
 
-                    buffer.writeC(0x10); //구분자
-                    buffer.writeC(0x01); //전체변경 활성화 0이면 비활 1이면 활성
+                    buffer.writeC(0x10);
+                    buffer.writeC(0x01);
 
                     buffer.writeH(0x00);
 

@@ -1,5 +1,11 @@
+// 여러 소지품 변경을 하나의 거래로 묶어 적용하거나 되돌린다.
 package l1j.server.server.model.inventory;
 
+import gnu.trove.map.hash.TIntLongHashMap;
+import gnu.trove.map.hash.TIntObjectHashMap;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.Objects;
@@ -7,27 +13,21 @@ import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import gnu.trove.map.hash.TIntLongHashMap;
-import gnu.trove.map.hash.TIntObjectHashMap;
 import l1j.server.Config;
 import l1j.server.server.IdFactory;
 import l1j.server.server.datatables.CObjectDB;
-import l1j.server.server.model.character.post.PostUtil;
-import l1j.server.server.model.Instance.CItemList;
-import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CItemList;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.post.PostUtil;
 import l1j.server.server.model.item.enchant.AccessoryEnchantCap;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.storage.cached.CTransaction;
 import l1j.server.server.storage.cached.CCachedItem.ItemSnapshot;
+import l1j.server.server.storage.cached.CTransaction;
 import l1j.server.server.templates.CItemConstInfo;
 
-/** Prepared inventory changes, using CacheD's existing receipt/FIFO machinery.
- * No live item, world object, packet or success effect is changed during prepare.
- * This class owns no thread, executor, queue, timer or database connection.
- */
 public final class CInventoryTransaction implements AutoCloseable, Consumer<Throwable> {
     private static final Logger LOG = Logger.getLogger(CInventoryTransaction.class.getName());
     private static final Entry[] NO_ENTRIES = new Entry[0];
@@ -47,19 +47,12 @@ public final class CInventoryTransaction implements AutoCloseable, Consumer<Thro
             before = existing ? ItemSnapshot.capture(item, pc.getId()) : null;
             rowId = item.getId();
             owner = pc;
-            // grantCopy already owns a detached new image; only live inputs need copying.
             image = existing ? copy(item) : item;
         }
     }
     private final User primary;
     private final InventoryTransactionOwners owners;
-    // Most receipts touch one or two rows. Keep insertion order in a compact
-    // reference array, avoiding LinkedHashMap nodes, key boxing and buckets.
-    // A primitive index is added only for unusually large multi-row receipts.
     private static final int INDEX_THRESHOLD = 9;
-    // Store a single Entry directly in this field. Only multi-row receipts
-    // allocate Entry[], without adding a retained field to the transaction.
-    // Type invariant: 0 rows -> null; 1 row -> Entry; 2+ rows -> Entry[].
     private Object entries;
     private int entryCount;
     private TIntObjectHashMap<Entry> entryIndex;
@@ -143,15 +136,11 @@ public final class CInventoryTransaction implements AutoCloseable, Consumer<Thro
     public static CInventoryTransaction begin(User pc, int resourceKey) {
         return new CInventoryTransaction(pc, null, resourceKey, false);
     }
-    /** Reserve one atomic mail receipt alongside all recipient mailbox FIFO lanes.
-     * Mail recipients are resource keys, not additional inventory participants.
-     */
     public static CInventoryTransaction begin(User pc, int resourceKey, int[] recipientKeys) {
         return new CInventoryTransaction(pc, null, resourceKey, false,
                 Objects.requireNonNull(recipientKeys, "recipientKeys"), false);
     }
 
-    /** Queue receipts for shared DB resources while keeping the character inventory reserved. */
     public static CInventoryTransaction beginOrderedResource(User pc, int resourceKey, int... additionalKeys) {
         return new CInventoryTransaction(pc, null, resourceKey, false,
                 Objects.requireNonNull(additionalKeys, "additionalKeys"), true);
@@ -160,7 +149,6 @@ public final class CInventoryTransaction implements AutoCloseable, Consumer<Thro
         if (second == null || first == second) throw new IllegalArgumentException("Distinct participants required");
         return new CInventoryTransaction(first, second, second.getId(), false);
     }
-    /** All members' item rows commit in one InnoDB receipt or none commit. */
     public static CInventoryTransaction beginParty(User[] participants) {
         if (participants == null || participants.length < 3)
             throw new IllegalArgumentException("Dungeon party requires at least three owners");
@@ -243,13 +231,7 @@ public final class CInventoryTransaction implements AutoCloseable, Consumer<Thro
     public boolean debitItem(User pc,CItem item,int count) { return debit(pc,item,count); }
     public boolean debit(User pc,CItem item,int count) {
         if (item == null || count <= 0 || item.isEquipped()) return false;
-        // These physical tokens own rows/world entities outside character_items.
-        // Do not replace their dedicated removal path with an item-only debit.
-        // Transfers preserve their ID/related entity and are still allowed.
         if (requiresEntityDeletion(item.getItemId())) return false;
-        // A failed debit must not allocate a snapshot/copy or stage an
-        // unchanged item row. Still enforce the same owner and identity checks
-        // before returning insufficient quantity for a live input.
         open(); owns(pc);
         Entry e = findEntry(item.getId());
         if (e == null) {
@@ -262,10 +244,6 @@ public final class CInventoryTransaction implements AutoCloseable, Consumer<Thro
         e.image.setCount(e.image.getCount()-count);
         return true;
     }
-    /**
-     * Explicit client destruction only. Ordinary material debits still refuse linked
-     * entities. Caller reserves the character's mailbox lane for physical letters.
-     */
     public boolean StageDestroyItem(CItem item, int count) {
         if (item == null || count <= 0 || item.isEquipped()) return false;
         if (!requiresEntityDeletion(item.getItemId())) return debit(item, count);
@@ -281,22 +259,19 @@ public final class CInventoryTransaction implements AutoCloseable, Consumer<Thro
         } else {
             requireTables("character_items", "spawnlist_furniture");
             sql(con -> {
-                try (java.sql.PreparedStatement ps = con.prepareStatement(
+                try (PreparedStatement ps = con.prepareStatement(
                         "SELECT item_obj_id FROM spawnlist_furniture WHERE item_obj_id=? FOR UPDATE")) {
                     ps.setInt(1, id);
-                    try (java.sql.ResultSet rows = ps.executeQuery()) {
-                        if (rows.next()) throw new java.sql.SQLException("Furniture still deployed: " + id);
+                    try (ResultSet rows = ps.executeQuery()) {
+                        if (rows.next()) throw new SQLException("Furniture still deployed: " + id);
                     }
                 }
             });
         }
-        // The normal receipt verifies the exact character item preimage and
-        // deletes its row in the same transaction as the linked-row work.
         entry(primary, item).image.setCount(0);
         return true;
     }
 
-    /** Read the quantity still available in this receipt without staging another row. */
     public int GetPreparedItemAmount(User pc, CItem item) {
         open(); owns(pc);
         if (item == null || item.isEquipped() || requiresEntityDeletion(item.getItemId())) return 0;
@@ -319,7 +294,6 @@ public final class CInventoryTransaction implements AutoCloseable, Consumer<Thro
         return debitMatchingMaterial(pc, templateId, 0, false, count);
     }
 
-    /** Recipe material selection shares the prepared-row debit and owner gate. */
     public boolean DebitRecipeMaterial(int templateId, int enchant, int count) {
         return debitMatchingMaterial(primary, templateId, enchant, true, count);
     }
@@ -344,7 +318,6 @@ public final class CInventoryTransaction implements AutoCloseable, Consumer<Thro
             if (available >= count) break;
         }
         if (available < count) return false;
-        // Most consumables live in one stack: skip a second full inventory pass.
         if (firstCount >= count) return debit(pc, first, count);
         int left=count;
         for (CItem item : candidates) {
@@ -371,7 +344,6 @@ public final class CInventoryTransaction implements AutoCloseable, Consumer<Thro
         image.setBless(definition.getBless());
         image.setIdentified(true);
         initializeNewGrant(image);
-        // Created locally and not yet published: no need to clone this image.
         return grantCopyPrepared(pc,image,count,true);
     }
     public CItem grant(CItem image) {
@@ -382,23 +354,17 @@ public final class CInventoryTransaction implements AutoCloseable, Consumer<Thro
             invalidated = true;
             throw new IllegalArgumentException(AccessoryEnchantCap.NOTICE);
         }
-        // A grant is a NEW persistent row, never an already published world item.
-        // Transferring an owned item must use transfer() with its preimage check.
         CItemList.requireDetached(image);
         if (image.getId() > 0 && CWorld.getInstance().findObject(image.getId()) != null)
             throw new IllegalStateException("Reward must be a detached item: " + image.getId());
         CItem prepared=copy(image);initializeNewGrant(prepared);
         return grantCopyPrepared(primary,prepared,prepared.getCount(),true);
     }
-    /** The existing storeItem charge/fuel/expiry initialization, on a detached
-     * NEW reward only. Ownership transfers never reset a purchased lifetime.
-     */
     private static void initializeNewGrant(CItem item) {
         item.setChargeCount(item.GetInitialChargeCount(item.getItemId()));
         CItem.InitializeNewItemLifetimeAndFuel(item, true);
     }
     public CItem grantCopy(User pc,CItem image,int count) {
-        // Public inputs may be held or mutated by a caller; always detach them.
         return grantCopyPrepared(pc,image,count,false);
     }
     private CItem grantCopyPrepared(User pc,CItem image,int count,boolean fresh) {
@@ -410,7 +376,6 @@ public final class CInventoryTransaction implements AutoCloseable, Consumer<Thro
             for (int i=0;i<count;i++) {
                 CItem single=copy(image);single.setCount(1);
                 single.setId(IdFactory.getInstance().nextId());
-                // single is already a private detached copy for this row.
                 last=grantCopyPrepared(pc,single,1,true);
                 if (last==null) throw new IllegalStateException("Grant capacity exceeded");
             }
@@ -444,7 +409,6 @@ public final class CInventoryTransaction implements AutoCloseable, Consumer<Thro
         addEntry(added);
         return added.image;
     }
-    /** Only unprepared, positive live rows may participate in a new merge. */
     private CItem findLiveMergeTarget(User pc, CItem image) {
         for (CItem item : pc.getInventory().GetItemListByClassID(image.getItemId())) {
             if (item != null && item.getCount() > 0 && findEntry(item.getId()) == null
@@ -457,9 +421,6 @@ public final class CInventoryTransaction implements AutoCloseable, Consumer<Thro
         open(); owns(from); owns(to);
         if (from==to || count<=0 || item==null || item.isEquipped()
                 || (!item.isStackable() && count!=1)) throw new IllegalArgumentException("Transfer item/count");
-        // Reject insufficient full/partial transfers before allocating an Entry,
-        // durable preimage and detached image. Preserve the original owner and
-        // object-identity checks for both live and already staged rows.
         Entry prepared = findEntry(item.getId());
         if (prepared == null) {
             if (from.getInventory().GetByServerID(item.getId()) != item || item.getCount() <= 0)
@@ -473,7 +434,6 @@ public final class CInventoryTransaction implements AutoCloseable, Consumer<Thro
         }
         Entry e=entry(from,item);
         if (count==e.image.getCount()) {
-            // Preserve the original row ID when no merge is required.
             boolean merge=false;
             if (e.image.isStackable()) {
                 for (int index = 0; index < entryCount; index++) {
@@ -491,20 +451,12 @@ public final class CInventoryTransaction implements AutoCloseable, Consumer<Thro
         if (granted==null) throw new IllegalStateException("Transfer capacity exceeded");
         return granted;
     }
-    /** A blessing-only economy mutation may keep an equipped target equipped.
-     * The prepared copy changes only this durable field; equipped effects,
-     * identity, item count and live inventory remain untouched before COMMIT.
-     */
     public void changeBless(CItem item, int newBless) {
         if (newBless < 0 || newBless > 255) throw new IllegalArgumentException("Invalid item blessing");
         Entry e = entry(primary, item);
         if (e.image.getCount() <= 0) throw new IllegalStateException("Item was consumed by this transaction");
         e.image.setBless(newBless);
     }
-    /** Replace a cursed template with its corresponding normal template.
-     * The item stays in the same inventory row (including its equipment flag).
-     * The live template and blessing are changed only by committed replay.
-     */
     public void uncursedTemplate(CItem item, CItemConstInfo normal) {
         if (item == null || normal == null) throw new IllegalArgumentException("Missing curse conversion item");
         Entry e = entry(primary, item);
@@ -517,16 +469,12 @@ public final class CInventoryTransaction implements AutoCloseable, Consumer<Thro
         e.image.setItem(normal);
         e.image.setBless(e.image.getBless() - 1);
     }
-    /** Persist charge-only changes even on a currently equipped item.
-     * Does not mutate the live instance before the same receipt-backed COMMIT.
-     */
     public void changeChargeCount(CItem item, int charge) {
         if (charge < 0) throw new IllegalArgumentException("Negative charge count");
         Entry e = entry(primary, item);
         if (e.image.getCount() <= 0) throw new IllegalStateException("Consumed inventory item");
         e.image.setChargeCount(charge);
     }
-    /** Consume the exact equipped Bad Luck dagger, never an interchangeable inventory item. */
     public boolean stageDiceDaggerConsumption(CItem item, int expectedEnchant) {
         open();
         if (item == null || (item.getItemId() != 2 && item.getItemId() != 200002)
@@ -542,7 +490,6 @@ public final class CInventoryTransaction implements AutoCloseable, Consumer<Thro
         return true;
     }
 
-    /** Stage the equipment change in the same receipt as its scroll. */
     public void changeEnchantLevel(CItem item, int expectedLevel, int nextLevel) {
         final long delta = (long) nextLevel - expectedLevel;
         if (delta != -1 && (delta < 1 || delta > 3))
@@ -555,10 +502,6 @@ public final class CInventoryTransaction implements AutoCloseable, Consumer<Thro
         target.image.setEnchantLevel(nextLevel);
     }
 
-    /** Attribute scrolls modify only the detached weapon's attribute grade.
-     * Keep its object identity, owner and equipped flag through durable replay.
-     * Do not relax the generic change() restriction for other item mutations.
-     */
     public void changeAttributeEnchantLevel(CItem item, int expectedLevel, int nextLevel) {
         if (item == null || item.getItem() == null || item.getItem().getType2() != 1
                 || expectedLevel < 0 || expectedLevel > 20 || nextLevel < 0 || nextLevel > 20
@@ -603,20 +546,12 @@ public final class CInventoryTransaction implements AutoCloseable, Consumer<Thro
         return e;
     }
 
-    /** Identify an inventory target in the same durable receipt as a scroll debit.
-     * Identification is legal for equipped equipment as well; unlike generic
-     * change(), this changes only the identified bit on the detached image.
-     */
     public void identify(CItem item) {
         Entry e = entry(primary, item);
         if (e.image.getCount() <= 0)
             throw new IllegalStateException("Consumed identification target");
         e.image.setIdentified(true);
     }
-    /** Repair is persisted in the same receipt as whetstone consumption.
-     * Equipped equipment remains equipped and live durability is untouched
-     * until the owner replays the committed item image.
-     */
     public void repairDurability(CItem item) {
         Entry e = entry(primary, item);
         if (e.image.getCount() <= 0 || e.image.getItem().getType2() == 0
@@ -624,9 +559,6 @@ public final class CInventoryTransaction implements AutoCloseable, Consumer<Thro
             throw new IllegalStateException("Item cannot be repaired");
         e.image.set_durability(e.image.get_durability() - 1);
     }
-    /** Light-fuel persistence is part of the same receipt as oil consumption.
-     * An equipped light remains equipped; only its persistent timer changes.
-     */
     public void changeRemainingTime(CItem item, int remaining) {
         if (remaining < 0) throw new IllegalArgumentException("Negative remaining time");
         Entry e = entry(primary, item);
@@ -635,9 +567,6 @@ public final class CInventoryTransaction implements AutoCloseable, Consumer<Thro
     }
     public void change(CItem item,Consumer<CItem> mutation) { change(primary,item,mutation); }
     public void change(User pc,CItem item,Consumer<CItem> mutation) {
-        // Generic field mutation rejects equipped items. Avoid preparing a
-        // snapshot/copy solely to reject an otherwise-valid equipped input.
-        // Stale/wrong-owner references still go through entry() for validation.
         open(); owns(pc);
         if (item != null && item.isEquipped()) {
             Entry prepared = findEntry(item.getId());
@@ -648,8 +577,6 @@ public final class CInventoryTransaction implements AutoCloseable, Consumer<Thro
         }
         Entry e=entry(pc,item);
         if (item.isEquipped()) throw new IllegalArgumentException("Unequip before changing persistent item fields");
-        // The input may itself be the prepared image. Capture identity
-        // BEFORE calling user code instead of comparing two aliases afterwards.
         final int template = e.image.getItemId();
         try {
             mutation.accept(e.image);
@@ -658,8 +585,6 @@ public final class CInventoryTransaction implements AutoCloseable, Consumer<Thro
                     || e.image.isEquipped())
                 throw new IllegalStateException("Invalid item field change");
         } catch (RuntimeException | Error failure) {
-            // A callback may have modified the image before throwing. Never
-            // allow that partially mutated receipt to reach SQL staging.
             invalidated = true;
             throw failure;
         }
@@ -671,38 +596,28 @@ public final class CInventoryTransaction implements AutoCloseable, Consumer<Thro
     }
     public void onFailure(Runnable callback) { open();failureAction=callback; }
 
-    /** A confirmed rollback whose original owner could not receive the completion. */
     public void onFailureReplayUnavailable(Runnable callback) {
         open();
         failureReplayUnavailable = Objects.requireNonNull(callback);
     }
 
-    /** Recheck mutable gameplay admission after the receipt locks its item preimages. */
     public void checkBeforeItemWrites(CTransaction.Mutation check) {
         open();
         if (beforeItemWrites != null) throw new IllegalStateException("Duplicate item write check");
         beforeItemWrites = Objects.requireNonNull(check);
     }
 
-    /** DB-worker callback after confirmed receipt COMMIT, before session-bound replay.
-     * Only thread-safe, nonblocking cache publication is allowed here.
-     */
     public void onDurableCommit(Runnable callback) {
         open();
         if (durableCommitAction != null) throw new IllegalStateException("Duplicate durable callback");
         durableCommitAction = Objects.requireNonNull(callback);
     }
 
-    /** Release a world reservation even if no original session can receive a reply.
-     * The callback must be thread-safe and nonblocking.
-     */
-    /** Release a reservation after rollback even when the original session has retired. */
     public void onConfirmedRollback(Runnable callback) {
         open();
         confirmedRollbackAction = Objects.requireNonNull(callback);
     }
 
-    /** Apply a reserved source after durable confirmation, before installing its inventory image. */
     void beforeInventoryReplay(Runnable callback) {
         open();
         beforeInventoryReplay = Objects.requireNonNull(callback);
@@ -720,16 +635,10 @@ public final class CInventoryTransaction implements AutoCloseable, Consumer<Thro
         commitInternal(null, afterCommitted, false);
     }
 
-    /** Committed item effects may change equipment, award items or save progression.
-     * Its callback runs only AFTER the durable owner receipt is retired and the
-     * participant gate released, still on the existing CIO owner.
-     */
     public void commitAfterInventoryRelease(Runnable afterCommitted) {
         commitInternal(null, afterCommitted, true);
     }
 
-    /** Publish quest state on the owner while its gate is held; only then
-     * retire the receipt and resume the existing XML continuation. */
     public void commitAfterInventoryRelease(Runnable publish, Runnable afterCommitted) {
         commitInternal(Objects.requireNonNull(publish), afterCommitted, true);
     }
@@ -738,16 +647,11 @@ public final class CInventoryTransaction implements AutoCloseable, Consumer<Thro
         open();
         validatePreparedRows();
         validateLive();validateCapacity();
-        // Keep singleton receipts entirely inline. Multi-row receipts sort a
-        // private view, preserving insertion order if SQL staging throws.
         final int orderedCount = entryCount;
         final Entry singleton = orderedCount == 1 ? (Entry) entries : null;
         Entry[] ordered = NO_ENTRIES;
         if (orderedCount > 1) {
             Entry[] rows = (Entry[]) entries;
-            // Insertion order is frequently already row-ID order. Once the
-            // receipt is submitted, these references cannot be appended to;
-            // a sorted view needs no separate allocation in that case.
             boolean sorted = true;
             for (int i = 1; i < orderedCount; i++) {
                 if (ROW_ID_ORDER.compare(rows[i - 1], rows[i]) > 0) {
@@ -763,10 +667,6 @@ public final class CInventoryTransaction implements AutoCloseable, Consumer<Thro
         }
         final Entry[] commitOrder = ordered;
 
-        // Row preimages must be locked/verified before ANY item write. For a
-        // multi-row receipt, one SQL mutation does the same ordered checks,
-        // avoiding one captured callback and one operation per preimage.
-        // Keep the 1-row path as a single lightweight captured callback.
         if (orderedCount == 1) {
             final Entry e = singleton;
             if (e.before != null)
@@ -793,7 +693,6 @@ public final class CInventoryTransaction implements AutoCloseable, Consumer<Thro
                 if (e.before != null) move.prepareOwnedDelete(e.originalOwner.getId(), e.image.getId());
             } else move.prepareOwnedWrite(e.owner.getId(), e.image, e.before == null ? 0 : e.originalOwner.getId());
         }
-        // Preserve the DB-stage snapshot and the detached replay image barrier.
         for (int i = 0; i < orderedCount; i++) {
             final Entry e = singleton != null ? singleton : commitOrder[i];
             e.image = copy(e.image);
@@ -810,17 +709,12 @@ public final class CInventoryTransaction implements AutoCloseable, Consumer<Thro
                 if (releaseBeforeEffects) {
                     try {
                         if (publish != null) publish.run();
-                        // Keep admitted actors published until the effect completes,
-                        // including party members when the effect starts a dungeon.
                         if (afterCommitted != null && !owners.beginContinuations())
                             throw new IllegalStateException("Stale inventory effect session");
                     } finally {
                         releaseGates();
                     }
                 } else {
-                    // The durable item images are already published. Packet/effect
-                    // callbacks must not strand the owner's item-transfer gate.
-                    // Let failures propagate to the post-completion quarantine path.
                     try {
                         if (afterCommitted != null) afterCommitted.run();
                     } finally {
@@ -832,10 +726,6 @@ public final class CInventoryTransaction implements AutoCloseable, Consumer<Thro
         submitted=true;
     }
 
-    /** OFF SendItemList ordering with L1's individual item frames. Keep all
-     * removals before installs, then publish weight once per touched owner.
-     * No per-row list or new work item is needed to group recipients.
-     */
     private void SendItemList(Entry singleton, Entry[] commitOrder, int orderedCount) {
         if (orderedCount == 0) return;
         boolean applied = false;
@@ -878,7 +768,6 @@ public final class CInventoryTransaction implements AutoCloseable, Consumer<Thro
         }
     }
 
-    /** The barrier can retire on the DB worker when CIO acknowledged early. */
     private void dispatchReleasedEffect(Runnable afterCommitted) {
         try {
             CIOThreadCallback.getInstance().completeWarehouseMove(primary, owners.stamp(primary), () -> {
@@ -905,9 +794,6 @@ public final class CInventoryTransaction implements AutoCloseable, Consumer<Thro
         try { notifyTerminalFailure(); }
         finally { quarantine(failure); }
     }
-    /** The immutable row key and replay equipment policy must agree with
-     * the detached image before any SQL mutation is staged.
-     */
     static void ValidatePreparedRow(int rowId, CItem image,
             boolean originallyEquipped, boolean sameOwner) {
         if (image == null || rowId <= 0 || image.getId() != rowId
@@ -950,17 +836,10 @@ public final class CInventoryTransaction implements AutoCloseable, Consumer<Thro
         }
     }
     private void validateCapacity() {
-        // Capacity is an upper-bound check: when a receipt only decreases counts
-        // of still-owned rows without changing item template/weight, it cannot
-        // increase inventory slots, weight or per-template quantity. Avoid a full
-        // inventory scan and a fresh TIntLongHashMap for the common debit path.
-        // Grants, transfers, template changes and count increases take the
-        // original complete projected-inventory validation below.
         if (capacityCannotIncrease()) return;
         for(int i=0;i<owners.size();i++) {
             User pc=owners.get(i);
             long slots=0,weight=0;
-            // Count quantity, slots and weight in one inventory snapshot pass.
             TIntLongHashMap totals = new TIntLongHashMap();
             for(CItem item:pc.getInventory().getItems()) {
                 if(findEntry(item.getId()) != null) continue;
@@ -1001,9 +880,6 @@ public final class CInventoryTransaction implements AutoCloseable, Consumer<Thro
         return w==0 ? 0 : Math.max(1L,(long)item.getCount()*w/1000L);
     }
     private void post(Runnable action,Consumer<Throwable> done) {
-        // A persistent/unmanned shop has no active socket. Its inventory gate
-        // is held, and the customer's existing CIO owner applies the prepared
-        // pair. Never try to schedule a dead socket's owner/session timer.
         User coordinator=primary;
         CIOThreadCallback.getInstance().completeWarehouseMove(coordinator,owners.stamp(coordinator),()->{
             if (owners.size() == 1) {
@@ -1016,9 +892,6 @@ public final class CInventoryTransaction implements AutoCloseable, Consumer<Thro
         },done);
     }
 
-    /** Session identity must be checked after the existing owner monitors
-     * are acquired, not before potentially waiting for logout or a swap.
-     */
     private void runCurrentOwners(Runnable action) {
         for (int i = 0; i < owners.size(); i++) {
             if (!owners.currentForReplay(owners.get(i)))
@@ -1047,27 +920,18 @@ public final class CInventoryTransaction implements AutoCloseable, Consumer<Thro
         try { notifyTerminalFailure(); }
         catch (RuntimeException callbackFailure) { failure.addSuppressed(callbackFailure); }
         if (uncertainFailure) {
-            // Quarantine the still-connected participants even if the original
-            // coordinator has already disappeared and CIO cannot admit replay.
             if (!owners.currentForReplay(primary)) quarantine(failure);
             else post(() -> quarantine(failure), rejected -> {
                 if (rejected != null) quarantine(failure);
             });
             return;
         }
-        // Only a confirmed rollback may make a reserved ground item pickable again.
         final Runnable rollback = confirmedRollbackAction;
         confirmedRollbackAction = null;
         if (rollback != null) {
             try { rollback.run(); }
             catch (RuntimeException callbackFailure) { failure.addSuppressed(callbackFailure); }
         }
-        // Rollback was confirmed. No live inventory item changed, so there is nothing to
-        // compensate. Release only on the original owner boundary.
-        // completeWarehouseMove reports completion AFTER running the action.
-        // A failure callback can start a new receipt as soon as we release the
-        // old gate, so the terminal completion must never release it a second
-        // time (which would unlock the new in-flight receipt).
         post(()->{
             releaseGates();
             if (failureAction != null) failureAction.run();
@@ -1094,8 +958,6 @@ public final class CInventoryTransaction implements AutoCloseable, Consumer<Thro
         if(!submitted)releaseGates();
     }
     static CItem copy(CItem item) {
-        // A prepared new reward may not have its ID yet; grantCopyPrepared
-        // reserves one only if a separate row is actually needed.
         CItem result = item.CopyDetachedImage(item.getId(), item.getCount(), item.getChargeCount());
         result.setEquipped(item.isEquipped());
         return result;

@@ -1,3 +1,4 @@
+// 생존의 외침 사용 정보를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import java.nio.charset.Charset;
@@ -7,8 +8,8 @@ import l1j.server.server.Opcodes;
 import l1j.server.server.datatables.AdenShopTable;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.templates.CAdenShopItem;
 
 public final class SC_SurvivalCry {
@@ -118,7 +119,7 @@ public final class SC_SurvivalCry {
                     buffer.writeH(3);
                     buffer.writeH(1);
                     buffer.writeH(4);
-                    buffer.writeD(0); // Keep the original four-byte packet field.
+                    buffer.writeD(0);
                     buffer.writeH(0);
                     break;
                 case 3:

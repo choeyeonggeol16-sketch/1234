@@ -1,3 +1,4 @@
+// 서버 소켓과 입출력 작업을 관리한다.
 package l1j.server.server.model.network.core.connection;
 
 import java.io.IOException;
@@ -7,39 +8,37 @@ import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import l1j.server.server.model.network.core.transport.selector.CSelectorTransport;
-import l1j.server.server.model.network.core.config.CIOConfig;
-import l1j.server.Config;
-import l1j.server.server.authd.CAccountContainer;
-import l1j.server.server.model.network.thread.CIOThreadCallback;
-import java.util.Arrays;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.LockSupport;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import java.util.concurrent.ConcurrentHashMap;
 
-/** The ordinary RKern socket factory over Java TCP readiness and existing CIO owners. */
+import l1j.server.Config;
+import l1j.server.server.authd.CAccountContainer;
+import l1j.server.server.model.network.core.config.CIOConfig;
+import l1j.server.server.model.network.core.transport.selector.CSelectorTransport;
+import l1j.server.server.model.network.thread.CIOThreadCallback;
+
 public final class CIOServer implements AutoCloseable, CUserSocket.Closed {
     private static final Logger LOG = Logger.getLogger(CIOServer.class.getName());
     private final CIOBufferPool pool;
     private final int maxOnline;
     private final boolean preLoginTimeout;
-    // Transport-live sockets and sessions retained until both I/O and logout finish are distinct.
     private final Set<CUserSocket> retained = ConcurrentHashMap.newKeySet();
     private final AtomicBoolean acceptingStopped = new AtomicBoolean();
     private final AtomicBoolean closed = new AtomicBoolean();
     private final AtomicInteger admitted = new AtomicInteger();
     private volatile ShutdownAttempt shutdownAttempt;
 
-    /** One coordinator per attempt, never an IO/packet worker. A blocked
-     * connection close cannot hold the caller past its deadline. */
     private static final class ShutdownAttempt {
         final long startedNs, budgetNs;
         volatile boolean done;
@@ -51,9 +50,7 @@ public final class CIOServer implements AutoCloseable, CUserSocket.Closed {
         long remaining() { return budgetNs - (System.nanoTime() - startedNs); }
     }
 
-
     private final Set<CUserSocket> sockets = new HashSet<>();
-    // A listener restart must account for sessions still logging out from its predecessor.
     private static final Map<InetAddress, IpAdmissions> IP_ADMISSIONS = new HashMap<>();
     private static final class IpAdmissions {
         int live;
@@ -239,7 +236,7 @@ public final class CIOServer implements AutoCloseable, CUserSocket.Closed {
     }
 
     public InetSocketAddress localAddress() throws IOException { return transport.localAddress(); }
-    public java.util.List<CSelectorTransport.OwnerDiagnostics> ownerDiagnostics() { return transport.ownerDiagnostics(); }
+    public List<CSelectorTransport.OwnerDiagnostics> ownerDiagnostics() { return transport.ownerDiagnostics(); }
     public boolean isOwnerThread() { return transport.isOwnerThread(); }
     public boolean isAcceptStopped() { return transport.isAcceptStopped(); }
     public boolean isTerminated() { return transport.isTerminated(); }
@@ -252,8 +249,6 @@ public final class CIOServer implements AutoCloseable, CUserSocket.Closed {
     public boolean isJavaTransport() { return true; }
     public long[][] ReportSocket() { return reportSockets(); }
 
-    /** Manual manager view. One look-ahead row lets a 512-row UI signal
-     * overflow. The existing unbounded API remains available to full exports. */
     public long[][] ReportSocket(int maxRows) {
         final int limit = Math.clamp(maxRows, 0, 513);
         if (limit == 0 || retained.isEmpty()) return new long[0][];
@@ -273,15 +268,10 @@ public final class CIOServer implements AutoCloseable, CUserSocket.Closed {
         return new long[] {isOpen() ? 1 : 0, liveConnections()};
     }
     public long[][] poolSnapshot() { return pool.snapshot(); }
-    /** Sample the existing concurrent retention index without taking listener
-     * or socket locks. No per-connection rows and no references escape. */
     public String ReportPacketBufferUsage() {
         return ReportPacketBufferUsage(retained, liveConnections());
     }
 
-    // Reading existing counters with opaque semantics keeps diagnostic writes
-    // out of the I/O path. This is a weak sample: a reservation can move into
-    // the outstanding counter during a read. Never use it for flow control.
     private static final class Backlog {
         static final VarHandle ADMITTED, RESERVED;
 
@@ -323,7 +313,6 @@ public final class CIOServer implements AutoCloseable, CUserSocket.Closed {
                 + (partial ? " (일부)" : "") + "  ·  읽기 보류 " + paused;
     }
 
-    /** For the periodic manager refresh. No listener or owner mailbox locks. */
     public String ReportBufferPool() {
         return "JProRing direct bytes=" + pool.allocatedDirectBytes() + "/" + pool.maxDirectBytes()
                 + " receive slots=" + pool.usedRecvSlots() + " send slots=" + pool.usedSendSlots()
@@ -360,7 +349,6 @@ public final class CIOServer implements AutoCloseable, CUserSocket.Closed {
                 peer.abort();
                 return;
             }
-            // Handshake may synchronously close the transport. Publish the retained socket first.
             retained.add(socket);
             if (!socket.onConnected() || !socket.isConnected())
                 throw new IllegalStateException("handshake not admitted");
@@ -441,8 +429,6 @@ public final class CIOServer implements AutoCloseable, CUserSocket.Closed {
         close(30L, TimeUnit.SECONDS);
     }
 
-    /** The caller's budget includes coordinator admission, connection close,
-     * and native shutdown. A timed-out attempt retains native memory. */
     public void close(long timeout, TimeUnit unit) {
         if (unit == null || timeout < 0L) throw new IllegalArgumentException("invalid shutdown timeout");
         if (isCompletionThread())
@@ -464,7 +450,7 @@ public final class CIOServer implements AutoCloseable, CUserSocket.Closed {
             if (current == null || current.done) {
                 current = new ShutdownAttempt(started, budget);
                 shutdownAttempt = current;
-                closed.set(true); // deny new admissions before starting the coordinator
+                closed.set(true);
                 final ShutdownAttempt task = current;
                 final Thread worker = new Thread(() -> finishShutdown(task), "CIO-close-coordinator");
                 worker.setDaemon(true);
@@ -477,8 +463,6 @@ public final class CIOServer implements AutoCloseable, CUserSocket.Closed {
             }
             attempt = current;
         }
-        // No monitor is held while waiting or executing connection/native close.
-        // A concurrent caller has its own deadline and never extends this attempt.
         while (!attempt.done) {
             final long remaining = budget - (System.nanoTime() - started);
             if (remaining <= 0L)
@@ -499,8 +483,6 @@ public final class CIOServer implements AutoCloseable, CUserSocket.Closed {
             stopAccepting();
             for (CUserSocket connection : retained) {
                 requireShutdownTime(attempt);
-                // This may block in a native socket/codec lock. Only the single
-                // coordinator waits; the close caller still observes its budget.
                 connection.close();
             }
             requestStop();

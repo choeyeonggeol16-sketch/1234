@@ -1,11 +1,10 @@
+// 투견 경기 운영에 필요한 설정값을 불러온다.
 package l1j.server.server.model.character.combat.arena.dogfight;
-
-import l1j.server.server.model.item.CDefinitionScript;
 
 import java.util.ArrayList;
 
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.utils.GameUtils;
-
 
 public class DogFightSettings {
 	public static int CASTER_NPC_ID;
@@ -27,16 +26,16 @@ public class DogFightSettings {
 	public static String MESSAGE_BY_MINUTE;
 	public static double EXCHANGE_RATE;
 	public static double LIMIT_DIVIDEND;
-	
+
 	public static String MESSENGER_MESSAGE_BY_MINUTE;
 	public static String MESSENGER_REMAIN_MESSAGE;
 	public static int MESSENGER_REMAIN_MESSAGE_SECONDS;
 	public static String MESSENGER_SELL_CLOSING_MESSAGE;
-	
+
 	public static int FAKE_HIT;
 	public static int FAKE_DAMAGE;
 	public static int FAKE_SKILL_RATE;
-	
+
 	public static void do_load(){
 		try (var rs = CDefinitionScript.open("dogfight_settings")) {
 			while (rs.next()) {

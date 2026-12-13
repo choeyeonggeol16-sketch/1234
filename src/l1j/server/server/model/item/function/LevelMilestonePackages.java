@@ -1,12 +1,13 @@
+// 레벨 달성 패키지별로 지급할 아이템과 수량을 준비한다.
 package l1j.server.server.model.item.function;
 
-import java.util.ArrayList;
-import l1j.server.server.model.inventory.CInventoryTransaction;
-import l1j.server.server.model.Instance.User;
 import static l1j.server.server.model.item.function.PackageRewardStaging.stageReward;
-import static l1j.server.server.model.item.function.PackageRewardStaging.stageSealedReward;
 
-/** Original achievement item entrypoint. Receipt ownership remains with the caller. */
+import java.util.ArrayList;
+
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+
 final class LevelMilestonePackages {
     private LevelMilestonePackages() {}
     static void stage(User pc, int itemId, CInventoryTransaction tx, ArrayList<String> messages) {
@@ -21,245 +22,237 @@ final class LevelMilestonePackages {
         }
     }
 
-    // Exact class-sensitive rewards, in original order: no changes to receipts.
     private static void stageLevel82(User pc, CInventoryTransaction tx, ArrayList<String> messages) {
-			if (pc.getInventory().HaveItemByClassId(714, 1)) { // 체크 되는 아이템과 수량
-
+			if (pc.getInventory().HaveItemByClassId(714, 1)) {
 
 				if (pc.isWarrior()) {
-					stageReward(tx, messages, 50021, 20, 0, 129, 0, true); // 봉인 해제 주문서
-					stageReward(tx, messages, 400254, 1, 0, 129, 0, true); // 아데나 수표(1억)
+					stageReward(tx, messages, 50021, 20, 0, 129, 0, true);
+					stageReward(tx, messages, 400254, 1, 0, 129, 0, true);
 				}
 				if (pc.isKnight()) {
-					stageReward(tx, messages, 50021, 20, 0, 129, 0, true); // 봉인 해제 주문서
-					stageReward(tx, messages, 400254, 1, 0, 129, 0, true); // 아데나 수표(1억)
+					stageReward(tx, messages, 50021, 20, 0, 129, 0, true);
+					stageReward(tx, messages, 400254, 1, 0, 129, 0, true);
 				}
 				if (pc.isDragonknight()) {
-					stageReward(tx, messages, 50021, 20, 0, 129, 0, true); // 봉인 해제 주문서
-					stageReward(tx, messages, 400254, 3, 0, 129, 0, true); // 아데나 수표(1억)
+					stageReward(tx, messages, 50021, 20, 0, 129, 0, true);
+					stageReward(tx, messages, 400254, 3, 0, 129, 0, true);
 				}
 				if (pc.isCrown()) {
-					stageReward(tx, messages, 50021, 20, 0, 129, 0, true); // 봉인 해제 주문서
-					stageReward(tx, messages, 400254, 1, 0, 129, 0, true); // 아데나 수표(1억)
+					stageReward(tx, messages, 50021, 20, 0, 129, 0, true);
+					stageReward(tx, messages, 400254, 1, 0, 129, 0, true);
 				}
 				if (pc.isWizard()) {
-					stageReward(tx, messages, 50021, 20, 0, 129, 0, true); // 봉인 해제 주문서
-					stageReward(tx, messages, 400254, 1, 0, 129, 0, true); // 아데나 수표(1억)
+					stageReward(tx, messages, 50021, 20, 0, 129, 0, true);
+					stageReward(tx, messages, 400254, 1, 0, 129, 0, true);
 				}
 				if (pc.isBlackwizard()) {
-					stageReward(tx, messages, 50021, 20, 0, 129, 0, true); // 봉인 해제 주문서
-					stageReward(tx, messages, 400254, 1, 0, 129, 0, true); // 아데나 수표(1억)
+					stageReward(tx, messages, 50021, 20, 0, 129, 0, true);
+					stageReward(tx, messages, 400254, 1, 0, 129, 0, true);
 				}
 				if (pc.isElf()) {
-					stageReward(tx, messages, 50021, 20, 0, 129, 0, true); // 봉인 해제 주문서
-					stageReward(tx, messages, 400254, 1, 0, 129, 0, true); // 아데나 수표(1억)
+					stageReward(tx, messages, 50021, 20, 0, 129, 0, true);
+					stageReward(tx, messages, 400254, 1, 0, 129, 0, true);
 				}
 				if (pc.isDarkelf()) {
-					stageReward(tx, messages, 50021, 20, 0, 129, 0, true); // 봉인 해제 주문서
-					stageReward(tx, messages, 400254, 1, 0, 129, 0, true); // 아데나 수표(1억)
+					stageReward(tx, messages, 50021, 20, 0, 129, 0, true);
+					stageReward(tx, messages, 400254, 1, 0, 129, 0, true);
 				}
 			}
 			    }
 
     private static void stageLevel84(User pc, CInventoryTransaction tx, ArrayList<String> messages) {
-			if (pc.getInventory().HaveItemByClassId(715, 1)) { // 체크 되는 아이템과 수량
-
+			if (pc.getInventory().HaveItemByClassId(715, 1)) {
 
 				if (pc.isWarrior()) {
-					stageReward(tx, messages, 400254, 5, 0, 129, 0, true); // 아데나 수표(1억)
-					stageReward(tx, messages, 4100044, 2, 0, 129, 0, true); // 신비한 마법인형 상자(4단계)
+					stageReward(tx, messages, 400254, 5, 0, 129, 0, true);
+					stageReward(tx, messages, 4100044, 2, 0, 129, 0, true);
 				}
 				if (pc.isKnight()) {
-					stageReward(tx, messages, 400254, 5, 0, 129, 0, true); // 아데나 수표(1억)
-					stageReward(tx, messages, 4100044, 2, 0, 129, 0, true); // 신비한 마법인형 상자(4단계)
+					stageReward(tx, messages, 400254, 5, 0, 129, 0, true);
+					stageReward(tx, messages, 4100044, 2, 0, 129, 0, true);
 				}
 				if (pc.isDragonknight()) {
-					stageReward(tx, messages, 400254, 5, 0, 129, 0, true); // 아데나 수표(1억)
-					stageReward(tx, messages, 4100044, 2, 0, 129, 0, true); // 신비한 마법인형 상자(4단계)
+					stageReward(tx, messages, 400254, 5, 0, 129, 0, true);
+					stageReward(tx, messages, 4100044, 2, 0, 129, 0, true);
 				}
 				if (pc.isCrown()) {
-					stageReward(tx, messages, 400254, 5, 0, 129, 0, true); // 아데나 수표(1억)
-					stageReward(tx, messages, 4100044, 2, 0, 129, 0, true); // 신비한 마법인형 상자(4단계)
+					stageReward(tx, messages, 400254, 5, 0, 129, 0, true);
+					stageReward(tx, messages, 4100044, 2, 0, 129, 0, true);
 				}
 				if (pc.isWizard()) {
-					stageReward(tx, messages, 400254, 5, 0, 129, 0, true); // 아데나 수표(1억)
-					stageReward(tx, messages, 4100044, 2, 0, 129, 0, true); // 신비한 마법인형 상자(4단계)
+					stageReward(tx, messages, 400254, 5, 0, 129, 0, true);
+					stageReward(tx, messages, 4100044, 2, 0, 129, 0, true);
 				}
 				if (pc.isBlackwizard()) {
-					stageReward(tx, messages, 400254, 5, 0, 129, 0, true); // 아데나 수표(1억)
-					stageReward(tx, messages, 4100044, 2, 0, 129, 0, true); // 신비한 마법인형 상자(4단계)
+					stageReward(tx, messages, 400254, 5, 0, 129, 0, true);
+					stageReward(tx, messages, 4100044, 2, 0, 129, 0, true);
 				}
 				if (pc.isElf()) {
-					stageReward(tx, messages, 400254, 5, 0, 129, 0, true); // 아데나 수표(1억)
-					stageReward(tx, messages, 4100044, 2, 0, 129, 0, true); // 신비한 마법인형 상자(4단계)
+					stageReward(tx, messages, 400254, 5, 0, 129, 0, true);
+					stageReward(tx, messages, 4100044, 2, 0, 129, 0, true);
 				}
 				if (pc.isDarkelf()) {
-					stageReward(tx, messages, 400254, 5, 0, 129, 0, true); // 아데나 수표(1억)
-					stageReward(tx, messages, 4100044, 2, 0, 129, 0, true); // 신비한 마법인형 상자(4단계)
+					stageReward(tx, messages, 400254, 5, 0, 129, 0, true);
+					stageReward(tx, messages, 4100044, 2, 0, 129, 0, true);
 				}
 			}
 			    }
 
     private static void stageLevel86(User pc, CInventoryTransaction tx, ArrayList<String> messages) {
-			if (pc.getInventory().HaveItemByClassId(716, 1)) { // 체크 되는 아이템과 수량
-
+			if (pc.getInventory().HaveItemByClassId(716, 1)) {
 
 				if (pc.isWarrior()) {
-					stageReward(tx, messages, 400254, 7, 0, 129, 0, true); // 아데나 수표(1억)
-					stageReward(tx, messages, 4100045, 3, 0, 129, 0, true); // 신비한 마법인형 상자(5단계)
+					stageReward(tx, messages, 400254, 7, 0, 129, 0, true);
+					stageReward(tx, messages, 4100045, 3, 0, 129, 0, true);
 				}
 				if (pc.isKnight()) {
-					stageReward(tx, messages, 400254, 7, 0, 129, 0, true); // 아데나 수표(1억)
-					stageReward(tx, messages, 4100045, 3, 0, 129, 0, true); // 신비한 마법인형 상자(5단계)
+					stageReward(tx, messages, 400254, 7, 0, 129, 0, true);
+					stageReward(tx, messages, 4100045, 3, 0, 129, 0, true);
 				}
 				if (pc.isDragonknight()) {
-					stageReward(tx, messages, 400254, 7, 0, 129, 0, true); // 아데나 수표(1억)
-					stageReward(tx, messages, 4100045, 3, 0, 129, 0, true); // 신비한 마법인형 상자(5단계)
+					stageReward(tx, messages, 400254, 7, 0, 129, 0, true);
+					stageReward(tx, messages, 4100045, 3, 0, 129, 0, true);
 				}
 				if (pc.isCrown()) {
-					stageReward(tx, messages, 400254, 7, 0, 129, 0, true); // 아데나 수표(1억)
-					stageReward(tx, messages, 4100045, 3, 0, 129, 0, true); // 신비한 마법인형 상자(5단계)
+					stageReward(tx, messages, 400254, 7, 0, 129, 0, true);
+					stageReward(tx, messages, 4100045, 3, 0, 129, 0, true);
 				}
 				if (pc.isWizard()) {
-					stageReward(tx, messages, 400254, 7, 0, 129, 0, true); // 아데나 수표(1억)
-					stageReward(tx, messages, 4100045, 3, 0, 129, 0, true); // 신비한 마법인형 상자(5단계)
+					stageReward(tx, messages, 400254, 7, 0, 129, 0, true);
+					stageReward(tx, messages, 4100045, 3, 0, 129, 0, true);
 				}
 				if (pc.isBlackwizard()) {
-					stageReward(tx, messages, 400254, 7, 0, 129, 0, true); // 아데나 수표(1억)
-					stageReward(tx, messages, 4100045, 3, 0, 129, 0, true); // 신비한 마법인형 상자(5단계)
+					stageReward(tx, messages, 400254, 7, 0, 129, 0, true);
+					stageReward(tx, messages, 4100045, 3, 0, 129, 0, true);
 				}
 				if (pc.isElf()) {
-					stageReward(tx, messages, 400254, 7, 0, 129, 0, true); // 아데나 수표(1억)
-					stageReward(tx, messages, 4100045, 3, 0, 129, 0, true); // 신비한 마법인형 상자(5단계)
+					stageReward(tx, messages, 400254, 7, 0, 129, 0, true);
+					stageReward(tx, messages, 4100045, 3, 0, 129, 0, true);
 				}
 				if (pc.isDarkelf()) {
-					stageReward(tx, messages, 400254, 7, 0, 129, 0, true); // 아데나 수표(1억)
-					stageReward(tx, messages, 4100045, 3, 0, 129, 0, true); // 신비한 마법인형 상자(5단계)
+					stageReward(tx, messages, 400254, 7, 0, 129, 0, true);
+					stageReward(tx, messages, 4100045, 3, 0, 129, 0, true);
 				}
 			}
 			    }
 
     private static void stageLevel88(User pc, CInventoryTransaction tx, ArrayList<String> messages) {
-			if (pc.getInventory().HaveItemByClassId(717, 1)) { // 체크 되는 아이템과 수량
-
+			if (pc.getInventory().HaveItemByClassId(717, 1)) {
 
 				if (pc.isWarrior()) {
-					stageReward(tx, messages, 400254, 10, 0, 129, 0, true); // 아데나 수표(1억)
-					stageReward(tx, messages, 4100046, 1, 0, 129, 0, true); // 신비한 마법인형 상자(특수)
-					stageReward(tx, messages, 4100164, 1, 0, 129, 0, true); // 전설 변신권 상자
+					stageReward(tx, messages, 400254, 10, 0, 129, 0, true);
+					stageReward(tx, messages, 4100046, 1, 0, 129, 0, true);
+					stageReward(tx, messages, 4100164, 1, 0, 129, 0, true);
 				}
 				if (pc.isKnight()) {
-					stageReward(tx, messages, 400254, 10, 0, 129, 0, true); // 아데나 수표(1억)
-					stageReward(tx, messages, 4100046, 1, 0, 129, 0, true); // 신비한 마법인형 상자(특수)
-					stageReward(tx, messages, 4100164, 1, 0, 129, 0, true); // 전설 변신권 상자
+					stageReward(tx, messages, 400254, 10, 0, 129, 0, true);
+					stageReward(tx, messages, 4100046, 1, 0, 129, 0, true);
+					stageReward(tx, messages, 4100164, 1, 0, 129, 0, true);
 				}
 				if (pc.isDragonknight()) {
-					stageReward(tx, messages, 400254, 10, 0, 129, 0, true); // 아데나 수표(1억)
-					stageReward(tx, messages, 4100046, 1, 0, 129, 0, true); // 신비한 마법인형 상자(특수)
-					stageReward(tx, messages, 4100164, 1, 0, 129, 0, true); // 전설 변신권 상자
+					stageReward(tx, messages, 400254, 10, 0, 129, 0, true);
+					stageReward(tx, messages, 4100046, 1, 0, 129, 0, true);
+					stageReward(tx, messages, 4100164, 1, 0, 129, 0, true);
 				}
 				if (pc.isCrown()) {
-					stageReward(tx, messages, 400254, 10, 0, 129, 0, true); // 아데나 수표(1억)
-					stageReward(tx, messages, 4100046, 1, 0, 129, 0, true); // 신비한 마법인형 상자(특수)
-					stageReward(tx, messages, 4100164, 1, 0, 129, 0, true); // 전설 변신권 상자
+					stageReward(tx, messages, 400254, 10, 0, 129, 0, true);
+					stageReward(tx, messages, 4100046, 1, 0, 129, 0, true);
+					stageReward(tx, messages, 4100164, 1, 0, 129, 0, true);
 				}
 				if (pc.isWizard()) {
-					stageReward(tx, messages, 400254, 10, 0, 129, 0, true); // 아데나 수표(1억)
-					stageReward(tx, messages, 4100046, 1, 0, 129, 0, true); // 신비한 마법인형 상자(특수)
-					stageReward(tx, messages, 4100164, 1, 0, 129, 0, true); // 전설 변신권 상자
+					stageReward(tx, messages, 400254, 10, 0, 129, 0, true);
+					stageReward(tx, messages, 4100046, 1, 0, 129, 0, true);
+					stageReward(tx, messages, 4100164, 1, 0, 129, 0, true);
 				}
 				if (pc.isBlackwizard()) {
-					stageReward(tx, messages, 400254, 10, 0, 129, 0, true); // 아데나 수표(1억)
-					stageReward(tx, messages, 4100046, 1, 0, 129, 0, true); // 신비한 마법인형 상자(특수)
-					stageReward(tx, messages, 4100164, 1, 0, 129, 0, true); // 전설 변신권 상자
+					stageReward(tx, messages, 400254, 10, 0, 129, 0, true);
+					stageReward(tx, messages, 4100046, 1, 0, 129, 0, true);
+					stageReward(tx, messages, 4100164, 1, 0, 129, 0, true);
 				}
 				if (pc.isElf()) {
-					stageReward(tx, messages, 400254, 10, 0, 129, 0, true); // 아데나 수표(1억)
-					stageReward(tx, messages, 4100046, 1, 0, 129, 0, true); // 신비한 마법인형 상자(특수)
-					stageReward(tx, messages, 4100164, 1, 0, 129, 0, true); // 전설 변신권 상자
+					stageReward(tx, messages, 400254, 10, 0, 129, 0, true);
+					stageReward(tx, messages, 4100046, 1, 0, 129, 0, true);
+					stageReward(tx, messages, 4100164, 1, 0, 129, 0, true);
 				}
 				if (pc.isDarkelf()) {
-					stageReward(tx, messages, 400254, 10, 0, 129, 0, true); // 아데나 수표(1억)
-					stageReward(tx, messages, 4100046, 1, 0, 129, 0, true); // 신비한 마법인형 상자(특수)
-					stageReward(tx, messages, 4100164, 1, 0, 129, 0, true); // 전설 변신권 상자
+					stageReward(tx, messages, 400254, 10, 0, 129, 0, true);
+					stageReward(tx, messages, 4100046, 1, 0, 129, 0, true);
+					stageReward(tx, messages, 4100164, 1, 0, 129, 0, true);
 				}
 			}
 			    }
 
     private static void stageLevel89(User pc, CInventoryTransaction tx, ArrayList<String> messages) {
-			if (pc.getInventory().HaveItemByClassId(721, 1)) { // 체크 되는 아이템과 수량
-
+			if (pc.getInventory().HaveItemByClassId(721, 1)) {
 
 				if (pc.isWarrior()) {
-					stageReward(tx, messages, 400254, 10, 0, 129, 0, true); // 아데나 수표(1억)
-					stageReward(tx, messages, 4100046, 1, 0, 129, 0, true); // 신비한 마법인형 상자(특수)
+					stageReward(tx, messages, 400254, 10, 0, 129, 0, true);
+					stageReward(tx, messages, 4100046, 1, 0, 129, 0, true);
 				}
 				if (pc.isKnight()) {
-					stageReward(tx, messages, 400254, 10, 0, 129, 0, true); // 아데나 수표(1억)
-					stageReward(tx, messages, 4100046, 1, 0, 129, 0, true); // 신비한 마법인형 상자(특수)
+					stageReward(tx, messages, 400254, 10, 0, 129, 0, true);
+					stageReward(tx, messages, 4100046, 1, 0, 129, 0, true);
 				}
 				if (pc.isDragonknight()) {
-					stageReward(tx, messages, 400254, 10, 0, 129, 0, true); // 아데나 수표(1억)
-					stageReward(tx, messages, 4100046, 1, 0, 129, 0, true); // 신비한 마법인형 상자(특수)
+					stageReward(tx, messages, 400254, 10, 0, 129, 0, true);
+					stageReward(tx, messages, 4100046, 1, 0, 129, 0, true);
 				}
 				if (pc.isCrown()) {
-					stageReward(tx, messages, 400254, 10, 0, 129, 0, true); // 아데나 수표(1억)
-					stageReward(tx, messages, 4100046, 1, 0, 129, 0, true); // 신비한 마법인형 상자(특수)
+					stageReward(tx, messages, 400254, 10, 0, 129, 0, true);
+					stageReward(tx, messages, 4100046, 1, 0, 129, 0, true);
 				}
 				if (pc.isWizard()) {
-					stageReward(tx, messages, 400254, 10, 0, 129, 0, true); // 아데나 수표(1억)
-					stageReward(tx, messages, 4100046, 1, 0, 129, 0, true); // 신비한 마법인형 상자(특수)
+					stageReward(tx, messages, 400254, 10, 0, 129, 0, true);
+					stageReward(tx, messages, 4100046, 1, 0, 129, 0, true);
 				}
 				if (pc.isBlackwizard()) {
-					stageReward(tx, messages, 400254, 10, 0, 129, 0, true); // 아데나 수표(1억)
-					stageReward(tx, messages, 4100046, 1, 0, 129, 0, true); // 신비한 마법인형 상자(특수)
+					stageReward(tx, messages, 400254, 10, 0, 129, 0, true);
+					stageReward(tx, messages, 4100046, 1, 0, 129, 0, true);
 				}
 				if (pc.isElf()) {
-					stageReward(tx, messages, 400254, 10, 0, 129, 0, true); // 아데나 수표(1억)
-					stageReward(tx, messages, 4100046, 1, 0, 129, 0, true); // 신비한 마법인형 상자(특수)
+					stageReward(tx, messages, 400254, 10, 0, 129, 0, true);
+					stageReward(tx, messages, 4100046, 1, 0, 129, 0, true);
 				}
 				if (pc.isDarkelf()) {
-					stageReward(tx, messages, 400254, 10, 0, 129, 0, true); // 아데나 수표(1억)
-					stageReward(tx, messages, 4100046, 1, 0, 129, 0, true); // 신비한 마법인형 상자(특수)
+					stageReward(tx, messages, 400254, 10, 0, 129, 0, true);
+					stageReward(tx, messages, 4100046, 1, 0, 129, 0, true);
 				}
 			}
 			    }
 
     private static void stageLevel90(User pc, CInventoryTransaction tx, ArrayList<String> messages) {
-			if (pc.getInventory().HaveItemByClassId(722, 1)) { // 체크 되는 아이템과 수량
-
+			if (pc.getInventory().HaveItemByClassId(722, 1)) {
 
 				if (pc.isWarrior()) {
-					stageReward(tx, messages, 400254, 30, 0, 129, 0, true); // 아데나 수표(1억)
-					stageReward(tx, messages, 4100165, 1, 0, 129, 0, true); // 신화 변신권 상자
+					stageReward(tx, messages, 400254, 30, 0, 129, 0, true);
+					stageReward(tx, messages, 4100165, 1, 0, 129, 0, true);
 				}
 				if (pc.isKnight()) {
-					stageReward(tx, messages, 400254, 30, 0, 129, 0, true); // 아데나 수표(1억)
-					stageReward(tx, messages, 4100165, 1, 0, 129, 0, true); // 신화 변신권 상자
+					stageReward(tx, messages, 400254, 30, 0, 129, 0, true);
+					stageReward(tx, messages, 4100165, 1, 0, 129, 0, true);
 				}
 				if (pc.isDragonknight()) {
-					stageReward(tx, messages, 400254, 30, 0, 129, 0, true); // 아데나 수표(1억)
-					stageReward(tx, messages, 4100165, 1, 0, 129, 0, true); // 신화 변신권 상자
+					stageReward(tx, messages, 400254, 30, 0, 129, 0, true);
+					stageReward(tx, messages, 4100165, 1, 0, 129, 0, true);
 				}
 				if (pc.isCrown()) {
-					stageReward(tx, messages, 400254, 30, 0, 129, 0, true); // 아데나 수표(1억)
-					stageReward(tx, messages, 4100165, 1, 0, 129, 0, true); // 신화 변신권 상자
+					stageReward(tx, messages, 400254, 30, 0, 129, 0, true);
+					stageReward(tx, messages, 4100165, 1, 0, 129, 0, true);
 				}
 				if (pc.isWizard()) {
-					stageReward(tx, messages, 400254, 30, 0, 129, 0, true); // 아데나 수표(1억)
-					stageReward(tx, messages, 4100165, 1, 0, 129, 0, true); // 신화 변신권 상자
+					stageReward(tx, messages, 400254, 30, 0, 129, 0, true);
+					stageReward(tx, messages, 4100165, 1, 0, 129, 0, true);
 				}
 				if (pc.isBlackwizard()) {
-					stageReward(tx, messages, 400254, 30, 0, 129, 0, true); // 아데나 수표(1억)
-					stageReward(tx, messages, 4100165, 1, 0, 129, 0, true); // 신화 변신권 상자
+					stageReward(tx, messages, 400254, 30, 0, 129, 0, true);
+					stageReward(tx, messages, 4100165, 1, 0, 129, 0, true);
 				}
 				if (pc.isElf()) {
-					stageReward(tx, messages, 400254, 30, 0, 129, 0, true); // 아데나 수표(1억)
-//					stageReward(tx, messages, 4100165, 1, 0, 129, 0, true); // 신화 변신권 상자
+					stageReward(tx, messages, 400254, 30, 0, 129, 0, true);
 				}
 				if (pc.isDarkelf()) {
-					stageReward(tx, messages, 400254, 30, 0, 129, 0, true); // 아데나 수표(1억)
-					stageReward(tx, messages, 4100165, 1, 0, 129, 0, true); // 신화 변신권 상자
+					stageReward(tx, messages, 400254, 30, 0, 129, 0, true);
+					stageReward(tx, messages, 4100165, 1, 0, 129, 0, true);
 				}
 			}
 			    }

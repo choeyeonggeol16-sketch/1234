@@ -1,3 +1,4 @@
+// 화면 안내 메시지를 지연 전송한다.
 package l1j.server.server.utils;
 
 import java.util.concurrent.RejectedExecutionException;

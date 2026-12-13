@@ -1,3 +1,4 @@
+// 월드 객체를 번호와 등록 세대로 구분해 등록하고 조회한다.
 package l1j.server.server.model;
 
 import java.lang.invoke.MethodHandles;
@@ -8,7 +9,6 @@ import java.util.Iterator;
 import java.util.NoSuchElementException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
-
 
 final class CObjectFactory {
 
@@ -48,12 +48,10 @@ final class CObjectFactory {
         }
     }
 
-    // A compound world mutation must keep its lock when its last slot disappears.
     private final Object[] slotLocks = locks(256);
     final CClassWork classWork = new CClassWork(slotLocks.length);
     private final Object[] groupLocks = locks(32);
     private final PageGroup[] groups = new PageGroup[GROUP_COUNT];
-    // Readers may still hold a detached page, so reuse it only at the same directory position.
     private final AtomicReference<Page> lastEmptyPage = new AtomicReference<>();
     private final AtomicInteger generationSequence = new AtomicInteger(1);
     private final AtomicInteger objectCount = new AtomicInteger();
@@ -85,7 +83,6 @@ final class CObjectFactory {
             final Object previous = OBJECT_HANDLE.getAcquire(page.objects, slot);
             if (previous == object) return;
 
-            // Readers use the generation on both sides of the object read.
             OBJECT_HANDLE.setRelease(page.objects, slot, null);
             INT_HANDLE.setRelease(page.generations, slot, nextGeneration());
             OBJECT_HANDLE.setRelease(page.objects, slot, object);
@@ -139,7 +136,6 @@ final class CObjectFactory {
         return (int) identity > 0 ? findByWorldIdentity(identity) : null;
     }
 
-    // World tickets also support signed inventory IDs, while public SmartIDs require positive IDs.
     long worldIdentityOf(int id) {
         return identityOf(id, null);
     }
@@ -188,7 +184,6 @@ final class CObjectFactory {
         return generation;
     }
 
-    // The caller owns the stable page stripe. Group locks protect only page table membership.
     private Page createPage(int id) {
         final int number = id >>> SLOT_BITS;
         final int groupIndex = number >>> PAGE_BITS;

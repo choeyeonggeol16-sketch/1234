@@ -1,35 +1,37 @@
+// 글루디오 던전의 방 생성과 초대, 열쇠 사용과 퇴장을 관리한다.
 package l1j.server.server.model.world.instance.dungeon.gludio;
 
-import l1j.server.server.model.item.CDefinitionScript;
-
-import l1j.server.server.datatables.CObjectDB;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
-import l1j.server.server.model.network.thread.CServerTimer;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.IdFactory;
-import l1j.server.server.model.world.instance.CInstantZoneWork;
-import l1j.server.server.model.world.instance.CInstantZone;
-import l1j.server.server.model.world.instance.CInstantZoneManager;
+import l1j.server.server.datatables.CObjectDB;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.inventory.CInventoryTransaction;
-import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.CWorld;
 import l1j.server.server.model.ai.core.WorldCollisionHash;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.map.CWorldMap;
+import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_MessageYN;
+import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.network.thread.CServerTimer;
 import l1j.server.server.model.world.cleanup.MapCleaner;
+import l1j.server.server.model.world.instance.CInstantZone;
+import l1j.server.server.model.world.instance.CInstantZoneManager;
+import l1j.server.server.model.world.instance.CInstantZoneWork;
 import l1j.server.server.packets.Protocol.MainServer.Indun.Proto.GludioDungeonPackets;
 import l1j.server.server.templates.CNPCClassConst;
 
-/** The Orim/Gludio instance room, battle and map lifetime; the existing server owns all execution. */
 public final class CGludioDungeon {
     private static final Logger LOG = Logger.getLogger(CGludioDungeon.class.getName());
     public static final int KEY_ITEM = 4200254;
@@ -96,7 +98,6 @@ public final class CGludioDungeon {
     private volatile boolean initialized;
     private CGludioDungeon() {}
 
-    /** Reads the supplied SQL once. Missing map terrain is checked only at start, not at boot. */
     public synchronized void initialize() {
         if (initialized) return;
         reloadSpawns();
@@ -142,8 +143,6 @@ public final class CGludioDungeon {
 
     public synchronized Room create(User owner,int kind,int minLevel,boolean boost,
             boolean closed,String title,String password,int max,int fee,int distribution) {
-        // The lobby must be creatable even if combat spawn data has not loaded yet.
-        // Dungeon readiness is checked when START is requested, before key debit.
         if(owner==null || (kind!=MINOR && kind!=NORMAL)
                 || memberRooms.containsKey(owner.getId()) || rooms.size()>=MAX_ROOMS
                 || max<1 || max>6 || minLevel<1 || owner.getLevel()<minLevel
@@ -183,7 +182,6 @@ public final class CGludioDungeon {
         final long guestSmartId = world.smartIdOf(guest);
         if (guestSmartId == 0L) return false;
         final long now=System.nanoTime();
-        // At most one pending invite per target; do not retain expired invitations indefinitely.
         pendingInvites.entrySet().removeIf(e->now-e.getValue().deadline>=0 || e.getValue().room.ended);
         final Invite invite = new Invite(r, guestSmartId, guest.getSessionStamp(), now + INVITE_WINDOW_NANOS);
         pendingInvites.put(guest.getId(),invite);
@@ -259,9 +257,6 @@ public final class CGludioDungeon {
         for (Member m : r.members) memberRooms.remove(m.charId, r);
     }
 
-    /** All 1..6 participants' keys are debited in a single durable CacheD economy
-     * receipt. A failed or uncertain commit never initiates a dungeon teleport.
-     */
     public synchronized boolean start(User owner,int id) {
         Room r=rooms.get(id);
         if(owner==null || r==null || r.started || r.admitting || r.ended || r.zone != null) return false;
@@ -289,17 +284,13 @@ public final class CGludioDungeon {
             zone.setExit(33436, 32795, 4);
             zone.onClose(() -> cleanupZone(r, zone));
             zone.bind(r);
-            // Original GamePoint selected an entry before spawning the crystal/walls.
             if (!assignEntryPositions(r)) {
-                // Missing terrain is configuration/data failure, not a runtime
-                // exception. Keys have not been debited and no NPC was spawned.
                 releaseMap(r);
                 return false;
             }
             r.crystal=spawn(r,50000220,32801,32862,4,null,null);
             if(r.crystal==null) throw new IllegalStateException("Crystal spawn failed");
             spawnWalls(r);
-            // No item is spent if map generation, initial NPC spawn or receipt prepare fails.
             final int count = r.members.size();
             final User[] players = new User[count];
             for (int i = 0; i < count; i++) players[i] = r.members.get(i).pc;
@@ -338,7 +329,6 @@ public final class CGludioDungeon {
         try {
             releaseMap(r);
         } finally {
-            // The one-shot lobby timer may have fired during the DB receipt.
             if (r.idleExpired) dissolve(r);
         }
     }
@@ -355,8 +345,6 @@ public final class CGludioDungeon {
             clearNpcs(r);
             if (r.started) MapCleaner.removeGroundItems(zone.map());
         } finally {
-            // A rejected key receipt leaves the lobby open for another attempt.
-            // Its NPC slots belong only to the map generation being released.
             r.npcs.clear();
             Arrays.fill(r.guards, null);
             Arrays.fill(r.family, null);
@@ -373,33 +361,18 @@ public final class CGludioDungeon {
         r.nextEventAt=r.enteredAt+7*SECOND;
         r.phase=0;r.wave=0;r.introStep=0;
         if(r.idle!=null) r.idle.cancel();
-        // Source44: SC_ARENACO_BYPASS_INDUN_GAME_START_ACK (0x08b2)
-        // precedes the dungeon transfer. This is a normal in-session
-        // SC_Teleport, not the separate HIBREED reconnect (0x0071).
         GludioDungeonPackets.sendRoomResult(r.members.get(0).pc, GludioDungeonPackets.SC_ARENACO_BYPASS_INDUN_GAME_START_ACK, 1, r.id);
         for(Member m:r.members) {
             User pc=m.pc;
             if(pc!=null && pc.getNetConnection()!=null && pc.getNetConnection().isConnected()) {
-                // The original game leaves the lobby through a separate server
-                // transition. Here the same socket remains open: close the old
-                // room UI explicitly before the normal in-session teleport.
-                // This is client UI only; keep the active room and the receipt.
                 GludioDungeonPackets.sendRoomResult(pc,GludioDungeonPackets.SC_ARENACO_EXIT_INDUN_ROOM_ACK,1,r.id);
                 final int index = r.members.indexOf(m);
-                // Original GludioInDungeonEx enters through a normal in-session teleport;
-                // 18339 is not the interserver transition animation.
                 r.zone.EnterZoneWithNoCheck(pc, r.entryX[index], r.entryY[index], pc.getHeading(), 18339, false);
-                // Send the original game-info/status handshake when the physical
-                // teleport has finished (the client's map/UI has then switched).
             }
         }
         notice(r,r.boost?"Boost 모드가 활성화되었습니다.":"글루디오 연구실에 입장했습니다.");
         schedule(r);
     }
-    // Original GamePoint.newInstance(32801, 32862, 5, mapId, 50) selects a
-    // walkable position around the crystal BEFORE spawning room NPCs.
-    // The local port uses distinct slots for up to six members and never
-    // debits keys or teleports a member onto an unwalkable tile.
     private boolean assignEntryPositions(Room r) {
         final CMap map=CWorldMap.getInstance().getMap((short)r.mapId);
         if(map.isNull()) return false;
@@ -407,8 +380,6 @@ public final class CGludioDungeon {
         final short mapId=(short)r.mapId;
         final int need=r.members.size();
         int found=0;
-        // The original search radius is 5. Consider all cells, not only its
-        // outer perimeter, and start beside (not on top of) the central crystal.
         for(int radius=1;radius<=5 && found<need;radius++) {
             for(int dy=-radius;dy<=radius && found<need;dy++) {
                 for(int dx=-radius;dx<=radius && found<need;dx++) {
@@ -501,17 +472,12 @@ public final class CGludioDungeon {
     }
     private void checkFamily(Room r,long now) {
         if(r.kind!=NORMAL) return;
-        // Original KaspaFamily emits the attr=5 group three times after
-        // the initial family spawn: regular, doubled, regular.
         if(r.kaspaWave<3 && now>=r.nextKaspaAt) {
             spawnRows(r,r.boost?6:3,5,1,r.kaspaWave==1,r.crystal);
             r.kaspaWave++;
             r.nextKaspaAt=now+20*SECOND;
         }
     }
-    // Original kaspa_check() disables an elemental stream when its family
-    // member dies. Index: 0 Merikior/water, 1 Balthazar/wind,
-    // 2 Sema/fire, 3 Kaspa/earth.
     private static boolean elementActive(Room r,int attr) {
         if(r.kind!=NORMAL || r.family[0]==null) return true;
         final int index = attr==1?0:attr==2?1:attr==3?3:2;
@@ -524,18 +490,12 @@ public final class CGludioDungeon {
             if(r.ended || !r.started) return;
             try {
                 long now=System.nanoTime();
-                // Original checkMember(): SC_ARENA_GAME_INFO_NOTI and
-                // SC_ARENA_PLAY_STATUS_NOTI follow successful map arrival,
-                // never the earlier start-teleport request.
                 for(Member m:r.members) {
                     final User pc=m.pc;
                     if(!m.gameInfoSent && pc!=null && pc.getMapId()==r.mapId
                             && !pc.get_teleport() && pc.getNetConnection()!=null
                             && pc.getNetConnection().isConnected()) {
                         m.gameInfoSent=true;
-                        // The local transition has already dismissed the lobby.
-                        // SC_GAME_INFO opens the information/reward panel again
-                        // on this client. Only publish the play timer/status.
                         GludioDungeonPackets.sendArenaPlayStatus(pc,DURATION_SECONDS+3,r.battleAt!=0,r.kind);
                     }
                 }
@@ -566,15 +526,12 @@ public final class CGludioDungeon {
                     if(r.introStep==2) notice(r,"중앙 수정구를 보호하세요.");
                     if(r.introStep==3) notice(r,"시간이 초과되거나 수정구가 파괴되면 실패합니다.");
                     if(r.introStep>=6) {
-                        // The room intro is over. Release the fire barriers on
-                        // both minor and normal difficulty before enemies spawn.
                         removeWalls(r);
                         r.phase=1;r.battleAt=now;r.nextEventAt=now;
-                        // Same status frame for every admitted member, same order.
-                        try(var shared=l1j.server.server.model.network.core.broadcast.CSharedBroadcast.openRaw(
+                        try(var shared=CSharedBroadcast.openRaw(
                                 GludioDungeonPackets.encodeArenaPlayStatus(DURATION_SECONDS+3,true))) {
                             for(Member m:r.members) if(m.gameInfoSent)
-                                l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipientBestEffort(shared,m.pc);
+                                CSharedBroadcast.sendRecipientBestEffort(shared,m.pc);
                         } catch (RuntimeException visualFailure) {
                             LOG.log(Level.WARNING,"[Gludio-Indun] intro status notice failed room="+r.id,visualFailure);
                         }
@@ -620,13 +577,13 @@ public final class CGludioDungeon {
         }
     }
     private void notice(Room r,String msg) {
-        final l1j.server.server.model.network.core.broadcast.CSharedBroadcast.NativeWireWriter wire = l1j.server.server.model.network.core.sc.packet.SC_SystemMessage.nativeWriter(msg);
+        final CSharedBroadcast.NativeWireWriter wire = SC_SystemMessage.nativeWriter(msg);
         if (wire == null) return;
-        try (var shared = new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
+        try (var shared = new CAsyncSendConstBuffer(
                 wire, Integer.MIN_VALUE, Integer.MAX_VALUE)) {
             for (Member m : r.members) {
                 if (m.pc != null)
-                    l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipientBestEffort(shared, m.pc);
+                    CSharedBroadcast.sendRecipientBestEffort(shared, m.pc);
             }
         } catch (RuntimeException noticeFailure) {
             LOG.log(Level.WARNING, "[Gludio-Indun] optional notice failed room=" + r.id, noticeFailure);
@@ -635,18 +592,16 @@ public final class CGludioDungeon {
     private void finish(Room r,String reason) {
         if(r.ended) return;
         dissolve(r);
-        // Closing the room is durable in memory. A failed Native SEND must
-        // never prevent a participant's teleport or the map cleanup timer.
         try {
             try {
                 notice(r,reason);
             } catch (RuntimeException failure) {
                 LOG.log(Level.WARNING,"[Gludio-Indun] finish notice room="+r.id,failure);
             }
-            l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer status=null;
+            CAsyncSendConstBuffer status=null;
             try {
                 try {
-                    status=l1j.server.server.model.network.core.broadcast.CSharedBroadcast.openRaw(
+                    status=CSharedBroadcast.openRaw(
                             GludioDungeonPackets.encodeArenaPlayStatus(0,false));
                 } catch (RuntimeException failure) {
                     LOG.log(Level.WARNING,"[Gludio-Indun] finish status source room="+r.id,failure);
@@ -654,10 +609,8 @@ public final class CGludioDungeon {
                 for(Member m:r.members) {
                     final User pc=m.pc;
                     if(pc==null)continue;
-                    // Keep each participant's status -> teleport ordering on
-                    // success; isolate a SEND failure from gameplay cleanup.
                     try {
-                        l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(status,pc);
+                        CSharedBroadcast.sendRecipient(status,pc);
                     } catch (RuntimeException failure) {
                         LOG.log(Level.WARNING,"[Gludio-Indun] finish status recipient="+m.charId,failure);
                     }

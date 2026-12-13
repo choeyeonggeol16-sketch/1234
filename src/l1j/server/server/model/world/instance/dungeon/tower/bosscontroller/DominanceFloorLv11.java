@@ -1,19 +1,25 @@
+// 지배의 탑 11층의 참가자와 몬스터 상태를 확인하고 이벤트를 진행한다.
 package l1j.server.server.model.world.instance.dungeon.tower.bosscontroller;
 
-import l1j.server.server.model.world.instance.CInstantZoneEvents;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Collection;
 import java.util.concurrent.Future;
-import l1j.server.Config;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
 import l1j.server.server.ActionCodes;
-import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.map.CWorldMap;
+import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
+import l1j.server.server.model.world.instance.CInstantZoneEvents;
 
 public class DominanceFloorLv11 implements Runnable {
 
@@ -36,7 +42,7 @@ public class DominanceFloorLv11 implements Runnable {
 	private static final int END = 3;
 
 	private volatile boolean Running = false;
-    private java.util.concurrent.Future<?> eventTask;
+    private Future<?> eventTask;
     private boolean eventRunning;
     private long eventGeneration;
     private CReservationNPCSpawnTimer.Attempt attempt;
@@ -91,16 +97,16 @@ public class DominanceFloorLv11 implements Runnable {
 					spawn(32722, 32902, (short) _mapid, 0, 8500134, ActionCodes.ACTION_Hide);
 					spawn(32721, 32902, (short) _mapid, 0, 8500135, ActionCodes.ACTION_Hide);
 					spawn(32722, 32903, (short) _mapid, 0, 8500301, ActionCodes.ACTION_Hide);
-					l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendWrittenRecipientsBestEffort(PcCK(),SC_PacketBox.nativeGreenWriter("\\fV$27679"));
+					CSharedBroadcast.sendWrittenRecipientsBestEffort(PcCK(),SC_PacketBox.nativeGreenWriter("\\fV$27679"));
 					spawn(32713, 32902, (short) _mapid, 0, 8500130, ActionCodes.ACTION_SwordWalk);
 					spawn(32722, 32913, (short) _mapid, 0, 8500131, ActionCodes.ACTION_SwordWalk);
 					Thread.sleep(7000);
-					l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendWrittenRecipientsBestEffort(PcCK(),SC_PacketBox.nativeGreenWriter("\\fY$27689"));
+					CSharedBroadcast.sendWrittenRecipientsBestEffort(PcCK(),SC_PacketBox.nativeGreenWriter("\\fY$27689"));
 					stage = 2;
 				case EVENT2:
 					if (_EVENT1 == true) {
 						Thread.sleep(15000);
-						l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendWrittenRecipientsBestEffort(PcCK(),SC_PacketBox.nativeGreenWriter("\\fY$27699"));
+						CSharedBroadcast.sendWrittenRecipientsBestEffort(PcCK(),SC_PacketBox.nativeGreenWriter("\\fY$27699"));
 						Thread.sleep(3000);
 						spawn(_mapx, _mapy, (short) _mapid, 0, 8500137, ActionCodes.ACTION_Appear);
 						CWorldObject effect = encounterNpcs.get(8500137);
@@ -119,9 +125,9 @@ public class DominanceFloorLv11 implements Runnable {
 					break;
 				case END:
 					if (_END == true) {
-						l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendWrittenRecipientsBestEffort(PcCK(),SC_PacketBox.nativeGreenWriter("\\fY$27707"));
+						CSharedBroadcast.sendWrittenRecipientsBestEffort(PcCK(),SC_PacketBox.nativeGreenWriter("\\fY$27707"));
 						Thread.sleep(7000);
-						l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendWrittenRecipientsBestEffort(PcCK(),SC_PacketBox.nativeGreenWriter("\\fY$27708"));
+						CSharedBroadcast.sendWrittenRecipientsBestEffort(PcCK(),SC_PacketBox.nativeGreenWriter("\\fY$27708"));
 						Running = false;
 						break;
 					}
@@ -135,8 +141,8 @@ public class DominanceFloorLv11 implements Runnable {
                 Running = false;
             } catch (RuntimeException failure) {
                 if (!encounterNpcs.containsKey(_npcid)) throw failure;
-                java.util.logging.Logger.getLogger(getClass().getName()).log(
-                        java.util.logging.Level.WARNING, "Dominance floor event failed", failure);
+                Logger.getLogger(getClass().getName()).log(
+                        Level.WARNING, "Dominance floor event failed", failure);
 			} finally {
 				try {
 					Thread.sleep(1000);
@@ -185,13 +191,13 @@ public class DominanceFloorLv11 implements Runnable {
 				switch (npc) {
 				case 8500130:
 					if (mob != null && mob.isDead() && _event == false) {
-						l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendWrittenRecipientsBestEffort(PcCK(),SC_PacketBox.nativeGreenWriter("\\fV$27688"));
+						CSharedBroadcast.sendWrittenRecipientsBestEffort(PcCK(),SC_PacketBox.nativeGreenWriter("\\fV$27688"));
 						_event = true;
 					}
 					break;
 				case 8500131:
 					if (mob != null && mob.isDead() && _event2 == false) {
-						l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendWrittenRecipientsBestEffort(PcCK(),SC_PacketBox.nativeGreenWriter("\\fY$27698"));
+						CSharedBroadcast.sendWrittenRecipientsBestEffort(PcCK(),SC_PacketBox.nativeGreenWriter("\\fY$27698"));
 						_event2 = true;
 					}
 					break;
@@ -245,7 +251,7 @@ public class DominanceFloorLv11 implements Runnable {
 
     private Collection<User> PcCK() {
         return CWorld.getInstance().getVisiblePlayers(
-                l1j.server.server.model.map.CWorldMap.getInstance().findMap(_mapid));
+                CWorldMap.getInstance().findMap(_mapid));
     }
 
     private void spawn(int x, int y, short mapId, int heading, int npcId, int action) {
@@ -257,16 +263,16 @@ public class DominanceFloorLv11 implements Runnable {
         encounterNpcs.remove(npc.getNpcId(), npc);
         if (CWorld.getInstance().findObject(npc.getId()) != npc) return;
 		if (npc.getNpcId() == 8500301) {
-			
-			try (var sharedAction = new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
+
+			try (var sharedAction = new CAsyncSendConstBuffer(
 			        SC_DoActionGFX.nativeWriter(npc.getId(), ActionCodes.ACTION_On), Integer.MIN_VALUE, Integer.MAX_VALUE)) {
 			    for (User pc : CWorld.getInstance().getVisiblePlayer(npc)) {
 			        npc.onPerceive(pc);
-			        l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipientBestEffort(sharedAction, pc);
+			        CSharedBroadcast.sendRecipientBestEffort(sharedAction, pc);
 			    }
 			} catch (RuntimeException visualFailure) {
-                java.util.logging.Logger.getLogger(DominanceFloorLv11.class.getName()).log(
-                        java.util.logging.Level.WARNING, "NPC spawn/action visual send failed", visualFailure);
+                Logger.getLogger(DominanceFloorLv11.class.getName()).log(
+                        Level.WARNING, "NPC spawn/action visual send failed", visualFailure);
             }
 		}
 		npc.deleteMe();

@@ -1,3 +1,4 @@
+// 재사용 대기 시간을 확인하고 버닝 샷을 발동한다.
 package l1j.server.server.model.item.function;
 
 import static l1j.server.server.model.character.skill.CSkillId.STATUS_FREEZE;
@@ -5,7 +6,6 @@ import static l1j.server.server.model.character.skill.CSkillId.STATUS_FREEZE;
 import l1j.server.Config;
 import l1j.server.server.model.Instance.CEffect;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.world.effect.CEffectSpawn;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.CSkillUse;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
@@ -14,8 +14,8 @@ import l1j.server.server.model.network.core.sc.packet.SC_MpUpdate;
 import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.world.effect.CEffectSpawn;
 
-/** Consumable active skill for item ID 44001. */
 final class BurningShotSkillConsumable {
     private BurningShotSkillConsumable() {}
 

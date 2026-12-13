@@ -1,12 +1,12 @@
+// 스프라이트 속도 계산에 사용할 레벨 구간을 정한다.
 package l1j.server.server.model.character.animation;
-
-import l1j.server.server.model.item.CDefinitionScript;
-
-import java.util.logging.Level;
-import java.util.logging.Logger;
 
 import gnu.trove.map.TIntIntMap;
 import gnu.trove.map.hash.TIntIntHashMap;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
+import l1j.server.server.model.item.CDefinitionScript;
 
 public final class CSpriteLevelBoundary {
     private static final Logger LOG = Logger.getLogger(CSpriteLevelBoundary.class.getName());

@@ -1,18 +1,23 @@
+// 플레이어와 혈맹의 창고를 연결하고 아이템 목록을 불러오는 작업을 관리한다.
 package l1j.server.server.model.inventory.warehouse;
 
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CWorld;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
 import l1j.server.server.model.CPledge;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.storage.CacheD;
 
 public class WarehouseManager {
-    private static final java.util.concurrent.atomic.AtomicLong SESSION_LEASES =
-            new java.util.concurrent.atomic.AtomicLong();
-    private static final java.util.logging.Logger LOG =
-            java.util.logging.Logger.getLogger(WarehouseManager.class.getName());
+    private static final AtomicLong SESSION_LEASES =
+            new AtomicLong();
+    private static final Logger LOG =
+            Logger.getLogger(WarehouseManager.class.getName());
 
     public static long nextSessionLease() {
         final long lease = SESSION_LEASES.incrementAndGet();
@@ -27,11 +32,6 @@ public class WarehouseManager {
                 && CWorld.getInstance().findObject(pc.getId()) == pc;
     }
 
-    /**
-     * True: caller may continue immediately. False: either one cold request
-     * was admitted, joined, or this request was refused. No new executor/queue.
-     * SQL and publication share the existing character/warehouse DB lanes.
-     */
     public static boolean RequestLoadItems(User pc, Warehouse warehouse, int generation, Runnable onReady) {
         if (pc == null || warehouse == null || onReady == null) return false;
         final CUserSocket session = pc.getNetConnection();
@@ -49,11 +49,7 @@ public class WarehouseManager {
                 final long actual = warehouse.beginLazyLoad(lease, candidate);
                 if (actual == -1L) return true;
                 if (actual == 0L) return false;
-                // A new dialogue can join the existing SQL ticket. An identical
-                // pending request keeps its first payload, never a second transfer.
                 session.DeferWarehouseLoad(actual, generation, onReady);
-                // A cancelled CIO registration may finish the old ticket without
-                // the session monitor. Do not leave a continuation on that ticket.
                 if (!warehouse.isLazyLoadCurrent(lease, actual)) {
                     session.TakeWarehouseLoad(actual);
                     if (!currentSession(pc, session, stamp, lease)) return false;
@@ -73,7 +69,7 @@ public class WarehouseManager {
                         installed = warehouse.installLazySnapshot(lease, ticket, pc, session, stamp, rows);
                     }
                 } catch (Exception failure) {
-                    LOG.log(java.util.logging.Level.WARNING, "Warehouse load failed: " + warehouse.getName(), failure);
+                    LOG.log(Level.WARNING, "Warehouse load failed: " + warehouse.getName(), failure);
                 } catch (Error fatal) {
                     cancelLazyLoad(session, warehouse, ticket);
                     throw fatal;
@@ -81,7 +77,6 @@ public class WarehouseManager {
                 final boolean ready = installed;
                 try {
                     CIOThreadCallback.getInstance().completeSession(session, () -> {
-                        // completeSession already owns the session monitor.
                         final boolean finished = warehouse.finishLazyLoad(ticket);
                         final Runnable resume = session.TakeWarehouseLoad(ticket);
                         if (!finished || resume == null || !currentSession(pc, session, stamp, lease)) return;
@@ -90,12 +85,12 @@ public class WarehouseManager {
                     }, failure -> {
                         if (failure != null) {
                             cancelLazyLoad(session, warehouse, ticket);
-                            LOG.log(java.util.logging.Level.FINE, "Warehouse request completion cancelled", failure);
+                            LOG.log(Level.FINE, "Warehouse request completion cancelled", failure);
                         }
                     });
                 } catch (RuntimeException failure) {
                     cancelLazyLoad(session, warehouse, ticket);
-                    LOG.log(java.util.logging.Level.WARNING, "Warehouse completion rejected", failure);
+                    LOG.log(Level.WARNING, "Warehouse completion rejected", failure);
                 } catch (Error fatal) {
                     cancelLazyLoad(session, warehouse, ticket);
                     throw fatal;
@@ -103,7 +98,7 @@ public class WarehouseManager {
             });
         } catch (RuntimeException failure) {
             cancelLazyLoad(session, warehouse, ticket);
-            LOG.log(java.util.logging.Level.WARNING, "Warehouse DB request rejected", failure);
+            LOG.log(Level.WARNING, "Warehouse DB request rejected", failure);
             SC_SystemMessage.send(pc, "창고 처리가 지연되고 있습니다. 다시 이용해 주세요.");
         } catch (Error fatal) {
             cancelLazyLoad(session, warehouse, ticket);
@@ -112,8 +107,6 @@ public class WarehouseManager {
         return false;
     }
 
-    /** Shared pledge cache: one SELECT per cold vault, independent of account lease.
-     * Other members retry while the single request is pending. No waiter queue. */
     public static boolean RequestClanLoadItems(User pc, CPledge clan, ClanWarehouse vault,
             int objectId, int kind, int generation, Runnable onReady) {
         if (pc == null || clan == null || vault == null || onReady == null) return false;
@@ -163,18 +156,16 @@ public class WarehouseManager {
                         }
                     }
                 } catch (Exception failure) {
-                    LOG.log(java.util.logging.Level.WARNING, "Pledge warehouse load failed: " + vault.getName(), failure);
+                    LOG.log(Level.WARNING, "Pledge warehouse load failed: " + vault.getName(), failure);
                 } catch (Error fatal) {
                     session.TakeWarehouseLoad(ticket);
                     throw fatal;
                 } finally {
-                    // Shared publication is independent of the initiating socket.
-                    // Release the ticket before the DB lane becomes idle, even on failure.
                     vault.finishLazyLoad(ticket);
                     try {
                         getInstance().releaseOfflineClanWarehouse(clan);
                     } catch (RuntimeException retirementFailure) {
-                        LOG.log(java.util.logging.Level.WARNING, "Pledge warehouse retirement failed: " + vault.getName(),
+                        LOG.log(Level.WARNING, "Pledge warehouse retirement failed: " + vault.getName(),
                                 retirementFailure);
                     }
                 }
@@ -193,7 +184,7 @@ public class WarehouseManager {
                     });
                 } catch (RuntimeException failure) {
                     session.TakeWarehouseLoad(ticket);
-                    LOG.log(java.util.logging.Level.WARNING, "Pledge warehouse completion rejected", failure);
+                    LOG.log(Level.WARNING, "Pledge warehouse completion rejected", failure);
                 } catch (Error fatal) {
                     session.TakeWarehouseLoad(ticket);
                     throw fatal;
@@ -202,7 +193,7 @@ public class WarehouseManager {
         } catch (RuntimeException failure) {
             vault.finishLazyLoad(ticket);
             session.TakeWarehouseLoad(ticket);
-            LOG.log(java.util.logging.Level.WARNING, "Pledge warehouse DB request rejected", failure);
+            LOG.log(Level.WARNING, "Pledge warehouse DB request rejected", failure);
             SC_SystemMessage.send(pc, "창고 처리가 지연되고 있습니다. 다시 이용해 주세요.");
         } catch (Error fatal) {
             vault.finishLazyLoad(ticket);
@@ -220,8 +211,6 @@ public class WarehouseManager {
 
     private static void cancelLazyLoad(CUserSocket session, Warehouse warehouse, long ticket) {
         warehouse.finishLazyLoad(ticket);
-        // Called even under the CIO shard monitor on registration rejection.
-        // TakeWarehouseLoad is CAS-only and cannot remove a different ticket.
         session.TakeWarehouseLoad(ticket);
     }
 
@@ -280,12 +269,10 @@ public class WarehouseManager {
         try {
             list.releaseWarehouse(name, lease);
         } catch (RuntimeException failure) {
-            // Keep the cache fail-closed if world removal or a fence fails;
-            // do not abort other logout cleanup.
-            LOG.log(java.util.logging.Level.SEVERE, "Warehouse retirement failed: " + name, failure);
+            LOG.log(Level.SEVERE, "Warehouse retirement failed: " + name, failure);
         }
     }
-	
+
 	private static final WarehouseManager INSTANCE = new WarehouseManager();
 	private final PrivateWarehouseList plist = new PrivateWarehouseList();
 	private final ElfWarehouseList elist = new ElfWarehouseList();
@@ -297,7 +284,7 @@ public class WarehouseManager {
 			return new CPackageWareHouse(account);
 		}
 	};
-	
+
 	public static WarehouseManager getInstance() {
 		return INSTANCE;
 	}
@@ -305,11 +292,11 @@ public class WarehouseManager {
 	public PrivateWarehouse getPrivateWarehouse(String name) {
 		return (PrivateWarehouse) plist.findWarehouse(name);
 	}
-	
+
 	public ElfWarehouse getElfWarehouse(String name) {
 		return (ElfWarehouse) elist.findWarehouse(name);
 	}
-	
+
 	public ClanWarehouse getClanWarehouse(String name) {
 		return (ClanWarehouse) clist.findWarehouse(name);
 	}
@@ -323,41 +310,39 @@ public class WarehouseManager {
         final ClanWarehouse vault = findExistingClanWarehouse(clan.getClanName());
         if (vault != null) clist.unloadOfflineClanWhenIdle(clan, vault);
     }
-	
+
 	public SupplementaryService getSupplementaryService(String name) {
 		return (SupplementaryService) supplist.findWarehouse(name);
 	}
-	
+
 	public SpecialWarehouse getSpecialWarehouse(String name) {
 		return (SpecialWarehouse) speciallist.findWarehouse(name);
 	}
-	
-	
-	/**아이템삭제 명령어*/
+
 	public PrivateWarehouse getPrivateItems(String name) {
 		return (PrivateWarehouse) plist.findWarehouse(name);
 	}
-	
+
 	public ElfWarehouse getElfItems(String name) {
 		return (ElfWarehouse) elist.findWarehouse(name);
 	}
-	
+
 	public ClanWarehouse getClanItems(String name) {
         return (ClanWarehouse) clist.findWarehouse(name);
 	}
-	
+
 	public SupplementaryService getSupplementaryItems(String name) {
 		return (SupplementaryService) supplist.findWarehouse(name);
 	}
-	
+
 	public void delPrivateWarehouse(String name) {
 		plist.delWarehouse(name);
 	}
-	
+
 	public void delElfWarehouse(String name) {
 		elist.delWarehouse(name);
 	}
-	
+
     public void retireDisbandedClanWarehouse(String name, ClanWarehouse expected) {
         clist.retireEmptyClanWarehouseWhenIdle(name, expected);
     }
@@ -365,11 +350,11 @@ public class WarehouseManager {
 	public void delClanWarehouse(String name) {
 		clist.delWarehouse(name);
 	}
-	
+
 	public void delSupplementaryService(String name) {
 		supplist.delWarehouse(name);
 	}
-	
+
 	public void delSpecialWarehouse(String name) {
 		speciallist.delWarehouse(name);
 	}

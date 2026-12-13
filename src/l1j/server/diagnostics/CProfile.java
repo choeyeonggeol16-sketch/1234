@@ -1,22 +1,19 @@
+// 서버 작업별 실행 시간을 측정한다.
 package l1j.server.diagnostics;
 
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLongArray;
+import java.util.function.LongBinaryOperator;
 
-/**
- * A single 60 s capture. No worker-local storage, event queues, stack walks,
- * application references or strings in the probes. Only the control path takes
- * the lifecycle monitor. Durations are elapsed time, including nested work.
- */
 public final class CProfile {
     private CProfile() {}
     public static final int AI = 0, MOVE = 1, ATTACK = 2, SKILL = 3,
             RECEIVE = 4, SEND = 5, DB_WAIT = 6;
     private static final String[] NAMES = {"NPC AI", "이동", "공격", "스킬", "수신 처리", "송신 준비", "DB 연결 대기"};
     private static final int GROUPS = NAMES.length, LANES = 64, KEYS = 256;
-    private static final int SERIES = KEYS + 1; // last row includes overflow
+    private static final int SERIES = KEYS + 1;
     private static final int ID = 0, COUNT = 1, TOTAL = 2, PEAK = 3,
             EXTRA = 4, MAX_EXTRA = 5, FRAMES = 6, ERRORS = 7, WIDTH = 8;
     private static final long SECOND = 1_000_000_000L, LIMIT = 60 * SECOND;
@@ -42,7 +39,7 @@ public final class CProfile {
     }
 
     private static final class Capture {
-        static final java.util.function.LongBinaryOperator MAX = Math::max;
+        static final LongBinaryOperator MAX = Math::max;
         final AtomicLongArray calls = new AtomicLongArray(8 * LANES);
         final AtomicLongArray rows = new AtomicLongArray(GROUPS * SERIES * WIDTH);
         final AtomicLongArray budgets = new AtomicLongArray(GROUPS * 60);
@@ -113,7 +110,6 @@ public final class CProfile {
         if (kind < 0 || kind >= GROUPS) return 0;
         int lane = (int)Thread.currentThread().threadId() & (LANES - 1);
         long n = s.calls.getAndIncrement(lane * 8 + kind);
-        // Jitter without perturbing the game thread's RNG. Include first call per lane.
         int hash = (int)n * 0x9e3779b9 + lane;
         if (n != 0 && ((hash ^ (hash >>> 16)) & (kind == DB_WAIT ? 15 : 63)) != 0) return 0;
         final long now = System.nanoTime();
@@ -146,7 +142,6 @@ public final class CProfile {
         int row = base + KEYS * WIDTH;
         int hash = key * 0x9e3779b9;
         long token = Integer.toUnsignedLong(key) + 1;
-        // Bounded collision handling. Never spin on another writer.
         for (int i = 0; i < 4; i++) {
             int probe = base + (((hash ^ (hash >>> 16)) + i) & (KEYS - 1)) * WIDTH;
             long found = a.get(probe + ID);
@@ -173,7 +168,6 @@ public final class CProfile {
         return total;
     }
 
-    /** At most ten rows per category, chosen by cumulative sample duration. */
     public static String ReportProfile() {
         Capture s = active;
         if (s == null) s = previous;

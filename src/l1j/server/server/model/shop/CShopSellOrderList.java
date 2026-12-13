@@ -1,3 +1,4 @@
+// 상인에게 팔 아이템과 수량을 주문 목록에 담아 검증한다.
 package l1j.server.server.model.shop;
 
 import java.util.ArrayList;

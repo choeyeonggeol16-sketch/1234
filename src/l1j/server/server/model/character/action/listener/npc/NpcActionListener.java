@@ -1,15 +1,15 @@
+// NPC 대화 명령별 실행 조건을 확인하고 응답을 선택한다.
 package l1j.server.server.model.character.action.listener.npc;
-
-import l1j.server.server.model.item.CDefinitionScript;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.character.action.listener.ActionListener;
+import l1j.server.server.model.item.CDefinitionScript;
 
 public class NpcActionListener implements ActionListener{
 	public enum RESULT_INDEX{
@@ -19,21 +19,21 @@ public class NpcActionListener implements ActionListener{
 		NO_BUFF(3),
 		NO_PC_BUFF(4),
 		SHORT_ITEM(5);
-		
+
 		private int _index;
 		RESULT_INDEX(int index){
 			_index = index;
 		}
-		
+
 		public int toInt(){
 			return _index;
 		}
-		
+
 		public String result(NpcActionListener listener){
 			return listener.get_result_actions(this);
 		}
 	};
-	
+
 	private static final ArrayList<Integer> m_tower_npcs;
 	static{
 		m_tower_npcs = new ArrayList<Integer>();
@@ -49,7 +49,7 @@ public class NpcActionListener implements ActionListener{
 		m_tower_npcs.add(8500037);
 		m_tower_npcs.add(8500038);
 	}
-	
+
 	public static NpcActionListener newInstance(ResultSet rs) throws SQLException {
 	    return readDefinition(CDefinitionScript.Row.jdbc(rs));
 	}
@@ -70,11 +70,11 @@ public class NpcActionListener implements ActionListener{
 		.set_need_item_amount(rs.getInt("need_item_amount"))
 		.readResultActions(rs);
 	}
-	
+
 	public static NpcActionListener newInstance(){
 		return new NpcActionListener();
 	}
-	
+
 	private int _npc_id;
 	private String _action_name;
 	private boolean _is_opened;
@@ -86,22 +86,22 @@ public class NpcActionListener implements ActionListener{
 	private String[] _result_actions;
 	protected NpcActionListener(){
 	}
-	
+
 	public void dispose(){
 		_action_name = null;
 		_result_actions = null;
 	}
-	
+
 	@Override
 	public ActionListener deep_copy(ActionListener listener) {
 		return listener.drain(this);
 	}
-	
+
 	@Override
 	public ActionListener deep_copy() {
 		return deep_copy(newInstance());
 	}
-	
+
 	@Override
 	public ActionListener drain(ActionListener listener){
 		if(listener instanceof NpcActionListener){
@@ -118,7 +118,7 @@ public class NpcActionListener implements ActionListener{
 		}
 		return this;
 	}
-	
+
 	public NpcActionListener set_npc_id(int npc_id){
 		_npc_id = npc_id;
 		return this;
@@ -190,11 +190,11 @@ public class NpcActionListener implements ActionListener{
 	public int get_need_item_amount(){
 		return _need_item_amount;
 	}
-	
+
 	public String result_success(User pc){
 		return get_result_actions(RESULT_INDEX.SUCCESS);
 	}
-	
+
 	public NpcActionListener set_result_actions(ResultSet rs) throws SQLException {
 	    return readResultActions(CDefinitionScript.Row.jdbc(rs));
 	}
@@ -208,7 +208,7 @@ public class NpcActionListener implements ActionListener{
 		String[] result_actions = new String[indices.length];
 		for(RESULT_INDEX index : indices)
 			result_actions[index.toInt()] = rs.getString(index.name());
-		
+
 		return set_result_actions(result_actions);
 	}
 	public NpcActionListener set_result_actions(String[] result_actions){
@@ -221,7 +221,7 @@ public class NpcActionListener implements ActionListener{
 	public String get_result_actions(RESULT_INDEX result_index){
 		return _result_actions[result_index.toInt()];
 	}
-	
+
     protected String consumeAndAct(User pc, int itemId, int amount) {
         return pc.getInventory().DeleteItemInInventory(itemId, amount)
                 ? result_success(pc) : result_short_item(pc);
@@ -231,22 +231,22 @@ public class NpcActionListener implements ActionListener{
 	public final boolean eqauls_action(String action){
 		return get_action_name().equalsIgnoreCase(action);
 	}
-	
+
 	@Override
 	public final String to_action(User pc, CWorldObject target){
 		if(!is_opened())
 			return result_un_opened(pc);
-		
+
 		if(pc.getLevel() < get_need_level())
 			return result_short_level(pc);
-		
+
 		int need_buff = get_need_buff();
 		if(need_buff > 0 && !pc.hasSkillEffect(need_buff))
 			return result_no_buff(pc);
-		
+
 		if(is_need_pc_buff() && !pc.PC방_버프)
 			return result_no_pc_buff(pc);
-		
+
 		int need_item_id = get_need_item_id();
 		int need_item_amount = get_need_item_amount();
 		if (need_item_id > 0 && need_item_amount > 0)
@@ -254,15 +254,13 @@ public class NpcActionListener implements ActionListener{
 		else if(need_item_id > 0 && need_item_amount == -1){
 			CItem item = pc.getInventory().GetFirstItemByClassID(need_item_id);
 			if(item == null){
-				// 지배의 탑 npc일 경우 환상부적이 있는지 체크한다.
-				if(m_tower_npcs.contains(_npc_id)){	
+				if(m_tower_npcs.contains(_npc_id)){
 					item = pc.getInventory().GetFirstItemByClassID(560028);
 					if(item == null)
 						return result_short_item(pc);
-					
-				// 일반적인 엔피씨 처리
+
 				}else{
-					return result_short_item(pc);					
+					return result_short_item(pc);
 				}
 			}
 		}

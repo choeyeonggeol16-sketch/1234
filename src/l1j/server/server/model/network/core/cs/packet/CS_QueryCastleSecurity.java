@@ -1,8 +1,9 @@
+// 성 경비 설정을 조회한다.
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.world.siege.CCastleSiegeManager;
@@ -73,10 +74,6 @@ public final class CS_QueryCastleSecurity {
             status = "$1117";
         }
 
-        /*
-         * S packet 쪽 allocation은 지금 단계에서 건드리지 않는다.
-         * 기존 semantics 그대로.
-         */
         final String[] htmlData = {
                 npcName,
                 status

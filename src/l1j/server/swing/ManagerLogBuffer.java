@@ -1,22 +1,27 @@
+// 관리 창에 표시할 로그를 제한된 크기로 보관한다.
 package l1j.server.swing;
 
 import java.awt.EventQueue;
 import java.util.ArrayDeque;
 import java.util.IdentityHashMap;
 import java.util.Map;
-import javax.swing.JTextArea;
-import javax.swing.text.*;
 
-/** Bounded, best-effort screen log. LogD writes files independently. */
+import javax.swing.JTextArea;
+import javax.swing.text.AbstractDocument;
+import javax.swing.text.AttributeSet;
+import javax.swing.text.BadLocationException;
+import javax.swing.text.DefaultCaret;
+import javax.swing.text.Document;
+import javax.swing.text.DocumentFilter;
+import javax.swing.text.Element;
+
 public final class ManagerLogBuffer {
     public static final int MAX_PENDING=1024, MAX_PENDING_CHARS=256*1024;
     public static final int MAX_MESSAGE_CHARS=2048, MAX_DOCUMENT_CHARS=64*1024, MAX_LINES=300;
     static final class CLogArea extends JTextArea {
         private static final long serialVersionUID = 1L;
-        private boolean retired; // protected by QUEUE
+        private boolean retired;
     }
-    // Called on the EDT. A writer can already hold this component when the
-    // manager disconnects. Reject that last publish as well as queued entries.
     static void Retire(JTextArea area) {
         synchronized (QUEUE) {
             if (area instanceof CLogArea log) log.retired = true;
@@ -66,7 +71,7 @@ public final class ManagerLogBuffer {
         try{
             batch.forEach((area,text)->{try{
                 install(area);area.append(text.toString());area.setCaretPosition(area.getDocument().getLength());
-            }catch(RuntimeException ignored){/* An optional display must not fail the audit/game path. */}});
+            }catch(RuntimeException ignored){ }});
         }finally{
             boolean again;
             synchronized(QUEUE){again=!QUEUE.isEmpty();if(!again)scheduled=false;}

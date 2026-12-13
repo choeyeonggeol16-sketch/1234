@@ -1,40 +1,44 @@
+// 스킬을 발동할 때 적용할 효과를 등록하고 실행한다.
 package l1j.server.server.model.character.skill;
 
-import l1j.server.server.model.AreaBasedRule;
-import l1j.server.server.model.character.transform.TransformType;
-import l1j.server.server.model.character.transform.CTransformCombatData;
-import l1j.server.server.shared.GameRandom;
-import l1j.server.server.datatables.CObjectDB;
 import java.util.Iterator;
 import java.util.Random;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import l1j.server.Config;
 import l1j.server.server.ActionCodes;
-import l1j.server.server.model.character.action.CActiveMultiHit;
-import l1j.server.server.model.world.siege.CCastleSiegeManager;
-import l1j.server.server.model.character.transform.CTransformDB;
-import l1j.server.server.model.character.skill.CSkillDB;
-import l1j.server.server.model.Instance.CPet;
-import l1j.server.server.model.Instance.CMagicDoll;
+import l1j.server.server.datatables.CObjectDB;
+import l1j.server.server.model.AreaBasedRule;
+import l1j.server.server.model.CCreature;
+import l1j.server.server.model.CLocation;
+import l1j.server.server.model.CParty;
+import l1j.server.server.model.CSkillFunc;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CMagicDoll;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.CNPC;
-import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CSummon;
-import l1j.server.server.model.CCreature;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.action.CActiveMultiHit;
 import l1j.server.server.model.character.effect.paralysis.CurseParalysis;
-import l1j.server.server.model.world.effect.CEffectSpawn;
-import l1j.server.server.model.CLocation;
-import l1j.server.server.model.CSkillFunc;
-import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.CParty;
-import l1j.server.server.model.CWorld;
+import l1j.server.server.model.character.effect.poison.DamagePoison;
+import l1j.server.server.model.character.effect.poison.ParalysisPoison;
 import l1j.server.server.model.character.skill.core.DurationResolver;
 import l1j.server.server.model.character.skill.helper.SkillUseHelper;
 import l1j.server.server.model.character.skill.helper.WeakExposeHelper;
 import l1j.server.server.model.character.skill.passive.PassiveID;
-import l1j.server.server.model.item.function.TeleportUseService;
 import l1j.server.server.model.character.teleport.CCharacterTeleport;
+import l1j.server.server.model.character.transform.CTransformCombatData;
+import l1j.server.server.model.character.transform.CTransformDB;
+import l1j.server.server.model.character.transform.TransformType;
+import l1j.server.server.model.item.function.TeleportUseService;
+import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_ActionUI2;
 import l1j.server.server.model.network.core.sc.packet.SC_ChangeName;
 import l1j.server.server.model.network.core.sc.packet.SC_CharVisualUpdate;
@@ -69,22 +73,19 @@ import l1j.server.server.model.network.core.sc.packet.SC_TrueTargetNew;
 import l1j.server.server.model.network.core.sc.packet.SC_UseAttackSkill;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.npc.ai.NpcEventFactory;
-import l1j.server.server.model.character.effect.poison.DamagePoison;
-import l1j.server.server.model.character.effect.poison.ParalysisPoison;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
+import l1j.server.server.model.world.effect.CEffectSpawn;
+import l1j.server.server.model.world.siege.CCastleSiegeManager;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI.eDurationShowType;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI.eNotiType;
+import l1j.server.server.shared.GameRandom;
 import l1j.server.server.templates.CNPCClassConst;
 import l1j.server.server.templates.CSkillData;
 import l1j.server.server.utils.CSpawnUtil;
 import l1j.server.server.utils.eKind;
-/**
- *   CSkillEffectActivation
- */
+
 public final class CSkillEffectActivation {
 
-    /** Uses the existing recipient controller FIFO for all Prime state changes. */
     static void startPrimeFromOwner(User target, int skillId, int duration,
             int tierId, int casterId, boolean partyMember) {
         if ((skillId != CSkillId.프라임 && skillId != CSkillId.프라임1)
@@ -110,15 +111,11 @@ public final class CSkillEffectActivation {
         if (target.hasSkillEffect(CSkillId.프라임95))
             target.skillEffectRemoveFromOwner(CSkillId.프라임95, false);
         final boolean refreshing = target.hasSkillEffect(skillId);
-        // The captured source is independent of equipment, other active skills
-        // and the byte-capped combat stats. One replacement, one owner commit.
         target.applySkillModifierFromOwner(skillId, 0);
         target.skillEffectSetFromOwner(tierId, duration * 1000);
         refreshSkillEffectSecFromOwner(target, skillId, duration);
         if (refreshing) SC_InventoryIcon.icoReset(target, CSkillId.프라임, 5383, duration, true);
         else SC_InventoryIcon.icoNew(target, CSkillId.프라임, 5383, duration, true);
-        // The caster's original action continues its remaining packet sequence
-        // after this inline owner entry. Other recipients send from their owner.
         if (!casterSelf) {
             SC_HpUpdate.send(target, target.getCurrentHp(), target.getMaxHp());
             SC_OwnCharAttrDef.send(target);
@@ -129,9 +126,7 @@ public final class CSkillEffectActivation {
         }
     }
 
-
 	private CSkillEffectActivation() {}
-
 
 	public static final int HD_NOT_HANDLED = 0;
 	public static final int HD_HANDLED     = 1;
@@ -139,13 +134,12 @@ public final class CSkillEffectActivation {
 	public static final int HD_RETURN      = 3;
 	public static final int HD_HANDLED_WITHOUT_TIMER = 4;
 
-	// ===== 중요: fallback/handled 분리 =====
 	enum HandlerResult {
-		NOT_HANDLED, // 이 핸들러는 조건 불만족 -> 기존 switch로 처리
-		HANDLED,     // 이 핸들러가 처리 완료 -> 기존 switch 스킵
+		NOT_HANDLED,
+		HANDLED,
 		HANDLED_WITHOUT_TIMER,
-		CONTINUE,    // 멀티타겟이면 다음 타겟으로
-		RETURN       // runSkill 자체 종료
+		CONTINUE,
+		RETURN
 	}
 
 	@FunctionalInterface
@@ -172,29 +166,13 @@ public final class CSkillEffectActivation {
 		CSkillInfo.registerInstant(CSkillId.RESURRECTION, CSkillEffect_i_resurrection::Instant);
 		CSkillInfo.registerInstant(CSkillId.GREATER_RESURRECTION, CSkillEffect_i_resurrection::Instant);
 
-
-		// multi-hit
 		CSkillInfo.registerInstant(CSkillId.TRIPLE_ARROW, CSkillEffectActivation::onTripleArrow);
 		CSkillInfo.registerInstant(CSkillId.FOU_SLAYER, CSkillEffectActivation::onFouSlayer);
-
-		// buffs (이관)
-
-
-
-
-
-
-
-
-
-
-
 
 		CSkillInfo.registerInstant(CSkillId.TAMING_MONSTER, CSkillEffectActivation::onTamingMonster);
 		CSkillInfo.registerInstant(CSkillId.CREATE_ZOMBIE, CSkillEffectActivation::onCreateZombie);
 		CSkillInfo.registerInstant(CSkillId.WEAK_ELEMENTAL, CSkillEffectActivation::onWeakElemental);
 		CSkillInfo.registerInstant(CSkillId.RETURN_TO_NATURE, CSkillEffectActivation::onReturnToNature);
-
 
 		CSkillInfo.registerInstant(CSkillId.LESSER_ELEMENTAL, CSkillEffectActivation::onElementalSummon);
 		CSkillInfo.registerInstant(CSkillId.GREATER_ELEMENTAL, CSkillEffectActivation::onElementalSummon);
@@ -206,11 +184,7 @@ public final class CSkillEffectActivation {
 		CSkillInfo.registerInstant(CSkillId.BRING_STONE, CSkillEffectActivation::onBringStone);
 		CSkillInfo.registerInstant(CSkillId.SUMMON_MONSTER, CSkillEffectActivation::onSummonMonster);
 
-
 		CSkillInfo.registerCast(CSkillId.GREATER_HASTE, CSkillEffectActivation::castMovementSpeed, false);
-
-
-
 
 		CSkillInfo.registerInstant(CSkillId.REMOVE_CURSE, CSkillEffectActivation::onRemoveCurse);
 		CSkillInfo.registerInstant(CSkillId.CALL_OF_NATURE, CSkillEffect_i_resurrection::Instant);
@@ -219,33 +193,21 @@ public final class CSkillEffectActivation {
 		CSkillInfo.registerCast(CSkillId.MOB_SLOW_1, CSkillEffectActivation::castMovementSpeed, false);
 		CSkillInfo.registerCast(CSkillId.MOB_SLOW_18, CSkillEffectActivation::castMovementSpeed, false);
 
-
-
 		CSkillInfo.registerCast(CSkillId.HASTE, CSkillEffectActivation::castMovementSpeed, false);
 
-
-		// 은신몹 싱크 해제 계열
 		CSkillInfo.registerInstant(CSkillId.DETECTION, CSkillEffectActivation::onDetectionLike);
 		CSkillInfo.registerInstant(CSkillId.IZE_BREAK, CSkillEffectActivation::onDetectionLike);
 		CSkillInfo.registerInstant(CSkillId.EYE_OF_DRAGON, CSkillEffectActivation::onDetectionLike);
 
-		// PC면 마법데미지 / NPC면 sink면 드러내기 아니면 0
 		CSkillInfo.registerInstant(CSkillId.COUNTER_DETECTION, CSkillEffectActivation::onCounterDetection);
 
-
 		CSkillInfo.registerInstant(CSkillId.MIND_BREAK, CSkillEffectActivation::onMindBreak);
-
-
-
-
 
 		CSkillInfo.registerInstant(CSkillId.TURN_UNDEAD, CSkillEffectActivation::onTurnUndead);
 
 		CSkillInfo.registerInstant(CSkillId.MANA_DRAIN, CSkillEffectActivation::onManaDrain);
 
 		CSkillInfo.registerInstant(CSkillId.WEAPON_BREAK, CSkillEffectActivation::onWeaponBreak);
-
-
 
 		CSkillInfo.registerInstant(CSkillId.CURSE_POISON, cursePoison);
 
@@ -255,9 +217,6 @@ public final class CSkillEffectActivation {
 		CSkillInfo.registerInstant(CSkillId.MOB_CURSEPARALYZ_18, CSkillEffect.Paralysis.CURSE);
 		CSkillInfo.registerInstant(CSkillId.MOB_CURSEPARALYZ_19, CSkillEffect.Paralysis.CURSE);
 
-
-
-
 		CSkillInfo.registerInstant(CSkillId.MOB_BASILL, CSkillEffect.Paralysis.PETRIFY);
 		CSkillInfo.registerInstant(CSkillId.MOB_COCA, CSkillEffect.Paralysis.PETRIFY);
 
@@ -265,7 +224,6 @@ public final class CSkillEffectActivation {
 		registerStun(CSkillId.MOB_RANGESTUN_19, 81162, CSkillEffectActivation::monsterStun, false);
 		registerStun(CSkillId.MOB_SHOCKSTUN_30, 81162, CSkillEffectActivation::monsterStun, false);
 
-		// 힐계열: WATER_LIFE 타이머 제거 + 아이콘 삭제
 		CSkillInfo.registerInstant(CSkillId.HEAL, CSkillEffectActivation::onHealFamily);
 		CSkillInfo.registerInstant(CSkillId.EXTRA_HEAL, CSkillEffectActivation::onHealFamily);
 		CSkillInfo.registerInstant(CSkillId.GREATER_HEAL, CSkillEffectActivation::onHealFamily);
@@ -274,23 +232,10 @@ public final class CSkillEffectActivation {
 		CSkillInfo.registerInstant(CSkillId.NATURES_TOUCH, CSkillEffectActivation::onHealFamily);
 		CSkillInfo.registerInstant(CSkillId.NATURES_BLESSING, CSkillEffectActivation::onHealFamily);
 
-		// HP drain is settled with the accepted damage receipt, not a handler override.
 		CSkillInfo.registerInstant(CSkillId.CHILL_TOUCH, CSkillEffectActivation::onVampiricTouchLike);
 		CSkillInfo.registerInstant(CSkillId.VAMPIRIC_TOUCH, CSkillEffectActivation::onVampiricTouchLike);
 
-
 		CSkillInfo.registerInstant(CSkillId.CURE_POISON, CSkillEffectActivation::onCurePoison);
-
-
-
-
-
-
-
-
-
-
-
 
 		CSkillInfo.registerInstant(10026, CSkillEffectActivation::onDgUiAndKill);
 		CSkillInfo.registerInstant(10027, CSkillEffectActivation::onDgUiAndKill);
@@ -307,23 +252,6 @@ public final class CSkillEffectActivation {
 		registerStun(CSkillId.OMAN_STUN, 81162, CSkillEffectActivation::omanStun, false);
 		registerStun(CSkillId.Maeno_STUN, 81162, CSkillEffectActivation::omanStun, false);
 
-		// 몹버서커
-
-		// =====_BUFF =====
-
-
-
-
-
-		// 마안
-
-		// 드래곤블러드(버프)
-
-
-		// ===== N_BUFF =====
-
-
-		// 기르타스
 		CSkillInfo.registerInstant(CSkillId.TROGIR_MILPITAS1, cursePoison);
 		CSkillInfo.registerInstant(CSkillId.TROGIR_MILPITAS2, CSkillEffectActivation::castMilpitasSummon);
 		registerBossDamage(CSkillId.TROGIR_MILPITAS3, 11002, false);
@@ -331,15 +259,12 @@ public final class CSkillEffectActivation {
 		registerBossDamage(CSkillId.TROGIR_MILPITAS5, 11004, false);
 		registerBossDamage(CSkillId.TROGIR_MILPITAS6, 11008, false);
 
-		// 원본 공통 보조 / 이벤트 버프
 		CSkillInfo.registerInstant(CSkillId.CONCENTRATION, CSkillEffectActivation::onConcentration);
 
-		// 원본에서 본문이 비어 있던 case도 handled로 보존
 		CSkillInfo.registerInstant(CSkillId.잠재력소울, CSkillEffectActivation::ignoreNonPlayerBuff);
 		CSkillInfo.registerInstant(CSkillId.할파스의신의PVP, CSkillEffectActivation::ignoreNonPlayerBuff);
 		CSkillInfo.registerInstant(CSkillId.할파스의신의, CSkillEffectActivation::ignoreNonPlayerBuff);
 
-		// 피닉스 / 드레이크
 		registerBossDamage(CSkillId.Phoenix_Skill1, 16258, true);
 		registerBossDamage(CSkillId.Phoenix_Skill2, 16299, true);
 		registerBossDamage(CSkillId.DRAKE_Skill1, 16333, true);
@@ -349,16 +274,13 @@ public final class CSkillEffectActivation {
 		CSkillInfo.registerInstant(CSkillId.PHOENIX_SUMMON_MONSTER, CSkillEffectActivation::onPhoenixSummon);
 		CSkillInfo.registerInstant(CSkillId.PHOENIX_CANCELLATION, CSkillEffectActivation::onDragonCancellation);
 
-		// 샌드웜
 		registerSandWormCue(CSkillId.Sand_worms, 10145);
 		registerSandWormCue(CSkillId.Sand_worms1, 10195);
 		registerSandWormCue(CSkillId.Sand_worms2, 10194);
 		registerSandWormCue(CSkillId.Sand_worms3, 10191);
 
-		// 오만
 		CSkillInfo.registerInstant(CSkillId.OMAN_CANCELLATION, CSkillEffectActivation::onOmanCancellation);
 
-		// 안타라스
 		registerNpcBossEffects(CSkillId.ANTA_MESSAGE_1, 900011, true, CSkillEffectActivation::cancelBossTargetEffects, CSkillEffectActivation::antarasParalysisRoll);
 		registerNpcBossEffects(CSkillId.ANTA_MESSAGE_2, 900011, true, CSkillEffectActivation::antarasDamagePoison);
 		registerNpcBossEffects(CSkillId.ANTA_MESSAGE_3, 900011, true);
@@ -373,7 +295,6 @@ public final class CSkillEffectActivation {
 		registerNpcBossEffects(CSkillId.ANTA_WEAPON_BREAK, 900011, true, CSkillEffectActivation::antarasWeaponBreak);
 		registerNpcBossEffects(CSkillId.ANTA_SHOCKSTUN, 900011, false, CSkillEffectActivation::antarasStun);
 
-		// 파푸리온
 		registerNpcBossEffects(CSkillId.PAP_PREDICATE1, 900038, true, CSkillEffectActivation::summonPapMinions);
 		registerNpcBossEffects(CSkillId.PAP_PREDICATE3, 900038, true, timedBossDebuff(7781, CSkillId.PAP_DEATH_PORTION));
 		registerNpcBossEffects(CSkillId.PAP_PREDICATE5, 900038, true, timedBossDebuff(7782, CSkillId.PAP_REDUCE_HELL));
@@ -384,7 +305,6 @@ public final class CSkillEffectActivation {
 		registerNpcBossEffects(CSkillId.PAP_PREDICATE11, 900038, true, CSkillEffectActivation::cancelBossTargetEffects, timedBossDebuff(7780, CSkillId.PAP_DEATH_HELL));
 		registerNpcBossEffects(CSkillId.PAP_PREDICATE12, 900038, true, CSkillEffectActivation::cancelBossTargetEffects, timedBossDebuff(7780, CSkillId.PAP_DEATH_HELL));
 
-		// 린드비오르
 		CSkillInfo.registerInstant(CSkillId.RINDVIOR_SUMMON_MONSTER_CLOUD, CSkillEffectActivation::onRindviorSummonCloud);
 		CSkillInfo.registerInstant(CSkillId.RINDVIOR_PREDICATE, CSkillEffectActivation::onRindviorPredicate);
 		CSkillInfo.registerInstant(CSkillId.RINDVIOR_SUMMON_MONSTER, CSkillEffectActivation::onRindviorSummon);
@@ -394,11 +314,9 @@ public final class CSkillEffectActivation {
 		CSkillInfo.registerInstant(CSkillId.RINDVIOR_WEAPON, CSkillEffectActivation::onRindviorWeapon);
 		CSkillInfo.registerInstant(CSkillId.RINDVIOR_WEAPON_2, CSkillEffectActivation::onRindviorWeapon);
 
-		// 흑장로
 		CSkillInfo.registerInstant(CSkillId.BLACKELDER_DEATH_HELL, CSkillEffectActivation::onBlackElderDeathHell);
 		CSkillInfo.registerInstant(CSkillId.BLACKELDER_DEATH_POTION, timedBossDebuff(7781, CSkillId.PAP_DEATH_PORTION));
 
-		// 에르자베 / 제니스
 		CSkillInfo.registerCast(CSkillId.DESERT_SKILL1, CSkillEffectActivation::castDesertParalysis, false);
 		CSkillInfo.registerCast(CSkillId.DESERT_SKILL2, CSkillEffectActivation::castDesertParalysis, false);
 		CSkillInfo.registerInstant(CSkillId.DESERT_SKILL3, CSkillEffectActivation::castDesertManaDrain);
@@ -410,7 +328,6 @@ public final class CSkillEffectActivation {
 		CSkillInfo.registerInstant(CSkillId.DESERT_SKILL8, CSkillEffectActivation::castDesertSound);
 		CSkillInfo.registerInstant(CSkillId.DESERT_SKILL9, CSkillEffectActivation::castDesertSummon);
 		CSkillInfo.registerInstant(CSkillId.DESERT_SKILL10, CSkillEffectActivation::castDesertSummon);
-		
 
 	}
 
@@ -440,7 +357,6 @@ public final class CSkillEffectActivation {
 		}
 	}
 
-	/** Polymorph's player mutation is owned by the target, not a remote caster. */
 	static void PumpStartTransformSkill(User pc, int skillId, int duration,
 			int polyId, int casterId, boolean partyMember) {
 		if (pc.isDead()) return;
@@ -463,9 +379,6 @@ public final class CSkillEffectActivation {
 		if (applied && caster != null) SC_ServerMessage.send(pc, 241, caster.getName());
 	}
 
-	// =========================
-	//  handler implementations
-	// =========================
 	static HandlerResult onShapeChange(CSkillUse su, CCreature cha, int undeadType, Iterator<?> iter) {
 		if (cha == null) return HandlerResult.NOT_HANDLED;
 
@@ -473,18 +386,16 @@ public final class CSkillEffectActivation {
 
 		if (cha instanceof User && caster != null) {
 			final User pc = (User) cha;
-			// 폴리링 마스터 보호 (타인 시전 차단)
 			if (pc.getId() != caster.getId() && pc.hasSkillEffect(CSkillId.POLY_RING_MASTER)) {
 				sendSkillSoundBroadcast(pc, 15846);
 				SC_ServerMessage.send(caster, 280);
-				if (iter != null) iter.remove(); // 대상만 제거
+				if (iter != null) iter.remove();
 				return HandlerResult.CONTINUE;
 			}
 		}
 
 		if (cha instanceof CMonster) {
 			final CMonster mon = (CMonster) cha;
-			// 멀티타겟에서 전체 취소되는 문제 방지: 대상만 스킵
 			if (!mon.getNpcTemplate().isShapeChange()) {
 				return HandlerResult.CONTINUE;
 			}
@@ -531,16 +442,10 @@ public final class CSkillEffectActivation {
 	    final int targetId =
 	            target.getId();
 
-	    // =====================================================
-	    // 시전자 본인 표시
-	    // =====================================================
-	    try(var targetShared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
+	    try(var targetShared=new CAsyncSendConstBuffer(
 SC_TrueTargetNew.nativeWriter(targetId,true),Integer.MIN_VALUE,Integer.MAX_VALUE)) {
-l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(targetShared,pri);
+CSharedBroadcast.sendRecipient(targetShared,pri);
 
-	    // =====================================================
-	    // 공격 계산용 트루타겟 단계
-	    // =====================================================
 	    if (target instanceof User) {
 
 	        final User targetPc =
@@ -554,23 +459,17 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 	        }
 	    }
 
-	    // =====================================================
-	    // 같은 혈맹원에게 트루타겟 표시
-	    // =====================================================
         try (var neighbors = CWorld.getInstance().GetRecognizeUsers((CWorldObject) target)) {
             for (int index = 0; index < neighbors.size(); index++) {
                 final User pc = neighbors.get(index);
                 if (pri.getClanid() == pc.getClanid()) {
 
-                    l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(targetShared,pc);
+                    CSharedBroadcast.sendRecipient(targetShared,pc);
                 }
             }
         }
 }
 
-	    // =====================================================
-	    // 실제 트루타겟 상태 관리
-	    // =====================================================
 	    TrueTargetManager.apply(
 	            pri,
 	            target,
@@ -578,7 +477,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 	    return HandlerResult.HANDLED;
 	}
 
-	// ===== dup 제거: 이펙트 스폰 + 스턴/마비 적용 공통 =====
 	private static void spawnEffectAtTarget(final CCreature target, final int effectId, final int durationMs) {
 		if (target == null) return;
 		CEffectSpawn.getInstance().spawnEffect(effectId, durationMs, target.getX(), target.getY(), target.getMapId());
@@ -656,9 +554,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		if (cha == null) return HandlerResult.NOT_HANDLED;
 
 		try {
-			// =========================
-			// NPC: 특수 처리
-			// =========================
 			if (cha instanceof CNPC) {
 				CNPC npc = (CNPC) cha;
 				int npcId = npc.getNpcTemplate().get_npcId();
@@ -698,9 +593,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 				}
 			}
 
-			// =========================
-			// NPC: 이동/브레이브/상태 리셋
-			// =========================
 			if (!(cha instanceof User)) {
 				CNPC npc = (CNPC) cha;
 				npc.setMoveSpeed(0);
@@ -711,20 +603,14 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 				npc.setParalyzed(false);
 			}
 
-			// =========================
-			// PC: 디텍션 처리
-			// =========================
 			if (cha instanceof User) {
 				su.hdDetection((User) cha, false);
 			}
 
-            // Preserve the cast's continuation decision even when another thread
-            // is draining the recipient. The pooled cast itself stays here.
             final boolean haste = cha instanceof User pc && pc.getHasteItemEquipped() > 0;
             CIOThreadCallback.getInstance().submitCharacterDispel(cha, haste ? KEEP_FREEZE : 0);
             if (haste) return HandlerResult.CONTINUE;
 
-			// 핑크네임
 			if (cha instanceof User) {
 				User pc = (User) cha;
 				CCreature user = su.hdUser();
@@ -771,9 +657,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		if (attribute != 0 && target.hasSkillEffect(id)) target.applySkillModifierFromOwner(id, attribute);
 	}
 
-	// =====================================================
-	// Triple Arrow
-	// =====================================================
 	private static HandlerResult onTripleArrow(
 			CSkillUse su, CCreature cha,
 			int undeadType, Iterator<?> iter) {
@@ -791,9 +674,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		return HandlerResult.HANDLED;
 	}
 
-	// =====================================================
-	// Fou Slayer
-	// =====================================================
 	private static HandlerResult onFouSlayer(CSkillUse su, CCreature cha, int undeadType, Iterator<?> iter) {
 		final User player = su.hdPlayer();
 		final CCreature target = (cha != null ? cha : su.hdTarget());
@@ -817,9 +697,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		return HandlerResult.HANDLED;
 	}
 
-	// =====================================================
-	// stage(1~4) -> charges(1~4)
-	// =====================================================
 	private static int fouPeekCharges(User pc) {
 		if (pc == null) return 0;
 
@@ -830,7 +707,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		return 0;
 	}
 
-
 	static void startAdvanceSpirit(User pc, int skillId, int duration) {
 		applyAdvanceSpirit(pc, skillId, duration, false);
 	}
@@ -840,7 +716,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 	}
 
 	private static void applyAdvanceSpirit(User pc, int skillId, int duration, boolean support) {
-		// Refresh the timer and replace the modifier without lowering the current HP/MP cap in between.
 		if (support) refreshSkillEffectSecFromOwner(pc, skillId, duration);
 		final int hp = pc.getBaseMaxHp() / 5;
 		final int mp = pc.getBaseMaxMp() / 5;
@@ -886,11 +761,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		return HandlerResult.NOT_HANDLED;
 	}
 
-
-	// =========================
-	// N_BUFF handlers
-	// =========================
-
 	static void startInventoryResistanceBuff(User pc, int skillId, int duration) {
 		final long bonus = switch (skillId) {
 			case CSkillId.N_BUFF_PVP_DMG -> (1L << 32) | 1;
@@ -928,7 +798,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 
 	static void startWeaponBuff(User pc, int skillId, int iconDuration) {
 		final int duration = Math.max(1, iconDuration);
-		// Holy Weapon clears itself before checking the higher-priority effects.
 		if (skillId == CSkillId.HOLY_WEAPON) resetEffect(pc, skillId);
 		if (skillId != CSkillId.SHADOW_FANG && pc.hasSkillEffect(CSkillId.SHADOW_FANG)) return;
 		if ((skillId == CSkillId.HOLY_WEAPON || skillId == CSkillId.ENCHANT_WEAPON)
@@ -1045,7 +914,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		}
 	}
 
-
 	private static final int PARTY_BUFF_RANGE = 18;
 
 	private static int skillBuffDurationSecFromTemplate(int skillId, int fallbackSec) {
@@ -1064,7 +932,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		final long source = CWorld.getInstance().smartIdOf(caster);
 		if (source == 0L || !submitContextBuff(victim, CSkillId.ARMOR_BRAKE, 10_000,
 				(int) source, (int) (source >>> 32), null)) {
-			throw new java.util.concurrent.RejectedExecutionException("Armor Break target admission failed");
+			throw new RejectedExecutionException("Armor Break target admission failed");
 		}
 		return HandlerResult.HANDLED_WITHOUT_TIMER;
 	}
@@ -1133,16 +1001,12 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		final Random random = su.hdRandom();
 		final int seconds = random != null ? random.nextInt(10) + 1 : GameRandom.next(1, 10);
 		final int originalTimerMs = target == pc ? DurationResolver.INSTANCE.resolveDurationMs(su) : 0;
-		// This contextual handler does not use the gfx argument. Carry the NPC
-		// origin through the existing owner FIFO, including NPCs using skill 73.
 		return submitContextBuff(pc, id, originalTimerMs, seconds, npcCast ? 1 : 0, null)
 				? HandlerResult.HANDLED_WITHOUT_TIMER : HandlerResult.CONTINUE;
 	}
 
 	static void startDeathHeal(User pc, int id, int originalTimerMs, int seconds, int npcCast, boolean partyMember) {
 		final int effect = CSkillId.DEATH_HEAL;
-		// Several NPCs may have passed the cast check before this owner applied
-		// the first effect. Never refresh an active Death Heal with those jobs.
 		if ((npcCast != 0 || id == CSkillId.DEATH_HEAL_Mob)
 				&& (pc.hasSkillEffect(effect) || pc.hasSkillEffect(CSkillId.DEATH_HEAL_Mob))) {
 			return;
@@ -1158,7 +1022,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		SC_SkillSound.broadcastFast(pc, pc.getId(), 14501);
 		if (originalTimerMs > 0) pc.skillEffectSetFromOwner(id, originalTimerMs);
 	}
-
 
 	private static HandlerResult onCurePoison(CSkillUse su, CCreature cha, int undeadType, Iterator<?> iter) {
 		final CCreature target = (cha != null ? cha : su.hdTarget());
@@ -1184,7 +1047,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		if (!(cha instanceof CNPC)) return HandlerResult.HANDLED;
 
 		final User caster = su.hdPlayer();
-		if (caster == null) 
+		if (caster == null)
 			return HandlerResult.HANDLED;
 
 		final CNPC npc = (CNPC) cha;
@@ -1219,7 +1082,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		}
 		target.setCurrentMp(target.getCurrentMp() - 5);
 
-		su.hdSetDamage(15); 
+		su.hdSetDamage(15);
 		return HandlerResult.HANDLED;
 	}
 
@@ -1233,8 +1096,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 	}
 
 	private static HandlerResult onVampiricTouchLike(CSkillUse su, CCreature cha, int undeadType, Iterator<?> iter) {
-		// Keep the existing instant-handler classification. The target's damage
-		// commit now credits HP, including PvP stacking and rejected hits.
 		return HandlerResult.HANDLED;
 	}
 
@@ -1251,12 +1112,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		npc.setBraveSpeed(1);
 		npc.skillEffectSetFromOwner(id, durationMs);
 	}
-
-
-
-
-
-
 
 	private static HandlerResult onElementalSummon(CSkillUse su, CCreature cha, int undeadType, Iterator<?> iter) {
 		if (!(cha instanceof User)) return HandlerResult.NOT_HANDLED;
@@ -1276,7 +1131,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 
 		if (summonCount == 1) {
 			deleteAllSummons(pc);
-			// An unfinished loot transfer keeps the old summon alive.
 			summonCount = countSummons(pc);
 		}
 
@@ -1303,7 +1157,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		new CSummon(npcTemp, pc);
 		return HandlerResult.HANDLED;
 	}
-	
+
 	private static HandlerResult onTeleport(
 			CSkillUse su,
 			CCreature cha,
@@ -1406,7 +1260,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		return HandlerResult.HANDLED;
 	}
 
-
 	private static final int MASS_IMMUNE = Integer.MIN_VALUE;
 
 	static HandlerResult castImmuneToHarm(CSkillUse su, CCreature target, int undeadType, Iterator<?> targets) {
@@ -1450,7 +1303,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		if (!(cha instanceof User)) return HandlerResult.NOT_HANDLED;
 		final User pc = (User) cha;
 
-		// 원본: 이미 SM 상태면 319
 		if (pc.isSM()) {
 			SC_ServerMessage.send(pc, 319);
 			return HandlerResult.HANDLED;
@@ -1467,7 +1319,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		}
 
 		if (pc.getInventory().IsEquippedByClassID(20284)) {
-			// 원본: summonMonster(pc, _bookmark_x);
 			su.hdSummonMonster(pc, su.hdBookmarkX());
 		} else {
 			final CNPCClassConst npcTemp = CObjectDB.GetNPC(7320137);
@@ -1481,7 +1332,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		return HandlerResult.HANDLED;
 	}
 
-	// ===== tame/zombie helpers =====
 	private static int calcPetCost(final User pc) {
 		if (pc == null) return 0;
 		int petcost = 0;
@@ -1492,7 +1342,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 				}
 			}
 		} catch (Throwable t) {
-			// ignore
 		}
 		return petcost;
 	}
@@ -1506,7 +1355,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 			if (pc.isElf()) cha += 12;
 			else if (pc.isWizard()) cha += 6;
 		} catch (Throwable t) {
-			// ignore
 		}
 		cha -= calcPetCost(pc);
 		return cha;
@@ -1529,9 +1377,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		}
 	}
 
-	// ===== TAMING_MONSTER =====
 	private static HandlerResult onTamingMonster(CSkillUse su, CCreature cha, int undeadType, Iterator<?> iter) {
-		// 원본: (_calcType==PC_NPC||NPC_NPC) 안에서 monster tamable 일 때만
 		final User caster = su.hdPlayer();
 		if (caster == null) return HandlerResult.NOT_HANDLED;
 
@@ -1543,20 +1389,16 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		return tryCreateSummonByCharisma(caster, mon, false);
 	}
 
-	// ===== CREATE_ZOMBIE =====
 	private static HandlerResult onCreateZombie(CSkillUse su, CCreature cha, int undeadType, Iterator<?> iter) {
 		final User caster = su.hdPlayer();
 		if (caster == null) return HandlerResult.NOT_HANDLED;
 
 		if (!(cha instanceof CMonster)) return HandlerResult.NOT_HANDLED;
 
-		// 원본은 tamable 체크 없이 _targetNpc로 소환(좀비)했는데,
-		// 여기선 대상이 monster면 그대로 진행
 		final CMonster mon = (CMonster) cha;
 		return tryCreateSummonByCharisma(caster, mon, true);
 	}
 
-	// ===== WEAK_ELEMENTAL =====
 	private static HandlerResult onWeakElemental(CSkillUse su, CCreature cha, int undeadType, Iterator<?> iter) {
 		if (!(cha instanceof CMonster)) return HandlerResult.NOT_HANDLED;
 
@@ -1565,7 +1407,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 
 		final int weakAttr = npcTemp.get_weakAttr();
 
-		// 원본 사운드 그대로
 		if ((weakAttr & 1) == 1) SC_SkillSound.broadcastFast(cha, cha.getId(), 2169);
 		if ((weakAttr & 2) == 2) SC_SkillSound.broadcastFast(cha, cha.getId(), 2167);
 		if ((weakAttr & 4) == 4) SC_SkillSound.broadcastFast(cha, cha.getId(), 2166);
@@ -1640,7 +1481,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		};
 	}
 
-	// ===== RETURN_TO_NATURE =====
 	private static HandlerResult onReturnToNature(CSkillUse su, CCreature cha, int undeadType, Iterator<?> iter) {
 		if (cha instanceof CSummon) {
 			final CSummon summon = (CSummon) cha;
@@ -1657,7 +1497,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		return HandlerResult.HANDLED;
 	}
 
-	/** Dedicated control effects run only on the recipient's existing controller FIFO. */
 	static void startPowerRipFromOwner(User pc, int id, int durationMs,
 			int option, int gfx, boolean partyMember) {
 		if (durationMs <= 0 || pc.isDead()) return;
@@ -1686,7 +1525,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		SC_Paralysis.send(pc, SC_Paralysis.TYPE_BIND, true);
 	}
 
-	// ===== POWERRIP =====
 	static HandlerResult onPowerRip(CSkillUse su, CCreature cha, int undeadType, Iterator<?> iter) {
 		final CCreature target = (cha != null ? cha : su.hdTarget());
 		if (target == null) return HandlerResult.NOT_HANDLED;
@@ -1699,12 +1537,12 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 
 		} else if (target instanceof CMonster
 				|| target instanceof CSummon
-				
+
 				|| target instanceof CPet) {
 
 			final CNPC npc = (CNPC) target;
 			if (!npc.trySetSkillEffect(CSkillId.POWERRIP, dur)) {
-				throw new java.util.concurrent.RejectedExecutionException("NPC POWERRIP admission exhausted");
+				throw new RejectedExecutionException("NPC POWERRIP admission exhausted");
 			}
 			spawnEffectAtTarget(target, 9415, dur);
 			return HandlerResult.HANDLED;
@@ -1713,12 +1551,11 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		return HandlerResult.NOT_HANDLED;
 	}
 
-	// ===== 인벤 아이콘 + 버프 리프레시(UI 정책 그대로 유지) =====
 	private static void refreshInventoryBuffIcon(final User pc, final int skillId, final int durSec) {
 		if (pc == null) return;
 
 		if (pc.hasSkillEffect(skillId)) {
-			pc.removeSkillEffect(skillId); // 종료(원복) 먼저 태움
+			pc.removeSkillEffect(skillId);
 			SC_InventoryIcon.icoReset(pc, skillId, durSec, true);
 		} else {
 			SC_InventoryIcon.icoNew(pc, skillId, durSec, true);
@@ -1726,8 +1563,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 	}
 
 	private static int clampImpactUpByLevel(final int lvl) {
-		// 5, lvl>=80이면 5+(lvl-79) 를 5~10으로 clamp
-		// => lvl 80=6 ... lvl84=10, 이후 10 고정
 		int up = 5;
 		if (lvl >= 80) up = 5 + (lvl - 79);
 		if (up < 5) up = 5;
@@ -1735,9 +1570,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		return up;
 	}
 
-	// =========================
-	// IMPACT (파티 시야 18셀 버프)
-	// =========================
 	static HandlerResult castImpact(CSkillUse su, CCreature target, int undeadType, Iterator<?> targets) {
 		final User caster = su.hdPlayer();
 		if (caster == null) return HandlerResult.NOT_HANDLED;
@@ -1894,9 +1726,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		if (durationMs > 0) pc.skillEffectSetFromOwner(id, durationMs);
 	}
 
-	// =========================
-	// GRACE_AVATAR (자기 + 파티 시야 18셀)
-	// =========================
 	static HandlerResult castGraceAvatar(CSkillUse su, CCreature target, int undeadType, Iterator<?> targets) {
 		final User caster = target instanceof User pc ? pc : su.hdPlayer();
 		if (caster == null) return HandlerResult.NOT_HANDLED;
@@ -1914,8 +1743,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 
 	static void startResistMagic(User pc, int skillId, int duration) {
 		if (duration <= 0) return;
-		// The same captured modifier is idempotent. A duration replacement must
-		// not issue an expiration message, icon removal or intermediate stats.
 		CSkillInfo.applyFixedModifierFromOwner(pc, skillId);
 		SC_SPMR.send(pc);
 		refreshSkillEffectSecFromOwner(pc, skillId, duration);
@@ -1949,7 +1776,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 
 	static void startPhysicalEnchant(User pc, int skillId, int iconDuration) {
 		final boolean dexterity = skillId == CSkillId.PHYSICAL_ENCHANT_DEX;
-		// Support grants and ordinary casts share the owner-side exclusion rule.
 		SkillUseHelper.deleteRepeatedSkills(pc, skillId);
 		CSkillInfo.applyFixedModifierFromOwner(pc, skillId);
 		final int duration = iconDuration > 0 ? iconDuration : durationSecForBuff(null, skillId);
@@ -1958,9 +1784,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		refreshSkillEffectSecFromOwner(pc, skillId, duration);
 	}
 
-
-
-	/** REDUCE_WEIGHT / DECREASE_WEIGHT 공용 */
 	static void startFixedCombatBuff(User pc, int skillId, int duration) {
 		pc.applySkillModifierFromOwner(skillId, 0);
 		switch (skillId) {
@@ -1972,10 +1795,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		}
 		applySkillEffectSec(pc, skillId, duration > 0 ? duration : durationSecForBuff(null, skillId));
 	}
-
-
-
-
 
 	static void startBraveSpeed(User pc, int skillId, int duration) {
 		final boolean bloodLust = skillId == CSkillId.BLOOD_LUST;
@@ -1990,7 +1809,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 			default -> 1;
 		};
 		final int duration = iconDuration > 0 ? iconDuration : durationSecForBuff(null, skillId);
-		// Client icon and speed-mode duration must match the installed timer.
 		sendBraveMode(pc, mode, duration);
 		if (skillId == CSkillId.DANCING_BLADES) SC_SkillIconAura.send(pc, 154, duration);
 		applySkillEffectSec(pc, skillId, duration);
@@ -2020,13 +1838,10 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		if (durationMs <= 0) return;
 		final boolean wasDetected = pc.canDetectInvisible();
 		pc.skillEffectSetFromOwner(id, durationMs);
-		// The detection predicate reads the installed effect. Publish the mode first.
 		final boolean detected = pc.canDetectInvisible();
 		SC_CurseBlind.send(pc, detected ? SC_CurseBlind.BLIND_CHARACTER_ONLY : SC_CurseBlind.BLIND_ON);
 		if (!wasDetected && detected) pc.showFloatingEyeToInvis();
 	}
-
-
 
     static HandlerResult castNpcStrikerGale(CSkillUse su, CCreature target,
             int undeadType, Iterator<?> targets) {
@@ -2048,16 +1863,12 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
     static void startNpcStrikerGaleFromOwner(User pc, int skillId, int duration, int option, int gfx,
             boolean partyMember) {
         if (skillId != CSkillId.NPC_STRIKER_GALE || duration <= 0 || !canApplyNpcStrikerGale(pc)) return;
-        // Share the canonical effect (including removal, login and ER calculation),
-        // not the player cast definition. Owner serialization prevents refresh races.
         final int effect = CSkillId.STRIKER_GALE;
         pc.skillEffectSetFromOwner(effect, Math.clamp(duration * 1000L, 0, Integer.MAX_VALUE));
         if (!pc.hasSkillEffect(effect)) return;
         sendRestatBuffNoti(pc, effect, duration, 2357, 10, 1084, 1084, 2200, false);
         SC_PacketBox.send(pc, SC_PacketBox.ER_UpDate, pc.getTotalER());
         SC_OwnCharStatus.send(pc);
-        // Keep the modern buff notification on the victim. The legacy self effect
-        // may also generate a client-side message; keep the visual for other viewers.
         if (gfx > 0) SC_SkillSound.broadcastFast(pc, pc.getId(), gfx);
     }
 
@@ -2078,8 +1889,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
             boolean partyMember) {
         if (skillId != CSkillId.NPC_DISEASE || duration <= 0 || pc.isDead()
                 || pc.getCurrentHp() <= 0 || pc.isLogoutStarted() || CSkillInfo.hasDiseaseEffect(pc)) return;
-        // A separate NPC cast definition shares the existing disease lifetime, stat
-        // source and removal/restore handler. Concurrent accepted casts cannot stack it.
         final int effect = CSkillId.DISEASE;
         try {
             pc.skillEffectSetFromOwner(effect, duration);
@@ -2095,7 +1904,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 
 	static void startDisease(User pc, int skillId, int duration) {
 		if (duration < 0) {
-			// The desert NPC version reduces weapon damage instead of accuracy.
 			pc.applySkillModifierFromOwner(skillId, -6L << 32);
 			applySkillEffectSec(pc, skillId, -duration);
 		} else {
@@ -2103,10 +1911,8 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		}
 	}
 
-
 	static void startCommonStatBuff(User pc, int skillId, int duration) {
 		if (duration <= 0) return;
-		// Replacing the recorded source is idempotent; the common timer keeps its refresh policy.
 		CSkillInfo.applyFixedModifierFromOwner(pc, skillId);
 		applySkillEffectSec(pc, skillId, duration);
 		switch (skillId) {
@@ -2116,8 +1922,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		default -> { }
 		}
 	}
-
-
 
 	static HandlerResult castInvisibility(CSkillUse cast, CCreature target, int undeadType, Iterator<?> targets) {
 		if (!(target instanceof User pc)) return HandlerResult.NOT_HANDLED;
@@ -2144,7 +1948,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		NpcEventFactory.onPlayerInvisibility(pc);
 	}
 
-
 	static void startNormalBlessing(User pc, int skillId, int duration) {
 		if (duration <= 0) return;
 		pc.applySkillModifierFromOwner(skillId, 0);
@@ -2168,10 +1971,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		return HandlerResult.HANDLED;
 	}
 
-
-
-
-
 	static void startBerserkers(User pc, int skillId, int duration) {
         if (duration == 0) return;
         final boolean support = duration < 0;
@@ -2181,31 +1980,25 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
         if (support) SC_OwnCharAttrDef.send(pc);
 	}
 
-
-
 	static void startClearMind(User pc, int skillId, int durSec) {
 		if (durSec <= 0) return;
 		resetEffect(pc, skillId);
 		CSkillInfo.applyFixedModifierFromOwner(pc, skillId);
 		applySkillEffectSec(pc, skillId, durSec);
 
-		// on_icon=745, off_icon=5279 (서로 다름)
 		sendRestatBuffNotiDualIcon(
 				pc,
 				CSkillId.CLEAR_MIND,
 				durSec,
-				745,    // on icon
-				5279,   // off icon
-				10,     // priority
-				861,    // tooltip
-				861,    // new
-				0,      // end 없음
+				745,
+				5279,
+				10,
+				861,
+				861,
+				0,
 				true
 				);
 	}
-
-
-
 
 	static void startMeleeBuff(User pc, int skillId, int duration) {
 		resetEffect(pc, skillId);
@@ -2257,7 +2050,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		refreshSkillEffectSecFromOwner(pc, skillId, duration);
 	}
 
-
 	static HandlerResult onDesperado(CSkillUse su, CCreature cha, int undeadType, Iterator<?> iter) {
 		final CCreature user = su.hdUser();
 		final User player = su.hdPlayer();
@@ -2268,7 +2060,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		int shockDur = SkillUseHelper.pickMillis(SkillUseHelper.DEPE_OFFICIAL);
 		int effectNpcId = 9416;
 
-		if (player != null && player.isPassive(PassiveID.DESPERADO_ABSOLUTE.toInt())) {		
+		if (player != null && player.isPassive(PassiveID.DESPERADO_ABSOLUTE.toInt())) {
 			int bonusTime = SkillUseHelper.pickMillis(SkillUseHelper.BOUNS);
 			shockDur += bonusTime;
 			effectNpcId = 9418;
@@ -2282,12 +2074,12 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 					? HandlerResult.HANDLED_WITHOUT_TIMER : HandlerResult.CONTINUE;
 		} else if (target instanceof CMonster
 				|| target instanceof CSummon
-				
+
 				|| target instanceof CPet) {
 
 			CNPC npc = (CNPC) target;
 			if (!npc.trySetSkillEffect(CSkillId.DESPERADO, shockDur)) {
-				throw new java.util.concurrent.RejectedExecutionException("NPC DESPERADO admission exhausted");
+				throw new RejectedExecutionException("NPC DESPERADO admission exhausted");
 			}
 			spawnEffectAtTarget(target, effectNpcId, shockDur);
 		} else {
@@ -2301,7 +2093,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		if (cha == null) return HandlerResult.NOT_HANDLED;
 
 		final User player = su.hdPlayer();
-		// 확률 판정
 		boolean ok = false;
 		try {
 			ok = CSkillFunc.calcProbabilityMagic(su, cha, su.hdSkillId());
@@ -2311,22 +2102,20 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 
 		int shockDur = SkillUseHelper.pickMillis(SkillUseHelper.DEPE_OFFICIAL);
 
-		if (player != null && player.isPassive(PassiveID.THUNDER_GRAP_BRAVE.toInt())) {		
+		if (player != null && player.isPassive(PassiveID.THUNDER_GRAP_BRAVE.toInt())) {
 			int bonusTime = SkillUseHelper.pickMillis(SkillUseHelper.BOUNS);
 			shockDur += bonusTime;
 		}
-		// PC
 		if (cha instanceof User pc) {
 			return submitContextBuff(pc, CSkillId.THUNDER_GRAB, shockDur, 0, 0, null)
 					? HandlerResult.HANDLED_WITHOUT_TIMER : HandlerResult.CONTINUE;
 		}
 
-		// NPC/소환/펫/동료
 		if (cha instanceof CMonster || cha instanceof CSummon  || cha instanceof CPet) {
 			final CNPC npc = (CNPC) cha;
 
 			if (!npc.trySetSkillEffect(CSkillId.STATUS_FREEZE, shockDur)) {
-				throw new java.util.concurrent.RejectedExecutionException("NPC STATUS_FREEZE admission exhausted");
+				throw new RejectedExecutionException("NPC STATUS_FREEZE admission exhausted");
 			}
 			spawnEffectAtTarget(cha, 81182, shockDur);
 			sendSkillSoundBroadcast(npc, 4184);
@@ -2336,9 +2125,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		return HandlerResult.NOT_HANDLED;
 	}
 
-	// =========================
-	//  REMOVE_CURSE
-	// =========================
 	private static HandlerResult onRemoveCurse(
 	        CSkillUse su,
 	        CCreature cha,
@@ -2362,8 +2148,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 	        cha.cureParalaysis();
 	    }
 
-	    // Both removable blind sources may coexist. Let each source's owner
-	    // expiry handler restore sight only when the last blind source is gone.
 	    if (cha.hasSkillEffect(CSkillId.CURSE_BLIND)) {
 	        cha.removeSkillEffect(CSkillId.CURSE_BLIND);
 	    }
@@ -2433,7 +2217,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 	}
 
 	private static HandlerResult onTeleportFront5(CSkillUse su, CCreature cha, int undeadType, Iterator<?> iter) {
-		// 10057 : 타겟 앞 5칸 소환
 		if (cha == null) return HandlerResult.HANDLED;
 		final CCreature user = su.hdUser();
 		if (user == null) return HandlerResult.HANDLED;
@@ -2441,7 +2224,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		CCharacterTeleport.teleportToTargetFront(cha, user, 5, true);
 		return HandlerResult.HANDLED;
 	}
-
 
 	public static void notifyCashScrollStats(User pc, int id) {
 		switch (id) {
@@ -2516,7 +2298,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		return skillId == CSkillId.LIND_MAAN || skillId == CSkillId.SHAPE_MAAN || skillId == CSkillId.LIFE_MAAN;
 	}
 
-
 	static void startDragonBlood(User pc, int skillId, int duration) {
 		if (pc.hasSkillEffect(skillId)) pc.removeSkillEffect(skillId);
 		pc.applySkillModifierFromOwner(skillId, 0);
@@ -2542,7 +2323,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		try { SC_PacketBox.send(pc, SC_PacketBox.DRAGONBLOOD, iconId, minutes); } catch (Throwable ignore) {}
 	}
 
-	/** Keep the original 2-6 tick distribution; begin generation on the victim owner. */
 	static void startTomahawkFromOwner(User pc, int id, int ticks,
 			int casterLevel, int casterId, boolean partyMember) {
 		if (pc.isDead() || ticks < 2 || ticks > 6 || casterLevel <= 0) return;
@@ -2550,9 +2330,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 				pc, casterId, casterLevel, ticks);
 	}
 
-	/**
-	 * 토마호크:
-	 */
 	static HandlerResult onTomahawk(CSkillUse su, CCreature cha, int undeadType, Iterator<?> iter) {
 		final User caster = su.hdPlayer();
 		if (caster == null) return HandlerResult.NOT_HANDLED;
@@ -2560,8 +2337,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		final CCreature target = (cha != null ? cha : su.hdTarget());
 		if (target == null) return HandlerResult.NOT_HANDLED;
 
-		// Keep TYPE_ATTACK and its cast animation. Only an admitted FEAR roll
-		// may start or replace the victim's bleed generation.
 		if (!CSkillFunc.calcProbabilityMagic(su, cha, CSkillId.TOMAHAWK)) {
 			return HandlerResult.HANDLED_WITHOUT_TIMER;
 		}
@@ -2587,8 +2362,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		if (skillId == CSkillId.TITANL_RISING) pc.setRisingUp(5 + Math.clamp(pc.getLevel() - 60, 1, 5));
 	}
 
-
-
 	static void startFeatherBuff(User pc, int skillId, int duration) {
 		final int reduction = switch (skillId) {
 			case CSkillId.FEATHER_BUFF_A -> 3;
@@ -2605,8 +2378,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		}
 		applySkillEffectSec(pc, skillId, duration);
 	}
-
-	// ===== helpers (CSkillEffectActivation 안에 같이 둬도 되고 Helper 클래스로 빼도 됨) =====
 
 	private static void sendSpMr(User pc) {
 		try {
@@ -2640,9 +2411,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		sendRestatBuffNoti(pc, skillId, duration, icon, icon, 10, statusMessage, statusMessage, endMessage, true);
 	}
 
-	// =========================
-	// helpers
-	// =========================
 	static void startInventoryIconTimer(User pc, int skillId, int duration) {
 		resetEffect(pc, skillId);
 		applySkillEffectSec(pc, skillId, duration);
@@ -2720,10 +2488,10 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 			) {
 		if (pc == null) return;
 
-		l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI.eNotiType notiWire_notiType = null;
+		SC_SPELL_BUFF_NOTI.eNotiType notiWire_notiType = null;
 		int notiWire_spellId = 0;
 		int notiWire_duration = 0;
-		l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI.eDurationShowType notiWire_durationShowType = null;
+		SC_SPELL_BUFF_NOTI.eDurationShowType notiWire_durationShowType = null;
 		int notiWire_onIconId = 0;
 		int notiWire_offIconId = 0;
 		int notiWire_iconPriority = 0;
@@ -2732,7 +2500,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		int notiWire_endStrId = 0;
 		boolean notiWire_isGood = false;
 		int notiWire_bit = 0;
-
 
 		{ notiWire_bit |= 1; notiWire_notiType = eNotiType.RESTAT; }
 		{ notiWire_bit |= 2; notiWire_spellId = spellId; }
@@ -2777,13 +2544,6 @@ private static void sendIvenBuffIcon(final User pc, final int skillId, final int
 		SC_IvenBuffIcon.send(pc, skillId, true, 0, durSec);
 	}
 
-
-
-	// =====================================================
-	// 원본 CSkillUse 누락 이관 handlers
-	// 기존 handler 본문은 수정하지 않음
-	// =====================================================
-
 	private static void registerNpcBossEffects(int id, int firstTemplate, boolean instant, SkillHandler... actions) {
 		CSkillInfo.registerCast(id, (su, target, undeadType, targets) -> {
 			if (target == null || !(su.hdUser() instanceof CNPC npc)) return HandlerResult.HANDLED;
@@ -2804,7 +2564,6 @@ private static void sendIvenBuffIcon(final User pc, final int skillId, final int
 	}
 
 	private static HandlerResult antarasParalysisRoll(CSkillUse su, CCreature target, int undeadType, Iterator<?> targets) {
-		// Keep the original RNG consumption even when the roll cannot inflict paralysis.
 		final int roll = su.hdRandom().nextInt(5) + 1;
 		if (target instanceof User pc && roll > 10) ParalysisPoison.doInfection(pc, su.hdSkillId());
 		return HandlerResult.HANDLED;
@@ -2872,7 +2631,6 @@ private static void sendIvenBuffIcon(final User pc, final int skillId, final int
 					su.hdSkillCastGfx(),
 					false);
 
-			// 원본은 캔슬 후 870을 한 번 더 전송.
 			sendSkillSoundBroadcast(
 					pc,
 					870);
@@ -2880,7 +2638,6 @@ private static void sendIvenBuffIcon(final User pc, final int skillId, final int
 
 		return HandlerResult.HANDLED;
 	}
-
 
 	private static void registerBossDamage(int id, int sound, boolean playerOnlySound) {
 		CSkillInfo.registerInstant(id, (su, target, undeadType, targets) -> {
@@ -2903,7 +2660,6 @@ private static void sendIvenBuffIcon(final User pc, final int skillId, final int
 	}
 
     private static void applyBossDamageIfNeeded(CSkillUse su, CCreature target, int skillId) {
-        // TargetSkillProcessor already resolved normal hostile attack damage.
         if (su.hdUser() == target || su.exSkill().getType() != CSkillData.TYPE_ATTACK) {
             su.hdSetCalculatedDamage(CSkillFunc.calcMagicAttackDamage(su, target, skillId));
         }
@@ -2922,7 +2678,7 @@ private static void sendIvenBuffIcon(final User pc, final int skillId, final int
 
 		return HandlerResult.HANDLED;
 	}
-	
+
 	static void startMetisBlessScroll(User pc, int skillId, int duration) {
 		final int handled = pc.ApplyInfectedSkillModifier(skillId, 0);
 		SC_SPMR.send(pc);
@@ -2930,7 +2686,7 @@ private static void sendIvenBuffIcon(final User pc, final int skillId, final int
 		pc.SendUserMPInfo(handled);
 		refreshSkillEffectSecFromOwner(pc, skillId, duration);
 	}
-	
+
 	static void startSpecialBuff(User pc, int skillId, int iconDuration) {
 		if (pc.isDead()) return;
 		if (skillId != CSkillId.BUFF_특별한성장축복) {
@@ -2944,14 +2700,6 @@ private static void sendIvenBuffIcon(final User pc, final int skillId, final int
 		else SC_InventoryIcon.icoNew(pc, skillId, iconDuration, true);
 		refreshSkillEffectSecFromOwner(pc, skillId, iconDuration > 0 ? iconDuration : durationSecForBuff(null, skillId));
 	}
-
-
-
-
-
-
-
-
 
 	private static HandlerResult castDesertParalysis(CSkillUse su, CCreature target, int undeadType, Iterator<?> targets) {
 		if (!(target instanceof User pc) || pc.hasSkillEffect(CSkillId.EARTH_BIND)
@@ -3099,7 +2847,6 @@ private static void sendIvenBuffIcon(final User pc, final int skillId, final int
 		return HandlerResult.HANDLED;
 	}
 
-
 	private static HandlerResult onEfreetSummon(
 			CSkillUse su, CCreature cha,
 			int undeadType, Iterator<?> iter) {
@@ -3178,7 +2925,6 @@ private static void sendIvenBuffIcon(final User pc, final int skillId, final int
 			CSkillUse su, CCreature cha,
 			int undeadType, Iterator<?> iter) {
 
-		// 원본은 cha가 아니라 primary _target 기준.
 		final CCreature primary =
 				su.hdTarget();
 
@@ -3238,7 +2984,6 @@ private static void sendIvenBuffIcon(final User pc, final int skillId, final int
 
 		return HandlerResult.HANDLED;
 	}
-
 
 	private static HandlerResult onRindviorPredicate(
 			CSkillUse su, CCreature cha,
@@ -3427,7 +3172,6 @@ private static void sendIvenBuffIcon(final User pc, final int skillId, final int
 				true);
 	}
 
-
 	private static void applyBossCancellation(
 			CSkillUse su,
 			User pc,
@@ -3448,8 +3192,6 @@ private static void sendIvenBuffIcon(final User pc, final int skillId, final int
     private static final int KEEP_CHAT = 2;
     private static final int KEEP_FREEZE = 4;
 
-    /** On the existing PC/NPC skill owner. Preserve skill-before-status and
-     * ascending ID order even though stopping a skill swaps the final slot in. */
     public static void DispelByCategory(CCreature target, int flags) {
         final var player = target instanceof User pc ? pc : null;
         final var session = player == null ? null : player.BeginParamChange();
@@ -3467,8 +3209,6 @@ private static void sendIvenBuffIcon(final User pc, final int skillId, final int
         if (!boss && target.hasSkillEffect(CSkillId.STATUS_FRUIT)) {
             stopDispelledSkill(target, CSkillId.STATUS_FRUIT);
         }
-        // Existing cooking bounds are intentionally empty. Do not broaden
-        // cancellation to unrelated item effects between noncontiguous IDs.
         if (boss) dispelActive(target, CSkillId.COOKING_BEGIN, CSkillId.COOKING_END, flags, false);
         target.curePoison();
         target.cureParalaysis();
@@ -3487,7 +3227,6 @@ private static void sendIvenBuffIcon(final User pc, final int skillId, final int
                     if (id == CSkillId.STATUS_CHAT_PROHIBITED && (!boss || (flags & KEEP_CHAT) != 0)) continue;
                     if (!boss && (id == CSkillId.STATUS_CURSE_BARLOG || id == CSkillId.STATUS_CURSE_YAHEE)) continue;
                 }
-                // Boss status removal deliberately bypasses the normal protection table.
                 if (!(boss && status) && SkillUseHelper.isNotCancelable(id) && !target.isDead()) continue;
                 if (!target.hasSkillEffect(id)) continue;
                 if (id == CSkillId.SHAPE_CHANGE && target instanceof User pc) {
@@ -3510,10 +3249,8 @@ private static void sendIvenBuffIcon(final User pc, final int skillId, final int
         try {
             target.skillEffectRemoveFromOwner(id, true);
         } catch (RuntimeException failure) {
-            // One faulty stop callback must not strand the remaining effects
-            // now that the whole dispel shares a single controller entry.
-            java.util.logging.Logger.getLogger(CSkillEffectActivation.class.getName()).log(
-                    java.util.logging.Level.WARNING,
+            Logger.getLogger(CSkillEffectActivation.class.getName()).log(
+                    Level.WARNING,
                     "Dispel stop failed: actor=" + target.getId() + " skill=" + id, failure);
         }
     }
@@ -3524,8 +3261,6 @@ private static void sendIvenBuffIcon(final User pc, final int skillId, final int
 
     private static void PostJobAfterDispel(CCreature target, int flags) {
         if ((flags & BOSS_DISPEL) != 0 && target instanceof User pc) {
-            // CancelTransform also clears the ring source. Both protections
-            // therefore have to survive the final appearance update as well.
             if (!isRankingTransform(pc) && !pc.hasSkillEffect(CSkillId.POLY_RING_MASTER)) {
                 pc.CancelTransform();
                 final long visual = SC_CharVisualUpdate.pack(pc);
@@ -3627,11 +3362,11 @@ private static void sendIvenBuffIcon(final User pc, final int skillId, final int
 			pc.killSkillEffectTimer(
 					CSkillId.INVISIBILITY);
 
-			SC_Invis.send(pc, 
+			SC_Invis.send(pc,
 							pc.getId(),
 							0);
 
-			SC_Invis.broadcastFast(pc, 
+			SC_Invis.broadcastFast(pc,
 							pc.getId(),
 							0);
 
@@ -3646,11 +3381,11 @@ private static void sendIvenBuffIcon(final User pc, final int skillId, final int
 			pc.killSkillEffectTimer(
 					CSkillId.BLIND_HIDING);
 
-			SC_Invis.send(pc, 
+			SC_Invis.send(pc,
 							pc.getId(),
 							0);
 
-			SC_Invis.broadcastFast(pc, 
+			SC_Invis.broadcastFast(pc,
 							pc.getId(),
 							0);
 		}
@@ -3714,8 +3449,6 @@ private static void sendIvenBuffIcon(final User pc, final int skillId, final int
 		});
 	}
 
-
-	// ===== common small utilities (dup 제거) =====
 	private static void resetEffect(final CCreature cha, final int skillId) {
 		if (cha == null) return;
 		if (cha.hasSkillEffect(skillId)) cha.removeSkillEffect(skillId);
@@ -3725,13 +3458,11 @@ private static void sendIvenBuffIcon(final User pc, final int skillId, final int
 		if (cha == null) return;
 		final long snd = SC_SkillSound.pack(cha.getId(), gfx);
 
-		// PC/NPC는 sendPackets가 존재 (캐스팅 없이도 안전하게 처리)
 		if (cha instanceof User) {
 			SC_SkillSound.sendPacked(((User) cha), snd);
-		} 
+		}
 		SC_SkillSound.broadcastFastPacked(cha, snd);
 	}
-
 
 	private static void sendSkillSoundOnce(final User pc, final int gfx) {
 		if (pc == null) return;
@@ -3774,8 +3505,8 @@ private static void sendIvenBuffIcon(final User pc, final int skillId, final int
                     if (summon.getMaster() == pc) summon.deleteMe();
                 }
             } catch (RuntimeException failure) {
-                java.util.logging.Logger.getLogger(CSkillEffectActivation.class.getName()).log(
-                        java.util.logging.Level.WARNING, "Elemental replacement failed " + summon.getId(), failure);
+                Logger.getLogger(CSkillEffectActivation.class.getName()).log(
+                        Level.WARNING, "Elemental replacement failed " + summon.getId(), failure);
             }
         }
     }
@@ -3784,7 +3515,6 @@ private static void sendIvenBuffIcon(final User pc, final int skillId, final int
 		if (skillId == CSkillId.LESSER_ELEMENTAL) {
 			return ELEM_LESSER;
 		}
-		// GREATER_ELEMENTAL
 		if (mythPoly) {
 			return ELEM_GREATER;
 		} else {

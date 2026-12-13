@@ -1,14 +1,9 @@
+// 지도 내 지정 영역의 속성 변경 정보를 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 
-/**
- * SC_BOX_ATTR_CHANGE_NOTI_PACKET (0x0081) — 맵 이벤트 박스 속성 변경
- *  1 world_number int32 [required]
- *  2 box { 1 sx, 2 sy, 3 ex, 4 ey int32 } [required]
- *  3 attribute    int32 [required]
- */
 public final class SC_BOX_ATTR_CHANGE_NOTI_PACKET extends ProtoPacket {
 
     public static final class Box {
@@ -16,14 +11,13 @@ public final class SC_BOX_ATTR_CHANGE_NOTI_PACKET extends ProtoPacket {
 
         private Box() {}
 
-        /** server create_line_boxes 이관 — 사각 테두리 4변 박스 생성 */
         public static Box[] createLineBoxes(int left, int top, int right, int bottom){
             Box[] boxes = new Box[4];
 
-            boxes[0] = of(left, top, right, top + 1);        // 상변
-            boxes[1] = of(right - 1, top, right, bottom);    // 우변
-            boxes[2] = of(left, bottom - 1, right, bottom);  // 하변
-            boxes[3] = of(left, top, left + 1, bottom);      // 좌변
+            boxes[0] = of(left, top, right, top + 1);
+            boxes[1] = of(right - 1, top, right, bottom);
+            boxes[2] = of(left, bottom - 1, right, bottom);
+            boxes[3] = of(left, top, left + 1, bottom);
             return boxes;
         }
 
@@ -56,7 +50,6 @@ public final class SC_BOX_ATTR_CHANGE_NOTI_PACKET extends ProtoPacket {
         _attribute = attribute;
     }
 
-    /** server create_box 이관 — 반환 타입이 ProtoOutputStream → byte[] 로 변경됨 */
     public static byte[] createBox(int mapId, Box box, int attribute){
         return new SC_BOX_ATTR_CHANGE_NOTI_PACKET(mapId, box, attribute).encode();
     }
@@ -69,8 +62,6 @@ public final class SC_BOX_ATTR_CHANGE_NOTI_PACKET extends ProtoPacket {
         writeFields(w, _worldNumber, _box, _attribute);
     }
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, int _worldNumber, Box _box, int _attribute) {
         w.int32(1, _worldNumber);
         w.msg(2);

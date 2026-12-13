@@ -1,3 +1,4 @@
+// 지도의 경계와 타일 속성, 이동 가능 여부를 조회하는 공통 규칙을 정의한다.
 package l1j.server.server.model.map;
 
 import java.util.concurrent.atomic.AtomicInteger;
@@ -11,25 +12,9 @@ public abstract class CMap {
 	}
 
 	public abstract int getId();
-	/**
-	* 새로운 맵 ID를 설정합니다. 이 ID는 맵 오브젝트를 고유하게 식별하는 값임을 보?되어야합니다.
-	*
-	* @ param mapId
-	* 새로 설정되는 맵 ID입니다.
-	*/
 	public abstract void setId(int mapId);
 
-	/**
-	* 맵 파일 ID를 반환합니다. 
-	* 이 ID를 맵 객체 고유하게 식별하는 데 사용하지 마십시오.
-	* 이 ID는 맵 파일을 식별하는 데 무슨 게임 클라이언트가 필요로하는 ID이며 고유성을 보?되지 않습니다.
-	* 일부 개체가 동일한 맵 파일 ID를 가질 수 있습니다.
-	* 클라이언트에게 전송하는 맵 파일 ID가 필요한 경우이 방법을 사용합니다.
-	*
-	* @ return 맵 파일 ID
-	*/
 	public abstract int getBaseMapId();
-	// TODO JavaDoc
 	public abstract int getX();
 
 	public abstract int getY();
@@ -41,7 +26,7 @@ public abstract class CMap {
 	public abstract int getTile(int x, int y);
 
 	public abstract int getTestTile(int x, int y);
-	
+
 	public abstract int getOriginalTile(int x, int y);
 
 	public abstract boolean isInMap(Point pt);
@@ -85,81 +70,69 @@ public abstract class CMap {
 	public abstract boolean isUnderwater();
 
 	public abstract CMap set_isUnderwater(boolean isUnderwater);
-	
+
 	public abstract boolean isMarkable();
 
 	public abstract CMap set_isMarkable(boolean isMarkable);
-	
+
 	public abstract boolean isTeleportable();
 
 	public abstract CMap set_isTeleportable(boolean isTeleportable);
-	
+
 	public abstract boolean isEscapable();
 
 	public abstract CMap set_isEscapable(boolean isEscapable);
-	
+
 	public abstract boolean isUseResurrection();
 
 	public abstract CMap set_isUseResurrection(boolean isUseResurrection);
-	
+
 	public abstract boolean isUsePainwand();
 
 	public abstract CMap set_isUsePainwand(boolean isUsePainwand);
-	
+
 	public abstract boolean isEnabledDeathPenalty();
 
 	public abstract CMap set_isEnabledDeathPenalty(boolean isEnabledDeathPenalty);
-	
+
 	public abstract boolean isTakePets();
 
 	public abstract CMap set_isTakePets(boolean isTakePets);
-	
+
 	public abstract boolean isRecallPets();
 
 	public abstract CMap set_isRecallPets(boolean isRecallPets);
-	
+
 	public abstract boolean isUsableItem();
 
 	public abstract CMap set_isUsableItem(boolean isUsableItem);
-	
+
 	public abstract boolean isUsableSkill();
 
 	public abstract CMap set_isUsableSkill(boolean isUsableSkill);
-	
+
 	public abstract boolean isFishingZone(int x, int y);
 
 	public abstract boolean isExistDoor(int x, int y);
-	
-	/**
-	 * 닫힌 문 캐시 확인 (기본값: false)
-	 */
+
 	public boolean isClosedDoorCached(int x, int y) {
-		return false; 
+		return false;
 	}
-	// 타일 벽(0x80)만 보는 저수준 체크
 	public boolean isTileBlocked(int x, int y) {
-		return false; 
+		return false;
 	}
 	public boolean isMovePassableGeo(int x, int y, int heading) {
 		return false;
 	}
-	
-	
+
 	public boolean isMovePassableGeoNpc(int x, int y, int heading) {
 		return false;
 	}
-	/**
-	 * 닫힌 문 캐시 갱신 (기본값: 작동 안함)
-	 */
 	public void AdjustClosedDoor(int x, int y, int delta) {
-		// 기본 맵에서는 아무 동작도 안 함
 	}
 
-	/**
-	 * 시야/공격 경로 체크 (RayTracing)
-	 */
 	public boolean isRayTraceable(int startX, int startY, int targetX, int targetY) {
-		return false; 
+		return false;
 	}
 
 	private final AtomicInteger _doorVersion = new AtomicInteger(0);
@@ -168,13 +141,11 @@ public abstract class CMap {
 	    return _doorVersion.get();
 	}
 
-	// 문 열림/닫힘/파괴/생성 등 "경로에 영향" 주는 시점마다 호출
 	public void bumpDoorVersion() {
 	    _doorVersion.incrementAndGet();
 	}
 
-	
-	public abstract CTileMap copyMap(int a);//레이드
+	public abstract CTileMap copyMap(int a);
 
 	public static CMap newNull() {
 		return _nullMap;
@@ -185,16 +156,16 @@ public abstract class CMap {
 	public boolean isNull() {
 		return false;
 	}
-	
-	public static boolean isTeleportable(int x, int y, int mapId){//버경 좌표
+
+	public static boolean isTeleportable(int x, int y, int mapId){
 		if( mapId == 4 && x >= 33469 && x <= 33528 && y >= 32839 && y <= 32869 ){
 			return false;
 		}
 		return true;
 	}
-	
+
 	public abstract CMap set_isRuler(boolean isRuler);
-	
+
 	public boolean isRuler(){
 		return false;
 	}
@@ -406,9 +377,9 @@ class CNullMap extends CMap {
 	public boolean isNull() {
 		return true;
 	}
-	
+
 	@Override
-	public CTileMap copyMap(int id){//레이드
+	public CTileMap copyMap(int id){
 		return null;
 	}
 	@Override
@@ -423,80 +394,67 @@ class CNullMap extends CMap {
 
 	@Override
 	public int getTestTile(int x, int y) {
-		// TODO Auto-generated method stub
 		return 0;
 	}
 
 	@Override
 	public CMap set_isUnderwater(boolean isUnderwater) {
-		// TODO Auto-generated method stub
 		return this;
 	}
 
 	@Override
 	public CMap set_isMarkable(boolean isMarkable) {
-		// TODO Auto-generated method stub
 		return this;
 	}
 
 	@Override
 	public CMap set_isTeleportable(boolean isTeleportable) {
-		// TODO Auto-generated method stub
 		return this;
 	}
 
 	@Override
 	public CMap set_isEscapable(boolean isEscapable) {
-		// TODO Auto-generated method stub
 		return this;
 	}
 
 	@Override
 	public CMap set_isUseResurrection(boolean isUseResurrection) {
-		// TODO Auto-generated method stub
 		return this;
 	}
 
 	@Override
 	public CMap set_isUsePainwand(boolean isUsePainwand) {
-		// TODO Auto-generated method stub
 		return this;
 	}
 
 	@Override
 	public CMap set_isEnabledDeathPenalty(boolean isEnabledDeathPenalty) {
-		// TODO Auto-generated method stub
 		return this;
 	}
 
 	@Override
 	public CMap set_isTakePets(boolean isTakePets) {
-		// TODO Auto-generated method stub
 		return this;
 	}
 
 	@Override
 	public CMap set_isRecallPets(boolean isRecallPets) {
-		// TODO Auto-generated method stub
 		return this;
 	}
 
 	@Override
 	public CMap set_isUsableItem(boolean isUsableItem) {
-		// TODO Auto-generated method stub
 		return this;
 	}
 
 	@Override
 	public CMap set_isUsableSkill(boolean isUsableSkill) {
-		// TODO Auto-generated method stub
 		return this;
 	}
 
 	@Override
 	public CMap set_isRuler(boolean isRuler) {
-		// TODO Auto-generated method stub
 		return this;
 	}
-	
+
 }

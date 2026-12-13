@@ -1,3 +1,4 @@
+// 린드비오르 레이드의 시작 안내를 보내고 보스전을 준비한다.
 package l1j.server.server.model.world.instance.raid.objects;
 
 import l1j.server.server.model.Instance.User;
@@ -10,7 +11,7 @@ public class RaidRindvior extends RaidObject{
 	public RaidRindvior(User owner, RaidType type){
 		super(owner, type);
 	}
-	
+
 	@Override
 	protected void readyRaid() {
 		prepareBossPhase(s_startMessages, s_lastMessage);

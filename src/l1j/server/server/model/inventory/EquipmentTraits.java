@@ -1,3 +1,4 @@
+// 아이템 정의에 연결된 특수 장비 기능과 적용 조건을 조회한다.
 package l1j.server.server.model.inventory;
 
 import java.util.Arrays;
@@ -7,7 +8,6 @@ import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.inventory.EquipmentOptionScript.Section;
 import l1j.server.server.templates.CItemConstInfo;
 
-/** Special equipment capabilities attached to item definitions. */
 public final class EquipmentTraits {
     enum Flag {
         INVISIBILITY, HALPHAS, MAP_BREATH_ICON, WATER_BREATHING, EXCLUSIVE_ABILITY,
@@ -49,7 +49,6 @@ public final class EquipmentTraits {
     }
 
     static void initialize() {
-        // Compile the traits before the server starts.
     }
 
     private static TreeMap<Integer, Builder> loadDefinitions() {

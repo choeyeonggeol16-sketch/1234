@@ -1,24 +1,22 @@
+// 설치형 아이템을 사용한 위치에 효과를 생성한다.
 package l1j.server.server.model.item.function;
-import static l1j.server.server.model.character.skill.CSkillId.STATUS_CURSE_BARLOG;
-import static l1j.server.server.model.character.skill.CSkillId.STATUS_CURSE_YAHEE;
-import static l1j.server.server.model.character.skill.CSkillId.STATUS_FREEZE;
-import static l1j.server.server.model.item.function.TravelUseTables.*;
 
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CEffect;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.world.effect.CEffectSpawn;
-import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
+import l1j.server.server.model.world.effect.CEffectSpawn;
+
 final class DeployableEffectItems {
     private DeployableEffectItems() {}
     static void use(CUserSocket client, User pc, CItem itemInstance, int itemId) {
         int[] loc = null;
         switch (itemId) {
-		case 41260:// 장착
+		case 41260:
 			for (CWorldObject object : CWorld.getInstance().getVisibleObjects(pc, 3)) {
 				if (object instanceof CEffect) {
 					if (((CNPC) object).getNpcTemplate().get_npcId() == 81170) {

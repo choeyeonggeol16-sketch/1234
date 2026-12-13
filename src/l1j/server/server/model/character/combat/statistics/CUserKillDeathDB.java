@@ -1,5 +1,7 @@
+// 캐릭터별 처치와 사망 기록을 저장하고 조회한다.
 package l1j.server.server.model.character.combat.statistics;
 
+import it.unimi.dsi.fastutil.ints.Int2ObjectLinkedOpenHashMap;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
@@ -9,7 +11,6 @@ import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.RejectedExecutionException;
 
-import it.unimi.dsi.fastutil.ints.Int2ObjectLinkedOpenHashMap;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.logd.CLogD;
 import l1j.server.server.model.Instance.User;
@@ -30,8 +31,6 @@ public final class CUserKillDeathDB implements CTimeListener {
     private static volatile CUserKillDeathDB instance;
 
     private final ConcurrentHashMap<Integer, CUserKillDeathInfo> records;
-    // One dirty reference per character. Capture immutable rows only on admission.
-    // Admitted snapshots retain their FIFO ordering with paid reset/rename.
     private final Int2ObjectLinkedOpenHashMap<CUserKillDeathInfo> pendingSaves = new Int2ObjectLinkedOpenHashMap<>();
     private boolean batchInFlight;
     private boolean erasing;
@@ -53,7 +52,6 @@ public final class CUserKillDeathDB implements CTimeListener {
         try (var con = DatabaseFactory.getInstance().getConnection();
              var stmt = con.prepareStatement("SELECT objid,name,killing,death,is_chart FROM kda");
              var rows = stmt.executeQuery()) {
-            // Preserve the ranking snapshot traversal used for tied records.
             records = new ConcurrentHashMap<>(SQLUtil.calcRows(rows) * 2);
             while (rows.next()) {
                 int id = rows.getInt("objid");
@@ -62,7 +60,6 @@ public final class CUserKillDeathDB implements CTimeListener {
                         "true".equalsIgnoreCase(rows.getString("is_chart"))));
             }
         } catch (SQLException failure) {
-            // Never publish an empty registry over existing counters when load fails.
             throw new IllegalStateException("K/D load failed", failure);
         }
     }
@@ -82,7 +79,6 @@ public final class CUserKillDeathDB implements CTimeListener {
         return new ArrayList<>(records.values());
     }
 
-    /** Live non-bot ranking; equal scores use object ID for stable paging. */
     public synchronized void fillKillRanking(int offset, String[] names, int[] kills) {
         if (offset < 0 || offset > 70 || names.length != kills.length || names.length != 10) return;
         final int limit = offset + names.length;
@@ -173,8 +169,6 @@ public final class CUserKillDeathDB implements CTimeListener {
         if (!isRegistered(record) || record.isBot() || record.saveState != ACTIVE
                 || CacheD.getInstance().hasPendingOwnerApply(record.getObjectId())) return false;
         Row before = new Row(record);
-        // Reserve the ordered predecessor before the paid receipt can enter
-        // the same lane. This job owns only the K/D lane, not the inventory.
         enqueue(before, null);
         pendingSaves.remove(before.objectId());
         record.saveState = HELD;
@@ -220,7 +214,6 @@ public final class CUserKillDeathDB implements CTimeListener {
         CUserKillDeathInfo record = records.get(id);
         if (record == null || erasing) return true;
         if (record.saveState != ACTIVE) return false;
-        // Archived rankings retain their last persisted counts.
         if (pendingSaves.containsKey(id)) {
             try { enqueue(new Row(record), null); }
             catch (RejectedExecutionException rejected) { return false; }
@@ -314,7 +307,6 @@ public final class CUserKillDeathDB implements CTimeListener {
         for (Row row : batch) pendingSaves.remove(row.objectId());
     }
 
-    /** Explicit administrative checkpoint; ordinary kills never touch this scan. */
     synchronized void storeAll() {
         if (erasing) return;
         ArrayList<Row> batch = new ArrayList<>();
@@ -326,7 +318,6 @@ public final class CUserKillDeathDB implements CTimeListener {
         for (Row row : batch) pendingSaves.remove(row.objectId());
     }
 
-    /** The terminal server reset owns this lane before it clears the SQL table. */
     public synchronized void eraseAll() {
         if (erasing) return;
         erasing = true;
@@ -357,8 +348,6 @@ public final class CUserKillDeathDB implements CTimeListener {
                 if (erasing || pendingSaves.isEmpty()) return true;
             }
             if (!CacheD.getInstance().flushDbOwner(ORDER_KEY, timeoutMs)) return false;
-            // The global lane can be idle while the shared queue is still full.
-            // Let the existing CacheD drain release shared admission slots.
             if (!CacheD.getInstance().drainBeforeOwnerShutdown(timeoutMs)) return false;
         }
     }

@@ -1,3 +1,4 @@
+// 마법 회복 배율과 방어자별 보정 계수를 불러온다.
 package l1j.server.server.model.character.skill;
 
 import java.io.BufferedReader;
@@ -11,7 +12,6 @@ import java.util.Arrays;
 
 import l1j.server.server.model.item.ItemScript;
 
-/** General attack magic and healing settings loaded with the skill definitions. */
 public final class MagicBalance {
     private static final String FILENAME = "MagicBalance.properties";
     private static final String PATH_PROPERTY = "rkern.magic.balance";
@@ -34,7 +34,6 @@ public final class MagicBalance {
             try (BufferedReader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
                 return read(path.toString(), reader);
             } catch (NoSuchFileException missing) {
-                // The SRC distribution also includes a default script resource.
             } catch (IOException failure) {
                 throw new IllegalStateException("Cannot read " + path, failure);
             }
@@ -65,8 +64,6 @@ public final class MagicBalance {
                         if (!Double.isFinite(healing) || healing <= 0 || healing > 10)
                             throw new IllegalArgumentException(key + " must be greater than 0 and at most 10");
                     }
-                    // Older external config files may still contain this retired key.
-                    // NPC elemental rates now belong only to npc.tsv.
                     case "NPCElementResistance" -> { }
                     default -> {
                         int type = Arrays.asList(DEFENDERS).indexOf(key);

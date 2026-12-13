@@ -1,3 +1,4 @@
+// 캐릭터 상태를 잠그고 현재 스레드의 잠금 소유 여부를 확인한다.
 package l1j.server.server.model.character;
 
 import java.lang.invoke.MethodHandles;

@@ -1,10 +1,11 @@
+// 혈맹 간 전쟁 요청을 처리한다.
 package l1j.server.server.model.network.core.cs.packet;
 
 import l1j.server.Config;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CCastleLocation;
 import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_MessageYN;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
@@ -44,17 +45,10 @@ public final class CS_War {
         }
     }
 
-    // =========================================================
-    // TYPE 0 : 선포
-    // =========================================================
-
     private static void handleProclaim(User player, String targetClanName) {
 
         final CCastleSiegeManager warBusiness = CCastleSiegeManager.getInstance();
 
-        /*
-         * 붉은 기사단은 현재 위치의 공성전에 선포.
-         */
         if (targetClanName != null && RED_KNIGHT.equalsIgnoreCase(targetClanName)) {
             final int castleId = CCastleLocation.getCastleIdByArea(player);
 
@@ -93,28 +87,17 @@ public final class CS_War {
             return;
         }
 
-        /*
-         * String.format 제거.
-         * Formatter 계열 객체 생성(Allocation) 낭비를 막기 위해 불필요하게 사용하지 않습니다.
-         */
         SC_SystemMessage.send(player, "대상 혈맹을 찾을 수 없습니다. [" + targetClanName + "]");
     }
-
-    // =========================================================
-    // TYPE != 0
-    // =========================================================
 
     private static void handleWarRequest(User player, int type, String targetClanName) {
 
         final CWorld world = CWorld.getInstance();
         final int redKnightClanId = player.getRedKnightClanId();
-        
+
         String playerClanName = player.getClanname();
         int playerClanId = player.getClanid();
 
-        /*
-         * 붉은 기사단 대리 혈맹.
-         */
         if (redKnightClanId != 0) {
             final CPledge redClan = world.getClan(redKnightClanId);
 
@@ -128,9 +111,6 @@ public final class CS_War {
             playerClanId = redClan.getClanId();
         }
 
-        /*
-         * 일반 혈맹이면 군주만 가능.
-         */
         if (!player.isCrown() && redKnightClanId == 0) {
             SC_ServerMessage.send(player, 478);
             return;
@@ -170,38 +150,22 @@ public final class CS_War {
 
         final String enemyClanName = enemyClan.getClanName();
 
-        /*
-         * type 0은 이미 위에서 완전히 처리됐으므로
-         * 원본 코드 아래쪽의 type == 0 분기는 전부 제거 가능합니다.
-         */
         final War war = clan.getCurrentWar();
         final boolean inWar = war != null;
 
-        /*
-         * 항복 / 종결은 현재 전쟁 중일 때만 가능합니다.
-         */
         if (!inWar && (type == 2 || type == 3)) {
             return;
         }
 
-        /*
-         * 성 보유 혈맹은 항복/종결 요청을 무시합니다.
-         */
         if (clan.getCastleId() != 0 && (type == 2 || type == 3)) {
             return;
         }
 
-        /*
-         * 상대가 일반 혈맹인 경우.
-         */
         if (enemyClan.getCastleId() == 0 && player.getLevel() < 52) {
             SC_ServerMessage.send(player, 232);
             return;
         }
 
-        /*
-         * 상대가 성 보유 혈맹인 경우.
-         */
         if (enemyClan.getCastleId() != 0 && player.getLevel() < Config.선포레벨) {
             SC_SystemMessage.send(player, "\\aA공성: 군주/공주 레벨\\aG[" + Config.선포레벨 + "]\\aA 부터 선포할 수 있습니다.");
             return;
@@ -216,15 +180,9 @@ public final class CS_War {
 
         final War enemyWar = enemyClan.getCurrentWar();
 
-        /*
-         * 일반 혈맹전.
-         */
         if (enemyClan.getCastleId() == 0) {
             final boolean enemyInWar = enemyWar != null;
 
-            /*
-             * 항복/종결의 경우 반드시 같은 전쟁이어야 합니다.
-             */
             if (enemyInWar && (type == 2 || type == 3)) {
                 if (war == null || war.getId() != enemyWar.getId()) {
                     return;
@@ -242,24 +200,14 @@ public final class CS_War {
                 return;
             }
 
-            /*
-             * 원본 코드는 type 1(선포) 같은 값이어도 여기까지 도달하면
-             * tempID를 설정했으므로 그 의미론(semantics)을 그대로 유지합니다.
-             */
             enemyLeader.setTempID(player.getId());
 
             switch (type) {
                 case 2:
-                    /*
-                     * 항복 신청.
-                     */
                     SC_MessageYN.send(enemyLeader, 221, playerClanName);
                     return;
 
                 case 3:
-                    /*
-                     * 종결 신청.
-                     */
                     SC_MessageYN.send(enemyLeader, 222, playerClanName);
                     return;
 

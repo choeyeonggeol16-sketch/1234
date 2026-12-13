@@ -1,13 +1,12 @@
+// 플레이어 캐릭터의 접속 상태와 능력치, 소지품 및 게임 내 행동을 관리한다.
 package l1j.server.server.model.Instance;
 
-import l1j.server.server.appcenter.AppCenterService;
-import l1j.server.server.model.AreaBasedRule;
-import l1j.server.server.model.network.core.cs.packet.CDB;
-import l1j.server.server.datatables.CObjectDB;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
+import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -18,96 +17,112 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.RejectedExecutionException;
-import l1j.server.server.model.Attendance.AttendanceScheduler;
-import l1j.server.server.model.network.thread.CServerTimer;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicIntegerFieldUpdater;
 import java.util.concurrent.atomic.AtomicLongFieldUpdater;
 import java.util.concurrent.atomic.AtomicReferenceFieldUpdater;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+
 import javax.swing.SwingUtilities;
-
-
 import l1j.server.Config;
-import l1j.server.server.model.world.town.CTownMembership;
+import l1j.server.DatabaseFactory;
 import l1j.server.server.Account;
 import l1j.server.server.ActionCodes;
-import l1j.server.server.model.character.fishing.CFishingController;
-import l1j.server.server.model.CExcludingList;
 import l1j.server.server.BuilderCmdHandler;
-import l1j.server.server.model.world.CWorldWork;
+import l1j.server.server.IdFactory;
+import l1j.server.server.Opcodes;
+import l1j.server.server.appcenter.AppCenterService;
 import l1j.server.server.auth.captcha.Captcha;
+import l1j.server.server.datatables.CFriendsDb;
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.datatables.CharBuffTable;
 import l1j.server.server.datatables.CharactersGiftItemTable;
 import l1j.server.server.datatables.ClanBuffTable;
 import l1j.server.server.datatables.ClanBuffTable.ClanBuff;
 import l1j.server.server.datatables.ExpTable;
-import l1j.server.server.model.character.post.CPostInfoForUser;
-import l1j.server.server.model.world.community.CCommunity;
-import l1j.server.server.model.character.transform.CTransformDB;
-import l1j.server.server.model.monsterbook.UserMonsterBookDB;
-import l1j.server.server.model.monsterbook.UserMonsterBook;
-import l1j.server.server.model.CSetting;
-import l1j.server.server.model.CCreature;
-import l1j.server.server.model.gametime.CGameTime;
+import l1j.server.server.logd.CLogD;
+import l1j.server.server.logd.CLogD.ItemActionType;
+import l1j.server.server.model.AreaBasedRule;
+import l1j.server.server.model.Attendance.AttendanceScheduler;
 import l1j.server.server.model.CChatParty;
-import l1j.server.server.model.CPledge;
-import l1j.server.server.model.inventory.CUserEquipment;
-import l1j.server.server.model.inventory.CEquipmentTimer;
+import l1j.server.server.model.CCreature;
+import l1j.server.server.model.CExcludingList;
 import l1j.server.server.model.CHauntedHouse;
-import l1j.server.server.model.inventory.CGroundInventory;
-import l1j.server.server.model.item.drop.CLootPlayer;
-import l1j.server.server.model.inventory.CInventoryTransaction;
-import l1j.server.server.model.LocalWorldMap;
-import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CParty;
-import l1j.server.server.model.inventory.CUserInventory;
-import l1j.server.server.model.character.transform.CTransform;
-import l1j.server.server.model.quest.CQuestSystem;
+import l1j.server.server.model.CPartyRoomRegistry;
+import l1j.server.server.model.CPledge;
+import l1j.server.server.model.CPledgeJoin;
 import l1j.server.server.model.CRacing;
+import l1j.server.server.model.CReplyChecker;
 import l1j.server.server.model.CReturnStatTemp;
+import l1j.server.server.model.CSetting;
 import l1j.server.server.model.CSmallIntMap;
 import l1j.server.server.model.CTownLocation;
-import l1j.server.server.model.inventory.CTrade;
-import l1j.server.server.model.inventory.CTradeManager;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.world.instance.CInstantZone;
-import l1j.server.server.model.world.instance.CInstantZoneManager;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.HpMpGrowthHistory;
+import l1j.server.server.model.LocalWorldMap;
 import l1j.server.server.model.character.CYieldLock;
+import l1j.server.server.model.character.ItemSkill.Doll.MagicDollCombatConfig;
+import l1j.server.server.model.character.ItemSkill.Doll.MagicDollCombatProcs;
 import l1j.server.server.model.character.TileOccupancy.TileOccupancy;
+import l1j.server.server.model.character.action.CAttackAction;
 import l1j.server.server.model.character.action.CCreatureController;
 import l1j.server.server.model.character.animation.EActionCodes;
 import l1j.server.server.model.character.animation.loader.CSpriteTimingTable;
+import l1j.server.server.model.character.bookmark.CUserBookmark;
+import l1j.server.server.model.character.classinfo.EClassesType;
+import l1j.server.server.model.character.combat.CHalphasDivine;
+import l1j.server.server.model.character.combat.CItemTriggerSkills;
 import l1j.server.server.model.character.combat.arena.CombatObserver;
 import l1j.server.server.model.character.combat.arena.loader.CombatLoadManager;
+import l1j.server.server.model.character.combat.attack.AttackSkillChanceConfig;
 import l1j.server.server.model.character.effect.PcClanBuffEffects;
 import l1j.server.server.model.character.effect.PcPassiveEffects;
 import l1j.server.server.model.character.effect.PcPotentialEffects;
 import l1j.server.server.model.character.effect.PcWantedEffects;
 import l1j.server.server.model.character.experience.amplifier.ExpAmplifier;
+import l1j.server.server.model.character.fishing.CFishingController;
 import l1j.server.server.model.character.itemreuse.SharedReuseDelaysOfItems;
-import l1j.server.server.model.character.skill.CSkillReuseDelay;
-import l1j.server.server.model.character.scheduler.CRegenController;
+import l1j.server.server.model.character.post.CPostInfoForUser;
 import l1j.server.server.model.character.scheduler.CInventoryExpiry;
+import l1j.server.server.model.character.scheduler.CRegenController;
 import l1j.server.server.model.character.skill.CBuffUtil;
+import l1j.server.server.model.character.skill.CSkillEffect_i_heal;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.CSkillInfo;
+import l1j.server.server.model.character.skill.CSkillReuseDelay;
 import l1j.server.server.model.character.skill.CSkillUse;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.character.skill.passive.PassiveID;
 import l1j.server.server.model.character.skill.passive.PassiveInfo;
-import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.character.slot.SwapSlotItems;
-import l1j.server.server.model.character.classinfo.EClassesType;
+import l1j.server.server.model.character.teleport.CCharacterTeleport;
+import l1j.server.server.model.character.transform.CTransform;
+import l1j.server.server.model.character.transform.CTransformDB;
+import l1j.server.server.model.gametime.CGameTime;
+import l1j.server.server.model.inventory.CEquipmentTimer;
+import l1j.server.server.model.inventory.CGroundInventory;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.inventory.CTrade;
+import l1j.server.server.model.inventory.CTradeManager;
+import l1j.server.server.model.inventory.CUserEquipment;
+import l1j.server.server.model.inventory.CUserInventory;
+import l1j.server.server.model.inventory.warehouse.WarehouseManager;
 import l1j.server.server.model.item.Card.CCardCollection;
 import l1j.server.server.model.item.Exp.ExpBonusState;
+import l1j.server.server.model.item.cooking.CookingEffectHandler;
+import l1j.server.server.model.item.drop.CLootPlayer;
 import l1j.server.server.model.item.proc.CItemTriggerSkill;
-import l1j.server.server.model.character.combat.CItemTriggerSkills;
-import l1j.server.server.model.character.combat.CHalphasDivine;
-import l1j.server.server.model.character.teleport.CCharacterTeleport;
 import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.map.CWorldMap;
+import l1j.server.server.model.monsterbook.UserMonsterBook;
+import l1j.server.server.model.monsterbook.UserMonsterBookDB;
+import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.model.network.core.cs.packet.CDB;
 import l1j.server.server.model.network.core.sc.packet.SC_ActionUI2;
 import l1j.server.server.model.network.core.sc.packet.SC_CastleMaster;
 import l1j.server.server.model.network.core.sc.packet.SC_ChangeShape;
@@ -139,6 +154,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_RemoveObject;
 import l1j.server.server.model.network.core.sc.packet.SC_ReturnedStat;
 import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
+import l1j.server.server.model.network.core.sc.packet.SC_SkillBrave;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillIconGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
@@ -147,12 +163,18 @@ import l1j.server.server.model.network.core.sc.packet.SC_Weight;
 import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
 import l1j.server.server.model.network.packet.CServerPacket;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
+import l1j.server.server.model.network.thread.CServerTimer;
 import l1j.server.server.model.npc.ai.NpcEventFactory;
 import l1j.server.server.model.npc.spawn.boss.BossTeleportInvites.Invitation;
+import l1j.server.server.model.quest.CQuestSystem;
 import l1j.server.server.model.rank.loader.RankUserLoader;
 import l1j.server.server.model.shop.PlayerPrivateStore;
 import l1j.server.server.model.shop.dynamic.DynamicShopItem;
 import l1j.server.server.model.shop.dynamic.DynamicShopStorage;
+import l1j.server.server.model.world.CWorldWork;
+import l1j.server.server.model.world.community.CCommunity;
+import l1j.server.server.model.world.instance.CInstantZone;
+import l1j.server.server.model.world.instance.CInstantZoneManager;
 import l1j.server.server.model.world.instance.dungeon.time.DungeonTimeInformation;
 import l1j.server.server.model.world.instance.dungeon.time.DungeonTimeUserInformation;
 import l1j.server.server.model.world.instance.dungeon.time.loader.DungeonTimeProgressLoader;
@@ -163,25 +185,23 @@ import l1j.server.server.model.world.instance.raid.RaidSpace;
 import l1j.server.server.model.world.siege.CCastleSiegeManager;
 import l1j.server.server.model.world.siege.War;
 import l1j.server.server.model.world.siege.WarFactory.WAR_TYPE;
-import l1j.server.server.logd.CLogD.ItemActionType;
-import l1j.server.server.logd.CLogD;
+import l1j.server.server.model.world.town.CTownMembership;
 import l1j.server.server.packets.Protocol.MainServer.Companion.Proto.CompanionT.eCommand;
 import l1j.server.server.packets.Protocol.MainServer.Pledge.Proto.SC_REST_EXP_INFO_NOTI;
-import l1j.server.server.packets.Protocol.MainServer.Proto.SC_ALL_SPELL_PASSIVE_NOTI;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Attend.AttendanceUserFlag;
+import l1j.server.server.packets.Protocol.MainServer.Proto.SC_ALL_SPELL_PASSIVE_NOTI;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_ATTENDANCE_USER_DATA_EXTEND;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_CHAR_STAT;
+import l1j.server.server.shared.CObjectType;
 import l1j.server.server.shared.EPcStatus;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.model.character.combat.attack.AttackSkillChanceConfig;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillBrave;
-import l1j.server.server.shared.CObjectType;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.storage.mysql.CharacterStatReceipt;
-import l1j.server.server.model.character.bookmark.CUserBookmark;
 import l1j.server.server.templates.BookmarkSlot;
+import l1j.server.server.templates.CItemConstInfo;
 import l1j.server.server.utils.CPCParamDB;
 import l1j.server.swing.chocco;
+
 public class User extends CCreature {
     private volatile long cacheDSessionEpoch;
     private volatile long warehouseCacheLease;
@@ -189,7 +209,7 @@ public class User extends CCreature {
     public synchronized long beginWarehouseCacheLease() {
         if (isLogoutStarted()) throw new IllegalStateException("Warehouse restore after logout");
         if (warehouseCacheLease == 0L) {
-            warehouseCacheLease = l1j.server.server.model.inventory.warehouse.WarehouseManager.nextSessionLease();
+            warehouseCacheLease = WarehouseManager.nextSessionLease();
         }
         return warehouseCacheLease;
     }
@@ -198,7 +218,6 @@ public class User extends CCreature {
 
     public void setCacheDSessionEpoch(long epoch) { cacheDSessionEpoch = epoch; }
     public long getCacheDSessionEpoch() { return cacheDSessionEpoch; }
-
 
     private final CYieldLock userStateLock = new CYieldLock();
 
@@ -212,7 +231,6 @@ public class User extends CCreature {
 
 	private long FishingShopBuyTime_1;
 
-
 	public boolean _CubeEffect = false;
 	public boolean _Blessleaf = false;
 	public boolean _EnchantWeaponSuccess = false;
@@ -222,7 +240,6 @@ public class User extends CCreature {
 	public boolean _SandwormBox = false;
 
 	public volatile int siegeZoneWarId;
-
 
 	private boolean _isSM;
 
@@ -235,8 +252,6 @@ public class User extends CCreature {
 	}
 
 	public CReturnStatTemp rst = null;
-
-
 
     private static final AtomicReferenceFieldUpdater<User, Invitation> BOSS_TELEPORT_INVITATION =
             AtomicReferenceFieldUpdater.newUpdater(User.class, Invitation.class, "bossTeleportInvitation");
@@ -267,7 +282,6 @@ public class User extends CCreature {
 		final CIOThreadCallback io = CIOThreadCallback.getInstance();
 		final int shard = io.ownerShardIndex(this);
 		if (!io.canStartReportReuse(shard)) return;
-		// Match the millisecond granularity used when the owner wheel admitted the old timer.
 		final long deadline = (System.nanoTime() / 1_000_000L + REPORT_REUSE_MS) * 1_000_000L;
 		reportOwnerShard = shard;
 		_isReport = false;
@@ -278,7 +292,6 @@ public class User extends CCreature {
 		return CIOThreadCallback.getInstance().reportReuseReady(reportOwnerShard, deadline);
 	}
 
-	/** Called under the PC monitor before changing the state observed at expiry. */
 	private void settleReportReuse() {
 		final long deadline = m_tReportedTime;
 		if (deadline == 0L || !reportDeadlineReached(deadline)) return;
@@ -314,7 +327,7 @@ public class User extends CCreature {
 	}
 
 	private static final long serialVersionUID = 1L;
-	
+
 	public static final int CLASSID_PRINCE = 0;
 	public static final int CLASSID_PRINCESS = 1;
 	public static final int CLASSID_KNIGHT_MALE = 61;
@@ -331,9 +344,7 @@ public class User extends CCreature {
 	public static final int CLASSID_BLACKWIZARD_FEMALE = 6650;
 	public static final int CLASSID_전사_MALE = 12490;
 	public static final int CLASSID_전사_FEMALE = 12494;
-	
-	
-	
+
 	public boolean PC방_버프 = false;
 	public boolean PC방_버프삭제중 = false;
 
@@ -370,17 +381,14 @@ public class User extends CCreature {
 			int time = getSkillEffectTimeSec(CSkillId.EXP_POTION);
 			if (isSafetyZone) {
 				SC_InventoryIcon.icoEnd(this, CSkillId.EXP_POTION);
-				SC_InventoryIcon.iconNewUnLimit(this, CSkillId.EXP_POTION + 1, 4973, true); // 세이프티존
+				SC_InventoryIcon.iconNewUnLimit(this, CSkillId.EXP_POTION + 1, 4973, true);
 			} else {
 				SC_InventoryIcon.icoEnd(this, CSkillId.EXP_POTION + 1);
-				SC_InventoryIcon.icoNew(this, CSkillId.EXP_POTION, 4973, time, true); // 사냥터
+				SC_InventoryIcon.icoNew(this, CSkillId.EXP_POTION, 4973, time, true);
 			}
 		}
 	}
 
-
-	/**린엠 이펙트 켜고 끄기 Neige**/
-	// 계정 정로 로드시 필요..
 	public Account getAccount() {
 		if (_netConnection == null){
 			return null;
@@ -388,7 +396,6 @@ public class User extends CCreature {
 		return this._netConnection.getAccount();
 	}
 
-	// 문장주시 변수
 	public boolean 문장주시 = false;
 
 	public int _x;
@@ -438,7 +445,7 @@ public class User extends CCreature {
     public void 기술적중5(boolean isOn) { PcPotentialEffects.apply(this, PcPotentialEffects.Kind.기술적중5); }
     public void 모든적중3(boolean isOn) { PcPotentialEffects.apply(this, PcPotentialEffects.Kind.모든적중3); }
     public void 경험치보너스20(boolean isOn) { PcPotentialEffects.apply(this, PcPotentialEffects.Kind.경험치보너스20); }
-    public void 에테리얼(boolean isOn) { PcPassiveEffects.apply(this, PcPassiveEffects.Kind.에테리얼); } 
+    public void 에테리얼(boolean isOn) { PcPassiveEffects.apply(this, PcPassiveEffects.Kind.에테리얼); }
     public void 비욘드(boolean isOn) { PcPassiveEffects.apply(this, PcPassiveEffects.Kind.비욘드); }
     public void 혈맹버프AC(boolean isOn) { PcClanBuffEffects.apply(this, PcClanBuffEffects.Kind.혈맹버프AC); }
     public void 혈맹버프마방(boolean isOn) { PcClanBuffEffects.apply(this, PcClanBuffEffects.Kind.혈맹버프마방); }
@@ -470,10 +477,7 @@ public class User extends CCreature {
 	private int _type;
 	private int _exp;
 	private int _age;
-	/** 나이설정 **/
 	private short _accessLevel;
-
-
 
 	private int _PKcount;
 	public int _fishingX = 0;
@@ -487,8 +491,7 @@ public class User extends CCreature {
 
 	private int _highLevel;
 	private int _bonusStats;
-	public boolean isInFantasy = false; // 몽섬리뉴얼
-	/** 화룡의 안식처 **/
+	public boolean isInFantasy = false;
 	public volatile boolean isInValakasBoss = false;
     private volatile boolean m_bIsObserving;
 	private boolean _isShowTradeChat = true;
@@ -501,8 +504,6 @@ public class User extends CCreature {
 	private boolean _isGres = false;
 	private boolean _banned;
 	private boolean _gresValid;
-    // Covers the short interval between a durable item transfer's prepare
-    // and the CIO owner's post-COMMIT replay. Does NOT wait for JDBC.
     private volatile int itemTransferBusy;
     private static final AtomicIntegerFieldUpdater<User> ITEM_TRANSFER_BUSY =
             AtomicIntegerFieldUpdater.newUpdater(User.class, "itemTransferBusy");
@@ -513,9 +514,6 @@ public class User extends CCreature {
                     "itemTransferContinuation");
     private volatile boolean forcedItemTransferRetirement;
 
-    /** Low bit is the existing busy gate; high bits identify its acquisition.
-     * Zero is the failed-admission token. No extra per-PC field or lock.
-     */
     public int tryReserveItemTransfer() {
         final int state = itemTransferBusy;
         if ((state & 1) != 0 || !acceptsItemTransfer()) return 0;
@@ -543,12 +541,10 @@ public class User extends CCreature {
         return continuation != null && continuation.runner() != Thread.currentThread();
     }
 
-    /** Prevent a concurrent passive private-shop detach from reopening admission. */
     public void fenceForcedItemTransferRetirement() {
         forcedItemTransferRetirement = true;
     }
 
-    /** Durable online transfer admission captures both socket and character epoch. */
     public boolean isItemTransferSession(CUserSocket session, int stamp) {
         return isOriginalItemTransferActor(session, stamp) && session.isConnected()
                 && !session.isRetiringItemTransfers() && !forcedItemTransferRetirement;
@@ -567,12 +563,10 @@ public class User extends CCreature {
         return isOriginalItemTransferActor(session, stamp) && CWorld.getInstance().findObject(getId()) == this;
     }
 
-    /** A receipt already reserved by this exact actor may replay while its socket drains. */
     public boolean isItemTransferReplaySession(CUserSocket session, int stamp, int token) {
         return ownsItemTransferToken(token) && isCurrentReplayActor(session, stamp);
     }
 
-    /** Hold teardown across a terminal game effect that runs after releasing the gate. */
     public boolean tryBeginItemTransferContinuation(CUserSocket session, int stamp, int token) {
         if (!isItemTransferReplaySession(session, stamp, token)
                 || !ITEM_TRANSFER_CONTINUATION.compareAndSet(this, null, new ItemTransferContinuation(token, null)))
@@ -587,7 +581,6 @@ public class User extends CCreature {
         return continuation != null && continuation.token() == token && isCurrentReplayActor(session, stamp);
     }
 
-    /** Only the active terminal-effect runner can admit a nested transfer. */
     public boolean beginRunningItemTransferContinuation(CUserSocket session, int stamp, int token) {
         final ItemTransferContinuation continuation = itemTransferContinuation;
         return continuation != null && continuation.token() == token && continuation.runner() == null
@@ -619,7 +612,6 @@ public class User extends CCreature {
         return token;
     }
 
-    /** Failure callback for an old receipt must never kick a replacement character. */
     public void quarantineItemTransferSession(CUserSocket session, int stamp) {
         if (!isOriginalItemTransferActor(session, stamp)) return;
         session.onItemTransferFinished(this);
@@ -639,7 +631,6 @@ public class User extends CCreature {
         return tryReserveItemTransfer() != 0;
     }
 
-    /** Release only the exact asynchronous reservation, even across a session change. */
     public void endItemTransfer(int token) {
         if ((token & 1) != 0 && ITEM_TRANSFER_BUSY.compareAndSet(this, token, token + 1))
             signalItemTransferFinished();
@@ -673,7 +664,7 @@ public class User extends CCreature {
         CTrade trade = _trade;
         return trade != null && trade.IsResolving();
     }
-	public boolean RootMent1 = true;// 루팅 멘트]
+	public boolean RootMent1 = true;
 	private volatile boolean noPlayerck2;
 	private volatile boolean noPlayerCK;
 
@@ -692,20 +683,19 @@ public class User extends CCreature {
 
     private int observingOriginX;
     private int observingOriginY;
-    // Borrowed instance IDs can retain the same terrain across separate leases.
     private Object observingOrigin;
     private volatile int observingGeneration;
 
 	private Timestamp _lastPk;
 	private Timestamp _deleteTime;
-	
+
 	private int _weightReduction = 0;
 	private int _hasteItemEquipped = 0;
 	private int m_nMeleePAttackBonus;
 	private int m_nRangedPAttackBonus;
 	private int m_nMeleePHitBonus;
 	private int m_nRangedPHitBonus;
-	
+
 	private int _tempCharGfxAtDead;
 	private volatile int _fightId;
 	private byte _chatCount = 0;
@@ -722,13 +712,12 @@ public class User extends CCreature {
 	private long _fishingTime;
 	private long fishingGeneration;
 	private int _dessertId = 0;
-	private int _currentWeapon; // 로봇 관련
+	private int _currentWeapon;
 	private static final int[] KARMA_POINTS = {10_000, 20_000, 100_000, 500_000,
 			1_500_000, 3_000_000, 5_000_000, 10_000_000, 15_500_000};
 	private static final int MAX_KARMA = KARMA_POINTS[KARMA_POINTS.length - 1];
 	private static final AtomicLongFieldUpdater<User> KARMA_STATE =
 			AtomicLongFieldUpdater.newUpdater(User.class, "karmaAndReceiptRevision");
-	// The CacheD image uses the revision in the high word and signed karma in the low word.
 	private volatile long karmaAndReceiptRevision;
 	private final CUserInventory _inventory;
 
@@ -745,7 +734,6 @@ public class User extends CCreature {
 
 	private CQuestSystem _quest;
 
-
     private static final AtomicReferenceFieldUpdater<User, PlayerPrivateStore> PRIVATE_STORE =
             AtomicReferenceFieldUpdater.newUpdater(User.class, PlayerPrivateStore.class, "privateStore");
     private volatile PlayerPrivateStore privateStore;
@@ -753,7 +741,6 @@ public class User extends CCreature {
 	private volatile long _lastPasswordChangeTime;
 
 	private volatile boolean 무인상점 = false;
-
 
 	public BookmarkSlot[] getBookMarkArray() {
 		return userBookmark.snapshotSlots();
@@ -765,20 +752,18 @@ public class User extends CCreature {
 
 	private int _markcount;
 	private int level_q;
-	
-	//컬렉션
+
 	private int col_y;
 	private int col_m;
 	private int col_l;
 	private int col_h;
-	
+
 	public int getLevel_q() {
 		return level_q;
 	}
 	public void setLevel_q(int leq) {
 		level_q = leq;
 	}
-	//컬렉션
 	public int getBcol_y() {
 		return col_y;
 	}
@@ -803,7 +788,7 @@ public class User extends CCreature {
 	public void setBcol_h(int colh) {
 		col_h = colh;
 	}
-	
+
 	public void setMark_count(int i) {
 		_markcount = i;
 	}
@@ -822,7 +807,6 @@ public class User extends CCreature {
 		AttendanceScheduler.getInstance().settle(this);
 	}
 
-	/** 혈맹버프 **/
 	private boolean _clanbuff = false;
 
 	public boolean isClanBuff() {
@@ -832,11 +816,6 @@ public class User extends CCreature {
 	public void setClanBuff(boolean c) {
 		_clanbuff = c;
 	}
-
-	/** 혈맹버프 **/
-
-	// 생존의외침
-
 
     public record PiersSelection(int[] objectIds, int inputEnchant, int adena,
             int rewardId, int rewardEnchant) {
@@ -858,8 +837,6 @@ public class User extends CCreature {
 	private boolean _magicitem = false;
 	private int _magicitemid;
 
-
-
 	public boolean 서버다운중 = false;
 
 	private long _npcaction;
@@ -872,13 +849,10 @@ public class User extends CCreature {
     private static final int GUILTY_PHASE_SHIFT = 6;
     private static final long GUILTY_TICK_MS = 1000L;
 
-    // A scheduled phase in monotonic milliseconds and the legacy wire countdown
-    // share one published word. Only the creature controller writes these values.
     private volatile long m_nPKTimeStamp;
     private volatile int guiltySessionStamp;
     private long guiltyResendGameTime;
 	private volatile CUserSocket _netConnection;
-	// Odd: current client world can accept ground sprites. Even: map/world reset.
 	private volatile int groundSightEpoch;
 	private volatile boolean groundSightRetry;
 	private static Logger _log = Logger.getLogger(User.class.getName());
@@ -911,7 +885,7 @@ public class User extends CCreature {
 	public void updatelastShellUseTime() {
 		_lastShellUseTime = System.currentTimeMillis();
 	}
-	
+
     private long guiltyState() {
         final int session = getSessionStamp();
         if (guiltySessionStamp != session) return 0L;
@@ -927,7 +901,6 @@ public class User extends CCreature {
         return (int) guiltyState() & GUILTY_REMAINING_MASK;
     }
 
-    /** KDA clears the display flag without retiring the active countdown. */
     public void SetGuilty(boolean visible) {
         _creatureController.AddExecutableGuilty(this, false, visible);
     }
@@ -973,7 +946,6 @@ public class User extends CCreature {
         return (state & GUILTY_REMAINING_MASK) != 0 && state >> GUILTY_PHASE_SHIFT == phaseDeadlineMs;
     }
 
-    /** Existing wheel deadline, serialized with all changes and wire notices. */
     public void ProcessVioletBoy(int session, int shard, long phaseDeadlineMs) {
         if (!CServerTimer.ownerSignalsOpen() || !VioletBoyTimerCurrent(session, phaseDeadlineMs)) return;
         final CWorldObject worldActor = CWorld.getInstance().findObject(getId());
@@ -997,7 +969,6 @@ public class User extends CCreature {
         } finally {
             if (VioletBoyTimerCurrent(session, phaseDeadlineMs)) {
                 final long now = System.nanoTime() / 1_000_000L;
-                // Legacy fixed-rate scheduling decremented once per delivered tick.
                 final long delay = GUILTY_TICK_MS - Math.max(0L, now - phaseDeadlineMs) % GUILTY_TICK_MS;
                 scheduleVioletBoy(session, shard, now, delay);
             }
@@ -1073,7 +1044,7 @@ public class User extends CCreature {
 		_magicitemid = itemid;
 	}
 
-	public void startObjectAutoUpdate() { 
+	public void startObjectAutoUpdate() {
 		nextSessionStamp();
 		CInventoryExpiry.getInstance().register(this);
 		CIOThreadCallback.getInstance().clearPcState(this);
@@ -1120,8 +1091,6 @@ public class User extends CCreature {
         CheckChangeExp(true);
     }
 
-    // User::CanBeSeenBy here controls the real name, not presence in the AOI.
-    // An undetected invisible PC still needs its object id and invisible flag.
     private boolean CanBeSeenBy(User viewer) {
         return IsSightAlly(viewer) || viewer.canDetectInvisible();
     }
@@ -1133,8 +1102,6 @@ public class User extends CCreature {
                 || (clanId != 0 && clanId == viewer.getClanid());
     }
 
-    // Use the same presentation policy on entry and on an in-place visibility change.
-    // Only onPerceive admits a new known object and emits the extra sight notices.
     private boolean SendInSight(User viewer) {
         if (viewer == null || viewer == this || isGmInvis()) return false;
         final CUserSocket client = viewer.getNetConnection();
@@ -1207,7 +1174,6 @@ public class User extends CCreature {
 	    }
 	}
 
-	
 	private void sendVisualEffect() {
 		int poisonId = 0;
 		if (getPoison() != null) {
@@ -1249,20 +1215,16 @@ public class User extends CCreature {
 		super.setCurrentHp(i);
 		sendVitalUpdate(VITAL_HP);
 		if (isInParty()) {
-			// TODO 파티 프로토
 			getParty().refreshPartyMemberStatus(this);
 		}
 	}
 
-    // User::ParamChanged. Only the synchronous skill owner can defer these
-    // snapshots. HP/MP, icons, messages and game-state changes stay immediate.
     public static final int PCB_DEFENSE = 1, PCB_MAGIC = 2, PCB_USER = 4;
     private transient volatile Thread m_paramOwner;
     private static final AtomicReferenceFieldUpdater<User, Thread> PARAM_OWNER =
             AtomicReferenceFieldUpdater.newUpdater(User.class, Thread.class, "m_paramOwner");
     private transient int m_nParamChanged, m_paramSession;
 
-    /** Nested stops and reapplications share the outermost publication. */
     public final CUserSocket BeginParamChange() {
         if (m_paramOwner != null) return null;
         final int stamp = getSessionStamp();
@@ -1337,7 +1299,6 @@ public class User extends CCreature {
         }
     }
 
-    /** Existing User timer retries only failed vital frames, using the newest values. */
     public final void RetryVitalPublication() {
         if (pendingVitalPublication == 0 || isLogoutStarted()) return;
         final CUserSocket session = getNetConnection();
@@ -1345,12 +1306,10 @@ public class User extends CCreature {
         sendVitalUpdate(session, PENDING_VITAL_PUBLICATION.getAndSet(this, 0));
     }
 
-    /** Publish changed limits after validation; never write current HP/MP back. */
     public final void PublishVitalChanges(boolean hp, boolean mp) {
         SendStatusUpdate(hp, mp);
     }
 
-    /** Return the lanes handled by this validation only, including frames queued for retry. */
     public final int SendStatusUpdate(boolean hp, boolean mp) {
         if (!hp && !mp) return 0;
         final CUserSocket session = getNetConnection();
@@ -1374,7 +1333,6 @@ public class User extends CCreature {
         return mask;
     }
 
-    /** Keep explicit refresh and pre-ready login frames when validation did not send them. */
     public final void SendUserHPInfo(int handled) {
         if ((handled & VITAL_HP) == 0) sendVitalUpdate(VITAL_HP);
     }
@@ -1383,7 +1341,6 @@ public class User extends CCreature {
         if ((handled & VITAL_MP) == 0) sendVitalUpdate(VITAL_MP);
     }
 
-    /** Add only the previously clipped part; retain any damage or cost during world entry. */
     public void restoreLoginVitalOverflow(int hp, int mp) {
         if (isDead() || getCurrentHp() <= 0 || (hp == 0 && mp == 0)) return;
         if (hp > 0 && changeHpAtomic(hp) >= 0)
@@ -1399,14 +1356,12 @@ public class User extends CCreature {
 	public void setCurrentMp(int i) {
 		if (getCurrentMp() == i)
 			return;
-		if (isGm())// 원본
+		if (isGm())
 			i = getMaxMp();
-
 
 		super.setCurrentMp(i);
 		sendVitalUpdate(VITAL_MP);
 		if (isInParty()) {
-			// TODO 파티 프로토
 			getParty().refreshPartyMemberStatus(this);
 		}
 	}
@@ -1429,8 +1384,6 @@ public class User extends CCreature {
 		return _inventory;
 	}
 
-
-
 	public boolean isGmInvis() {
 		return _gmInvis;
 	}
@@ -1439,7 +1392,6 @@ public class User extends CCreature {
 		_gmInvis = flag;
 	}
 
-
 	public int getCurrentWeapon() {
 		return _currentWeapon;
 	}
@@ -1447,7 +1399,6 @@ public class User extends CCreature {
 	public void setCurrentWeapon(int i) {
 		_currentWeapon = i;
 	}
-
 
 	public int getType() {
 		return _type;
@@ -1490,7 +1441,6 @@ public class User extends CCreature {
     public static final int BUILDER_EXP = -1, BUILDER_HP = -2, BUILDER_MP = -3;
     public static final int BUILDER_AC = -4, BUILDER_MR = -5, BUILDER_HIT = -6, BUILDER_DAMAGE = -7;
 
-    /** Live GM edits use the same controller and user-state lock as normal growth. */
     public boolean ApplyBuilderParameter(int parameter, int value) {
         final CUserSocket session = getNetConnection();
         final int stamp = getSessionStamp();
@@ -1525,7 +1475,7 @@ public class User extends CCreature {
                 SC_SPMR.send(this);
                 SC_OwnCharStatus.send(this);
                 RenewStat();
-                return true; // As before, temporary combat overrides are not saved.
+                return true;
             } else {
                 if (value < 0 || value > 127) return false;
                 switch (parameter) {
@@ -1541,7 +1491,6 @@ public class User extends CCreature {
             }
             SC_OwnCharStatus.send(this);
             RenewStat();
-            // Existing save admission; do not claim DB completion when a receipt is pending.
             builderParameterSavePending = true;
             try {
                 if (saveIfReady()) builderParameterSavePending = false;
@@ -1576,7 +1525,7 @@ public class User extends CCreature {
 	}
 
 	private void notifyPlayersLogout(Collection<User> playersArray) {
-		try (var sharedRemove = new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
+		try (var sharedRemove = new CAsyncSendConstBuffer(
 		        SC_RemoveObject.nativeWriter(getId()), Integer.MIN_VALUE, Integer.MAX_VALUE)) {
 		for (User player : playersArray) {
 			if (player == null) {
@@ -1586,17 +1535,15 @@ public class User extends CCreature {
 			if (player.knownsObject(this)) {
 				player.removeKnownObject(this);
 
-				l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipientBestEffort(sharedRemove, player);
+				CSharedBroadcast.sendRecipientBestEffort(sharedRemove, player);
 			}
 		}
 		} catch (RuntimeException noticeFailure) {
-            java.util.logging.Logger.getLogger(User.class.getName()).log(
-                    java.util.logging.Level.WARNING, "Logout remove-object notice failed", noticeFailure);
+            Logger.getLogger(User.class.getName()).log(
+                    Level.WARNING, "Logout remove-object notice failed", noticeFailure);
         }
 	}
 
-    // Each map supplies a stable snapshot. A failed callback must not prevent
-    // cleanup of the other actors belonging to this session.
     private void releaseOwnedActors() {
         for (CNPC npc : getPetList().values()) {
             if (npc instanceof CSummon summon) {
@@ -1615,12 +1562,11 @@ public class User extends CCreature {
     }
 
 	public void quitGame() {
-		try {		
+		try {
 			remove_companion();
 		} catch (Exception e) {
 		}
 		if (!(noPlayerCK || noPlayerck2)) {
-			// The UI queue may outlive this character. Capture only the name.
 			final String departingName = getName();
 			SwingUtilities.invokeLater(() -> {
 				try {
@@ -1664,27 +1610,24 @@ public class User extends CCreature {
 			e.printStackTrace();
 		}
 		try {
-			// 사망하고 있으면(자) 거리에 되돌려, 공복 상태로 한다
 			if (isDead()) {
 				final CSetting settings = CSetting.getInstance();
 				final long point = settings.GetEscapePoint(this);
 				CWorld.setPlayerExitPosition(this, settings.GetRestartX(point), settings.GetRestartY(point),
 						settings.GetRestartMap(point));
 				setCurrentHp(getLevel());
-				set_food(39); // 10%
+				set_food(39);
 			}
 		} catch (Exception e) {
 			e.printStackTrace();
 		}
-		// 트레이드를 중지한다
 		try {
-			if (getTradeID() != 0) { // 트레이드중
+			if (getTradeID() != 0) {
 				CTradeManager.getInstance().CancelTrade(this);
 			}
 		} catch (Exception e) {
 			e.printStackTrace();
 		}
-		// 결투중
 		try {
 			if (getFightId() != 0) {
 				User fightPc = (User) CWorld.getInstance().findObject(getFightId());
@@ -1697,9 +1640,8 @@ public class User extends CCreature {
 		} catch (Exception e) {
 			e.printStackTrace();
 		}
-        try { l1j.server.server.model.CPartyRoomRegistry.inst().Unregister(this); }
+        try { CPartyRoomRegistry.inst().Unregister(this); }
         catch (RuntimeException failure) { _log.log(Level.WARNING, "Party notice cleanup failed", failure); }
-		// 파티를 빠진다
 		try {
 			final CParty party = getParty();
 			if (party != null) {
@@ -1708,7 +1650,6 @@ public class User extends CCreature {
 		} catch (Exception e) {
 			e.printStackTrace();
 		}
-		// 채팅파티를 빠진다
 		try {
 			final CChatParty chatParty = getChatParty();
 			if (chatParty != null) {
@@ -1732,7 +1673,6 @@ public class User extends CCreature {
 			e.printStackTrace();
 		}
 
-		// Buff persistence failure must not retain live skill timers on a disconnected PC.
 		try { CharBuffTable.SaveBuff(this); }
 		catch (RuntimeException e) { _log.log(Level.SEVERE, "Logout buff persistence failed: " + getId(), e); }
 		try { clearSkillEffectTimer(); }
@@ -1767,9 +1707,7 @@ public class User extends CCreature {
 				e.printStackTrace();
 		}
         stopAllRegenerations();
-		// 온라인 상태를 OFF로 해, DB에 캐릭터 정보를 기입한다
 		setOnlineStatus(0);
-
 
         synchronized (_autoSaveLifecycleLock) {
             if (!CacheD.getInstance().isOwnerPersistenceBlocked(getId())) {
@@ -1781,7 +1719,6 @@ public class User extends CCreature {
                 catch (RuntimeException e) { _log.log(Level.SEVERE, "Logout item save admission failed: " + getId(), e); }
             }
         }
-        // Bookmark mutations are durable receipts at request time; never overwrite them on logout.
 	}
 
     private static final Object LOGOUT_COMPLETE = new Object();
@@ -1797,19 +1734,16 @@ public class User extends CCreature {
         if (current != null) return current;
         final CLootPlayer created = new CLootPlayer(this);
         if (!LOOT_PLAYER.compareAndSet(this, null, created)) return lootPlayer;
-        // A queued combat event may first use the handle after logout has completed.
         if (isLogoutComplete()) created.retire(this);
         return created;
     }
 
-	// Serializes in-flight periodic snapshots with logout's final persistence.
 	private final Object _autoSaveLifecycleLock = new Object();
 	public final Object autoSaveLifecycleLock() { return _autoSaveLifecycleLock; }
 	public boolean isLogoutStarted() {
 		return logoutOwner != null;
 	}
 
-    /** True only after all PC logout finally/teardown steps have finished. */
     public boolean isLogoutComplete() { return logoutOwner == LOGOUT_COMPLETE; }
 
 	private boolean claimLogout() {
@@ -1831,7 +1765,7 @@ public class User extends CCreature {
         if (!claimLogout()) return;
         _dtInfo.endSession();
         try {
-            l1j.server.server.datatables.CFriendsDb.getInstance().ReleaseFriends(getId(), getCacheDSessionEpoch());
+            CFriendsDb.getInstance().ReleaseFriends(getId(), getCacheDSessionEpoch());
         } catch (RuntimeException e) {
             _log.log(Level.WARNING, "Logout friend cache release failed: " + getId(), e);
         }
@@ -1839,7 +1773,7 @@ public class User extends CCreature {
         abandonTeleport();
         try {
             AttendanceScheduler.getInstance().settleBeforeSave(this);
-            try { l1j.server.server.model.CReplyChecker.FinishWaitingReplyByRequester(this); }
+            try { CReplyChecker.FinishWaitingReplyByRequester(this); }
             catch (RuntimeException e) { _log.log(Level.WARNING, "Logout waiting reply cleanup failed: " + getId(), e); }
             suspendGroundSight();
             try {
@@ -1848,7 +1782,6 @@ public class User extends CCreature {
             } catch (RuntimeException e) { _log.log(Level.SEVERE, "Logout warehouse view release failed: " + getId(), e); }
             try { CInventoryExpiry.getInstance().unregister(this); }
             catch (RuntimeException e) { _log.log(Level.SEVERE, "Logout expiry unregister failed: " + getId(), e); }
-            // Optional teardown/persistence steps must not suppress each other.
             try { remove_companion(); }
             catch (RuntimeException e) { _log.log(Level.SEVERE, "Logout companion release failed: " + getId(), e); }
             if (getAccount() != null) {
@@ -1886,7 +1819,6 @@ public class User extends CCreature {
             }
             catch (RuntimeException e) { _log.log(Level.SEVERE, "Logout slot item save rejected: " + getId(), e); }
         } finally {
-            // Session/world ownership must not depend on the DB submit capacity.
             try { quitGame(); }
             catch (RuntimeException e) {
                 _log.log(Level.SEVERE, "Logout final save failed: " + getId(), e);
@@ -1896,7 +1828,7 @@ public class User extends CCreature {
             try {
                 final CPledge clan = getClan();
                 if (clan != null)
-                    l1j.server.server.model.inventory.warehouse.WarehouseManager.getInstance()
+                    WarehouseManager.getInstance()
                             .releaseOfflineClanWarehouse(clan);
             } catch (RuntimeException e) {
                 _log.log(Level.SEVERE, "Logout clan warehouse cleanup failed: " + getId(), e);
@@ -1914,11 +1846,10 @@ public class User extends CCreature {
             catch (RuntimeException e) { _log.log(Level.SEVERE, "Logout slot cleanup failed: " + getId(), e); }
             try { _inventory.clearItems(); }
             catch (RuntimeException e) { _log.log(Level.SEVERE, "Logout inventory cleanup failed: " + getId(), e); }
-            // Retire only warehouses leased by this restored session.
             final long warehouseLease = warehouseCacheLease;
             if (warehouseLease != 0L) {
                 try {
-                    l1j.server.server.model.inventory.warehouse.WarehouseManager.getInstance()
+                    WarehouseManager.getInstance()
                             .releaseSessionWarehouses(getAccountName(), getName(), warehouseLease);
                 } catch (RuntimeException e) {
                     _log.log(Level.SEVERE, "Logout warehouse cache release failed: " + getId(), e);
@@ -1947,9 +1878,6 @@ public class User extends CCreature {
         }
 	}
 
-	/**
-	 * 중복 코드를 줄이기 위해 Regen 정지 함수들을 묶어주는 예시
-	 */
 	public void stopAllRegenerations() {
 		try { CIOThreadCallback.getInstance().unregisterPc(this);  } catch (Throwable ignore) {}
 		if (this.getNetConnection() != null) {
@@ -1960,23 +1888,18 @@ public class User extends CCreature {
 			}
 		}
 
-        
 	}
-    /** Persist the attendance snapshot before handing the account to another PC. */
     public void savePrivateStoreAttendance() {
         AttendanceScheduler.getInstance().settleBeforeSave(this);
         final SC_ATTENDANCE_USER_DATA_EXTEND data = getAttendanceData();
         if (data != null) SC_ATTENDANCE_USER_DATA_EXTEND.update(getAccountName(), data);
     }
 
-    /** Only session-owned resources are retired. Never clear sale items, world
-     * identity, CacheD owner epoch, equipment effects or the merchant's listings.
-     */
     public void releasePrivateStoreSessionResources() {
         stopAllRegenerations();
         stopReportReuse();
         stopEinhasadTimer();
-        try { l1j.server.server.model.CReplyChecker.FinishWaitingReplyByRequester(this); }
+        try { CReplyChecker.FinishWaitingReplyByRequester(this); }
         catch (RuntimeException e) { _log.log(Level.WARNING, "Offline shop reply cleanup failed", e); }
         try { CInventoryExpiry.getInstance().unregister(this); }
         catch (RuntimeException e) { _log.log(Level.WARNING, "Offline shop expiry cleanup failed", e); }
@@ -1985,7 +1908,7 @@ public class User extends CCreature {
         final long lease = warehouseCacheLease;
         if (lease != 0L) {
             try {
-                l1j.server.server.model.inventory.warehouse.WarehouseManager.getInstance()
+                WarehouseManager.getInstance()
                         .releaseSessionWarehouses(getAccountName(), getName(), lease);
             } catch (RuntimeException e) { _log.log(Level.WARNING, "Offline shop warehouse cache cleanup failed", e); }
         }
@@ -1999,7 +1922,6 @@ public class User extends CCreature {
 		return _netConnection;
 	}
 
-    // A detached merchant keeps the session timestamp, never the account or socket.
     private volatile long m_nStoreLastActive;
 
     public long GetLastActiveTime() {
@@ -2008,7 +1930,7 @@ public class User extends CCreature {
         final Account account = socket.getAccount();
         final String login = getAccountName();
         if (account == null || login == null || !login.equalsIgnoreCase(account.getName())) return 0L;
-        final java.sql.Timestamp last = account.getLastActive();
+        final Timestamp last = account.getLastActive();
         return last == null ? 0L : last.getTime();
     }
 
@@ -2066,7 +1988,6 @@ public class User extends CCreature {
 		if (isLogoutStarted() || getNetConnection() == null) return;
 		final int epoch = groundSightEpoch;
 		if ((epoch & 1) == 0) {
-			// Old session/world entries must not suppress the new client's sprites.
 			final List<CWorldObject> groundScan = borrowKnownObjects();
 			try {
 				for (int i = 0, n = groundScan.size(); i < n; i++) {
@@ -2116,7 +2037,6 @@ public class User extends CCreature {
 
     public CTrade GetTrade() { return _trade; }
 
-    /** Set only by CTradeManager under its registry monitor. */
     public void SetTrade(CTrade trade) { _trade = trade; }
 
     public int getTradeID() {
@@ -2217,9 +2137,6 @@ public class User extends CCreature {
         return store != null && store.setReady(generation, value);
     }
 
-    /** Memory half of a receipt-committed private-shop operation. SQL listing
-     * quantities were checked and changed on the same connection as payment.
-     */
     public void applyCommittedShopQuantity(boolean purchase, DynamicShopItem expected,
             int expectedCount, int amount) {
         final var state = privateStoreState();
@@ -2245,7 +2162,7 @@ public class User extends CCreature {
 		_special_size = special_size;
 	}
 
-	private int birthday;// 생일
+	private int birthday;
 
 	public int getBirthDay() {
 		return birthday;
@@ -2265,7 +2182,7 @@ public class User extends CCreature {
 		this.AinState = AinState;
 	}
 
-	private int SurvivalGauge; // 생존의 외침 게이지
+	private int SurvivalGauge;
 
 	public int getSurvivalGauge() {
 		return SurvivalGauge;
@@ -2274,8 +2191,6 @@ public class User extends CCreature {
 	public void setSurvivalGauge(int SurvivalGauge) {
 		this.SurvivalGauge = SurvivalGauge;
 	}
-
-
 
 	public void sendPackets(CServerPacket sp, boolean clear) {
 		try {
@@ -2294,12 +2209,6 @@ public class User extends CCreature {
         SC_ServerMessage.send(this, code);
     }
 
-    
-
-    
-
-    
-
     public void sendPackets(CServerPacket sp) {
         if (getNetConnection() == null)
             return;
@@ -2315,9 +2224,8 @@ public class User extends CCreature {
 	        return;
 	    }
 
-	    // 세이프티 존 등 공격 불가 지역 체크
 	    if (AreaBasedRule.eitherInSafetyZone(this, attacker)) {
-	        l1j.server.server.model.character.action.CAttackAction.playSafeZoneAttack(attacker, this);
+	        CAttackAction.playSafeZoneAttack(attacker, this);
 	        return;
 	    }
 
@@ -2325,12 +2233,11 @@ public class User extends CCreature {
 	        return;
 	    }
 
-	    // 체력이 있을 때만 실제 공격 처리
 	    if (getCurrentHp() > 0) {
-	        l1j.server.server.model.character.action.CAttackAction.attackPcTarget(attacker, this);
+	        CAttackAction.attackPcTarget(attacker, this);
 	    }
 	}
-	
+
 	public boolean checkNonPvP(User pc, CCreature target) {
 		return AreaBasedRule.blocksNonPvP(this, pc, target);
 	}
@@ -2356,7 +2263,7 @@ public class User extends CCreature {
     public boolean isFloatingEye() {
 		return hasSkillEffect(CSkillId.STATUS_FLOATING_EYE) && isBlind();
 	}
-	
+
 	public boolean isBlind() {
 		return hasSkillEffect(CSkillId.CURSE_BLIND) || hasSkillEffect(CSkillId.DARKNESS) || hasSkillEffect(CSkillId.LINDBIOR_SPIRIT_EFFECT);
 	}
@@ -2388,7 +2295,6 @@ public class User extends CCreature {
 	}
 
 	public void receiveCounterBarrierDamage(CCreature attacker, int damage) {
-		// The PC is no longer a valid damage target after controller detachment.
         _creatureController.OnDamageWithMotion(attacker, damage, true, false, false, false, 0L);
 	}
 
@@ -2396,7 +2302,6 @@ public class User extends CCreature {
         GotCounterBarrierDamage(attacker, damage, false);
     }
 
-	/** reference design victim damage application; invoked only by CCreatureController.OnDamagedMessage. */
 	public void GotCounterBarrierDamage(CCreature attacker, int damage, boolean showDamageMotion) {
 		try {
 			if (getCurrentHp() > 0 && !isDead()) {
@@ -2446,8 +2351,6 @@ public class User extends CCreature {
                     finishLethalDamage(attacker, damage, false);
                 }
 			} else if (!isDead()) {
-				// A successful lethal HP CAS has already claimed the transition.
-				// It may be resolving a shield/item before setting the dead flag.
 				return;
 			}
 		} catch (Exception e) {
@@ -2502,8 +2405,6 @@ public class User extends CCreature {
     private int magicStackSession;
     private int magicStackLife;
 
-    /** The boolean means stacking permission, not the controller's counter flag.
-     * Only delivery on the victim controller may update the state below. */
     public void receiveDamage(CCreature attacker, int damage, boolean applyMagicStack) {
         if (applyMagicStack && damage <= 0) return;
         _creatureController.OnDamaged(attacker, damage, false, applyMagicStack && damage > 0);
@@ -2555,8 +2456,6 @@ public class User extends CCreature {
         _creatureController.OnPeriodicDamage(attacker, damage, showBleedMotion);
     }
 
-    /** Bare-hand provenance is captured at the attack, never inferred from a
-     * later weapon swap or from an ordinary spell's caster equipment. */
     public void receiveUnarmedPhysicalDamage(CCreature attacker, int damage) {
         _creatureController.OnDamaged(attacker, damage, false, false, true);
     }
@@ -2589,7 +2488,6 @@ public class User extends CCreature {
         advanceMagicStack(System.nanoTime());
     }
 
-
     public void GotDamage(CCreature attacker, int damage, boolean applyMagicStack) {
         GotDamage(attacker, damage, applyMagicStack, false);
     }
@@ -2619,7 +2517,7 @@ public class User extends CCreature {
             boolean directHit, boolean showDamageMotion, long sourceLife) {
         final long receipt = applyReceivedDamage(attacker, damage, magicStack, false, directHit,
                 false, 0L, 0, showDamageMotion);
-        if (receipt > 0L) l1j.server.server.model.character.skill.CSkillEffect_i_heal.creditSpellDrain(
+        if (receipt > 0L) CSkillEffect_i_heal.creditSpellDrain(
                 attacker, this, damage, (int) (receipt >>> 32), sourceLife);
     }
 
@@ -2631,7 +2529,6 @@ public class User extends CCreature {
         return applyReceivedDamage(attacker, damage, true, false, true, false, sounds, 0, showDamageMotion);
     }
 
-    /** High word is total HP loss, low word is the attributable proc loss. */
     public long GotWeaponDrainHit(User attacker, int damage, long sounds, int weaponProcDamage) {
         return GotWeaponDrainHit(attacker, damage, sounds, weaponProcDamage, false);
     }
@@ -2653,7 +2550,6 @@ public class User extends CCreature {
         applyReceivedDamage(attacker, damage, false, false, false, true, 0L, -1, showBleedMotion);
     }
 
-    /** Use for PvP magic routes outside the physical attack's full PvP DR calculation. */
     public int applyTopRankerBlessingDefense(CCreature attacker, int damage) {
         if (damage <= 0 || attacker == this || !(attacker instanceof User)
                 || !hasSkillEffect(CSkillId.정상의가호)) return damage;
@@ -2675,7 +2571,7 @@ public class User extends CCreature {
 		if(get_teleport()) {
 			return -1L;
 		}
-	
+
 		if (hasSkillEffect(CSkillId.DARK_BLIND)) {
 			removeSkillEffect(CSkillId.DARK_BLIND);
 		}
@@ -2689,7 +2585,6 @@ public class User extends CCreature {
                 }
             }
             if (isCombatTeammate((User) attacker)) return -1L;
-            // Victim-owned PVP base reduction, exactly once for physical and magic hits.
             if (!unarmedPhysical && damage > 0) {
                 final int basePvpDr = getBasePvpDrByLevelClass();
                 damage = Math.max(0, damage - basePvpDr);
@@ -2737,7 +2632,6 @@ public class User extends CCreature {
                         && !hasSkillEffect(CSkillId.ABSOLUTE_BARRIER)) {
                     armorTriggers = equippedTriggers;
                     triggerCatalog = CItemTriggerSkill.current();
-                    // Bare-hand retains its existing 1/2 damage component.
                     if (!unarmedPhysical) {
                         final long reduction = armorTriggers.damageReduction(triggerCatalog);
                         damage = Math.max(0, damage - (int) reduction);
@@ -2782,8 +2676,6 @@ public class User extends CCreature {
                         || isLogoutStarted() || get_teleport()) return -1L;
             }
             if (applyMagicStack && damage > 0) {
-                // Attacker-side capping would reduce an overkill spell before
-                // stacking. Cap after attenuation on the victim owner instead.
                 int limit = getCurrentHp();
                 if (isElf() && hasSkillEffect(CSkillId.SOUL_BARRIER))
                     limit += getCurrentMp();
@@ -2791,7 +2683,6 @@ public class User extends CCreature {
             }
             final long hpChange = changeCombatHp(attacker, damage, triggerHit);
 			if (hpChange < 0L) {
-				// Another attacker already claimed the lethal transition.
 				if (isGm()) setCurrentHp(getMaxHp());
 				return -1L;
 			}
@@ -2816,7 +2707,7 @@ public class User extends CCreature {
                 final long blessing = tookDamage && !divine
                         ? armorTriggers.recoverHalphasBlessing(triggerCatalog, this, attacker) : 0L;
                 final int blessingVitals = (int) blessing;
-                if (blessingVitals < 0) return receipt; // Reversed recovery already resolved a lethal transition.
+                if (blessingVitals < 0) return receipt;
                 if (newHp != oldHp) {
                     sendVitalUpdate(VITAL_HP | blessingVitals);
                     if (isInParty()) getParty().refreshPartyMemberStatus(this);
@@ -2826,7 +2717,7 @@ public class User extends CCreature {
 			} else {
                 finishLethalDamage(attacker, damage, true);
 			}
-			
+
             return receipt;
         }
         return -1L;
@@ -2859,7 +2750,6 @@ public class User extends CCreature {
 
     private volatile CHalphasDivine halphasDivine;
 
-    /** Called while the character is being restored, before its equipment is applied. */
     public void restoreHalphasDivineDeadline(long deadline) {
         if (deadline != 0L) halphasDivine = new CHalphasDivine(deadline);
     }
@@ -2923,7 +2813,6 @@ public class User extends CCreature {
                 && !hasSkillEffect(CSkillId.ABSOLUTE_BARRIER) && CCreatureSkillMod.CanGetDamageHP(this);
     }
 
-    /** Called on the victim controller for a confirmed incoming damage event. */
     private long changeCombatHp(CCreature attacker, int damage, boolean directHit) {
         final CHalphasDivine state = halphasDivine;
         if (state == null || !directHit || damage <= 0 || attacker == null || attacker == this)
@@ -2945,8 +2834,6 @@ public class User extends CCreature {
         final int enchant = worn.divineEnchant();
         final long reserved = state.claim(ownerId, now, divine.reuseMillis(enchant));
         final long change;
-        // Use the existing death monitor only for the final live-state check and HP CAS.
-        // Persistence and notification are outside the monitor.
         synchronized (this) {
             final CItemTriggerSkills current = _equipment.getItemTriggerSkills();
             if (ownerId != getId() || session != getSessionStamp() || life != _deathTaskGeneration
@@ -2972,8 +2859,6 @@ public class User extends CCreature {
         return change;
     }
 
-	// Reused PC objects can have an old Death runnable queued behind a restart.
-	// A primitive generation prevents that runnable from altering a newer life.
 	private volatile int _deathTaskGeneration;
 
 	public void death(CCreature lastAttacker, boolean deathPenalty) {
@@ -2990,18 +2875,15 @@ public class User extends CCreature {
             if (teleport && !RaidSpace.getInstance().isInInstance(this)) finishTeleport(teleportTimerEpoch);
 	    }
 
-	    // 3. 창고 및 동반자/봇 정리
         InvalidateWarehouseAccess();
-	    
+
 	    remove_companion();
-	    // 스킬 효과 제거
 	    if (hasSkillEffect(CSkillId.STATUS_TOMAHAWK)) {
 	        killSkillEffectTimer(CSkillId.STATUS_TOMAHAWK);
 	    }
 	    if (hasSkillEffect(CSkillId.STATUS_DRAGON_PEARL)) {
 	        removeSkillEffect(CSkillId.STATUS_DRAGON_PEARL);
 	    }
-	    //  HP 및 액션 상태 갱신
 	    setCurrentHp(0);
 	    setStatus(ActionCodes.ACTION_Die);
 
@@ -3010,11 +2892,9 @@ public class User extends CCreature {
                     + getName() + "(이)가 사망하였습니다.");
         }
 
-	    //  가해자(LastAttacker) 및 PvP / 쟁 콘텐츠 처리
 	    if (lastAttacker instanceof User) {
 	        User player = (User) lastAttacker;
-	        
-	        // 전투 필드(컴뱃) / 일반 KDA 처리
+
 	        if (is_combat_field()) {
 	            CombatObserver observer = CombatLoadManager.getInstance()
 	                    .get_current_observer(get_current_combat_id());
@@ -3043,8 +2923,6 @@ public class User extends CCreature {
         try {
             CWorldWork.execute(mandatoryDeath);
         } catch (RejectedExecutionException rejected) {
-            // Death has already been published; dropping this continuation
-            // strands corpse/penalty processing. Explicit overload fallback.
             _log.log(Level.SEVERE,
                     "Mandatory character death settlement rejected; running in caller", rejected);
             mandatoryDeath.run();
@@ -3074,7 +2952,7 @@ public class User extends CCreature {
 			setCurrentHp(0);
 			setGresValid(false);
 			TileOccupancy.getInstance().releaseNow(getMapId(), getX(), getY(), getId());
-			int targetobjid = getId();		
+			int targetobjid = getId();
 			int tempchargfx = 0;
 			if (hasSkillEffect(CSkillId.SHAPE_CHANGE)) {
 				tempchargfx = getCurrentSpriteId();
@@ -3085,7 +2963,6 @@ public class User extends CCreature {
 
 			CancelTransform();
 			setCurrentSprite(getClassId());
-			
 
 			CSkillUse.cast(
 					User.this,
@@ -3096,7 +2973,7 @@ public class User extends CCreature {
 					null,
 					0,
 					CSkillUse.TYPE_LOGIN);
-			
+
 			if (tempchargfx == 5727 || tempchargfx == 5730 || tempchargfx == 5733 || tempchargfx == 5736) {
 				tempchargfx = 0;
 			}
@@ -3129,7 +3006,6 @@ public class User extends CCreature {
 				return;
 			}
 
-			// 결투(디펜스/듀얼) 처리
 			if (lastAttacker instanceof User) {
 				User fightPc = (User) lastAttacker;
 				if (getFightId() == fightPc.getId() && fightPc.getFightId() == getId()) {
@@ -3145,9 +3021,8 @@ public class User extends CCreature {
 				return;
 			}
 
-			// 공성장 사망 처리
 			if (castleWarResult()) {
-				SC_ServerMessage.send(User.this, 3798); // 경험치 손실이 없는 지역
+				SC_ServerMessage.send(User.this, 3798);
 				return;
 			}
 
@@ -3158,7 +3033,7 @@ public class User extends CCreature {
 				}
 				return;
 			}
-			
+
 			if (AreaBasedRule.exemptsExperienceDeathPenalty(User.this)) {
 				SC_ServerMessage.send(User.this, 3798);
 				return;
@@ -3169,7 +3044,6 @@ public class User extends CCreature {
 				return;
 			}
 
-			// [불멸의 가호 / 고급 가호 / 고대 가호 체크 압축
 			if (getInventory().HaveItemAmount(4100122)) {
 				gahodrop(lastAttacker);
 				return;
@@ -3191,10 +3065,7 @@ public class User extends CCreature {
 				return;
 			}
 
-			// A restart or a second death may have superseded this queued task
-			// while the earlier graphics/skill callbacks were running.
 			if (!isCurrentDeath(_generation, _session)) return;
-			// 기본 데스 페널티(경험치 하락) 적용
 			deathPenalty();
 			setGresValid(true);
 
@@ -3204,7 +3075,6 @@ public class User extends CCreature {
 				}
 			}
 
-			// 경비병 사망 시 PK 카운트 차감
 			if (lastAttacker instanceof CGuard) {
 				if (get_PKcount() > 0) {
 					set_PKcount(get_PKcount() - 1);
@@ -3212,7 +3082,6 @@ public class User extends CCreature {
 				setLastPk(null);
 			}
 
-			// 카오틱 성향치에 따른 아이템 드랍/소멸 처리
 			if (!getInventory().IsEquippedByClassIDCached(10001) && !getInventory().HaveItemAmount(4100121)) {
 				int dropCount = calculateChaosDropCount(getLawful());
 				caoPenaltyResult(dropCount);
@@ -3222,7 +3091,6 @@ public class User extends CCreature {
 				return;
 			}
 		}
-		/** 라우풀 수치에 따른 아이템 드랍 개수 산출 로직 깔끔하게 압축 **/
 		private int calculateChaosDropCount(int lawful) {
 			if (lawful < -30000) return GameRandom.next(Config.라우풀1) + 1;
 			if (lawful < -20000) return GameRandom.next(Config.라우풀2) + 1;
@@ -3234,55 +3102,47 @@ public class User extends CCreature {
 			return GameRandom.next(Config.라우풀8) + 1;
 		}
 	}
-	
 
 	private void caoPenaltyResult(int count) {
-		/** 공성존에서 드랍안되도록 **/
 		if (AreaBasedRule.isInCastleArea(this)) {
 			return;
 		}
-		/** 로봇시스템 **/
 		if (getAccessLevel() == Config.\u0047\u004D\u0043\u004F\u0044\u0045) {
 			return;
 		}
-		
+
 		   for (int i = 0; i < count; i++) {
 	            CItem item = getInventory().CaoPenalty();
 
 	            if (item != null) {
 	                if (item.getBless() > 3) {
 	                    getInventory().DeleteItemAmount(item, item.isStackable() ? item.getCount() : 1);
-	                    SC_ServerMessage.send(this, 158, item.getLogName());// 증발
-	                    var shared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
+	                    SC_ServerMessage.send(this, 158, item.getLogName());
+	                    var shared=new CAsyncSendConstBuffer(
        SC_SystemMessage.nativeWriter("\\fY[GM] " + getName() + "님의 [" + item.getLogName() + "] 증발"),Integer.MIN_VALUE,Integer.MAX_VALUE);
 try {
 for (User pc : CWorld.getInstance().getGameMasters()) {
 							if (pc.isGm()) {
-								l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipientBestEffort(shared,pc);
+								CSharedBroadcast.sendRecipientBestEffort(shared,pc);
 							}
 						}
 } finally {
-    l1j.server.server.model.network.core.broadcast.CSharedBroadcast.closeOptional(shared);
+    CSharedBroadcast.closeOptional(shared);
 }
-	                    /** 파일로그저장 **/ 
 	                    CLogD.getInstance().addItemAction(ItemActionType.del, this, item, count);
 	                } else {
 	                    getInventory().tradeItem(item, item.isStackable() ? item.getCount() : 1,
 	                            CWorld.getInstance().getInventory(getX(), getY(), getMapId()));
 	                    SC_SystemMessage.send(this, "사망 패널티(드랍): [" + item.getLogName() + "] ");
 
-	                    l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendWrittenAllGmsBestEffort(SC_SystemMessage.nativeWriter("\\fY[GM] " + getName() + "님의 [" + item.getLogName() + "] 드랍"));
-	                    /** 파일로그저장 **/
+	                    CSharedBroadcast.sendWrittenAllGmsBestEffort(SC_SystemMessage.nativeWriter("\\fY[GM] " + getName() + "님의 [" + item.getLogName() + "] 드랍"));
 	                    CLogD.getInstance().addItemAction(ItemActionType.del, this, item, count);
 	                }
 	            }
 	        }
-		
 
 	}
 
-
-	// 군주 죽으면 혈원 자동 베르
 	public boolean castleWarResult() {
 		CPledge clan = getClan();
 		if (clan != null && isCrown() && getId() == clan.getLeaderId()) {
@@ -3292,7 +3152,7 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 				if (type.equals(WAR_TYPE.CASTLE) && war.getOffenseClan(clan.getClanId()) != null) {
 					CPledge defense = war.getDefenseClan();
 					clan.outOfWarArea(defense.getCastleId());
-					war.notifyEndWar(defense, clan); // 종결
+					war.notifyEndWar(defense, clan);
 				}
 			}
 		}
@@ -3300,7 +3160,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 		return AreaBasedRule.isInActiveSiege(this);
 	}
 
-	// 군주 죽으면 혈원 자동 베르 //
 	public boolean simWarResult(CCreature lastAttacker) {
 		if (getClanid() == 0) {
 			return false;
@@ -3384,7 +3243,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 
 		addExp(-exp);
 	}
-
 
 	public int getBookMarkSize() { return userBookmark.size(); }
 	public void addBookMark(BookmarkSlot book) { userBookmark.AppendCommittedSlot(book); }
@@ -3611,7 +3469,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 		_food = i;
 	}
 
-	/** 생존의외침 **/
 	public void add_food(int i) {
 		_food += i;
 		if (_food > 225) {
@@ -3636,8 +3493,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 		}
 	}
 
-	/** 생존의외침 **/
-
 	public CUserEquipment getEquipment() {
 		return _equipment;
 	}
@@ -3646,7 +3501,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 		return wisdomExcludedFromMaxMp;
 	}
 
-	/** The equipped-item mutation serializes changes to this item trait. */
 	public final void addWisdomExcludedFromMaxMp(int delta) {
 		wisdomExcludedFromMaxMp += delta;
 	}
@@ -3675,18 +3529,15 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
         _equipment.takeOffItems(polyId);
     }
 
-
 	public void save() {
 		saveIfReady();
 	}
 
-	/** False means the caller must recapture after an owner replay. */
 	public boolean saveIfReady() {
 		try {
 			if (isGhost() || noPlayerCK || noPlayerck2) return true;
 			return CDB.SendSaveCharacterInfo(this);
 		} catch (RuntimeException e) {
-			// The scheduler must observe failed submission and retry.
 			throw e;
 		} catch (Exception e) {
 			throw new IllegalStateException("Character save admission failed: " + getId(), e);
@@ -3699,7 +3550,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 		getInventory().SendSaveItemInfo();
 	}
 
-    /** A temporarily deferred item is recaptured on the next autosave attempt. */
     public boolean saveInventoryIfReady() {
         if (noPlayerCK || noPlayerck2) return true;
         return getInventory().SendSaveItemInfo(getCacheDSessionEpoch());
@@ -3726,7 +3576,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 	}
 
 	public int getBraveSpeed() {
-		// 환술 용기속도
 		if (hasSkillEffect(CSkillId.STATUS_FRUIT))
 			return isPassive(PassiveID.DARK_HORSE.toInt()) ? 3 : 4;
 		return super.getBraveSpeed();
@@ -3755,7 +3604,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 		return hasSkillEffect(CSkillId.HURRICANE);
 	}
 
-    // Progress belongs to the same PC owner as the parent effect and normal attacks.
     private transient volatile byte focusWaveLevel;
     private transient int focusWaveSession;
     private transient long focusWaveOwnerLife;
@@ -3787,7 +3635,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
     }
 
     public static long focusWaveLifeOf(CCreature target) {
-        // SmartID identifies a world registration; these revisions detect reuse within it.
         final int life = switch (target) {
             case User pc -> pc._deathTaskGeneration;
             case CNPC npc -> npc.npcEventEpoch();
@@ -3848,7 +3695,7 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 	public void setPearl(int i) {
 		_pearl = i;
 	}
-	
+
 	private static final long DELAY_INVIS = 3000L;
 
 	private volatile long _invisDelayUntil = 0L;
@@ -3865,28 +3712,19 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 	    _invisDelayUntil = 0L;
 	}
 
-
     public void addExp(int exp) {
         ExpInc(exp, false);
     }
 
-    /** Apply an already calculated award. S_STATUS carries EXP and kills in the
-     * same frame, so publish the count with the existing level/status update. */
     public void ExpInc(int exp, boolean countKill) {
-        // Same lock/order as character snapshots: EXP, level, earned growth and
-        // totals form one captured state. Do not hold this monitor while waiting
-        // for the user lock (snapshot getters also use this monitor).
         lockUserState();
         try {
             if (Config.STANDBY_SERVER) return;
             final int oldExp = _exp;
-            // A large reward must reach the cap before narrowing to the
-            // unsigned DB range. Integer wraparound would cause a level loss.
             _exp = Math.clamp((long) oldExp + exp, 0, ExpTable.MAX_EXP);
             final boolean kill = countKill && exp > 0;
             if (kill) monsterkill++;
             if (_exp != oldExp) {
-                // A legacy level-zero row establishes its baseline silently.
                 final boolean silent = getLevel() == 0;
                 onChangeExp();
                 if (kill && silent) SC_OwnCharStatus.send(this);
@@ -3896,9 +3734,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
         } finally { unlockUserState(); }
     }
 
-    /** Install a durable EXP credit before releasing its character save barrier.
-     * Level-up effects run on the game owner after the receipt releases its gates.
-     */
     public void publishCommittedExperience(int credit) {
         if (credit <= 0) return;
         lockUserState();
@@ -3919,7 +3754,7 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 	        CIOThreadCallback.LawfulBonus(this);
 	    }
 	}
-	
+
 	@Override
 	public void addLawful(int value) {
 	    final int oldLawful = getLawful();
@@ -3935,7 +3770,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
         if (townMembership.townId() > 0) townMembership.earn(contribution);
     }
 
-	
     private static final VarHandle LEVEL_GIFT_RETRY_PENDING;
     static {
         if (ExpTable.MAX_LEVEL >= 2 * Long.SIZE)
@@ -3948,8 +3782,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
         }
     }
 
-    // After login publication, only the character's CIO owner accesses these flags.
-    // Ledger level zero marks legacy migration and is stored separately.
     private long _oneTimeFlagsLow;
     private long _oneTimeFlagsHigh;
     private boolean _levelGiftMigrated;
@@ -3973,7 +3805,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
         else _oneTimeFlagsHigh |= 1L << (level - Long.SIZE);
     }
 
-    /** Called by the existing User timer on the socket's CIO owner. */
     public void RetryOutstandingLevelGifts() {
         if (levelGiftRetryPending) settleOutstandingLevelGifts();
     }
@@ -3981,7 +3812,7 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
     public static int[] readLevelGiftSnapshot(int characterId) {
         int[] levels = new int[8];
         int count = 0;
-        try (java.sql.Connection con = l1j.server.DatabaseFactory.getInstance().getConnection();
+        try (Connection con = DatabaseFactory.getInstance().getConnection();
              PreparedStatement ps = con.prepareStatement(
                      "SELECT gift_level FROM character_level_gifts WHERE char_id=?")) {
             ps.setInt(1, characterId);
@@ -3989,19 +3820,18 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
                 while (rows.next()) {
                     final int giftLevel = rows.getInt(1);
                     if (rows.wasNull())
-                        throw new java.sql.SQLException("NULL persisted gift level: " + characterId);
-                    // Level zero is the migration marker; all gift levels must fit the EXP table.
+                        throw new SQLException("NULL persisted gift level: " + characterId);
                     if (giftLevel < 0 || giftLevel > ExpTable.MAX_LEVEL)
-                        throw new java.sql.SQLException("Invalid persisted gift level: " + giftLevel);
+                        throw new SQLException("Invalid persisted gift level: " + giftLevel);
                     if (count == levels.length)
-                        levels = java.util.Arrays.copyOf(levels, levels.length << 1);
+                        levels = Arrays.copyOf(levels, levels.length << 1);
                     levels[count++] = giftLevel;
                 }
             }
-        } catch (java.sql.SQLException failure) {
+        } catch (SQLException failure) {
             throw new IllegalStateException("Level gift ledger load failed: " + characterId, failure);
         }
-        return java.util.Arrays.copyOf(levels, count);
+        return Arrays.copyOf(levels, count);
     }
 
     public void applyLevelGiftSnapshot(int[] levels) {
@@ -4009,7 +3839,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
         final CUserSocket session = getNetConnection();
         if (session != null && CIOThreadCallback.currentShardIndex() != session.affinityShard())
             throw new IllegalStateException("Level gift snapshot must be applied on the character owner");
-        // Build and validate both words before publishing any part of the snapshot.
         long low = 0L;
         long high = 0L;
         boolean migrated = false;
@@ -4026,24 +3855,15 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
         _levelGiftSnapshotLoaded = true;
     }
 
-    /** Grant rewards and mark their independent durable ledger in one receipt.
-     * The first settlement imports historical QUEST_END flags conservatively,
-     * without rewriting any regular quest. Unclear legacy overlaps are not
-     * guessed to be unpaid: they stay marked claimed to prevent duplicate items.
-     */
     public void settleOutstandingLevelGifts() {
         final CUserSocket session = getNetConnection();
         if (session == null || !session.isCurrentCharacter(this) || isLogoutStarted()) return;
         final int owner = session.affinityShard();
         if (owner < 0) return;
         if (CIOThreadCallback.currentShardIndex() != owner) {
-            // Experience may be awarded with the User lock held. Publish only
-            // the retry request here; the CIO owner will read the flags and level.
             levelGiftRetryPending = true;
             return;
         }
-        // Acquire the foreign level update and consume its request together.
-        // A request arriving after this exchange remains set for the next tick.
         if (levelGiftRetryPending) LEVEL_GIFT_RETRY_PENDING.getAndSet(this, false);
         if (!_levelGiftSnapshotLoaded) return;
         if (!session.ownsReadyGameSession() || isItemTransferBusy()
@@ -4084,8 +3904,8 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
             levelGiftRetryPending = true;
             return;
         }
-        try (l1j.server.server.model.inventory.CInventoryTransaction tx =
-                l1j.server.server.model.inventory.CInventoryTransaction.begin(this, giftKey)) {
+        try (CInventoryTransaction tx =
+                CInventoryTransaction.begin(this, giftKey)) {
             for (int lv : due) {
                 CharactersGiftItemTable.Item[] gifts = CharactersGiftItemTable.getInstance().getItems(lv);
                 if (gifts == null) throw new IllegalStateException("Level gift configuration changed: " + lv);
@@ -4093,12 +3913,12 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
                 for (CharactersGiftItemTable.Item gift : gifts) {
                     if (gift == null || gift.getType() != getType()) continue;
                     eligible = true;
-                    final l1j.server.server.templates.CItemConstInfo template =
+                    final CItemConstInfo template =
                             CObjectDB.GetItem(gift.getItemId());
                     if (template == null || gift.getCount() <= 0)
                         throw new IllegalStateException("Invalid level gift: " + lv);
                     CItem reward = new CItem(template, gift.getCount());
-                    reward.setId(l1j.server.server.IdFactory.getInstance().nextId());
+                    reward.setId(IdFactory.getInstance().nextId());
                     reward.setEnchantLevel(gift.getEnchant());
                     reward.setAttrEnchantLevel(gift.getAttrLevel());
                     reward.setBless(gift.getBless());
@@ -4112,12 +3932,11 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
             tx.requireTables("character_level_gifts");
             tx.sql(con -> {
                 if (migrate) {
-                    // A second session must not silently replay a stale snapshot.
                     try (PreparedStatement lock = con.prepareStatement(
                             "SELECT gift_level FROM character_level_gifts WHERE char_id=? AND gift_level=0 FOR UPDATE")) {
                         lock.setInt(1, characterId);
                         try (ResultSet rows = lock.executeQuery()) {
-                            if (rows.next()) throw new java.sql.SQLException("Level gift legacy migration already completed");
+                            if (rows.next()) throw new SQLException("Level gift legacy migration already completed");
                         }
                     }
                     for (int lv : legacy) {
@@ -4127,16 +3946,14 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
                             lock.setInt(2, lv);
                             try (ResultSet rows = lock.executeQuery()) {
                                 if (!rows.next())
-                                    throw new java.sql.SQLException("Legacy level gift step missing: " + lv);
+                                    throw new SQLException("Legacy level gift step missing: " + lv);
                                 final int step = rows.getInt(1);
                                 if (rows.wasNull() || step != CQuestSystem.QUEST_END)
-                                    throw new java.sql.SQLException("Legacy level gift step changed: " + lv);
+                                    throw new SQLException("Legacy level gift step changed: " + lv);
                             }
                         }
                     }
                     for (int lv : due) {
-                        // A legacy QUEST_END arriving after the login snapshot
-                        // cannot be mistaken for permission to award twice.
                         try (PreparedStatement lock = con.prepareStatement(
                                 "SELECT quest_step FROM character_quests WHERE char_id=? AND quest_id=? FOR UPDATE")) {
                             lock.setInt(1, characterId);
@@ -4145,16 +3962,14 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
                                 if (rows.next()) {
                                     final int step = rows.getInt(1);
                                     if (rows.wasNull())
-                                        throw new java.sql.SQLException("NULL legacy gift quest step: " + lv);
+                                        throw new SQLException("NULL legacy gift quest step: " + lv);
                                     if (step == CQuestSystem.QUEST_END)
-                                        throw new java.sql.SQLException("Legacy gift completed during settlement: " + lv);
+                                        throw new SQLException("Legacy gift completed during settlement: " + lv);
                                 }
                             }
                         }
                     }
                 }
-                // The PRIMARY KEY(char_id,level) rejects any duplicate, including
-                // concurrent logins, rather than updating or overwriting rows.
                 try (PreparedStatement write = con.prepareStatement(
                         "INSERT INTO character_level_gifts (char_id,gift_level) VALUES (?,?)")) {
                     write.setInt(1, characterId);
@@ -4177,7 +3992,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
             if ("Prior warehouse DB write not yet committed".equals(reason)
                     || "Prior party DB write not yet committed".equals(reason)
                     || "Inventory owner unavailable or busy".equals(reason)) {
-                // A competing admission won after the idle check. No reward was published.
                 levelGiftRetryPending = true;
             } else {
                 _log.log(Level.WARNING, "Level gift settlement failed: " + characterId, failure);
@@ -4185,8 +3999,7 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
         }
     }
 
-	/** 해당레벨 이상시 조건을 출력한다 **/
-    private l1j.server.server.model.HpMpGrowthHistory hpMpGrowth;
+    private HpMpGrowthHistory hpMpGrowth;
     private boolean warnedLegacyGrowth;
 
     public String encodeHpMpGrowth() {
@@ -4196,15 +4009,14 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
     }
     public void restoreHpMpGrowth(String encoded) {
         lockUserState();
-        try { hpMpGrowth = l1j.server.server.model.HpMpGrowthHistory.decode(encoded); }
+        try { hpMpGrowth = HpMpGrowthHistory.decode(encoded); }
         finally { unlockUserState(); }
     }
-    public void completeStatResetGrowth(l1j.server.server.model.HpMpGrowthHistory history) {
+    public void completeStatResetGrowth(HpMpGrowthHistory history) {
         lockUserState();
         try { hpMpGrowth = history; warnedLegacyGrowth = false; }
         finally { unlockUserState(); }
     }
-    /** Called on the character owner; same snapshot/SQL stores deltas and totals. */
     public void applyHpMpLevelTransition(int from, int to) {
         lockUserState();
         try { applyHpMpLevelTransitionOwned(from, to); }
@@ -4213,14 +4025,12 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
     private void applyHpMpLevelTransitionOwned(int from, int to) {
         if (from < 1 || to < 1 || from > 127 || to > 127)
             throw new IllegalArgumentException("Invalid HP/MP level transition");
-        if (hpMpGrowth == null) hpMpGrowth = new l1j.server.server.model.HpMpGrowthHistory(from);
+        if (hpMpGrowth == null) hpMpGrowth = new HpMpGrowthHistory(from);
         final int step = to > from ? 1 : -1;
         for (int level = from; level != to;) {
             int target = level + step;
             int earnedLevel = step > 0 ? target : level;
             if (earnedLevel <= hpMpGrowth.floorLevel()) {
-                // Unknown legacy levels are preserved, not randomly subtracted.
-                // Regaining these same levels grants no second HP/MP reward.
                 if (!warnedLegacyGrowth) {
                     _log.warning("HP/MP legacy growth retained below history baseline: char=" + getId());
                     warnedLegacyGrowth = true;
@@ -4257,14 +4067,13 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 		SC_REST_EXP_INFO_NOTI.send(this);
 		RankUserLoader.getInstance().onUser(this);
 
-        // Tutorial exit uses the same committed membership lifecycle as /leave.
         String BloodName = getClanname();
         if (BloodName != null && ((getLevel() >= Config.신규혈맹보호레벨
                 && BloodName.equalsIgnoreCase(Config.신규혈맹이름))
                 || BloodName.equalsIgnoreCase("초보"))) {
             final CPledge clan = CWorld.getInstance().getClan(getClanid());
             if (clan != null) {
-                l1j.server.server.model.CPledgeJoin.LeaveMember(clan, this, () -> {
+                CPledgeJoin.LeaveMember(clan, this, () -> {
                     TeleportToLocation(getX(), getY(), getMapId(), getHeading(), 169, false, false);
                     save();
                     saveInventory();
@@ -4273,20 +4082,16 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
         }
 
 		refreshLegacyAdvanceAfterLevelChange();
-		
-		
-		
+
 		if (getLevel() > 90 && getTitle().contains(Config.GAME_SERVER_NAME)) {
 			setTitle("");
 			SC_CharTitle.send(this, getId(), "");
 			SC_CharTitle.broadcast(this, getId(), "");
 		}
 
-
 		this.setCurrentHp(getMaxHp());
 		this.setCurrentMp(getMaxMp());
 
-		
 		resetBaseAc();
 		resetBaseMr();
 		if (getLevel() > getHighLevel() && getReturnStat() == 0) {
@@ -4299,12 +4104,8 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 			e.printStackTrace();
 		}
 
-		// Level gifts and their completion flags must share one durable receipt.
-		// Also retried after inventory restoration on login, even if DB level
-		// was saved just before a previous crash interrupted this settlement.
 		settleOutstandingLevelGifts();
 		CQuestSystem quest = getQuest();
-		// TODO 스냅퍼 개방
 		int lv59_step = quest.get_step(CQuestSystem.QUEST_SLOT59);
 		if (getLevel() == 59 && lv59_step != CQuestSystem.QUEST_END) {
 			SC_PacketBox.send(this, SC_PacketBox.GREEN_MESSAGE, "Lv.59 귀걸이개방이 가능해졌습니다.");
@@ -4336,19 +4137,19 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 			SC_InventoryIcon.icoEnd(this, CSkillId.Start_BUFF);
 		}
 
-		if (getLevel() >= 75) { // 천상의 계곡
+		if (getLevel() >= 75) {
 			if (getMapId() == 1911 || getMapId() == 1912) {
 				this.TeleportToLocation(33438, 32805, 4, 5, 169, true, false);
 			}
 		}
-		if (getLevel() >= Config.New_Cha1) { // 말하는섬 던전
+		if (getLevel() >= Config.New_Cha1) {
 			if ((getMapId() >= 1 && getMapId() <= 2) || getMapId() == 785) {
 				int[] loc = CTownLocation.getGetBackLoc(CTownLocation.TOWNID_GIRAN);
 				this.TeleportToLocation(loc[0], loc[1], loc[2], this.getHeading(), 169, true, false);
 			}
 		}
-		if (getLevel() >= 70) { // 본섭은 52렙까지 가능하다.
-			if (getMapId() == 777) { // 버림받은 사람들의 땅(그림자의 신전)
+		if (getLevel() >= 70) {
+			if (getMapId() == 777) {
 				this.TeleportToLocation(34043, 32184, 4, 5, 169, true, false);
 			} else if (getMapId() == 778 || getMapId() == 779) {
 				this.TeleportToLocation(32608, 33178, 4, 5, 169, true, false);
@@ -4357,7 +4158,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 				this.TeleportToLocation(loc[0], loc[1], loc[2], this.getHeading(), 169, true, false);
 			}
 		}
-
 
 		setAttackSpeed();
         PublishVitalChanges(true, true);
@@ -4385,7 +4185,7 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 			}
 		}
 		refreshLegacyAdvanceAfterLevelChange();
-		
+
 		try {
 			save();
 		} catch (Exception e) {
@@ -4426,7 +4226,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
         }
         if (seconds > 0 && !CIOThreadCallback.getInstance()
                 .scheduleObserver(this, session, generation, seconds * 1000L)) {
-            // Refusing the deadline must not strand a finite observer at the destination.
             clearObserver();
             if (observerOutboundTeleport) finishTeleport(teleportTimerEpoch);
         }
@@ -4458,13 +4257,11 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
         final CInstantZone<?> zone = origin instanceof CInstantZone<?> instance ? instance : null;
         final CMap map = zone != null ? zone.map() : (CMap) origin;
         if (observerOutboundTeleport) {
-            // Exit can arrive before the outbound teleport completes (including after the client ACK re-arms it).
             finishTeleport(teleportTimerEpoch);
             if (getMap() == map && getX() == x && getY() == y) return;
         }
         final boolean validOrigin = map != null && CWorldMap.getInstance().findMap(map.getId()) == map
                 && CInstantZoneManager.destination(map.getId()) == zone;
-        // The old return path passed heading 0 to TeleportToLocation, which ignores heading.
         teleportToLocation(x, y, validOrigin ? map : null, zone, 169, true, false);
     }
 
@@ -4474,7 +4271,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
         observingGeneration++;
     }
 
-	
 	@Override
 	public void setPoisonEffect(int effectId) {
 		SC_Poison.send(this, getId(), effectId);
@@ -4486,9 +4282,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
     @Override
     public void healHp(int pt) {
         if (pt == 0) return;
-        // A heal from a potion/trap may race another controller's damage.
-        // Preserve HP and party notifications without a blind
-        // read-modify-write that overwrites an intervening hit.
         final long hpChange = changeHpAtomicPair((long) pt);
         if (hpChange < 0L) return;
         final int oldHp = (int) (hpChange >>> 32);
@@ -4498,7 +4291,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
         if (isInParty()) getParty().refreshPartyMemberStatus(this);
     }
 
-    /** Trigger recovery can be reversed by Death Heal. Do not re-enter the attack pipeline. */
     public boolean ApplyItemTriggerHp(CCreature attacker, int delta) {
         if (delta == 0 || isDead() || isLogoutStarted()) return false;
         final long change = changeHpAtomicPair(delta);
@@ -4515,7 +4307,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
         return true;
     }
 
-    /** The hit handler publishes both vitals together after recovery. */
     public int ApplyHalphasBlessingRecovery(CCreature attacker, int hpDelta, int manaDelta) {
         if (isDead() || getCurrentHp() <= 0 || isLogoutStarted()) return 0;
         int changed = 0;
@@ -4591,14 +4382,11 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 		return Math.clamp(karma, -MAX_KARMA, MAX_KARMA);
 	}
 
-	/** Both values must come from the same instant for a CacheD save. */
 	public long captureKarmaForSave() {
 		return karmaAndReceiptRevision;
 	}
 
-    /** Caller owns the permanent-stat mutation and its matching snapshot boundary. */
     public void publishPermanentStatRevision() {
-        // A save copies the permanent stats under this same User lock.
         lockUserState();
         try {
             CacheD.getInstance().publishCharacterReceiptRevision(getId(), getCacheDSessionEpoch(),
@@ -4657,7 +4445,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 		return getBaseMLByLevelClass();
 	}
 
-
 	public boolean setPumpedCarryArmorAndAccuracy(long value) {
 		final long previous = pumpedCarryArmorAndAccuracy;
 		if (previous == value) return false;
@@ -4706,7 +4493,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 	public void setTamTime(Timestamp time) {
 		_tamTime = time;
 	}
-	
 
 	public final synchronized void RefreshBasePDefend() {
 		SetBasePDefend(calculateBaseAc(GetTotalStatDex(), getLevel()), false);
@@ -4717,7 +4503,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
         return 10 + CPCParamDB.물리방어력(dex) - (div == 0 ? 0 : level / div);
     }
 
-    /** Effective defense for a prospective permanent DEX/level without publishing either. */
     public final synchronized int projectEffectiveAc(int pureDex, int level) {
         final int totalDex = Math.clamp(pureDex + GetAddedStatDex(), 0, 127);
         return effectiveAcFromBase(calculateBaseAc(totalDex, level));
@@ -4727,7 +4512,7 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 		ValidateParameters(VB_PDEFEND);
 		if (getNetConnection() != null) SC_OwnCharAttrDef.send(this);
 	}
-	
+
 	private int getBaseAcLevelDiv() {
 	    if (isElf()) return 7;
 	    if (isWizard() || isBlackwizard()) return 8;
@@ -4751,7 +4536,7 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 	public void refresh() {
 		CheckChangeExp();
 		resetBaseMr();
-		resetBaseAc();	
+		resetBaseAc();
 	}
 
 	public void checkChatInterval() {
@@ -4782,9 +4567,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
         CheckChangeExp(false);
     }
 
-    // The PC owns the applied level. During load this is the level restored
-    // alongside EXP from the same row. A later CacheD write may still be
-    // pending, so a fresh SQL lookup cannot identify unapplied growth.
     private void CheckChangeExp(boolean renewStats) {
         final int from, to, exp;
         lockUserState();
@@ -4793,7 +4575,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
             exp = getExp();
             to = ExpTable.getLevelByExp(exp);
             if (from == 0) {
-                // Legacy rows without a level have no known growth baseline.
                 setLevel(to);
                 return;
             }
@@ -4874,8 +4655,7 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 			}
 		}
 	}
-	
-	// pc 탐 처리 
+
 	public int tamCount() {
 	    Account acc = (getNetConnection() != null) ? getNetConnection().getAccount() : null;
 	    return (acc != null) ? acc.getTamActiveCountCached() : 0;
@@ -4885,13 +4665,12 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 	    Account acc = (getNetConnection() != null) ? getNetConnection().getAccount() : null;
 	    return (acc != null) ? acc.getTamRemainTimeMsCached() : 0L;
 	}
-	
 
 	public int getRankLevel() {
 		return RankUserLoader.getInstance().getRankLevel(this);
 	}
 
-	public void cancelAbsoluteBarrier() { // 아브소르트바리아의 해제
+	public void cancelAbsoluteBarrier() {
 		CBuffUtil.cancelBarrier(this);
 	}
 
@@ -4974,7 +4753,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 		_sex = (byte) i;
 	}
 
-	/** 나이설정 **/
 	public int getAge() {
 		return _age;
 	}
@@ -4992,7 +4770,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 		CWorld.playerDirectoryStateChanged(this);
 	}
 
-	// Skill bonuses: ranged PHit in the high word, ranged PAttack in the low word.
 	private volatile long m_RangedSkillCombatBonuses;
 
 	public void SetRangedSkillCombatBonuses(long value) {
@@ -5080,7 +4857,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 		_dessertId = i;
 	}
 
-	/** 로봇 시작 **/
 	private long _quiztime = 0;
 	private long _quiztime2 = 0;
 	private long _quiztime3 = 0;
@@ -5109,7 +4885,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 		_quiztime3 = l;
 	}
 
-	
 	public int getTempCharGfxAtDead() {
 		return _tempCharGfxAtDead;
 	}
@@ -5150,8 +4925,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 		_fightId = i;
 	}
 
-
-	 /** 바포메트 시스템 **/
     private int _nbapoLevel;
     private int _obapoLevel;
     public int LawfulAC = 0;
@@ -5175,8 +4948,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
         _obapoLevel = i;
     }
 
-
-	/** 코마버프 시작 **/
 	private int _comaFirstPiece;
 
 	public int getComaFirstPiece() {
@@ -5227,8 +4998,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 		_ghosthouse = i;
 	}
 
-	/** 코마버프 끝 **/
-
 	private volatile int monsterkill;
 
 	public int getMonsterkill() {
@@ -5251,7 +5020,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
         } finally { unlockUserState(); }
 	}
 
-
 	private int _clanMemberId;
 
 	public int getClanMemberId() {
@@ -5272,21 +5040,18 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 		_clanMemberNotes = s;
 	}
 
-	// 고대의 가호 효과 구현
 	private void drop1() {
 		if (getMapId() >= 1708 && getMapId() <= 1709) {
 			dropProtectionItem(getInventory().GetFirstEquippedItemByClassID(900022), 3000122, "$22172");
 		}
 	}
 
-	// 불멸의 가호
 	private void gahodrop(CCreature lastAttacker) {
 		if (getInventory().HaveItemByClassId(4100122)) {
 			dropProtectionItem(getInventory().GetFirstItemByClassID(4100122), 4100120, "$27279");
 		}
 	}
 
-	// 고급 불멸의 가호
 	private void specialgahodrop(CCreature lastAttacker) {
 		if (getInventory().HaveItemByClassId(4100121)) {
 			dropProtectionItem(getInventory().GetFirstItemByClassID(4100121), 4100119, "$26711");
@@ -5324,7 +5089,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 		return CGroundInventory.dropNewItem(location, template, 1, 0) != null;
 	}
 
-    /** Apply only the already-committed membership state. No JDBC or packets. */
     public void ClearCommittedClanData() {
 		setClanid(0);
 		setClanname("");
@@ -5362,27 +5126,21 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
         }
     }
 
-
-    // Fifteen minutes in the safety zone. One primitive deadline per PC,
-    // checked by the existing CIO creature heartbeat.
     private static final long EINHASAD_INTERVAL_NANOS = 900_000_000_000L;
     private static final AtomicLongFieldUpdater<User> EINHASAD_DEADLINE =
             AtomicLongFieldUpdater.newUpdater(User.class, "einhasadDeadlineNanos");
     private volatile long einhasadDeadlineNanos;
 
-    /** Called on zone entry and each movement; existing deadline is preserved. */
     public void startEinhasadTimer() {
         if (einhasadDeadlineNanos != 0L || isLogoutStarted()) return;
         final long deadline = System.nanoTime() + EINHASAD_INTERVAL_NANOS;
         EINHASAD_DEADLINE.compareAndSet(this, 0L, deadline == 0L ? 1L : deadline);
     }
 
-    /** Leaving the zone or logging out invalidates any pending recovery. */
     public void stopEinhasadTimer() {
         einhasadDeadlineNanos = 0L;
     }
 
-    /** Executed on the PC's controller by the existing CIO creature heartbeat. */
     public void einhasadHeartbeatFromController() {
         final long due = einhasadDeadlineNanos;
         if (due == 0L) return;
@@ -5391,8 +5149,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
         final long next = now + EINHASAD_INTERVAL_NANOS;
         final long nextDeadline = next == 0L ? 1L : next;
         if (!EINHASAD_DEADLINE.compareAndSet(this, due, nextDeadline)) return;
-        // If a zone exit cancelled and re-entry restarted this deadline while
-        // the callback was being delivered, do not credit the old zone visit.
         if (isLogoutStarted() || einhasadDeadlineNanos != nextDeadline) return;
 
         final Account account = getAccount();
@@ -5446,7 +5202,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
         }
     }
 
-    /** Uses the map and session selected before an admission receipt. */
     public boolean CompletePreparedTeleport(PaidTeleport request) {
         final var client = getNetConnection();
         if (client == null) return false;
@@ -5459,7 +5214,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
     }
 
     private boolean teleportImmediately(int x, int y, CMap map, CInstantZone<?> zone, boolean effect) {
-        // Forced transfers (dungeon expiry, evacuation, GM) supersede the pending client move.
         pendingFollowerTeleports = 0;
         final int epoch = ++teleportTimerEpoch;
         teleport = true;
@@ -5484,7 +5238,7 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 	    int status = CSpriteTimingTable.levelToIndex(level, spriteId);
 	    if (this._attackSpeed != status) {
 	        this._attackSpeed = status;
-	        
+
 	        SC_CharSpeedUpdate.send(this, getId(), status, level);
             SC_CharSpeedUpdate.broadcast(this, getId(), status, level);
 	    }
@@ -5499,8 +5253,7 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 	public boolean is시간제() {
 		return _equipment.hasTimedEquipment();
 	}
-	
-	
+
 	private long _buffTime;
 
 	public long getBuffTime() {
@@ -5511,7 +5264,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 		_buffTime = i;
 	}
 
-
 	private int attackRange;
 
 	public void setAttackRang(int attackRange) {
@@ -5521,7 +5273,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 	public int getAttackRang() {
 		return attackRange;
 	}
-
 
 	private boolean _isPotyRingMaster = false;
 
@@ -5554,7 +5305,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 		_elfAttrInitCount = count;
 	}
 
-	// Caster ID in the high word, cast level and mass cast flag in the low word.
 	private static final long MASS_IMMUNE_CAST = 1L << 31;
 	private volatile long _lastImmuneSource;
 
@@ -5635,7 +5385,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 	public void setCollecItem(CItem item) {
 		_collecItem = item;
 	}
-	/**캐릭터 저장 구슬 찾기**/
 	private String _findchar = null;
 	public String getFindchar() {
 		return _findchar;
@@ -5648,9 +5397,8 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 			return _findcharno;
 	}
 	public void setFindcharno(int fc) {
-		_findcharno = fc;		
+		_findcharno = fc;
 	}
-	/** kill death initialize temporary item instance. **/
 	private CItem _kdInitItem;
 
 	public CItem getKillDeathInitializeItem() {
@@ -5663,12 +5411,12 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 
 	public void RenewStat() {
 		SC_CHAR_STAT.sendCreate(this, this, SC_CHAR_STAT.STAT_REFRESH);
-		SC_CHAR_STAT.sendCreate(this, this, 1, SC_CHAR_STAT.Stat_Str); // 스탯 상세능력
+		SC_CHAR_STAT.sendCreate(this, this, 1, SC_CHAR_STAT.Stat_Str);
 		SC_CHAR_STAT.sendCreate(this, this, 1, SC_CHAR_STAT.Stat_Int);
 		SC_CHAR_STAT.sendCreate(this, this, 1, SC_CHAR_STAT.Stat_Wis);
 		SC_CHAR_STAT.sendCreate(this, this, 1, SC_CHAR_STAT.Stat_Dex);
 		SC_CHAR_STAT.sendCreate(this, this, 1, SC_CHAR_STAT.Stat_Con);
-		SC_CHAR_STAT.sendCreate(this, SC_CHAR_STAT.STAT_VIEW, 25); // 스탯능력치
+		SC_CHAR_STAT.sendCreate(this, SC_CHAR_STAT.STAT_VIEW, 25);
 		SC_CHAR_STAT.sendCreate(this, SC_CHAR_STAT.STAT_VIEW, 35);
 		SC_CHAR_STAT.sendCreate(this, SC_CHAR_STAT.STAT_VIEW, 45);
 		SC_CHAR_STAT.sendCreate(this, this, SC_CHAR_STAT.STAT_REFRESH);
@@ -5684,7 +5432,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 		_lastNpcClickMs = l;
 	}
 
-	/** Returns admission; the receipt owns live publication and the client reply. */
 	public boolean onStat(String statName) {
 		return onStat(getNetConnection(), getSessionStamp(), statName, null, null);
 	}
@@ -5741,8 +5488,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 			});
 			return true;
 		} catch (IllegalStateException failure) {
-			// If another action acquired the gate between our check and admission,
-			// the packet can be retried. Other preparation failures still surface.
 			if (!ownsStatInvestmentSession(session, stamp) || statInvestmentBlocked()) return false;
 			throw failure;
 		}
@@ -5844,8 +5589,8 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
         CFishingController.getInstance().CancelFishing(this, 0, false);
     }
 
-    private static final java.util.concurrent.atomic.AtomicReferenceFieldUpdater<User, SC_ATTENDANCE_USER_DATA_EXTEND>
-            ATTENDANCE_DATA = java.util.concurrent.atomic.AtomicReferenceFieldUpdater.newUpdater(
+    private static final AtomicReferenceFieldUpdater<User, SC_ATTENDANCE_USER_DATA_EXTEND>
+            ATTENDANCE_DATA = AtomicReferenceFieldUpdater.newUpdater(
                     User.class, SC_ATTENDANCE_USER_DATA_EXTEND.class, "_attendance_data");
     private volatile SC_ATTENDANCE_USER_DATA_EXTEND _attendance_data;
 
@@ -5865,7 +5610,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 		return _attendance_data;
 	}
 
-	// 타겟티 사용 유무 _isOnTargetEffect
 	private boolean _isOnTargetEffect = Config.TARGETGFX;
 
 	public boolean isOnTargetEffect() {
@@ -6051,7 +5795,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
         return list != null && list.find(type, id, name) != null;
     }
 
-
     public CCommunity.BoardSession GetCommunitySession() {
         final int stamp = getSessionStamp();
         if (communitySession == null || !communitySession.BelongsTo(stamp))
@@ -6078,12 +5821,10 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
         if (mail != null) mail.Invalidate();
     }
 
-    // Passive IDs probed by combat and animation have direct slots.
     private static final int INDEXED_PASSIVE_IDS = 22;
     private static final PassiveInfo[] NO_PASSIVE_SKILLS = new PassiveInfo[INDEXED_PASSIVE_IDS];
     private static final AtomicReferenceFieldUpdater<User, PassiveInfo[]> PASSIVE_SKILLS =
             AtomicReferenceFieldUpdater.newUpdater(User.class, PassiveInfo[].class, "m_PassiveSkills");
-    // Direct slots followed by acquisition order. Published arrays are never mutated.
     private volatile PassiveInfo[] m_PassiveSkills = NO_PASSIVE_SKILLS;
 
     public void addPassive(PassiveInfo info) {
@@ -6152,7 +5893,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
         return getPassive(passiveId) != null;
     }
 
-	// TODO 혈맹 버프 리뉴얼 2017-11-12
 	private int _ClanBuffMap = -1;
 
 	public int getClanBuffMap() {
@@ -6172,7 +5912,7 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 	public long getLastMoveActionMillis() {
 		return _lastMoveActionMillis;
 	}
-	
+
 	private boolean _one_minute_start = false;
 
 	public boolean isOneMinuteStart() {
@@ -6207,7 +5947,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 		_pcLocalTime = time;
 	}
 
-	/** 2017-11-06 아인하사드 축복 감소 확률 리뉴얼 **/
 	private int _EinhasadBlessper = 0;
 
 	public int getEinhasadBlessper() {
@@ -6220,7 +5959,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
         catch (RuntimeException failure) { statNoticeFailed("ain", failure); }
 	}
 
-	
 	private volatile CPet m_companion;
     private static final AtomicReferenceFieldUpdater<User, CPet> COMPANION =
             AtomicReferenceFieldUpdater.newUpdater(User.class, CPet.class, "m_companion");
@@ -6246,7 +5984,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 		clear_companion(companion);
 	}
 
-
 	@Override
 	public void send_pink_name(int remain_seconds) {
 		SC_PinkName.send(this, getId(), remain_seconds);
@@ -6255,22 +5992,20 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 		}
 	}
 
-	
 	private boolean changechaname;
 
 	public boolean isChangechaname() {
 		return changechaname;
 	}
-	
+
 	public void setChangechaname(boolean changechaname) {
 		this.changechaname = changechaname;
 	}
 
-	
 	public boolean 영웅합성확률증가 = false;
 	public boolean 전설합성확률증가 = false;
 	public boolean 신화합성확률증가 = false;
-	
+
     private volatile boolean teleport;
     private volatile int teleportTimerEpoch;
     private volatile int pendingFollowerTeleports;
@@ -6294,7 +6029,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
     public boolean isFollowerTeleporting() { return teleport || pendingFollowerTeleports != 0; }
 
     public void reserveFollowerTeleport() {
-        // Called by the player completion while it holds this actor monitor.
         pendingFollowerTeleports++;
     }
 
@@ -6344,7 +6078,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
     public record PaidTeleport(int x, int y, CMap destination, CInstantZone<?> zone,
             CMap source, int session, int epoch, int life, boolean skillCheck) {}
 
-    /** Pin the choice of terrain and player lifetime before submitting the item receipt. */
     public synchronized PaidTeleport PreparePaidTeleport(int x, int y, int mapId, boolean skillCheck) {
         final CInstantZone<?> zone = CInstantZoneManager.destination(mapId);
         final CMap map = CWorldMap.getInstance().findMap(mapId);
@@ -6354,7 +6087,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
         return CanPayForTeleport(request) ? request : null;
     }
 
-    /** Also checked on the DB worker after locking the scroll row, with no actor lock held. */
     public boolean CanPayForTeleport(PaidTeleport request) {
         final var client = getNetConnection();
         if (teleport || isLogoutStarted() || isDead() || isGhost() || getSessionStamp() != request.session()
@@ -6402,7 +6134,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
         }
     }
 
-    /** Only the first ACK may change the current request's completion time. */
     public synchronized void AcknowledgeTeleport(CUserSocket client, int expectedEpoch) {
         if (!teleport || teleportTimerEpoch != expectedEpoch || teleportDestinationMap == null
                 || teleportAcknowledged || client != getNetConnection() || !client.isCurrentCharacter(this)) return;
@@ -6415,8 +6146,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
     public void OnTeleport(int session, int epoch) {
         if (!teleport || teleportTimerEpoch != epoch || getSessionStamp() != session) return;
         final var client = getNetConnection();
-        // Relocation closes session-owned shop and warehouse views. Follow the
-        // same socket-then-actor lock order as the other session callbacks.
         synchronized (client == null ? this : client) {
             synchronized (this) {
                 if (!teleport || teleportTimerEpoch != epoch || getSessionStamp() != session) return;
@@ -6485,8 +6214,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
             if (correctPosition && client != null && client.isCurrentCharacter(this)
                     && !SC_PacketBox.send(this, SC_PacketBox.유저빽스탭, this)) client.kick();
         } finally {
-            // The movement filter must see the finished state before the
-            // client can react to the unlock. A walk still commits under this actor monitor.
             teleport = false;
             if (client != null && client.isCurrentCharacter(this)
                     && !SC_Paralysis.send(client, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false)) client.kick();
@@ -6522,7 +6249,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 		}
     }
 
-	
 	private boolean isAutoHunt = false;
 
 	public boolean getAutoHunt() {
@@ -6533,7 +6259,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 		isAutoHunt = flag;
 	}
 
-    /** The installed PSS lease remains authoritative through quota renewal. */
     public boolean isPlaySupportHuntingOnMap(int mapId) {
         final CUserSocket client = getNetConnection();
         final var lease = client == null ? null : client.getAutomationSession();
@@ -6544,7 +6269,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
                 && client.isGameSessionReady() && client.isCurrentCharacter(this);
     }
 
-	
 	private transient volatile int _sessionStamp = 0;
 	public int nextSessionStamp() {
         final int stamp;
@@ -6579,9 +6303,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
         teleport = false;
     }
 	public int getSessionStamp() { return _sessionStamp; }
-	
-	////////////// 아이템 착용 체크 ///////////////
-
 
 	private int _totalDollHpRegenTick = 0;
 	private int _totalDollMpRegenTick = 0;
@@ -6592,7 +6313,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 	public int getDollHpRegenTick() { return _totalDollHpRegenTick; }
 	public int getDollMpRegenTick() { return _totalDollMpRegenTick; }
 
-	
 	private transient ExpBonusState _expBonusState;
 	public ExpBonusState expBonusState() {
 	    ExpBonusState s = _expBonusState;
@@ -6626,22 +6346,18 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 	public void clearSlotChange() {
 		_slotChange.clear();
 	}
-	// 바포메트 시스템 
 	public void restoreBapoLevel() {
 	    if (!Config.바포시스템) return;
-	    
+
 	    setOBapoLevel(-1);
 	    setNBapoLevel(-1);
-	    
+
 	    if(getLevel() <= 50) {
 	    	SC_PacketBox.send(this, SC_PacketBox.BAPO, 6, true);
 	    	return;
-	    }    
+	    }
 	    CIOThreadCallback.LawfulBonus(this);
 	}
-	/**
-	 * 캐릭터 상속으로 인해 노드 객체를 많이 생성하기 때문에 피시인스턴스로 이관
-	 */
 	private volatile CSmallIntMap<CNPC> _petlist;
 	private volatile CSmallIntMap<CMagicDoll> _dolllist;
 	private volatile CSmallIntMap<CFollower> _followerlist;
@@ -6671,12 +6387,10 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 		try {
 			super.dispose();
 		} finally {
-			// Weak keys are not enough for prompt cleanup when a disposed
-			// actor is still referenced by another in-flight owner operation.
-			l1j.server.server.model.item.cooking.CookingEffectHandler.clearRuntimeState(this);
+			CookingEffectHandler.clearRuntimeState(this);
 		}
 	}
-	
+
 	CSmallIntMap<CNPC> GetSummonList() {
 	    CSmallIntMap<CNPC> list = _petlist;
 
@@ -6753,16 +6467,14 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 	            : Collections.<Integer, CNPC>emptyMap();
 	}
 
-    // Last summoned eligible doll owns the attack proc. No per-hit list scan.
     private transient volatile CMagicDoll combatProcDoll;
 
     public CMagicDoll getCombatProcDoll() { return combatProcDoll; }
 
 	public void addDoll(CMagicDoll doll) {
 	    ensureDollList().put(doll.getId(), doll);
-        if (l1j.server.server.model.character.ItemSkill.Doll.MagicDollCombatProcs.isProcDoll(doll.getDollType())) {
-            // Resolve the immutable configuration at summon time, never on the first hot attack.
-            l1j.server.server.model.character.ItemSkill.Doll.MagicDollCombatConfig.get();
+        if (MagicDollCombatProcs.isProcDoll(doll.getDollType())) {
+            MagicDollCombatConfig.get();
             combatProcDoll = doll;
         }
 	}
@@ -6777,7 +6489,7 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
             if (list != null) {
                 for (CMagicDoll remaining : list.values()) {
                     if (remaining != null && !remaining.isDeleted()
-                            && l1j.server.server.model.character.ItemSkill.Doll.MagicDollCombatProcs.isProcDoll(remaining.getDollType())) {
+                            && MagicDollCombatProcs.isProcDoll(remaining.getDollType())) {
                         next = remaining;
                         break;
                     }
@@ -6824,7 +6536,7 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 	public int getMultiHitToken() {
 	    return _multiHitToken.get();
 	}
-	
+
 	private int targetId;
 	public int getTargetId() {
 		return this.targetId;
@@ -6842,9 +6554,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
         cloakInvisibility = false;
     }
 
-	/**
-	 * 투명 아이템 사용
-	 */
 	public void invisibleItem() {
 	    if (hasSkillEffect(CSkillId.INVISIBILITY) || CCastleSiegeManager.isNearActiveGuardianTower(this)) {
 	        return;
@@ -6856,15 +6565,10 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 	    invisible();
 	}
 
-	/**
-	 * 투명 상태 시작
-	 */
 	public void invisible() {
 
-	    // 본인
 	    SC_Invis.send(this, getId(), 1);
 		NpcEventFactory.onPlayerCloakInvisibility(this);
-	    // 인형 제거
 	    for (CMagicDoll doll : getDollList().values()) {
 	        if (doll != null) doll.deleteDoll(false);
 	    }
@@ -6885,9 +6589,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 	    return isBlind() && hasSkillEffect(CSkillId.STATUS_FLOATING_EYE);
 	}
 
-	/**
-	 * 투명 상태 해제
-	 */
 	public void delInvis() {
 
 	    if (isGmInvis()) {
@@ -6908,9 +6609,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 	    }
 	}
 
-	/**
-	 * 블라인드 하이딩 해제
-	 */
 	public void delBlindHiding() {
 	    if (hasSkillEffect(CSkillId.BLIND_HIDING)) {
 	        killSkillEffectTimer(CSkillId.BLIND_HIDING);
@@ -6918,25 +6616,20 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 	    delInvisObject();
 	}
 
-	/**
-	 * 투명 상태 종료 후
-	 * 캐릭터 화면에 복구
-	 */
 	public void delInvisObject() {
         if (!hasSkillEffect(CSkillId.INVISIBILITY)) clearCloakInvisibility();
 
-	    // Preserve self-first then per-viewer put-object -> invisibility FIFO.
 	    final int objectId = getId();
 	    SC_Invis.send(this, objectId, 0);
-	    try (var sharedInvis = new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
-	            wire -> wire.put((byte) l1j.server.server.Opcodes.S_INVISIBLE)
+	    try (var sharedInvis = new CAsyncSendConstBuffer(
+	            wire -> wire.put((byte) Opcodes.S_INVISIBLE)
 	                    .putInt(objectId).put((byte) 0),
 	            Integer.MIN_VALUE, Integer.MAX_VALUE)) {
             try (var neighbors = CWorld.getInstance().GetNeighborUsers(this, -1)) {
                 for (int index = 0; index < neighbors.size(); index++) {
                     final User viewer = neighbors.get(index);
                     if (!SendInSight(viewer)) continue;
-                    l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipientBestEffort(sharedInvis, viewer);
+                    CSharedBroadcast.sendRecipientBestEffort(sharedInvis, viewer);
                 }
             }
 	    }
@@ -6960,10 +6653,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
         }
     }
 
-	/**
-	 * User::InSight / OutOfSight 쪽에서 사용할 최종  화면 판정.
-	 * 화면 모양은  Point.isInScreen()을 그대로 사용한다.
-	 */
 	public boolean canSeeObject(CWorldObject obj) {
 		if (obj == null || obj == this) {
 			return false;
@@ -6971,7 +6660,7 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 		if (obj.getMap() != getMap()) {
 			return false;
 		}
-		
+
 		final int range = Config.PC_RECOGNIZE_RANGE;
 		if (range == -1) {
 			return isInScreen(obj);
@@ -7009,7 +6698,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 		final CWorldObject current = CWorld.getInstance().findObject(obj.getId());
 		if (current != null && current != obj && current.getClusterMapId() >= 0
 				&& knownsObject(current) && canSeeObject(current)) {
-			// The client has the replacement under the same wire ID.
 			removeKnownObject(obj);
 			return;
 		}
@@ -7036,7 +6724,7 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 			if (!viewer.canSeePublishedObject(this)) {
 				viewer.outOfSight(this);
 			}
-		
+
             }
         } finally {
             releaseKnownPlayers(scannedPlayers);
@@ -7049,7 +6737,7 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 				continue;
 			}
 			if (!canSeePublishedObject(known)) outOfSight(known);
-		
+
             }
         } finally {
             releaseKnownObjects(scannedObjects);
@@ -7071,9 +6759,8 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 			grid.releaseNearby(nearby);
 		}
 	}
-	
+
 	public void reconcileSight(CWorldObject obj) {
-		// Ground tile containers stay in NPC's spatial lookup, not player AOI.
 		if (obj instanceof CGroundInventory) return;
 		if (!hasSightPresence()) {
 			outOfSight(obj);
@@ -7106,7 +6793,7 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 			}
 		}
 	}
-	
+
 	public void refreshSight() {
 		boolean resyncGround = false;
 		if (needsGroundSightRepair()) {
@@ -7123,7 +6810,7 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 			} else if (known != null && !canSeePublishedObject(known)) {
 				outOfSight(known);
 			}
-		
+
             }
         } finally {
             releaseKnownObjects(scannedObjects);
@@ -7141,7 +6828,7 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 			grid.releaseNearby(nearby);
 		}
 	}
-	
+
 	public static boolean isHpBarTarget(CWorldObject obj) {
 		if (obj instanceof CMonster) {
 			return true;
@@ -7176,8 +6863,7 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 			grid.releaseNearby(nearby);
 		}
 	}
-	
-	// 트루타겟 
+
 	public int _trueTarget = 0;
 	public int getTrueTarget() {
 		return _trueTarget;
@@ -7196,7 +6882,7 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 	public void clearTrueTargetId() {
 	    _trueTargetId = 0;
 	}
-	
+
 	private final CSkillReuseDelay skillReuseDelay = new CSkillReuseDelay();
 
 	public CSkillReuseDelay getSkillReuseDelay() {
@@ -7213,7 +6899,7 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 	public CCreatureController getCreatureController() {
 		return _creatureController;
 	}
-	
+
 	private final CRegenController _regenController;
 	public CRegenController getRegenController() {
 		return _regenController;

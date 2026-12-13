@@ -1,14 +1,10 @@
+// 몬스터 도감 보상 수령 결과를 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.MonsterBook.eMonsterBookV2RewardGrade;
 
-/**
- * SC_MONSTER_BOOK_V2_REWARD_ACK (0x032C)
- * 와이어: deck_index(f1,varint) grade(f2,enum) result(f3,enum) reward_exp_amount(f4,varint,옵션)
- * eResultCode는 공용이라 server enum 재사용 (BQS 이관 시 이동).
- */
 public final class SC_MONSTER_BOOK_V2_REWARD_ACK extends ProtoPacket {
 
     private int _deckIndex;
@@ -33,7 +29,7 @@ public final class SC_MONSTER_BOOK_V2_REWARD_ACK extends ProtoPacket {
 
     public static void send(User pc, int deckIndex, eMonsterBookV2RewardGrade grade, eResultCode result) {
         if (pc == null) return;
-        
+
         SC_MONSTER_BOOK_V2_REWARD_ACK.sendNewInstance(pc, deckIndex, grade, result);
     }
 
@@ -54,7 +50,7 @@ public final class SC_MONSTER_BOOK_V2_REWARD_ACK extends ProtoPacket {
     protected void body(ProtoWriter w) {
         writeFields(w, _deckIndex, _grade, _result, _rewardExpAmount, _hasRewardExp);
     }
-    
+
     public enum eResultCode{
 		REWARD_SUCCESS(1),
 		REWARD_FAIL(112),
@@ -89,8 +85,6 @@ public final class SC_MONSTER_BOOK_V2_REWARD_ACK extends ProtoPacket {
 		}
 	}
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(
             ProtoWriter w, int _deckIndex, eMonsterBookV2RewardGrade _grade, eResultCode _result, int _rewardExpAmount,
             boolean _hasRewardExp) {
@@ -132,7 +126,6 @@ public final class SC_MONSTER_BOOK_V2_REWARD_ACK extends ProtoPacket {
         int proto36_rewardExpAmount = 0;
         boolean proto36_hasRewardExp = false;
 
-
         return sendFields(protoRecipient, proto36_deckIndex, proto36_grade, proto36_result, proto36_rewardExpAmount, proto36_hasRewardExp);
     }
 
@@ -150,7 +143,6 @@ public final class SC_MONSTER_BOOK_V2_REWARD_ACK extends ProtoPacket {
                 eResultCode pWire_result = null;
                 int pWire_rewardExpAmount = 0;
                 boolean pWire_hasRewardExp = false;
-
 
                 { pWire_deckIndex = deckIndex; }
                 { pWire_grade = grade; }

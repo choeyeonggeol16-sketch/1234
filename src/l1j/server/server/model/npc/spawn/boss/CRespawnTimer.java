@@ -1,3 +1,4 @@
+// 보스 배치별로 다음 출현 시각을 기록하고 실행 타이머를 예약한다.
 package l1j.server.server.model.npc.spawn.boss;
 
 import java.sql.SQLException;
@@ -9,17 +10,17 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
-import java.util.function.BooleanSupplier;
 import java.util.function.BiConsumer;
+import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.model.npc.spawn.boss.CNpcRespawnStore.Entry;
 
-/** One durable calendar cursor and at most one armed world timer per boss placement. */
 final class CRespawnTimer {
     interface Store {
         Map<CBossSpawnKey, Entry> loadAll() throws SQLException;
@@ -43,7 +44,6 @@ final class CRespawnTimer {
     private final ReentrantReadWriteLock lifecycle = new ReentrantReadWriteLock(true);
     private final AtomicBoolean retryArming = new AtomicBoolean();
     private Map<CBossSpawnKey, Slot> slots = Map.of();
-    // Kept across reloads if the socket to the DB failed at COMMIT after world entry.
     private final Map<CBossSpawnKey, Published> unconfirmed = new ConcurrentHashMap<>();
 
     private record Published(Entry previous, Entry next, Runnable announcement) {}
@@ -128,14 +128,10 @@ final class CRespawnTimer {
         try {
             for (Slot slot : slots.values()) slot.cancel();
             slots = Map.of();
-            // Releases captured monster/session presentation state while retaining only
-            // the cursor needed to resolve a possible lost commit on a same-JVM restart.
             unconfirmed.replaceAll((key, result) -> new Published(result.previous, result.next, () -> {}));
         } finally { lifecycle.writeLock().unlock(); }
     }
 
-    // The existing world timer domain provides one recovery tick for the whole catalog.
-    // Normally it only checks this bit. A saturated wheel must not strand a durable row.
     void repairUnarmed() {
         if (!retryArming.getAndSet(false)) return;
         lifecycle.readLock().lock();
@@ -188,7 +184,7 @@ final class CRespawnTimer {
 
         void tryArm(long delay) {
             try { arm(delay); }
-            catch (java.util.concurrent.RejectedExecutionException failure) {
+            catch (RejectedExecutionException failure) {
                 retryArmAt = clock.millis() + Math.max(1L, delay);
                 retryArming.set(true);
                 LOG.log(Level.WARNING, "World timer busy for boss " + key + "; maintenance will retry", failure);
@@ -214,8 +210,6 @@ final class CRespawnTimer {
         void fire(Alarm fired) {
             if (alarm != fired) return;
             alarm = null;
-            // The one-shot normally returns its permit after the callback. Release it
-            // before booking its successor, including when this delivery was early.
             fired.cancel.run();
             long now = clock.millis();
             if (entry.due() > now) {
@@ -246,7 +240,6 @@ final class CRespawnTimer {
                 } else if (matched[0]) {
                     tryArm(SPAWN_RETRY_MS);
                 } else {
-                    // Another writer or a lost commit acknowledgement. Only the durable winner is authoritative.
                     Entry actual = store.loadAll().get(key);
                     if (actual == null || !signature.equals(actual.fingerprint())) {
                         retired = true;

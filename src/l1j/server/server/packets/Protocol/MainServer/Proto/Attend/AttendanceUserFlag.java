@@ -1,5 +1,5 @@
+// 사용자의 출석 상태를 나타내는 표식을 정의한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto.Attend;
-
 
 public enum AttendanceUserFlag{
 	USER_FLAG_NORMAL(0),

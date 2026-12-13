@@ -1,39 +1,20 @@
-/*
- * This program is free software; you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation; either version 2, or (at your option)
- * any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA
- * 02111-1307, USA.
- *
- * http://www.gnu.org/copyleft/gpl.html
- */
+// NPC 대화에서 지정한 목적지로 플레이어를 이동시킨다. (GPL 2 이상, 무보증. src/NOTICE.txt 참조)
 package l1j.server.server.model.npc.action;
-
-import org.w3c.dom.Element;
 
 import l1j.server.server.model.CLocation;
 import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.item.CItemId;
-import l1j.server.server.model.npc.dialog.CNpcHtml;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
+import l1j.server.server.model.npc.dialog.CNpcHtml;
+import org.w3c.dom.Element;
 
 public class CNpcTeleportAction extends CNpcXmlAction {
 	private final CLocation _loc;
 	private final int _heading;
 	private final int _price;
 	private final boolean _effect;
-
 
 	public CNpcTeleportAction(Element element) {
 		super(element);
@@ -72,7 +53,6 @@ public class CNpcTeleportAction extends CNpcXmlAction {
         if (!location.getMap().isInMap(location.getX(), location.getY())) {
             return CNpcHtml.HTML_CLOSE;
         }
-        // Keep the synchronous XML list contract. Validate actual debit result.
         if (_price > 0 && pc.getInventory().DeleteItemAmount(payment, _price) != _price) {
             SC_ServerMessage.send(pc, 337, "$4");
             return CNpcHtml.HTML_CLOSE;

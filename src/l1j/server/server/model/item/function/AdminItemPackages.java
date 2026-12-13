@@ -1,18 +1,18 @@
+// 운영자용 아이템 세트를 열고 구성품을 지급한다.
 package l1j.server.server.model.item.function;
-import l1j.server.server.model.network.core.cs.packet.CDB;
-import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.network.core.cs.packet.CDB;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.storage.CacheD;
 
-/** All-or-nothing grant of the existing administrator package (123123). */
 public final class AdminItemPackages {
     private static final Logger LOG = Logger.getLogger(AdminItemPackages.class.getName());
     private static final int[] REWARD_ID = {

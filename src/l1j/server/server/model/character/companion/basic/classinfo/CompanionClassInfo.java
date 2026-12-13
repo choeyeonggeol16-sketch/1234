@@ -1,12 +1,13 @@
+// 펫의 품종별 정보를 이름과 NPC 번호로 조회한다.
 package l1j.server.server.model.character.companion.basic.classinfo;
 
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashMap;
 
-import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.model.character.companion.basic.category.CompanionCategoryInfo;
 import l1j.server.server.model.character.companion.basic.elemental.CompanionElemental;
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.shared.GameRandom;
 
 public class CompanionClassInfo {
@@ -37,21 +38,21 @@ public class CompanionClassInfo {
         CompanionElemental.installDefinitions(elementals);
         m_companions = companions;
 	}
-	
+
 	public static CompanionClassInfo from_class_name(String class_name){
 		return m_companions.get(class_name);
 	}
-	
+
 	public static ArrayList<CompanionClassInfo> get_classes(){
 		return new ArrayList<CompanionClassInfo>(m_companions.values());
 	}
-	
+
 	public static ArrayList<CompanionClassInfo> get_shuffles_classes(){
 		ArrayList<CompanionClassInfo> classes = get_classes();
 		GameRandom.shuffle(classes);
 		return classes;
 	}
-	
+
 	public static CompanionClassInfo from_npc_id(int npc_id){
 		for(CompanionClassInfo cInfo : m_companions.values()){
 			if(cInfo.get_npc_id() == npc_id)
@@ -59,7 +60,7 @@ public class CompanionClassInfo {
 		}
 		return null;
 	}
-	
+
 	public static CompanionClassInfo from_item_id(int item_id){
 		for(CompanionClassInfo cInfo : m_companions.values()){
 			if(cInfo.get_item_id() == item_id)
@@ -67,7 +68,7 @@ public class CompanionClassInfo {
 		}
 		return null;
 	}
-	
+
 	private static CompanionClassInfo newInstance(CDefinitionScript.Rows rs, HashMap<String, CompanionCategoryInfo> categories,
             HashMap<String, CompanionElemental> elementals) throws SQLException{
 		return newInstance()
@@ -81,11 +82,11 @@ public class CompanionClassInfo {
 				.set_elemental(elementals.get(rs.getString("elemental")))
 				.set_db_id(rs.getInt("db_id"));
 	}
-	
+
 	private static CompanionClassInfo newInstance(){
 		return new CompanionClassInfo();
 	}
-	
+
 	private String m_class_name;
 	private int m_class_id;
 	private String m_class_npc_name;
@@ -96,7 +97,7 @@ public class CompanionClassInfo {
 	private CompanionElemental m_elemental;
 	private int m_db_id;
 	private CompanionClassInfo(){}
-	
+
 	public CompanionClassInfo set_class_name(String class_name){
 		m_class_name = class_name;
 		return this;

@@ -1,3 +1,4 @@
+// 순위 게시판에 표시할 데이터를 구성한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import java.util.Calendar;
@@ -9,7 +10,6 @@ import l1j.server.Config;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 
-/** Shared date and direct frame handling for the ranking boards. */
 final class RankingBoardPacket {
     private RankingBoardPacket() {}
 
@@ -23,7 +23,6 @@ final class RankingBoardPacket {
         return value < 10 ? "0" + value : Integer.toString(value);
     }
 
-    // Size only after both connection checks. Unbound method references keep the packet local to this send.
     static <T> boolean writeTo(CUserSocket client, T packet, ToIntFunction<T> length,
             BiConsumer<T, Assemble> write) {
         if (client == null || !client.isConnected() || !client.isClientConnected()) return false;

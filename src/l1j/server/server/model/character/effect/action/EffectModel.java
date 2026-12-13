@@ -1,6 +1,5 @@
+// 동작에 연결된 시각 효과의 유형과 발동 정보를 보관한다.
 package l1j.server.server.model.character.effect.action;
-
-import java.util.Random;
 
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.character.effect.action.realize.OnChaseThread;
@@ -19,20 +18,20 @@ public class EffectModel{
 		ET_TIGHTEN, ET_ROTATE, ET_RADIATION, ET_CHASE
 	};
 	private int				_type = -1;
-	private int 			_effectId;		// 이펙트 id
+	private int 			_effectId;
 	private int				_actId;
-	private int 			_impact;		// 대미지가 미칠 반경
-	private int 			_range;			// 범위
-	private int 			_dmgMin;		// 최소 대미지
-	private int				_dmgMax;		// 최대 대미지
-	private int				_delay;			// delay
-	private int				_zpos;			// 좁혀 들어오는 크기
-	private int				_ratio;			// 확률
-	
+	private int 			_impact;
+	private int 			_range;
+	private int 			_dmgMin;
+	private int				_dmgMax;
+	private int				_delay;
+	private int				_zpos;
+	private int				_ratio;
+
 	public EffectModel(){
-		
+
 	}
-	
+
 	public void setType(String s){
         _type = -1;
         if (s == null) return;
@@ -47,84 +46,83 @@ public class EffectModel{
 		else if(s.equalsIgnoreCase("Chase"))
 			_type = ET_CHASE;
 	}
-	
+
 	public int getEffectId(){
 		return _effectId;
 	}
-	
+
 	public void setEffectId(int i){
 		_effectId = i;
 	}
-	
+
 	public int getActionId(){
 		return _actId;
 	}
-	
+
 	public void setActionId(int i){
 		_actId = i;
 	}
-	
+
 	public int getImpact(){
 		return _impact;
 	}
-	
+
 	public void setImpact(int i){
 		_impact = i;
 	}
-	
+
 	public int getRange(){
 		return _range;
 	}
-	
+
 	public void setRange(int i){
 		_range = i;
 	}
-	
+
 	public int getDamageMin(){
 		return _dmgMin;
 	}
-	
+
 	public void setDamageMin(int i){
 		_dmgMin = i;
 	}
-	
+
 	public int getDamageMax(){
 		return _dmgMax;
 	}
-	
+
 	public void setDamageMax(int i){
 		_dmgMax = i;
 	}
-	
+
 	public int getDelay(){
 		return _delay;
 	}
-	
+
 	public void setDelay(int i){
 		_delay = i;
 	}
-	
+
 	public int getZPos(){
 		return _zpos;
 	}
-	
+
 	public void setZPos(int i){
 		_zpos = i;
 	}
-	
+
 	public void setRatio(int i){
 		_ratio = i;
 	}
-	
+
 	public int getRatio(){
 		return _ratio;
 	}
-	
+
 	public boolean isEffectSet(){
 		return GameRandom.nextInt(100) + 1 <= _ratio;
 	}
-	
-	/** Bound the full cast before admitting any task to the shared scheduler. */
+
     public boolean isSafe() {
         if (_range < 1 || _range > 32 || _impact < 1 || _impact > 32
                 || _delay < 1 || _delay > 5000 || _ratio < 0 || _ratio > 100
@@ -153,7 +151,7 @@ public class EffectModel{
 		int tmpType = _type;
 		if(_type == ET_RANDOM)
 			tmpType = ETS_RANDOM[GameRandom.nextInt(ETS_RANDOM.length)];
-		
+
 		switch(tmpType){
 		case ET_TIGHTEN:
             return new OnEffectThread(this, npc).start();

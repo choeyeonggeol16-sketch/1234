@@ -1,7 +1,8 @@
+// 전령 NPC가 주변 플레이어에게 전달하는 문구와 표시 상태를 관리한다.
 package l1j.server.server.model.Instance;
 
-import l1j.server.server.model.character.combat.arena.dogfight.DogFightSettings;
 import l1j.server.server.model.character.action.CAttackAction;
+import l1j.server.server.model.character.combat.arena.dogfight.DogFightSettings;
 import l1j.server.server.model.network.core.sc.packet.SC_ChangeName;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_WORLD_PUT_OBJECT_NOTI;
 import l1j.server.server.templates.CNPCClassConst;
@@ -29,12 +30,11 @@ public class CMessenger extends CNPC{
 	public void set_is_ghost(boolean is_ghost){
 		m_is_ghost = is_ghost;
 	}
-	
+
 	public void broadcast_message() {
 		SC_ChangeName.broadcast(this, getId(), get_current_message());
-		/// broadcastPacket(make_object_packet(),
 	}
-	
+
 	@Override
 	public void onPerceive(User perceivedFrom) {
 		if (perceivedFrom == null)
@@ -44,15 +44,15 @@ public class CMessenger extends CNPC{
 			set_is_ghost(true);
 
 		perceivedFrom.addKnownObject(this);
-		
+
 		SC_WORLD_PUT_OBJECT_NOTI.sendNameChat(perceivedFrom, this, get_current_message(), is_ghost());
 	}
-	
+
 	@Override
 	public void onAction(User pc) {
 		CAttackAction.hitAndSwing(pc, this);
 	}
-	
+
 	@Override
 	public void onNpcAI() {
 		if (isAiRunning()) {

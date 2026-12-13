@@ -1,20 +1,20 @@
+// 상점이 매입할 물품과 가격을 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
-
-import l1j.server.server.model.shop.NpcShopView;
 import java.util.List;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.shop.ShopTable;
-import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.shop.CAssessedItem;
 import l1j.server.server.model.shop.CBuySell;
+import l1j.server.server.model.shop.NpcShopView;
+import l1j.server.server.model.shop.ShopTable;
 
 public final class SC_ShopBuyList {
 

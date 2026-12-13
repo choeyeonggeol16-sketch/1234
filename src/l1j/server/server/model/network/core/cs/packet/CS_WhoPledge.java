@@ -1,18 +1,19 @@
+// 소속 혈맹의 구성원을 조회한다.
 package l1j.server.server.model.network.core.cs.packet;
 
+import gnu.trove.map.TIntObjectMap;
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import gnu.trove.map.TIntObjectMap;
-import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import l1j.server.server.datatables.ClanTable;
 import l1j.server.server.datatables.ClanTable.PledgeMember;
 import l1j.server.server.datatables.ExpTable;
+import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CPledge;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ActionUI;
 import l1j.server.server.model.network.core.sc.packet.SC_EinhasadClanBuff;
@@ -139,7 +140,6 @@ public final class CS_WhoPledge {
                 }
                 if (sendRoster(request.pc(), world, clan, selectedRows, revision, onlineRevision)) return;
                 if (selectedRows == null) {
-                    // A member may have disconnected before the CIO completion.
                     requestRoster(world, clan, new RosterRequest(
                             request.client(), request.pc(), request.session(), true, request.canRefresh()));
                 } else if (request.canRefresh()) {

@@ -1,3 +1,4 @@
+// 변신 카드별 등록 슬롯과 합성 가능 여부를 조회한다.
 package l1j.server.server.model.item.Card;
 
 import java.sql.Connection;
@@ -5,9 +6,9 @@ import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.HashSet;
+
 import l1j.server.server.model.item.CDefinitionScript;
 
-/** Static card definitions and receipt-owned normalized persistence. Card IDs are stable. */
 public final class CTransformCardDB {
     private static final int MAX_CARD_ID = 4095;
     public static final String TABLE = "account_transform_card";
@@ -20,9 +21,9 @@ public final class CTransformCardDB {
         Arrays.fill(SLOT_BY_ID, (short) -1);
         int count = 0;
         int registered = 0;
-        final int[] itemById = new int[MAX_CARD_ID + 1]; // temporary startup validation
+        final int[] itemById = new int[MAX_CARD_ID + 1];
         final byte[] groupById = new byte[MAX_CARD_ID + 1];
-        final HashSet<Integer> itemIds = new HashSet<>(); // startup only
+        final HashSet<Integer> itemIds = new HashSet<>();
         final HashSet<String> oldKeys = new HashSet<>();
         try (var rows = CDefinitionScript.open("transform_cards")) {
             while (rows.next()) {
@@ -43,15 +44,12 @@ public final class CTransformCardDB {
                 groupById[id] = (byte) group;
                 if (itemId != 0) registered++;
             }
-            // Existing client menu IDs and old database migration identities may not disappear.
             requireRange(1, 36, 2);
             requireRange(101, 134, 1);
             requireRange(201, 211, 3);
             requireRange(212, 212, 0);
             requireRange(301, 301, 0);
             requireRange(401, 410, 0);
-            // A persisted card ID must never acquire another identity on restart.
-            // Legacy identities are fixed; new IDs can be appended without DB DDL.
             final int[] legacy = {
                 1, 875640315, 3, 2, 875640358, 4, 3, 875640360, 4, 4, 875640347, 4,
                 5, 875640348, 4, 6, 875640349, 4, 7, 875640350, 4, 8, 875640345, 4,
@@ -118,7 +116,6 @@ public final class CTransformCardDB {
         return 0;
     }
 
-    /** All card mutations lock the account first, inside the existing CacheD receipt. */
     public static void lockAccount(Connection con, String login) throws SQLException {
         try (PreparedStatement ps = con.prepareStatement("SELECT login FROM accounts WHERE login=? FOR UPDATE")) {
             ps.setString(1, login);
@@ -128,7 +125,6 @@ public final class CTransformCardDB {
         }
     }
 
-    /** Compare exact preimage. First registration inserts; fusion always retains one copy. */
     public static void replaceCount(Connection con, String login, int cardId, int before, int after)
             throws SQLException {
         if (slot(cardId) < 0 || before < 0 || after <= 0 || Math.abs((long) after - before) != 1L)
@@ -146,13 +142,11 @@ public final class CTransformCardDB {
         }
     }
 
-    /** Scores are historical independent state; do not infer them from card counts. */
     public static void replaceScore(Connection con, String login, String column, int before, int after)
             throws SQLException {
         if (!("info_col_y".equals(column) || "info_col_m".equals(column)
                 || "info_col_l".equals(column) || "info_col_h".equals(column)))
             throw new SQLException("Invalid collection score column");
-        // Same-value UPDATE can report 0 when useAffectedRows is enabled. Verify instead.
         if (before == after) {
             try (PreparedStatement ps = con.prepareStatement("SELECT 1 FROM accounts WHERE login=? AND COALESCE(" + column + ",0)=? FOR UPDATE")) {
                 ps.setString(1, login); ps.setInt(2, before);

@@ -1,19 +1,9 @@
+// 선택한 아이템에 제작이나 정화 절차를 적용한다.
 package l1j.server.server.model.item.function;
-import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus2;
-import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
-import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
-import l1j.server.server.model.network.core.sc.packet.SC_MpUpdate;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import l1j.server.server.model.CTownLocation;
+
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.rank.business.RankBusiness;
-import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
-import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
-import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
 final class TargetedCraftingAndPurificationItems {
     private TargetedCraftingAndPurificationItems() {}

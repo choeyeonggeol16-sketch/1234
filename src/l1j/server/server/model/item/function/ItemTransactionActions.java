@@ -1,3 +1,4 @@
+// 소모품과 이동 비용을 차감하고 처리 실패를 알린다.
 package l1j.server.server.model.item.function;
 
 import java.util.logging.Level;
@@ -11,9 +12,6 @@ import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.storage.CacheD;
 
-/** Shared admission, debit and failure handling; effects remain in their
- * original handlers. A prepared debit never changes the live input item.
- */
 public final class ItemTransactionActions {
     private ItemTransactionActions() {}
 
@@ -33,9 +31,6 @@ public final class ItemTransactionActions {
         if (owned(pc, input)) consumeInputs(pc, input, count, null, effect, request);
     }
 
-    // A rolled-back receipt has already released its owner gate. A disconnected
-    // client's error packet must never turn the confirmed rollback callback
-    // itself into another failure.
     static void failureNotice(User pc, String message) {
         try {
             SC_SystemMessage.send(pc, message);
@@ -52,11 +47,6 @@ public final class ItemTransactionActions {
     private static void consumeInputs(User pc, CItem first, int count,
                                       CItem second, Runnable effect, User.PaidTeleport teleport) {
         try {
-            // Older legacy item actions can leave a changed live stack waiting
-            // for the periodic inventory save. Submit only the input rows that
-            // are actually dirty, BEFORE reserving the economy FIFO owner lane.
-            // Their CacheD updates then commit ahead of the receipt's preimage
-            // SELECT; this does not run SQL on the CIO/game thread.
             if (first.getRecordingColumns() != 0)
                 pc.getInventory().saveItem(first, CUserInventory.COL_SAVE_ALL);
             if (second != null && second.getRecordingColumns() != 0)

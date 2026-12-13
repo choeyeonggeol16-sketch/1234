@@ -1,14 +1,12 @@
+// 카운터 배리어의 반격 발동 여부를 판정한다.
 package l1j.server.server.model.character.combat.counterbarrier;
-
-import l1j.server.server.shared.GameRandom;
-
 
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
-import l1j.server.server.model.character.skill.passive.PassiveID;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
+import l1j.server.server.model.character.skill.passive.PassiveID;
+import l1j.server.server.shared.GameRandom;
 
-/** Victim-side Counter Barrier proc conditions. Damage/graphics stay on the attack result. */
 public final class CounterBarrierProcEngine {
     private CounterBarrierProcEngine() {}
 
@@ -16,8 +14,6 @@ public final class CounterBarrierProcEngine {
         if (!eligibleMelee || defender == null || defender.isDead()
                 || !defender.hasSkillEffect(CSkillId.COUNTER_BARRIER)
                 || !CCreatureSkillMod.CanReactBySkill(defender)) return false;
-        // Without a two-handed sword the legacy damage calculation returned zero,
-        // but still cancelled the incoming hit. Do not allow a free parry.
         if (defender.getWeapon() == null || defender.getWeapon().getItem().getType() != 3)
             return false;
         final int veteran = defender.isPassive(PassiveID.COUNTER_BARRIER_VETERAN.toInt())

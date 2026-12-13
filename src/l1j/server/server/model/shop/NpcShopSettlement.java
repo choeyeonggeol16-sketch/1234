@@ -1,3 +1,4 @@
+// 상점 거래에 필요한 대금과 세금을 정산하고 구매한 상품을 지급한다.
 package l1j.server.server.model.shop;
 
 import java.sql.SQLException;
@@ -7,13 +8,12 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.Config;
-import l1j.server.server.model.world.event.bugrace.CBugRace;
 import l1j.server.server.datatables.ClanTable;
-import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CCastleLocation;
 import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CTaxCalculator;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.item.CItemId;
@@ -21,6 +21,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_ActionUI;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SurvivalCry;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.world.event.bugrace.CBugRace;
 import l1j.server.server.model.world.siege.CCastleSiegeManager;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.utils.TYUtil;
@@ -58,7 +59,6 @@ final class NpcShopSettlement {
         try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, orderKey)) {
             for (ItemAmountData order : orders.orders()) {
                 final var offer = order.getItem();
-                // Stock and time-limited offers may change between checks.
                 final int checks = order.isStackable() ? 1 : order.getCount();
                 for (int i = 0; i < checks; i++) {
                     if (!shop.canOffer(offer, pc)) return;
@@ -191,7 +191,6 @@ final class NpcShopSettlement {
         final var rows = orders.orders();
         final int[] skus = new int[rows.size()];
         final int[] quantities = new int[skus.length];
-        // ReserveSale validates all rows under one race monitor and totals by lane.
         for (int i = 0; i < skus.length; i++) {
             final ItemAmountData order = rows.get(i);
             skus[i] = order.getItem().getItemId();

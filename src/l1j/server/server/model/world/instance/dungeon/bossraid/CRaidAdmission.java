@@ -1,3 +1,4 @@
+// 레이드 입장권을 확인하고 참가자를 던전으로 이동시킨다.
 package l1j.server.server.model.world.instance.dungeon.bossraid;
 
 import java.util.ArrayList;
@@ -18,7 +19,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.world.instance.CInstantZone;
 import l1j.server.server.model.world.instance.dungeon.ice.CIceCaveSpawn;
 
-/** Reserve an encounter before consuming its leader's ticket, and hold the admitted identities across the notice. */
 public final class CRaidAdmission {
     private static final Logger LOG = Logger.getLogger(CRaidAdmission.class.getName());
     private static final int TICKET_ID = 7005254;
@@ -65,8 +65,6 @@ public final class CRaidAdmission {
             LOG.log(Level.WARNING, "Raid admission deferred", failure);
             SC_SystemMessage.send(leader, "던전 입장을 시작하지 못했습니다. 다시 시도해 주세요.");
         } finally {
-            // If the receipt was prepared successfully, its terminal callbacks
-            // release the script. Otherwise the script must retire this zone.
             if (!submitted) paid.complete(false);
         }
     }

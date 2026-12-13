@@ -1,8 +1,9 @@
+// 위협 대상과 충분한 거리를 확보할 때까지 반대 방향으로 이동한다.
 package l1j.server.server.model.npc.ai.action;
 
 import l1j.server.server.model.CCreature;
-import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.ai.core.WorldCollisionHash;
 import l1j.server.server.model.map.CMap;
@@ -50,7 +51,6 @@ public final class dFlee {
                 fleeDistanceTiles);
     }
 
-    /** Direct target form for already-resolved CIO action targets. */
     public static byte dFleeEx(
             final CNPC creature,
             final CCreature target,
@@ -63,11 +63,9 @@ public final class dFlee {
         if (reachedDistance(distance, fleeDistanceTiles, true)) {
             return CNpcController.RESULT_DONE;
         }
-        // dFleeEx also accepts independent targets outside the controller.
         return moveAway(creature, target, false, 0);
     }
 
-    // Normal flee uses >=; native dFleeEx uses strictly >.
     static boolean reachedDistance(
             final int distance,
             final int fleeDistance,
@@ -93,8 +91,6 @@ public final class dFlee {
         final int heading = creature.isMovable() ? chooseEscapeHeading(creature, target) : -1;
         if (controlled && !CNpcController.ownsTargetAction(
                 creature, target, generation, CNpcController.ACTION_ESCAPE)) return CNpcController.RESULT_RUNNING;
-        // One attempt per tick. Movement may in turn install a new action,
-        // whose own delay must take priority over the previous escape retry.
         final boolean moved = heading >= 0 && CNpcMoveAction.moveOneStep(creature, heading);
         if (!controlled || CNpcController.ownsTargetAction(
                 creature, target, generation, CNpcController.ACTION_ESCAPE)) {
@@ -103,10 +99,6 @@ public final class dFlee {
         return CNpcController.RESULT_RUNNING;
     }
 
-    /**
-     * Pure heading probe using L1 map geodata and the actual shared tile
-     * occupancy/reservation map. There is no move or allocation here.
-     */
     static int chooseEscapeHeading(
             final CNPC creature,
             final CCreature target) {
@@ -118,11 +110,9 @@ public final class dFlee {
 
         final int away = creature.getX() == target.getX()
                         && creature.getY() == target.getY()
-                ? 3 // (positive x, positive y): southeast on L1 tiles.
+                ? 3
                 : creature.targetReverseDirection(target.getX(), target.getY());
 
-        // Native shortens its ray on geometry failure. In 2D a ray shorter
-        // than one tile has no destination; try adjacent outward headings.
         final int x = creature.getX();
         final int y = creature.getY();
         final int mapId = creature.getMapId();

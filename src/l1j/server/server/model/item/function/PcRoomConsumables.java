@@ -1,31 +1,12 @@
+// PC방 전용 버프와 성장 혜택 및 선물 아이템을 처리한다.
 package l1j.server.server.model.item.function;
 
-import l1j.server.Config;
+import static l1j.server.server.model.item.function.PcRoomPassTransactions.피씨방코인;
+
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.character.skill.CSkillId;
-import l1j.server.server.model.character.skill.CSkillUse;
-import l1j.server.server.model.network.core.cs.packet.CS_Attr;
-import l1j.server.server.model.network.core.sc.packet.SC_CurseBlind;
-import l1j.server.server.model.network.core.sc.packet.SC_Karma;
-import l1j.server.server.model.network.core.sc.packet.SC_MessageYN;
-import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
-import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.model.character.effect.poison.DamagePoison;
-import static l1j.server.server.model.character.skill.CSkillId.STATUS_FLOATING_EYE;
-import static l1j.server.server.model.character.skill.CSkillId.STATUS_HOLY_MITHRIL_POWDER;
-import static l1j.server.server.model.character.skill.CSkillId.STATUS_HOLY_WATER;
-import static l1j.server.server.model.character.skill.CSkillId.STATUS_HOLY_WATER_OF_EVA;
-import static l1j.server.server.model.item.function.CombatAbilityItems.블레이즈스턴;
-import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableConsume;
-import static l1j.server.server.model.item.function.PcRoomPassTransactions.피씨방코인;
-import static l1j.server.server.model.item.function.PotionEffects.useCashScroll;
-import static l1j.server.server.model.item.function.PotionEffects.usePotionCase;
 
-/** Item-specific Consumables effects; selected once by ItemActionDispatcher. */
-/** Extracted PcRoomConsumables handlers; effect, consumption and transaction order unchanged. */
 final class PcRoomConsumables {
     private PcRoomConsumables() {}
 

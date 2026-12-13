@@ -1,19 +1,20 @@
+// 아데나를 확인하고 해당 금액의 수표로 교환한다.
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.network.core.cs.packet.CDB;
-import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import l1j.server.server.model.inventory.CInventoryTransaction;
+
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.item.CItemId;
+import l1j.server.server.model.network.core.cs.packet.CDB;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
+import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.storage.CacheD;
 
-/** Dedicated item action; original transaction and effect ordering preserved. */
 final class AdenaCurrencyConversionReceipt {
     private AdenaCurrencyConversionReceipt() {}
     private static final Logger LOG = Logger.getLogger("l1j.server.server.model.item.function.EconomyRewardItems");

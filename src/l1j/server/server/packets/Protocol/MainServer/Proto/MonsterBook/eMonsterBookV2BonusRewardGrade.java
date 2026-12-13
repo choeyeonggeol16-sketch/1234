@@ -1,5 +1,5 @@
+// 몬스터 도감의 추가 보상 등급을 구분한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto.MonsterBook;
-
 
 public enum eMonsterBookV2BonusRewardGrade{
 	BRG_REBEL(1),

@@ -1,12 +1,13 @@
+// 펫이 사용하는 물약별 효과를 조회한다.
 package l1j.server.server.model.character.companion.basic.potion;
 
 import java.sql.SQLException;
 import java.util.HashMap;
 
-import l1j.server.server.model.item.CDefinitionScript;
-import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.shared.GameRandom;
 
 public class CompanionPotionInfo {
@@ -23,11 +24,11 @@ public class CompanionPotionInfo {
 		}
 		m_potions_info = potions_info;
 	}
-	
+
 	public static CompanionPotionInfo get_potion_info(int item_id){
 		return m_potions_info.get(item_id);
 	}
-	
+
 	private static CompanionPotionInfo newInstance(CDefinitionScript.Rows rs) throws SQLException{
 		return newInstance()
 				.set_potion_id(rs.getInt("potion_id"))
@@ -35,17 +36,17 @@ public class CompanionPotionInfo {
 				.set_potion_max_hp(rs.getInt("potion_max_hp"))
 				.set_potion_effect(rs.getInt("potion_effect"));
 	}
-	
+
 	private static CompanionPotionInfo newInstance(){
 		return new CompanionPotionInfo();
 	}
-	
+
 	private int m_potion_id;
 	private int m_potion_min_hp;
 	private int m_potion_max_hp;
 	private int m_potion_effect;
 	private CompanionPotionInfo(){}
-	
+
 	public CompanionPotionInfo set_potion_id(int potion_id){
 		m_potion_id = potion_id;
 		return this;
@@ -57,7 +58,7 @@ public class CompanionPotionInfo {
 	public CompanionPotionInfo set_potion_max_hp(int potion_max_hp){
 		m_potion_max_hp = potion_max_hp;
 		return this;
-	} 
+	}
 	public CompanionPotionInfo set_potion_effect(int potion_effect){
 		m_potion_effect = potion_effect;
 		return this;
@@ -74,15 +75,15 @@ public class CompanionPotionInfo {
 	public int get_potion_effect(){
 		return m_potion_effect;
 	}
-	
+
 	public void use_item(User pc, CItem item){
 		CPet companion = pc.get_companion();
 		if(companion == null)
 			return;
-		
+
 		if(!pc.getInventory().DeleteItemInInventory(item, 1))
 			return;
-		
+
 		companion.use_healing_potion(GameRandom.next(m_potion_min_hp, m_potion_max_hp));
 		if(m_potion_effect > 0)
 			companion.send_effect(m_potion_effect);

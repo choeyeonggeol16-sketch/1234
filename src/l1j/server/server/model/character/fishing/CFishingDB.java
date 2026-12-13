@@ -1,6 +1,5 @@
+// 낚시 경험치와 보상 분포 자료를 불러온다.
 package l1j.server.server.model.character.fishing;
-
-import l1j.server.server.model.item.CDefinitionScript;
 
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -10,9 +9,9 @@ import java.util.logging.Logger;
 
 import l1j.server.Config;
 import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.shared.GameRandom;
 
-/** Existing L1 rod policies and reward distributions. */
 public final class CFishingDB {
     private CFishingDB() {}
 
@@ -48,8 +47,6 @@ public final class CFishingDB {
         return true;
     }
 
-    // Only consecutive equal bands can be joined without changing the first
-    // matching row of an overlapping or out-of-order administrator table.
     private static void appendExperience(List<FishingExperience> rates, int min, int max,
             double base, double multiplier, double ainRatio) {
         if (!rates.isEmpty()) {
@@ -158,8 +155,6 @@ public final class CFishingDB {
             "$17524"
     };
 
-    // Distribution entries are pairs of exclusive upper bound and the same
-    // packed item/message value consumed by the L1 inventory receipt.
     private static final class CFishingDistributionInfo {
         private final int[] pairs;
 

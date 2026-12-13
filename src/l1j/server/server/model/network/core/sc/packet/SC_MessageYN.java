@@ -1,3 +1,4 @@
+// 사용자에게 확인을 요청하는 질문을 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
@@ -51,10 +52,6 @@ public final class SC_MessageYN {
         }
     }
 
-    /** Exact direct-writer S_ASK frame, including original idx, type and
-     * MS949 null-terminated message. The idx is not a per-user token.
-     */
-
     public static CSharedBroadcast.NativeWireWriter nativeWriter(int type,String message) {
         return nativeIndexedWriter(0,type,message);
     }
@@ -63,7 +60,5 @@ public final class SC_MessageYN {
             .putInt(idx).putShort((short)type);
             CSharedBroadcast.writeMS949(b,message);b.put((byte)0);};
     }
-
-
 
 }

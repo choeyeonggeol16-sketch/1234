@@ -1,8 +1,9 @@
+// 다른 캐릭터에게 교환을 제안한다.
 package l1j.server.server.model.network.core.cs.packet;
 
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.inventory.CTradeManager;
 import l1j.server.server.model.inventory.CTrade;
+import l1j.server.server.model.inventory.CTradeManager;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_Disconnect;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
@@ -32,9 +33,6 @@ public final class CS_AskExchange {
             return;
         }
 
-        /*
-         * 원본 순서 그대로.
-         */
         if (player.getOnlineStatus() == 0) {
 
             client.kick();
@@ -78,17 +76,11 @@ public final class CS_AskExchange {
         if (target == null || target == player) {
             return;
         }
-        // A cancellation is deliberately refused while a durable transfer is
-        // pending. Never overwrite that pair's IDs with a new exchange request.
         if (target.isItemTransferBusy() || target.isTradeResolving()) {
             SC_SystemMessage.send(player, "상대방이 거래를 처리 중입니다. 잠시 후 다시 시도해 주세요.");
             return;
         }
 
-        /*
-         * 같은 계정 캐릭터끼리 거래 시
-         * 양쪽 모두 disconnect packet.
-         */
         if (player
                 .getAccountName()
                 .equalsIgnoreCase(
@@ -109,13 +101,9 @@ public final class CS_AskExchange {
             return;
         }
 
-        /*
-         * 대상이 마비 상태면 아무 동작 없음.
-         */
         if (target.isParalyzed()) {
             return;
         }
-
 
         if (!CTradeManager.getInstance().CreateTrade(player, target))
             SC_SystemMessage.send(player, "상대방이 거래를 처리 중입니다. 잠시 후 다시 시도해 주세요.");

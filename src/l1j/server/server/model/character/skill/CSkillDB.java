@@ -1,19 +1,18 @@
+// 플레이어와 NPC의 스킬 기본 정보를 불러와 조회한다.
 package l1j.server.server.model.character.skill;
 
-import l1j.server.server.model.item.CDefinitionScript;
-
+import gnu.trove.map.hash.TIntObjectHashMap;
 import java.sql.SQLException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import gnu.trove.map.hash.TIntObjectHashMap;
 import l1j.server.server.model.HealFormula;
 import l1j.server.server.model.character.skill.acquire.CSkillAcquireDB;
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.model.npc.CTripleArrowArcher;
 import l1j.server.server.templates.CSkillData;
 import l1j.server.server.utils.eKind;
 
-/** Immutable skill metadata, combat scripts and acquisition index published as one snapshot. */
 public final class CSkillDB {
     private static final Logger LOG = Logger.getLogger(CSkillDB.class.getName());
 
@@ -148,7 +147,6 @@ public final class CSkillDB {
         return doppelgangerChances.forClass(classType);
     }
 
-    /** Negative identifies an action that cannot be executed. */
     public int npcMagicLeverage(int npcId, int action, int skillId) {
         return npcSkills.leverage(npcId, action, skillId);
     }

@@ -1,32 +1,23 @@
+// 약점 노출 단계를 누적하고 포우 슬레이어 시전 시 소모한다.
 package l1j.server.server.model.character.skill.helper;
 
-import l1j.server.server.shared.GameRandom;
-
-
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CCreature;
 import l1j.server.server.model.character.action.CActiveMultiHit;
 import l1j.server.server.model.character.combat.attack.AttackSkillChanceConfig;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.passive.PassiveID;
 import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
+import l1j.server.server.shared.GameRandom;
 
-/**
- *  약점노출(포우 슬레이어) 헬퍼
- * - 평타(체인소드)로 스택 누적
- * - 포우(멀티히트)에서는 충전 1개당 타당 +20
- * - 포우 시전 즉시 스택/아이콘 삭제
- * - 타겟 변경 시 스택 초기화
- */
 public final class WeakExposeHelper {
 
     private WeakExposeHelper() {}
 
     private static final int DURATION_MS = 16_000;
 
-    // stage(0~4) -> skillId
     private static final int[] STAGE_SKILL = {
             0,
             CSkillId.CHAINSWORD1,
@@ -35,35 +26,23 @@ public final class WeakExposeHelper {
             CSkillId.CHAINSWORD4
     };
 
-    // =====================================================
-    // 메인: 스택 누적 + 포우 추가데미지 계산
-    // =====================================================
     public static int WeakExpose(CCreature caster, CCreature target, int addChance) {
         if (!(caster instanceof User)) return 0;
         if (target == null) return 0;
 
         final User pc = (User) caster;
 
-        // =====================================================
-        // 0) 포우(멀티히트) 진행 중
-        // =====================================================
         final var controller = pc.getCreatureController();
         if (controller != null) {
             final int fouBonus = controller.ConsumeFouStrikeBonus(pc, target);
             if (fouBonus != CActiveMultiHit.NO_FOU_BONUS) return fouBonus;
         }
 
-        // =====================================================
-        // 타겟 변경 시 초기화
-        // =====================================================
         if (pc.getTargetId() != target.getId()) {
             pc.setTargetId(target.getId());
             clearAllStagesAndIcon(pc);
         }
 
-        // =====================================================
-        // 확률 체크
-        // =====================================================
         final int probability = AttackSkillChanceConfig.get().weakExposeBaseChance() + addChance;
         if (probability <= 0 || (probability < 100
                 && GameRandom.nextInt(100) > probability)) {
@@ -116,9 +95,6 @@ public final class WeakExposeHelper {
         SC_PacketBox.send(pc, SC_PacketBox.SPOT, stage);
     }
 
-    // =====================================================
-    // 포우슬레이어 시전 즉시 스택/아이콘 삭제
-    // =====================================================
     public static void consumeAllNowOnFouCast(User pc) {
         if (pc == null) return;
         clearAllStagesAndIcon(pc);
@@ -132,9 +108,6 @@ public final class WeakExposeHelper {
         SC_PacketBox.send(pc, SC_PacketBox.SPOT, 0);
     }
 
-    // =====================================================
-    // Attack에서 호출
-    // =====================================================
     public static int applyPowExposeOnHit(User pc,
                                          CCreature target,
                                          CItem weapon,

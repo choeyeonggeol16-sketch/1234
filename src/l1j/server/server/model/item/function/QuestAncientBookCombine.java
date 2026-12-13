@@ -1,25 +1,20 @@
+// 고대인의 주술서 각 권을 확인하고 하나로 조합한다.
 package l1j.server.server.model.item.function;
 
-import l1j.server.Config;
+import static l1j.server.server.model.item.function.CreatureItemActions.ITEM_USE2_LOG;
+
+import java.util.logging.Level;
+
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.network.core.cs.packet.CDB;
 import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
-import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
-import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
-import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.storage.CacheD;
-import static l1j.server.server.model.item.function.CreatureItemActions.ITEM_USE2_LOG;
-import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableConsume;
-import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableConsumeTwoInput;
-import static l1j.server.server.model.item.function.DurabilityRepairItems.UseDurableRepair;
-import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableTwoInput;
-import static l1j.server.server.model.item.function.SpecialEnchantScrolls.isOwnedScrollTarget;
 
-/** Dedicated item-use handler extracted from a mixed domain. */
 final class QuestAncientBookCombine {
     private QuestAncientBookCombine() {}
 
@@ -27,9 +22,9 @@ final class QuestAncientBookCombine {
         User pc = use.player();
         CItem item = use.item();
         {
-            try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+            try (CInventoryTransaction tx =
                     CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
-                            l1j.server.server.storage.CacheD.accountOrderKey("item-use:", pc.getId()))) {
+                            CacheD.accountOrderKey("item-use:", pc.getId()))) {
                 if (!tx.debit(40420, 1)) {
                     SC_SystemMessage.send(pc, "고대인의 주술서 1권 이 부족합니다.");
                     return ItemActionResult.STOP;
@@ -55,14 +50,14 @@ final class QuestAncientBookCombine {
                     try {
                         SC_ChatPacket.sendDirect(pc, pc, "연금술사의 돌 이 제작되었습니다.");
                     } catch (RuntimeException packetFailure) {
-                        CreatureItemActions.ITEM_USE2_LOG.log(java.util.logging.Level.WARNING,
+                        CreatureItemActions.ITEM_USE2_LOG.log(Level.WARNING,
                                 "Committed QuestAncientBookCombine notice failed", packetFailure);
                     } finally {
                         ItemActionCompletion.finishCommittedConsumable(pc, item);
                     }
                 });
             } catch (RuntimeException failure) {
-                ITEM_USE2_LOG.log(java.util.logging.Level.WARNING,
+                ITEM_USE2_LOG.log(Level.WARNING,
                         "Alchemist stone prepare failed: " + pc.getId(), failure);
                 SC_SystemMessage.send(pc, "연금술사의 돌을 제작하지 못했습니다.");
             }

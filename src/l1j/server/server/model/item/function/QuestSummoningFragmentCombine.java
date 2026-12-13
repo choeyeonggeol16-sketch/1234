@@ -1,26 +1,18 @@
+// 퀘스트 소환 조각을 모아 소환용 아이템으로 합친다.
 package l1j.server.server.model.item.function;
+
+import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableConsumeTwoInput;
+import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableTwoInput;
+import static l1j.server.server.model.item.function.SpecialEnchantScrolls.isOwnedScrollTarget;
+
+import java.util.logging.Level;
 
 import l1j.server.Config;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.network.core.cs.packet.CDB;
-import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
-import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
-import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
-import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
-import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.storage.CacheD;
-import static l1j.server.server.model.item.function.CreatureItemActions.ITEM_USE2_LOG;
-import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableConsume;
-import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableConsumeTwoInput;
-import static l1j.server.server.model.item.function.DurabilityRepairItems.UseDurableRepair;
-import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableTwoInput;
-import static l1j.server.server.model.item.function.SpecialEnchantScrolls.isOwnedScrollTarget;
 
-/** Dedicated item-use handler extracted from a mixed domain. */
 final class QuestSummoningFragmentCombine {
     private QuestSummoningFragmentCombine() {}
 
@@ -45,7 +37,7 @@ final class QuestSummoningFragmentCombine {
                             try {
                                 SC_ServerMessage.send(pc, 158, coreName);
                             } catch (RuntimeException packetFailure) {
-                                CreatureItemActions.ITEM_USE2_LOG.log(java.util.logging.Level.WARNING,
+                                CreatureItemActions.ITEM_USE2_LOG.log(Level.WARNING,
                                         "Committed QuestSummoningFragmentCombine notice failed", packetFailure);
                             } finally {
                                 ItemActionCompletion.finishCommittedConsumable(pc, item);

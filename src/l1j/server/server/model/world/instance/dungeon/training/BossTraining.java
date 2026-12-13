@@ -1,17 +1,18 @@
+// 보스 훈련장의 진행 상태와 제한 시간을 관리한다.
 package l1j.server.server.model.world.instance.dungeon.training;
 
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
+import l1j.server.server.model.network.thread.CServerTimer;
 import l1j.server.server.model.world.cleanup.MapCleaner;
 import l1j.server.server.model.world.instance.CInstantZone;
 import l1j.server.server.model.world.instance.CInstantZoneManager;
-import java.util.logging.Level;
-import java.util.logging.Logger;
-import l1j.server.server.model.network.thread.CServerTimer;
-
-import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.CNPC;
-import l1j.server.server.model.Instance.User;
 
 public final class BossTraining implements Runnable {
     private static final Logger LOG = Logger.getLogger(BossTraining.class.getName());

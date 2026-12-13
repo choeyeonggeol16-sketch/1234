@@ -1,10 +1,10 @@
+// 발라카스 전투방의 예약과 입장, 취소를 관리한다.
 package l1j.server.server.model.world.instance.dungeon.valakasroom;
 
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.world.instance.CInstantZone;
 import l1j.server.server.model.world.instance.CInstantZoneManager;
-
 import l1j.server.server.model.world.instance.CInstantZoneWork;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.shared.GameRandom;
 
 public class ValakasRoomSystem {

@@ -1,25 +1,13 @@
-/** 
- * From. LinFreedom
- * 캐릭터 스테이츠  검사 
- * 
- * 
- * 
- * */
+// 캐릭터 생성 시 초기 능력치를 검증한다.
 package l1j.server.server.utils;
 
 import l1j.server.server.model.Instance.User;
 
 public class CheckInitStat{
 
-	// KKK 캐릭터의 최소스탯을 검사
 	private CheckInitStat(){
 	}
 
-	/**
-	 * 캐릭터의 최소스탯을 검사
-	 * @param pc
-	 * @return true : 정상 or 운영자, false : 비정상
-	 */
 	public static boolean CheckPcStat(User pc){
         return pc != null && CheckBaseStats(pc, pc.GetOriginalStatStr(), pc.GetOriginalStatDex(),
                 pc.GetOriginalStatCon(), pc.GetOriginalStatInt(), pc.GetOriginalStatWis(),
@@ -35,7 +23,7 @@ public class CheckInitStat{
 		int basewis = 0;
 		int basecha = 0;
 		switch(pc.getType()){
-			case 0: // 군주
+			case 0:
 				basestr = 13;
 				basedex = 9;
 				basecon = 11;
@@ -43,7 +31,7 @@ public class CheckInitStat{
 				basecha = 13;
 				baseint = 9;
 				break;
-			case 1: // 기사
+			case 1:
 				basestr = 16;
 				basedex = 12;
 				basecon = 16;
@@ -51,7 +39,7 @@ public class CheckInitStat{
 				basecha = 10;
 				baseint = 8;
 				break;
-			case 2: // 요정
+			case 2:
 				basestr = 10;
 				basedex = 12;
 				basecon = 12;
@@ -59,7 +47,7 @@ public class CheckInitStat{
 				basecha = 9;
 				baseint = 12;
 				break;
-			case 3: // 법사
+			case 3:
 				basestr = 8;
 				basedex = 7;
 				basecon = 12;
@@ -67,7 +55,7 @@ public class CheckInitStat{
 				basecha = 8;
 				baseint = 14;
 				break;
-			case 4: // 다크엘프
+			case 4:
 				basestr = 15;
 				basedex = 12;
 				basecon = 12;
@@ -75,7 +63,7 @@ public class CheckInitStat{
 				basecha = 8;
 				baseint = 11;
 				break;
-			case 5: // 용기사
+			case 5:
 				basestr = 13;
 				basedex = 11;
 				basecon = 14;
@@ -83,7 +71,7 @@ public class CheckInitStat{
 				basecha = 8;
 				baseint = 10;
 				break;
-			case 6: // 환술사
+			case 6:
 				basestr = 9;
 				basedex = 10;
 				basecon = 12;
@@ -91,7 +79,7 @@ public class CheckInitStat{
 				basecha = 8;
 				baseint = 12;
 				break;
-			case 7: // 전사
+			case 7:
 				basestr = 16;
 				basedex = 13;
 				basecon = 16;
@@ -101,7 +89,7 @@ public class CheckInitStat{
 				break;
 		}
 
-		if(str < basestr || dex < basedex || con < basecon || cha < basecha || intel < baseint || wis < basewis){ // 초기스탯보다 작다면
+		if(str < basestr || dex < basedex || con < basecon || cha < basecha || intel < baseint || wis < basewis){
 			return false;
 		}
 		return true;

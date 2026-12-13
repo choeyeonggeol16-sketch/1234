@@ -1,3 +1,4 @@
+// 실제 경과 시간으로 게임 내 시각을 계산하고 밤낮을 판정한다.
 package l1j.server.server.model.gametime;
 
 import java.time.LocalDate;
@@ -12,12 +13,11 @@ import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.network.thread.CServerTimer;
 import l1j.server.server.model.npc.chat.NpcChatTable;
 import l1j.server.server.model.world.CWorldWork;
-import l1j.server.server.model.world.instance.CInstantZoneManager;
-import l1j.server.server.model.world.trap.CWorldTrapDB;
 import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.world.event.CEventManager;
+import l1j.server.server.model.world.instance.CInstantZoneManager;
+import l1j.server.server.model.world.trap.CWorldTrapDB;
 
-/** Owns the game timeline and dispatches game and real calendar boundaries. */
 public final class CGameTime {
     private static final Logger LOG = Logger.getLogger(CGameTime.class.getName());
     static final long GAME_ORIGIN_MS = 1_057_233_600_000L;
@@ -49,8 +49,6 @@ public final class CGameTime {
     }
 
     static long gameSecondsAt(long wallMillis) {
-        // Keep the active wire-clock era as the calendar phase. Unfold it as a
-        // long so future sign changes on the wire cannot shift gameplay hours.
         return Math.floorDiv(wallMillis - GAME_ORIGIN_MS, STEP_MS) * SECONDS_PER_STEP - LEGACY_ERA_SECONDS;
     }
 

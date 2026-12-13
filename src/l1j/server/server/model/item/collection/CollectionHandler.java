@@ -1,3 +1,4 @@
+// 캐릭터 봉인 구슬의 사용 조건을 확인하고 계정 간 소유권을 이전한다.
 package l1j.server.server.model.item.collection;
 
 import java.sql.Connection;
@@ -8,10 +9,10 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.model.AreaBasedRule;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.inventory.CInventoryTransaction;
-import l1j.server.server.model.CWorld;
 import l1j.server.server.model.item.collection.loader.CollectionLoadManager;
 import l1j.server.server.model.item.collection.loader.CollectionSystemLoader;
 import l1j.server.server.model.network.core.cs.packet.CDB;
@@ -22,7 +23,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.storage.CUserDb;
 import l1j.server.server.storage.CacheD;
 
-/** Character marble ownership and inventory changes share one durable receipt. */
 public final class CollectionHandler {
     private static final Logger LOG = Logger.getLogger(CollectionHandler.class.getName());
     private static final String ESCROW = "[MJCTSYSTEM]";
@@ -59,7 +59,7 @@ public final class CollectionHandler {
             CDB.RequestUseItem(pc, tx, () -> {
                 updateCharacterStatus(pc);
             });
-            return true; // submitted, not yet committed
+            return true;
         } catch (RuntimeException e) {
             LOG.log(Level.WARNING, "Character marble redemption rejected", e);
             SC_SystemMessage.send(pc, result.message);
@@ -99,7 +99,6 @@ public final class CollectionHandler {
                 tam.invalidateCache();
             });
             CDB.RequestUseItem(pc, tx, () -> {
-                // Only the stored character lost TAM; do not clear the caller's buff.
                 CItem live = pc.getInventory().GetByServerID(marbleId);
                 if (live != null) SC_ItemName.send(pc, live);
                 if (completion != null) completion.run();
@@ -128,8 +127,6 @@ public final class CollectionHandler {
         }
     }
 
-    // All SQL helpers below execute on the existing receipt's DB worker. No direct
-    // commit, connection acquisition or inventory mutation is allowed here.
     private static int lockAccount(Connection con, String account) throws SQLException {
         try (PreparedStatement ps = con.prepareStatement("SELECT charslot FROM accounts WHERE login=? FOR UPDATE")) {
             ps.setString(1, account);
@@ -177,8 +174,6 @@ public final class CollectionHandler {
     }
 
     private static void requireOffline(CollectionObject o) throws SQLException {
-        // These existing CacheD DB-worker probes return false rather than wait
-        // for outstanding writes. A recent logout must finish before boxing.
         if (o.name == null || CWorld.getInstance().findObject(o.charId) != null
                 || !CacheD.getInstance().flushCharacter(o.name, 0)
                 || !CacheD.getInstance().flushItemsByCharacter(o.charId, 0))
@@ -212,7 +207,6 @@ public final class CollectionHandler {
             }
         }
         moveCharacter(con, account, ESCROW, id);
-        // Preserve the legacy removal of the oldest single TAM reservation.
         try (PreparedStatement ps = con.prepareStatement("DELETE FROM tam WHERE objid=? ORDER BY id ASC LIMIT 1")) {
             ps.setInt(1, id); ps.executeUpdate();
         }

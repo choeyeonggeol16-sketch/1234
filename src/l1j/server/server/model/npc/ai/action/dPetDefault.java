@@ -1,3 +1,4 @@
+// 펫의 기본 행동을 결정하고 주인을 따라갈 수 있는지 확인한다.
 package l1j.server.server.model.npc.ai.action;
 
 import l1j.server.server.model.CCreature;
@@ -26,9 +27,6 @@ public final class dPetDefault {
         }
         if (!canFollow(creature, master)) {
             dFollow.clear(creature);
-            // Native dPetDefault returns 0 for this pass, not a permanent
-            // AI uninstall. L1's CIO owner needs to retry after the master
-            // recovers (the subclass already handles lost-map/stay policy).
             if (master != null
                     && master.getMapId() == creature.getMapId()) {
                 CNpcController.sleep(creature, 500L);
@@ -38,7 +36,6 @@ public final class dPetDefault {
         }
 
         if (mode == EXTEND) {
-            // L1's extend command keeps its original 4..7-tile band.
             dFollow.clear(creature);
             final int distance = creature.getTileLineDistance(master);
             if (distance < 4) {

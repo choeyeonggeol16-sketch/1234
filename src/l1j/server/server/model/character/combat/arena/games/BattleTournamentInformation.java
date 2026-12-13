@@ -1,10 +1,10 @@
+// 토너먼트 단계별 경기 설정을 불러오고 복제한다.
 package l1j.server.server.model.character.combat.arena.games;
-
-import l1j.server.server.model.item.CDefinitionScript;
 
 import java.util.ArrayList;
 
 import l1j.server.server.model.character.combat.arena.CombatInformation;
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.shared.builder.DropItemBuilder;
 import l1j.server.server.shared.builder.MonsterSpawnBuilder;
 import l1j.server.server.shared.builder.TreasureChestBuilder;
@@ -16,7 +16,7 @@ public class BattleTournamentInformation extends CombatInformation{
 	public static BattleTournamentInformation newInstance(){
 		return new BattleTournamentInformation();
 	}
-	
+
 	private GameRectangle[][] _rt_tournament_areas;
 	private GamePoint[][] _pt_lift_gates;
 	private MonsterSpawnBuilder[] _boss_builders;
@@ -26,7 +26,7 @@ public class BattleTournamentInformation extends CombatInformation{
 	private MonsterSpawnBuilder[] _monster_builders;
 	private int[]					_keys;
 	private BattleTournamentInformation(){}
-	
+
 	@Override
 	public CombatInformation deep_copy(CombatInformation destination){
 		super.deep_copy(destination);
@@ -42,7 +42,7 @@ public class BattleTournamentInformation extends CombatInformation{
 		}
 		return destination;
 	}
-	
+
 	public BattleTournamentInformation load_tournament_informations(){
 		load_round_information();
 		load_bosses_information();
@@ -52,7 +52,7 @@ public class BattleTournamentInformation extends CombatInformation{
 		load_monsters();
 		return this;
 	}
-	
+
 	private void load_round_information(){
 		_rt_tournament_areas = new GameRectangle[2][5];
 		_pt_lift_gates = new GamePoint[2][5];
@@ -67,7 +67,7 @@ public class BattleTournamentInformation extends CombatInformation{
 			throw new IllegalStateException("Cannot load BattleTournamentInformation definitions", failure);
 		}
 	}
-	
+
 	private void load_bosses_information(){
 		_boss_builders = new MonsterSpawnBuilder[5];
 		try (var rs = CDefinitionScript.open("combat_bt_bosses")) {
@@ -77,7 +77,7 @@ public class BattleTournamentInformation extends CombatInformation{
 			throw new IllegalStateException("Cannot load BattleTournamentInformation definitions", failure);
 		}
 	}
-	
+
 	private void load_chest_information(){
 		_chest_builders = new TreasureChestBuilder[5];
 		_keys = new int[5];
@@ -95,7 +95,7 @@ public class BattleTournamentInformation extends CombatInformation{
 			throw new IllegalStateException("Cannot load BattleTournamentInformation definitions", failure);
 		}
 	}
-	
+
 	private void load_chest_items(){
 		_chest_item_builders = new ArrayList<DropItemBuilder>(32);
 		try (var rs = CDefinitionScript.open("combat_bt_chest_items")) {
@@ -112,7 +112,7 @@ public class BattleTournamentInformation extends CombatInformation{
 			throw new IllegalStateException("Cannot load BattleTournamentInformation definitions", failure);
 		}
 	}
-	
+
 	private void load_drop_items(){
 		_drop_builders = new ArrayList<DropItemBuilder>(32);
 		try (var rs = CDefinitionScript.open("combat_bt_drop_items")) {
@@ -129,7 +129,7 @@ public class BattleTournamentInformation extends CombatInformation{
 			throw new IllegalStateException("Cannot load BattleTournamentInformation definitions", failure);
 		}
 	}
-	
+
 	private void load_monsters(){
 		_monster_builders = new MonsterSpawnBuilder[4];
 		try (var rs = CDefinitionScript.open("combat_bt_monsters")) {
@@ -140,7 +140,7 @@ public class BattleTournamentInformation extends CombatInformation{
 			throw new IllegalStateException("Cannot load BattleTournamentInformation definitions", failure);
 		}
 	}
-	
+
 	public BattleTournamentInformation set_rt_tournament_areas(GameRectangle[][] val){
 		_rt_tournament_areas = val;
 		return this;
@@ -199,8 +199,8 @@ public class BattleTournamentInformation extends CombatInformation{
 	public MonsterSpawnBuilder[] get_monster_builders(){
 		return _monster_builders;
 	}
-	
+
 	public int[] get_keys(){
 		return _keys;
 	}
-}	
+}

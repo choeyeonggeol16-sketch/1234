@@ -1,18 +1,21 @@
+// 캐릭터가 기억한 장소와 바로가기 슬롯을 관리한다.
 package l1j.server.server.model.character.bookmark;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.IdFactory;
 import l1j.server.server.model.AreaBasedRule;
-import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.map.CWorldMap;
 import l1j.server.server.model.network.core.sc.packet.SC_BookMarkLoad;
@@ -35,7 +38,6 @@ public final class CUserBookmark {
     public int size() { return slots.size(); }
     public BookmarkSlot[] snapshotSlots() { return slots.toArray(new BookmarkSlot[slots.size()]); }
     public BookmarkSlot[] snapshotShortcuts() { return shortcuts.toArray(new BookmarkSlot[shortcuts.size()]); }
-    // Package-local views for regression checks; no external mutable list aliases.
     ArrayList<BookmarkSlot> slots() { return slots; }
     ArrayList<BookmarkSlot> shortcuts() { return shortcuts; }
 
@@ -99,8 +101,6 @@ public final class CUserBookmark {
                 b.setSpeed_id(-1);
                 continue;
             }
-            // First row wins. The occupied lower positions give the insertion
-            // index in the compact list, even when the client left gaps.
             final int bit = 1 << shortcut;
             shortcuts.add(Integer.bitCount(used & (bit - 1)), b);
             used |= bit;
@@ -134,8 +134,6 @@ public final class CUserBookmark {
         return map != null && map.getId() == mapId && map.isInMap(x, y) && map.isPassable(x, y);
     }
 
-    /** L1 requests use the coordinate triple, not the L2 slot-ID packet.
-     * Match the owned row first, then validate the current geodata. */
     public boolean CanUseBookmark(User pc, int x, int y, short mapId) {
         if (pc == null || pc.isDead() || pc.isGhost() || pc.isLogoutStarted()) return false;
         for (int i = 0, n = slots.size(); i < n; i++) {
@@ -215,8 +213,6 @@ public final class CUserBookmark {
         return false;
     }
 
-    // L1 deletes by title. Use the same case-insensitive match as FindSlot,
-    // including the final titles of other slots in a batch rename.
     private boolean IsDuplicateTitle(BookmarkSlot target, String title, String[] pending) {
         for (int i = 0, n = slots.size(); i < n; i++) {
             BookmarkSlot other = slots.get(i);
@@ -284,8 +280,6 @@ public final class CUserBookmark {
             changed |= !titles[i].equals(b.getName());
         }
         if (!changed) return;
-        // Check only edited titles so a player can repair legacy duplicates
-        // one slot at a time, even when the client sends the entire list.
         for (int i = 0; i < n; i++) {
             if (!titles[i].equals(targets[i].getName()) && IsDuplicateTitle(targets[i], titles[i], pending)) {
                 RejectDuplicateTitle(pc);
@@ -306,8 +300,6 @@ public final class CUserBookmark {
         });
     }
 
-    /** Parse every field before touching any live row. Keep wire IDs stable
-     * until a full list resync; num_id persists display order, not wire ID. */
     public void ChangeSlot(User pc, byte[] packet) {
         if (!ready(pc)) return;
         final int n = slots.size(), limit = Math.clamp(pc.getMark_count(), 0, MAX_SLOT);
@@ -334,9 +326,6 @@ public final class CUserBookmark {
         });
     }
 
-    /** Returns display orders then shortcut indices (-1 if absent).
-     * The existing client sends one header, N positions and five references.
-     * 0 is valid, 255 is an empty shortcut, never an early return. */
     public static int[] DecodeLayout(byte[] packet, int count, int capacity) {
         if (packet == null || count < 0 || count > MAX_SLOT
                 || capacity < count || capacity > MAX_SLOT
@@ -360,8 +349,6 @@ public final class CUserBookmark {
 
     private static void writeLayout(Connection con, int owner, int[] rows, int[] previous, int[] layout)
             throws SQLException {
-        // Move rows to disjoint temporary display positions before swapping.
-        // Both steps are in the same receipt, including slot zero.
         int max = MAX_SLOT;
         for (int v : previous) max = Math.max(max, v);
         if (max > Integer.MAX_VALUE - rows.length - 1) throw new SQLException("Invalid persisted bookmark order");
@@ -384,9 +371,7 @@ public final class CUserBookmark {
     private static void checkBatch(int[] counts, int n) throws SQLException {
         if (counts.length != n) throw new SQLException("Incomplete bookmark batch");
         for (int count : counts) {
-            // MySQL can report zero for an unchanged value; row identities
-            // were locked and verified before this batch.
-            if (count < 0 && count != java.sql.Statement.SUCCESS_NO_INFO || count > 1)
+            if (count < 0 && count != Statement.SUCCESS_NO_INFO || count > 1)
                 throw new SQLException("Invalid bookmark update count");
         }
     }
@@ -407,7 +392,7 @@ public final class CUserBookmark {
             ps.setInt(1, owner);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    if (java.util.Arrays.binarySearch(expected, rs.getInt(1)) < 0)
+                    if (Arrays.binarySearch(expected, rs.getInt(1)) < 0)
                         throw new SQLException("Bookmark row identity changed");
                     actual++;
                 }
@@ -424,7 +409,7 @@ public final class CUserBookmark {
         final int owner = pc.getId(), count = slots.size(), limit = pc.getMark_count();
         final int[] expected = new int[count];
         for (int i = 0; i < count; i++) expected[i] = slots.get(i).getId();
-        java.util.Arrays.sort(expected);
+        Arrays.sort(expected);
         try (CInventoryTransaction tx = CInventoryTransaction.begin(pc,
                 CacheD.accountOrderKey("bookmark:" + owner))) {
             tx.sql(con -> {
@@ -447,7 +432,6 @@ public final class CUserBookmark {
     private static void resync(User pc) {
         if (!active(pc)) return;
         if (!SC_BookMarkLoad.send(pc)) {
-            // Fail closed rather than retain stale client slot indices.
             pc.getNetConnection().close();
         }
     }

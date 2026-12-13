@@ -1,3 +1,4 @@
+// 아이템과 강화 단계별 장비 옵션을 조회하고 효과를 적용한다.
 package l1j.server.server.model.inventory;
 
 import java.util.ArrayList;
@@ -5,11 +6,10 @@ import java.util.Arrays;
 import java.util.TreeMap;
 
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.item.ItemStat;
 import l1j.server.server.model.inventory.EquipmentOptionScript.Section;
+import l1j.server.server.model.item.ItemStat;
 import l1j.server.server.templates.CItemConstInfo;
 
-/** Compiles the equipment definitions once and resolves each item by a primitive-key lookup. */
 final class EquipmentOptionTable {
     private static final int NOTIFY_SPMR = -1;
     private static final int NOTIFY_ER = -2;
@@ -151,7 +151,6 @@ final class EquipmentOptionTable {
     }
 
     static void initialize() {
-        // The class initializer compiles all option sections before the server starts.
     }
 
     private static EquipmentOptionTable load(Section section, boolean accessory) {

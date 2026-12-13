@@ -1,20 +1,15 @@
+// 신규 보호 혈맹 가입 아이템의 레벨 조건과 가입 절차를 처리한다.
 package l1j.server.server.model.item.function;
 
-import static l1j.server.server.model.item.function.CreatureItemActions.ITEM_USE2_LOG;
-import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableTwoInput;
-import static l1j.server.server.model.item.function.PotionEffects.useFruit;
-import static l1j.server.server.model.item.function.SpecialEnchantScrolls.isOwnedScrollTarget;
-
 import l1j.server.Config;
-import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CPledgeJoin;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.utils.CommonUtil;
 
-/** Dedicated item action; original transaction and effect ordering preserved. */
 final class ProtectedClanJoinItemUse {
     private static final String[] PROTECTED_CLAN_NAMES = { "중립" };
 

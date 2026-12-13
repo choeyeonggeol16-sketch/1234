@@ -1,3 +1,4 @@
+// 펫 기술 강화 요청을 처리한다.
 package l1j.server.server.packets.Protocol.MainServer.Companion.Proto;
 
 import l1j.server.server.model.Instance.CPet;
@@ -10,16 +11,11 @@ import l1j.server.server.packets.Protocol.MainServer.Companion.Proto.SC_COMPANIO
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoReader;
 import l1j.server.server.shared.GameRandom;
 
-/**
- * CS_COMPANION_SKILL_ENCHANT_REQ (0x07D8) — 컴패니언 스킬 인챈트 요청
- * wire: [1]=skill_id uint32 (required)
- */
 public final class CS_COMPANION_SKILL_ENCHANT_REQ {
 
     private CS_COMPANION_SKILL_ENCHANT_REQ() {}
 
     public static void handleRequest(CUserSocket client, ProtoReader r) {
-        // ── 파싱 ──
         int skillId = 0;
         boolean hasSkillId = false;
         try {
@@ -39,10 +35,8 @@ public final class CS_COMPANION_SKILL_ENCHANT_REQ {
             return;
         }
 
-        // required 계약
         if (!hasSkillId) return;
 
-        // ── 처리 (구 readFrom 로직 이식) ──
         try {
             User pc = client.getActiveChar();
             if (pc == null) return;

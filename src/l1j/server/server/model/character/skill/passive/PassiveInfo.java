@@ -1,9 +1,10 @@
+// 패시브 스킬의 기술서와 습득 조건을 보관한다.
 package l1j.server.server.model.character.skill.passive;
-
-import l1j.server.server.model.item.CDefinitionScript;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+
+import l1j.server.server.model.item.CDefinitionScript;
 
 public class PassiveInfo {
 	public static PassiveInfo newInstance(ResultSet rs) throws SQLException {
@@ -21,9 +22,9 @@ public class PassiveInfo {
 			.setPassiveName(rs.getString("name"))
 			.setClassType(rs.getString("class_type"))
 			.setUseMinLevel(rs.getInt("use_min_level"));
-			
+
 	}
-	
+
 	public static PassiveInfo newInstance(){
 		return new PassiveInfo();
 	}
@@ -64,7 +65,7 @@ public class PassiveInfo {
 		classType = val;
 		return this;
 	}
-	
+
 	public PassiveInfo setClassType(String val){
 		int nClassType = -1;
 		switch(val){
@@ -95,10 +96,10 @@ public class PassiveInfo {
 		default:
 			throw new IllegalArgumentException(String.format("invalid enum type(classType) : %s", val));
 		}
-		
+
 		return setClassType(nClassType);
 	}
-	
+
 	public int getClassType(){
 		return classType;
 	}

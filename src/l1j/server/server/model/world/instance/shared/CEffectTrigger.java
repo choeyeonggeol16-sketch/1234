@@ -1,10 +1,12 @@
+// 지도에 연출용 객체를 배치하고 주변 캐릭터에게 동작을 알린다.
 package l1j.server.server.model.world.instance.shared;
 
 import l1j.server.Config;
 import l1j.server.server.IdFactory;
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_MoveChar;
@@ -82,7 +84,6 @@ public class CEffectTrigger extends CWorldObject{
 
     private void broadcastEffect(CWorld world, CSharedBroadcast.NativeWireWriter wire) {
         final int radius = Config.PC_RECOGNIZE_RANGE;
-        // Match getRecognizePlayer: only -1 means screen range here.
         if (radius < -1) return;
         final var recipients = world.borrowVisiblePlayerFast(this, radius);
         try {
@@ -104,7 +105,7 @@ public class CEffectTrigger extends CWorldObject{
 	public void dispose(){
         CWorld.getInstance().removeVisibleObject(this);
         CWorld.getInstance().removeObject(this);
-        try (var shared = new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
+        try (var shared = new CAsyncSendConstBuffer(
                 SC_RemoveObject.nativeWriter(getId()),
                 Integer.MIN_VALUE, Integer.MAX_VALUE)) {
             try (var neighbors = CWorld.getInstance().GetNeighborUsers(this, -1)) {

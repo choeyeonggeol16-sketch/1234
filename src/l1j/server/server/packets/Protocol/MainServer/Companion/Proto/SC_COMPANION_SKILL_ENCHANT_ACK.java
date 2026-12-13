@@ -1,16 +1,13 @@
+// 펫 기술 강화 결과를 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Companion.Proto;
 
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
 
-/**
- * SC_COMPANION_SKILL_ENCHANT_ACK (0x07D9) — 컴패니언 스킬 인챈트 결과
- * wire: [1]=skill_id uint32, [2]=result enum(varint)
- */
 public final class SC_COMPANION_SKILL_ENCHANT_ACK extends ProtoPacket {
 
     public enum eResult {
@@ -41,12 +38,10 @@ public final class SC_COMPANION_SKILL_ENCHANT_ACK extends ProtoPacket {
         return new SC_COMPANION_SKILL_ENCHANT_ACK();
     }
 
-    /** 구 static send 시그니처 동일 */
     public static void send(User pc, int skillId, eResult result) {
         if (pc == null || result == null) return;
         int ackWire_skillId = 0;
         eResult ackWire_result = null;
-
 
         { ackWire_skillId = skillId; }
         { ackWire_result = result; }
@@ -55,7 +50,7 @@ public final class SC_COMPANION_SKILL_ENCHANT_ACK extends ProtoPacket {
 
     public int get_skill_id()              { return _skillId; }
     public void set_skill_id(int val)      { _skillId = val; }
-    public boolean has_skill_id()          { return true; }   // 생성 후 항상 세팅됨 (구 required 계승)
+    public boolean has_skill_id()          { return true; }
     public eResult get_result()            { return _result; }
     public void set_result(eResult val)    { _result = val; }
     public boolean has_result()            { return _result != null; }
@@ -65,13 +60,11 @@ public final class SC_COMPANION_SKILL_ENCHANT_ACK extends ProtoPacket {
 
     @Override
     protected void body(ProtoWriter w) {
-        w.uint32(1, _skillId);              // 구: writeUInt32(1, ...) — required
+        w.uint32(1, _skillId);
         if (_result != null)
-            w.enumV(2, _result.toInt());    // 구: writeEnum(2, ...)
+            w.enumV(2, _result.toInt());
     }
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, int _skillId, eResult _result) {
         w.uint32(1, _skillId);
             if (_result != null) w.enumV(2, _result.toInt());
@@ -101,7 +94,6 @@ public final class SC_COMPANION_SKILL_ENCHANT_ACK extends ProtoPacket {
     private static boolean sendCtor(CUserSocket protoRecipient) {
         int proto23_skillId = 0;
         eResult proto23_result = null;
-
 
         return sendFields(protoRecipient, proto23_skillId, proto23_result);
     }

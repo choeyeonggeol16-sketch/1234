@@ -1,13 +1,14 @@
+// 스킬의 공격 유형과 기본 대상, 소환물 조종 가능 여부를 판별한다.
 package l1j.server.server.model.character.skill.helper;
 
 import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.CNPC;
-import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CSummon;
 import l1j.server.server.model.Instance.CSupport;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.CSkillUse;
 import l1j.server.server.templates.CSkillData;
@@ -16,10 +17,6 @@ public final class SkillTargetingHelper {
 
     private SkillTargetingHelper() {
     }
-
-    // =========================================================
-    // Attack Skill
-    // =========================================================
 
     public static boolean isAttackSkill(final CSkillUse su) {
         if (su == null) {
@@ -35,10 +32,6 @@ public final class SkillTargetingHelper {
         return "attack".equals(skill.getTarget())
                 || skill.getType() == CSkillData.TYPE_ATTACK;
     }
-
-    // =========================================================
-    // Base Target Rule
-    // =========================================================
 
     public static boolean baseTargetByTargetTo(
             final CSkillUse su,
@@ -61,10 +54,6 @@ public final class SkillTargetingHelper {
         final int targetTo =
                 skill.getTargetTo();
 
-        /*
-         * NPC -> PC 타입일 경우
-         * PC / PET / SUMMON / COMPANION 허용.
-         */
         if (calcType == su.tfCalcTypeNpcPc()) {
 
             if (cha instanceof User
@@ -77,10 +66,6 @@ public final class SkillTargetingHelper {
 
         boolean ok = false;
 
-        // =====================================================
-        // TARGET_TO_PC
-        // =====================================================
-
         if ((targetTo & CSkillData.TARGET_TO_PC)
                 == CSkillData.TARGET_TO_PC) {
 
@@ -88,10 +73,6 @@ public final class SkillTargetingHelper {
                 ok = true;
             }
         }
-
-        // =====================================================
-        // TARGET_TO_NPC
-        // =====================================================
 
         if ((targetTo & CSkillData.TARGET_TO_NPC)
                 == CSkillData.TARGET_TO_NPC) {
@@ -104,10 +85,6 @@ public final class SkillTargetingHelper {
                 ok = true;
             }
         }
-
-        // =====================================================
-        // TARGET_TO_PET
-        // =====================================================
 
         if (!ok
                 && (targetTo & CSkillData.TARGET_TO_PET)
@@ -129,10 +106,6 @@ public final class SkillTargetingHelper {
                 return false;
             }
 
-            /*
-             * RETURN_TO_NATURE:
-             * 자기 펫이 아닌 소환체.
-             */
             if (su.tfSkillId()
                     == CSkillId.RETURN_TO_NATURE) {
 
@@ -144,10 +117,6 @@ public final class SkillTargetingHelper {
 
         return ok;
     }
-
-    // =========================================================
-    // Controllable
-    // =========================================================
 
     public static boolean isControllable(
             final CWorldObject obj) {
@@ -162,10 +131,6 @@ public final class SkillTargetingHelper {
         return obj instanceof User
                 || isControllable(obj);
     }
-
-    // =========================================================
-    // Master ID
-    // =========================================================
 
     public static int getMasterIdOrZero(
             final CWorldObject obj) {
@@ -185,7 +150,6 @@ public final class SkillTargetingHelper {
                         ? summon.getMaster().getId()
                         : 0;
             }
-
 
             if (obj instanceof CSupport) {
 

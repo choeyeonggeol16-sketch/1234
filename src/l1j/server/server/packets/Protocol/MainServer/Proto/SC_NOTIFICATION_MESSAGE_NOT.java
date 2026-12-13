@@ -1,17 +1,9 @@
+// 색상과 표시 시간을 지정한 알림 문구를 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 
-/**
- * 화면 안내 메시지 통지 (0x0040)
- * 필드: suffileNumber(sint32), message(string), RGB(bytes), duration(sint32)
- * sint32는 zigzag 인코딩 — int32로 쓰면 값 틀어짐.
- */
 public final class SC_NOTIFICATION_MESSAGE_NOT extends ProtoPacket {
 
     private final int _suffileNumber;
@@ -26,12 +18,10 @@ public final class SC_NOTIFICATION_MESSAGE_NOT extends ProtoPacket {
         _duration = duration;
     }
 
-    /** RGB를 byte[]로 직접 */
     public static SC_NOTIFICATION_MESSAGE_NOT of(int suffileNumber, String message, int duration, byte[] rgb) {
         return new SC_NOTIFICATION_MESSAGE_NOT(suffileNumber, message, rgb, duration);
     }
 
-    /** RGB를 int 0xRRGGBB로 */
     public static SC_NOTIFICATION_MESSAGE_NOT of(int suffileNumber, String message, int duration, int rgb) {
         return of(suffileNumber, message, duration,
                 new byte[] { (byte)(rgb >>> 16), (byte)(rgb >>> 8), (byte) rgb });
@@ -48,8 +38,6 @@ public final class SC_NOTIFICATION_MESSAGE_NOT extends ProtoPacket {
          .sint32(4, _duration);
     }
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, int _suffileNumber, String _message, byte[] _rgb, int _duration) {
         w.sint32(1, _suffileNumber).string(2, _message).bytes(3, _rgb).sint32(4, _duration);
     }

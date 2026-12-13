@@ -1,3 +1,4 @@
+// 자동 사냥 설정값을 읽고 관리한다.
 package l1j.server.server.packets.Protocol.MainServer.PlaySupport;
 
 import java.io.IOException;
@@ -8,9 +9,9 @@ import java.util.Arrays;
 import java.util.Properties;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+
 import l1j.server.server.model.Instance.User;
 
-/** One immutable settings snapshot per reload; checks allocate nothing. */
 public final class PssConfig {
     private static final Logger LOG = Logger.getLogger(PssConfig.class.getName());
     private static final Path FILE = Path.of("./config/PSS.properties");
@@ -41,7 +42,6 @@ public final class PssConfig {
 
     public static Settings get() { return current; }
 
-    /** On invalid settings, retain the last good configuration. */
     public static synchronized Settings reload() throws IOException {
         Properties p = new Properties();
         try (InputStream in = Files.newInputStream(FILE)) { p.load(in); }
@@ -68,7 +68,6 @@ public final class PssConfig {
             Arrays.sort(allowed);
         }
         Settings previous = current;
-        // A changed reset clock is effective at its NEXT boundary, never retroactively.
         long notBefore = !loaded || previous.resetMinuteOfDay() == resetMinuteOfDay
                 ? previous.resetNotBeforeMs() : System.currentTimeMillis();
         Settings next = new Settings(minutes * 60, minLevel, maxLevel,
@@ -78,7 +77,6 @@ public final class PssConfig {
         return next;
     }
 
-    /** Read a strict 24-hour HH:mm reset time. Reload keeps the old snapshot on error. */
     private static int resetMinuteOfDay(Properties p) {
         String time = p.getProperty("ResetTime", "09:00").trim();
         if (time.length() != 5 || time.charAt(2) != ':'

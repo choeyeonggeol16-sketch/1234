@@ -1,12 +1,13 @@
+// 이동하려는 위치에서 다른 객체와 충돌하는지 검사한다.
 package l1j.server.server.model.ai.core;
 
-import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CCreature;
-import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.TileOccupancy.TileOccupancy;
 import l1j.server.server.model.character.TileOccupancy.TileOccupancyNpc;
+import l1j.server.server.model.map.CMap;
 
 public final class WorldCollisionHash {
 
@@ -15,10 +16,8 @@ public final class WorldCollisionHash {
     public static final int MOVE_NPC = 2;
     public static final int MOVE_RESERVED = 3;
 
-    /* Kept for compatibility with older callers. */
     public static final int BLOCKED = 10000;
 
-    /* Packed MoveCreature probe result. */
     private static final int PROBE_BLOCK_MASK = 0x0f;
     private static final int PROBE_RESPONSE_SHIFT = 4;
     private static final int PROBE_RESPONSE_MASK = 0x0f;
@@ -39,7 +38,6 @@ public final class WorldCollisionHash {
         return INSTANCE;
     }
 
-    /** Called after a terrain generation is unpublished and before its ID is freed. */
     public void retireMap(CMap terrain) {
         pc.retireMap(terrain);
         npc.retireMap(terrain);
@@ -48,14 +46,6 @@ public final class WorldCollisionHash {
     private WorldCollisionHash() {
     }
 
-    /**
-     * Tests the destination tile for one movement step.
-     *
-     * No path-search cost is produced here. Dynamic collision is a movement
-     * constraint: a tile is either currently enterable or it is not. The real
-     * reservation is still acquired by CNPC immediately before the
-     * move is committed, so this method is side-effect free.
-     */
     public int testStep(short mapId, int x, int y, int moverId) {
         try {
             final int occupier = pc.getOccupier(mapId, x, y);
@@ -63,7 +53,6 @@ public final class WorldCollisionHash {
                 return MOVE_PC;
             }
         } catch (Throwable ignore) {
-            // Preserve the existing fail-open behavior of the old path code.
         }
 
         try {
@@ -93,31 +82,6 @@ public final class WorldCollisionHash {
         return testStep(mapId, x, y, moverId) == MOVE_CLEAR;
     }
 
-    // ------------------------------------------------------------------
-    // Native CWorldCollisionHash::MoveCreature body probe
-    // ------------------------------------------------------------------
-
-    /**
-     * Allocation-free L1 projection of native MoveCreature's body scan.
-     *
-     * Native receives the continuous movement FVector before heading
-     * quantization, scans collision-hash candidates, keeps the nearest contact,
-     * and returns a collision-response FVector. L1's occupancy is whole-tile,
-     * so the existing swept-step candidate set is retained here:
-     * destination body plus the two orthogonal body cells for a diagonal step.
-     *
-     * vectorX/vectorY MUST be the pre-8-way CalcMidDest vector. Feeding the
-     * quantized heading back here destroys the lateral component and is exactly
-     * what makes head-on L1 contacts collapse into a permanent stop.
-     *
-     * Packed result:
-     *   bits  0..3  : MOVE_* contact/block type
-     *   bits  4..7  : response heading + 1 (0 means zero/no response)
-     *   bits  8..39 : blocker object id (unsigned int payload)
-     *   bit      40 : this movement heading can be committed
-     *   bit      41 : a creature body was contacted
-     *   bit      42 : L1 exact tile-center collinear seam was used
-     */
     public long moveCreatureProbe(
             final short mapId,
             final int sx,
@@ -151,17 +115,6 @@ public final class WorldCollisionHash {
 
         boolean destinationBodyBlocked = false;
 
-        /*
-         * Native MoveCreature works on continuous creature volumes, not only
-         * destination-cell occupancy.  The old L1 projection checked lateral
-         * bodies only for diagonal headings; after one sidestep a cardinal move
-         * therefore forgot the blocker immediately and steered straight back
-         * behind it.
-         *
-         * Sweep a radius-1 tile capsule around this one-tile segment.  This is
-         * the allocation-free lattice analogue of the continuous body scan:
-         * at most a 4x4 local cell window is inspected.
-         */
         final int minX = Math.min(sx, nx) - 1;
         final int maxX = Math.max(sx, nx) + 1;
         final int minY = Math.min(sy, ny) - 1;
@@ -252,12 +205,6 @@ public final class WorldCollisionHash {
                             bestId);
         }
 
-        /*
-         * Reservation contention is a commit race, not a body response.  A
-         * lateral body may coexist with a free destination (native success +
-         * collision); only the destination body/reservation prevents the whole
-         * L1 tile from being committed.
-         */
         try {
             int reservedBy =
                     npc.getReservedBy(
@@ -301,14 +248,6 @@ public final class WorldCollisionHash {
                 false);
     }
 
-    /**
-     * Radius-1 swept capsule test for one L1 tile commit.
-     *
-     * step is one of the 8 lattice directions. Contacts strictly behind the
-     * start are ignored because movement is separating from them. A body that
-     * is side-adjacent at t=0 remains a collision contact while we slide past
-     * it, which is the piece the old destination/corner-only probe lost.
-     */
     private static boolean sweptBodyContact(
             final int sx,
             final int sy,
@@ -346,9 +285,6 @@ public final class WorldCollisionHash {
                 rx * stepY
                         - ry * stepX;
 
-        /*
-         * perpendicularDistance^2 = cross^2 / len2 <= 1.
-         */
         return cross * cross <= len2;
     }
 
@@ -397,22 +333,6 @@ public final class WorldCollisionHash {
                         - ry * (long) vectorX == 0L;
     }
 
-    /**
-     * Native side/body response is a double-cross tangent projection.
-     *
-     *   R = blockerCenter - moverCurrent
-     *   D = pre-quantized movement vector
-     *   C = R x D
-     *   response = C x R
-     *            = D*(R.R) - R*(D.R)
-     *
-     * L1 resolves this in continuous coordinates. L1 collapses every body to a
-     * tile center, so head-on contacts become exactly collinear far more often
-     * and would otherwise produce a permanent zero response. For that single
-     * degenerate L1 seam, choose one of the two equivalent tangents with a
-     * stable mover/blocker pair bit. It is deterministic and allocation-free;
-     * the same contact does not flip side every tick.
-     */
     private static int collisionResponseHeading(
             final int sx,
             final int sy,
@@ -464,11 +384,6 @@ public final class WorldCollisionHash {
             return -1;
         }
 
-        /*
-         * Symmetric pair key: reversing mover/blocker keeps the same pair bit,
-         * while R itself reverses, so two actors meeting head-on are naturally
-         * projected to opposite physical sides instead of oscillating together.
-         */
         if (((moverId ^ blockerId) & 1) != 0) {
             tangentX = -tangentX;
             tangentY = -tangentY;
@@ -631,7 +546,6 @@ public final class WorldCollisionHash {
             return sx > 0 ? 2 : 6;
         }
 
-        /* tan(22.5deg) ~= 0.4142; divide first if multiplication may overflow. */
         if (ratioLe4142(ax, ay)) {
             return sy < 0 ? 0 : 4;
         }
@@ -704,7 +618,6 @@ public final class WorldCollisionHash {
                 actorId);
     }
 
-    /** World registration collision hook. AOI/visibility does not belong here. */
     public void enterCreature(CWorldObject object) {
         if (object == null) {
             return;
@@ -738,7 +651,6 @@ public final class WorldCollisionHash {
         return true;
     }
 
-    /** World removal collision hook. AOI/visibility does not belong here. */
     public void leaveCreature(CWorldObject object) {
         if (object != null) leaveCreature(object, object.getMap(), object.getX(), object.getY());
     }
@@ -751,7 +663,6 @@ public final class WorldCollisionHash {
         }
     }
 
-    /** CWorld can retire an actor after its public location has already changed. */
     public void leaveCreature(CWorldObject object, int mapId, int x, int y) {
         if (object instanceof User) {
             pc.releaseNow((short) mapId, x, y, object.getId());
@@ -760,19 +671,11 @@ public final class WorldCollisionHash {
         }
     }
 
-    /**
-     * Compatibility path for any old caller that still expects a numeric cost.
-     * New local movement should use testStep()/canEnter().
-     */
     public int moveCost(short mapId, int x, int y,
                         int targetX, int targetY, int moverId) {
         return testStep(mapId, x, y, moverId) == MOVE_CLEAR ? 0 : BLOCKED;
     }
 
-    /**
-     * NPC/reservation obstruction along a segment, excluding the final tile.
-     * This remains useful for LOS/chase checks in CNPC.
-     */
     public boolean isNpcPathBlocked(short mapId, int selfId,
                                     int x0, int y0, int x1, int y1) {
         final int dx = Math.abs(x1 - x0);

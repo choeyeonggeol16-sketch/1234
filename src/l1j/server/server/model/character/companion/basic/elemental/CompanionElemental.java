@@ -1,10 +1,10 @@
+// 펫 속성별 특성을 불러와 제공한다.
 package l1j.server.server.model.character.companion.basic.elemental;
 
 import java.sql.SQLException;
 import java.util.HashMap;
 
 import l1j.server.server.model.item.CDefinitionScript;
-
 
 public class CompanionElemental {
 	private static volatile HashMap<String, CompanionElemental> m_elementals;
@@ -18,7 +18,7 @@ public class CompanionElemental {
 		} catch (Exception failure) {
 			throw new IllegalStateException("Cannot load companion_elemental definition", failure);
 		}
-		
+
 		return elementals;
 	}
 
@@ -28,22 +28,21 @@ public class CompanionElemental {
 	public static CompanionElemental get_elemental_info(String category_name){
 		return m_elementals.get(category_name);
 	}
-	
-	
+
 	private static CompanionElemental newInstance(CDefinitionScript.Rows rs) throws SQLException{
 		return newInstance()
 				.set_element_name(rs.getString("element_name"))
 				.set_element_value(rs.getInt("element_value"));
 	}
-	
+
 	private static CompanionElemental newInstance(){
 		return new CompanionElemental();
 	}
-	
+
 	private String m_element_name;
 	private int m_element_value;
 	private CompanionElemental(){}
-	
+
 	public CompanionElemental set_element_name(String element_name){
 		m_element_name = element_name;
 		return this;

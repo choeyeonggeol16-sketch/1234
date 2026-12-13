@@ -1,5 +1,7 @@
+// 아지트 정보를 불러오고 번호별로 조회할 수 있게 정리한다.
 package l1j.server.server.model.world.residence;
 
+import gnu.trove.map.hash.TIntObjectHashMap;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -15,8 +17,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-
-import gnu.trove.map.hash.TIntObjectHashMap;
 
 import l1j.server.Config;
 import l1j.server.DatabaseFactory;
@@ -53,7 +53,6 @@ public final class HouseTable {
         return inst;
     }
 
-
     public static void reload() {
         CAuctionTransaction.reloadTables(() -> {
             final HouseTable loaded;
@@ -66,8 +65,8 @@ public final class HouseTable {
 
     private HouseTable() {
         loadFromDb();
-        rebuildIdCache();      // 초기 1회
-        rebuildSnapshot();     // 초기 1회
+        rebuildIdCache();
+        rebuildSnapshot();
     }
 
     private void loadFromDb() {
@@ -93,14 +92,11 @@ public final class HouseTable {
                 _houses.put(house.getHouseId(), house);
             }
 
-            // 구조가 바뀐 상태
             _idCacheDirty.set(true);
             _snapshotDirty.set(true);
 
         } catch (SQLException e) {
             _log.log(Level.SEVERE, "HouseTable loadFromDb() failed", e);
-            // The constructor must fail: reload() keeps the previous singleton,
-            // and cold start must not publish a partial house ownership image.
             throw new IllegalStateException("House table DB load failed", e);
         }
     }
@@ -115,7 +111,6 @@ public final class HouseTable {
     private void rebuildSnapshot() {
         CHouse[] houses = _houses.values().toArray(new CHouse[0]);
         var byKeeperId = new TIntObjectHashMap<CHouse>(houses.length);
-        // Keep the first row of the former iteration even when keeper IDs are shared.
         for (CHouse house : houses) byKeeperId.putIfAbsent(house.getKeeperId(), house);
         _snapshot.set(new HouseSnapshot(houses, byKeeperId));
         _snapshotDirty.set(false);
@@ -163,7 +158,6 @@ public final class HouseTable {
         return _houses.get(houseId);
     }
 
-    /** Rename only after the SQL row is committed; reject stale ownership. */
     public boolean renameHouse(int houseId, int clanId, int leaderId, String name) {
         if (houseId <= 0 || clanId <= 0 || leaderId <= 0 || name == null
                 || name.isEmpty() || name.length() > 16) return false;
@@ -223,18 +217,12 @@ public final class HouseTable {
         }
     }
 
-    /**
-     * 외부에서 리스트 수정해도 내부 캐시는 안 깨짐 (복사본 반환)
-     */
     public static List<Integer> getHouseIdList() {
         HouseTable t = HouseTable.getInstance();
         t.ensureIdCache();
         return new ArrayList<>(t._houseIdView);
     }
 
-    /**
-     * 내부용: 복사 없이 읽기(절대 수정하면 안됨)
-     */
     public List<Integer> getHouseIdListView() {
         ensureIdCache();
         return _houseIdView;

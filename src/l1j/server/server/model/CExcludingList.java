@@ -1,10 +1,10 @@
+// 캐릭터가 채팅과 편지 수신을 차단한 상대를 관리한다.
 package l1j.server.server.model;
 
 import java.util.Arrays;
 
 import l1j.server.server.storage.CUserDb;
 
-/** Session-owned block list. Only committed changes are published to packet readers. */
 public final class CExcludingList {
     public static final int CHAT = 0;
     public static final int LETTER = 1;
@@ -82,7 +82,6 @@ public final class CExcludingList {
 
     public synchronized void add(Entry entry) {
         if (entry.type() != CHAT && entry.type() != LETTER || entry.name() == null || entry.name().isEmpty()) return;
-        // Keep both persisted keys if an old name-only row overlaps an ID row.
         for (Entry current : entries)
             if (current.type() == entry.type() && current.id() == entry.id()) return;
         Entry[] copy = Arrays.copyOf(entries, entries.length + 1);

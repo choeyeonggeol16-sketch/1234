@@ -1,3 +1,4 @@
+// 게임에서 사용하는 난수 생성과 확률 판정, 목록 섞기를 처리한다.
 package l1j.server.server.shared;
 
 import java.security.SecureRandom;
@@ -7,11 +8,9 @@ import java.util.Random;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
-/** Random draws for gameplay, with separate secure operations for identity and challenges. */
 public final class GameRandom {
     private GameRandom() {}
 
-    /** For existing APIs that accept an injected Random. Obtain it on the calling thread. */
     public static Random current() {
         return ThreadLocalRandom.current();
     }
@@ -24,7 +23,6 @@ public final class GameRandom {
         return ThreadLocalRandom.current().nextInt(origin, bound);
     }
 
-    /** Fixed configurations use their single value. Otherwise the upper bound is exclusive. */
     public static int nextIntOrFixed(int origin, int bound) {
         return origin == bound ? origin : nextInt(origin, bound);
     }
@@ -45,7 +43,6 @@ public final class GameRandom {
         return ThreadLocalRandom.current().nextDouble();
     }
 
-    /** Difference of two uniform draws, retaining the triangular spawn distribution. */
     public static int spawnOffset(int range) {
         if (range == 0) return 0;
         if (range < 0) return nextInt(range + 1, 1) - nextInt(range + 1, 1);
@@ -56,7 +53,6 @@ public final class GameRandom {
         Collections.shuffle(values, ThreadLocalRandom.current());
     }
 
-    /** Select an unbiased ordered prefix from the populated part of an array. */
     public static void shufflePrefix(int[] values, int length, int selected) {
         for (int index = 0; index < selected; index++) {
             int drawn = index + nextInt(length - index);
@@ -70,14 +66,12 @@ public final class GameRandom {
         return nextInt(bound);
     }
 
-    /** Uniform draw including both endpoints, also for the full signed int range. */
     public static int next(int min, int max) {
         if (min == max) return min;
         if (max == Integer.MAX_VALUE) return (int) nextLong(min, (long) max + 1);
         return nextInt(min, max + 1);
     }
 
-    /** Number of winning outcomes out of a positive total. */
     public static boolean isWinning(int whole, int dice) {
         if (whole <= 0) throw new IllegalArgumentException("whole must be positive");
         return dice > 0 && (dice >= whole || nextInt(whole) < dice);
@@ -91,7 +85,6 @@ public final class GameRandom {
         return nextDouble();
     }
 
-    /** Uniform draw from the hundredth steps inside the closed interval. */
     public static double next_double(double min, double max) {
         if (!(min <= max && min >= Integer.MIN_VALUE / 100.0 && max <= Integer.MAX_VALUE / 100.0)) {
             throw new IllegalArgumentException("invalid hundredth range");

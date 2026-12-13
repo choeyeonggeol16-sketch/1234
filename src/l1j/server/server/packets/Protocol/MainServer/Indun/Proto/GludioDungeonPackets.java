@@ -1,3 +1,4 @@
+// 글루디오 던전 진행에 필요한 화면 정보를 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Indun.Proto;
 
 import java.nio.charset.Charset;
@@ -15,7 +16,6 @@ import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoReader;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
 
-/** Source44 ArenaCo/Indun protobuf IDs, encoded on the existing 2019 extended-proto transport. */
 public final class GludioDungeonPackets {
     private static final Logger LOGGER = Logger.getLogger(GludioDungeonPackets.class.getName());
     private static final Charset MS949 = Charset.forName("MS949");
@@ -109,9 +109,6 @@ public final class GludioDungeonPackets {
             return;
         }
         case CS_ARENACO_BYPASS_INDUN_GAME_START_REQ:
-            // An accepted request is not yet a started game: CacheD must commit
-            // the key debit first. Success ACK is emitted by admit() immediately
-            // before the original dungeon teleport / client transition.
             if(!DUNGEON.start(pc,id)) sendRoomResult(pc,SC_ARENACO_BYPASS_INDUN_GAME_START_ACK,2,id);
             return;
         case CS_ARENACO_EXIT_INDUN_ROOM_REQ: {
@@ -241,8 +238,6 @@ public final class GludioDungeonPackets {
         try {
             final Member[] members;
             final ProtoWriter writer = ProtoWriter.tl();
-            // Keep the advertised count, roster and room properties coherent.
-            // Socket dispatch stays outside the dungeon monitor.
             synchronized (DUNGEON) {
                 if (r.ended) return;
                 members = DUNGEON.members(r);
@@ -272,8 +267,6 @@ public final class GludioDungeonPackets {
          .bool(8,m.charId==r.ownerId).bool(9,m.ready).bool(10,true);
     }
 
-    // SC_ARENA_GAME_INFO_NOTI: original GludioInDungeonEx.checkMember()
-    // sends this AFTER the character has entered the dungeon map.
     public static void sendArenaGameInfo(User pc,int seconds,int kind) {
         if(pc==null) return;
         ProtoWriter w=Proto.begin(pc,SC_ARENA_GAME_INFO_NOTI,120);
@@ -284,9 +277,6 @@ public final class GludioDungeonPackets {
         } finally { Proto.abort(w); }
     }
 
-    /** Exact encoded SC_ARENA_PLAY_STATUS_NOTI body and two zero trailer bytes.
-     * Used when identical status is delivered to several dungeon members.
-     */
     public static byte[] encodeArenaPlayStatus(int seconds,boolean running) {
         final ProtoWriter w=ProtoWriter.tl();
         w.msg(2).int32(1,seconds).bool(2,running).end();
@@ -295,7 +285,6 @@ public final class GludioDungeonPackets {
 
     public static void sendArenaPlayStatus(User pc,int seconds,boolean running,int kind) {
         if(pc==null) return;
-        // Original SC_ARENA_PLAY_STATUS_NOTI nested ArenaGameStatus.
         ProtoWriter w=Proto.begin(pc,SC_ARENA_PLAY_STATUS_NOTI,120);
         if(w!=null) {
             try { w.msg(2).int32(1,seconds).bool(2,running).end(); Proto.commit(w); }

@@ -1,24 +1,14 @@
+// 출석 보상 그룹 정보를 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.Attendance.VipAttendanceDB;
-import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import java.util.ArrayList;
 
+import l1j.server.server.model.Attendance.VipAttendanceDB;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Attend.AttendanceBonusGroup;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Attend.AttendanceGroupType;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
 
-/**
- * SC_ATTENDANCE_BONUS_GROUP_INFO (0x0224) — 출석 보상 그룹 정보
- *  1 group_type enum [required]
- *  2 bonus_group repeated AttendanceBonusGroup (도메인 오브젝트, DB 로드)
- *
- * NORMAL/PC_CAFE 두 그룹 — VipAttendanceDB에서 각 그룹을 한 번 인코딩하고 공유
- */
 public final class SC_ATTENDANCE_BONUS_GROUP_INFO extends ProtoPacket {
 
     private final AttendanceGroupType _groupType;
@@ -29,7 +19,6 @@ public final class SC_ATTENDANCE_BONUS_GROUP_INFO extends ProtoPacket {
         _bonusGroup = bonusGroup;
     }
 
-    /** — 두 그룹 모두 전송 */
     public static void send(User pc){
         VipAttendanceDB.send(pc);
     }
@@ -38,16 +27,12 @@ public final class SC_ATTENDANCE_BONUS_GROUP_INFO extends ProtoPacket {
         VipAttendanceDB.load();
     }
 
-    // ────────────── setter/getter (AttendanceGroupType이 참조) ──────────────
-
     public AttendanceGroupType get_groupType(){ return _groupType; }
 
     public ArrayList<AttendanceBonusGroup> get_bonusGroup(){ return _bonusGroup; }
     public void add_bonusGroup(AttendanceBonusGroup val){
         _bonusGroup.add(val);
     }
-
-    // ────────────── 직렬화 ──────────────
 
     @Override
     public int msgId() { return ProtoMsg.SC_ATTENDANCE_BONUS_GROUP_INFO; }
@@ -57,13 +42,11 @@ public final class SC_ATTENDANCE_BONUS_GROUP_INFO extends ProtoPacket {
         writeFields(w, _groupType, _bonusGroup);
     }
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, AttendanceGroupType _groupType, ArrayList<AttendanceBonusGroup> _bonusGroup) {
         w.int32(1, _groupType.toInt());
         for(AttendanceBonusGroup val : _bonusGroup){
             w.msg(2);
-            val.writeTo(w);      // 도메인 오브젝트가 스스로 직렬화
+            val.writeTo(w);
             w.end();
         }
     }

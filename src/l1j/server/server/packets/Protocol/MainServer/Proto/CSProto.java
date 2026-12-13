@@ -1,3 +1,4 @@
+// 수신한 프로토콜 메시지를 종류별 처리기로 전달한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import java.util.concurrent.ConcurrentHashMap;
@@ -5,44 +6,22 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.packets.Protocol.MainServer.Proto.CS_ACHIEVEMENT_TELEPORT_REQ;
-import l1j.server.server.packets.Protocol.MainServer.Proto.CS_ALCHEMY_DESIGN_REQ;
-import l1j.server.server.packets.Protocol.MainServer.Proto.CS_ALCHEMY_MAKE_REQ;
-import l1j.server.server.packets.Protocol.MainServer.Proto.CS_ATTENDANCE_BONUS_REQUEST_EXTEND;
-import l1j.server.server.packets.Protocol.MainServer.Proto.CS_ATTENDANCE_REWARD_REQ;
-import l1j.server.server.packets.Protocol.MainServer.Proto.CS_CLIENT_VERSION_INFO;
 import l1j.server.server.packets.Protocol.MainServer.Companion.Proto.CS_COMPANION_NAME_CHANGE_REQ;
 import l1j.server.server.packets.Protocol.MainServer.Companion.Proto.CS_COMPANION_SKILL_ENCHANT_REQ;
 import l1j.server.server.packets.Protocol.MainServer.Companion.Proto.CS_COMPANION_SKILL_NEXT_TIER_OPEN_REQ;
 import l1j.server.server.packets.Protocol.MainServer.Companion.Proto.CS_COMPANION_STAT_INCREASE_REQ;
 import l1j.server.server.packets.Protocol.MainServer.Companion.Proto.CS_COMPANION_TM_COMMAND_REQ;
-import l1j.server.server.packets.Protocol.MainServer.Proto.CS_COMPLETED_ACHIEVEMENT_REWARD_REQ;
-import l1j.server.server.packets.Protocol.MainServer.Proto.CS_CRAFT_BATCH_REQ;
-import l1j.server.server.packets.Protocol.MainServer.Proto.CS_CRAFT_ID_LIST_REQ;
-import l1j.server.server.packets.Protocol.MainServer.Proto.CS_CRAFT_LIST_ALL_REQ;
-import l1j.server.server.packets.Protocol.MainServer.Proto.CS_CRAFT_MAKE_REQ;
-import l1j.server.server.packets.Protocol.MainServer.Proto.CS_MONSTER_BOOK_V2_REWARD_REQ;
-import l1j.server.server.packets.Protocol.MainServer.Proto.CS_MONSTER_BOOK_V2_TELEPORT_REQ;
-import l1j.server.server.packets.Protocol.MainServer.Proto.CS_MY_RANKING_REQ;
-import l1j.server.server.packets.Protocol.MainServer.Proto.CS_PARTY_CONTROL_REQ;
-import l1j.server.server.packets.Protocol.MainServer.Proto.CS_TOP_RANKER_REQ;
-import l1j.server.server.packets.Protocol.MainServer.Proto.CS_USER_PLAY_INFO_REQ;
 import l1j.server.server.packets.Protocol.MainServer.Indun.Proto.GludioDungeonPackets;
+import l1j.server.server.packets.Protocol.MainServer.PlaySupport.PlaySupport2019;
+import l1j.server.server.packets.Protocol.MainServer.PlaySupport.window.PlaySupportWindow;
 
-/**
- * CS 프로토 디스패처.
- */
 public final class CSProto {
 
     private static final Logger LOGGER = Logger.getLogger(CSProto.class.getName());
     private static final int HEADER_SIZE = 5;
-    private static final int DENSE_LIMIT = 0x0800; // 0x0000 ~ 0x07FF 직접 인덱싱
+    private static final int DENSE_LIMIT = 0x0800;
 
     private CSProto() {}
-
-    // ------------------------------------------------------------------
-    // Handler signatures
-    // ------------------------------------------------------------------
 
     @FunctionalInterface
     public interface FrameHandler {
@@ -53,10 +32,6 @@ public final class CSProto {
     public interface RawFrameHandler {
         void handle(CUserSocket client, byte[] buf, int bodyPos, int bodyLen) throws Exception;
     }
-
-    // ------------------------------------------------------------------
-    // Handler Entry
-    // ------------------------------------------------------------------
 
     private static final class HandlerEntry {
         private final RawFrameHandler raw;
@@ -81,16 +56,12 @@ public final class CSProto {
 
         void handle(CUserSocket client, byte[] bytes, int bodyPos, int bodyLen) throws Exception {
             if (raw != null) {
-                raw.handle(client, bytes, bodyPos, bodyLen); // ProtoReader allocation 없음
+                raw.handle(client, bytes, bodyPos, bodyLen);
                 return;
             }
             reader.handle(client, new ProtoReader(bytes, bodyPos, bodyLen));
         }
     }
-
-    // ------------------------------------------------------------------
-    // Registry
-    // ------------------------------------------------------------------
 
     private static final class Table {
         private final HandlerEntry[] dense = new HandlerEntry[DENSE_LIMIT];
@@ -126,33 +97,28 @@ public final class CSProto {
 
     private static final Table TABLE = build();
 
-    // ------------------------------------------------------------------
-    // Registry build
-    // ------------------------------------------------------------------
-
     private static Table build() {
         final Table t = new Table();
 
         t.putRaw(ProtoMsg.CS_START_PLAY_SUPPORT_REQ,
-                l1j.server.server.packets.Protocol.MainServer.PlaySupport.PlaySupport2019::handleStartPlaySupportRequest);
+                PlaySupport2019::handleStartPlaySupportRequest);
         t.putRaw(ProtoMsg.CS_FINISH_PLAY_SUPPORT_REQ,
-                l1j.server.server.packets.Protocol.MainServer.PlaySupport.PlaySupport2019::handleFinishPlaySupportRequest);
+                PlaySupport2019::handleFinishPlaySupportRequest);
         t.putRaw(ProtoMsg.CS_PSS_TIME_CHECK_REQ,
-                l1j.server.server.packets.Protocol.MainServer.PlaySupport.PlaySupport2019::handlePssTimeCheckRequest);
+                PlaySupport2019::handlePssTimeCheckRequest);
         t.putRaw(ProtoMsg.CS_CHANGE_PLAY_SUPPORT_SETTING_REQ,
-                l1j.server.server.packets.Protocol.MainServer.PlaySupport.PlaySupport2019::handleChangePlaySupportSettingRequest);
-        t.putRaw(l1j.server.server.packets.Protocol.MainServer.PlaySupport.window.PlaySupportWindow.REGISTER_START,
-                l1j.server.server.packets.Protocol.MainServer.PlaySupport.window.PlaySupportWindow::registerStart);
-        t.putRaw(l1j.server.server.packets.Protocol.MainServer.PlaySupport.window.PlaySupportWindow.REGISTER_COMMIT,
-                l1j.server.server.packets.Protocol.MainServer.PlaySupport.window.PlaySupportWindow::registerCommit);
+                PlaySupport2019::handleChangePlaySupportSettingRequest);
+        t.putRaw(PlaySupportWindow.REGISTER_START,
+                PlaySupportWindow::registerStart);
+        t.putRaw(PlaySupportWindow.REGISTER_COMMIT,
+                PlaySupportWindow::registerCommit);
         for (int value = 0; value < 256; value++) {
             final int octet = value;
-            t.putRaw(l1j.server.server.packets.Protocol.MainServer.PlaySupport.window.PlaySupportWindow.REGISTER_BYTE | octet,
+            t.putRaw(PlaySupportWindow.REGISTER_BYTE | octet,
                     (client, data, offset, length) ->
-                        l1j.server.server.packets.Protocol.MainServer.PlaySupport.window.PlaySupportWindow.registerByte(client, octet, data, offset, length));
+                        PlaySupportWindow.registerByte(client, octet, data, offset, length));
         }
 
-        // Source44: Orim/Gludio instance room protocol.
         final int[] gludioMessages = {
             GludioDungeonPackets.CS_ARENACO_BYPASS_INDUN_ROOM_LIST_REQ, GludioDungeonPackets.CS_ARENACO_BYPASS_INDUN_ROOM_INFO_REQ,
             GludioDungeonPackets.CS_ARENACO_CREATE_INDUN_ROOM_REQ, GludioDungeonPackets.CS_ARENACO_BYPASS_CHANGE_INDUN_ROOM_PROPERTY_REQ,
@@ -166,10 +132,8 @@ public final class CSProto {
             t.putReader(id, (client, reader) -> GludioDungeonPackets.handleRequest(client, reader, id));
         }
 
-        // bodyless: ProtoReader가 필요 없으므로 raw로 등록
         t.putRaw(ProtoMsg.CS_USER_PLAY_INFO_REQ, (c, buf, pos, len) -> CS_USER_PLAY_INFO_REQ.handleRequest(c));
 
-        // raw handlers
         t.putReader(ProtoMsg.CS_CLIENT_VERSION_INFO, CS_CLIENT_VERSION_INFO::handleRequest);
         t.putReader(ProtoMsg.CS_PARTY_CONTROL_REQ, CS_PARTY_CONTROL_REQ::handleRequest);
         t.putReader(ProtoMsg.CS_MY_RANKING_REQ, CS_MY_RANKING_REQ::handleRequest);
@@ -195,23 +159,17 @@ public final class CSProto {
         return t;
     }
 
-    // ------------------------------------------------------------------
-    // Dispatch
-    // ------------------------------------------------------------------
-
     public static void processFrame(CUserSocket client, byte[] bytes, int pos, int msgId, int len) {
         if (client == null || bytes == null) return;
 
-        // 비정상 패킷 조용히 무시
-        if (pos < 0 || pos > bytes.length - HEADER_SIZE) return; 
+        if (pos < 0 || pos > bytes.length - HEADER_SIZE) return;
         if (len < 0) return;
 
         final int available = bytes.length - pos - HEADER_SIZE;
         if (len > available) return;
 
         final HandlerEntry handler = TABLE.get(msgId);
-        if (handler == null) return; // 등록되지 않은 msgId 무시
-        // Version negotiation precedes character publication.
+        if (handler == null) return;
         if (msgId != ProtoMsg.CS_CLIENT_VERSION_INFO && !client.ownsReadyGameSession()) return;
 
         try {

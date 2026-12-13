@@ -1,33 +1,67 @@
+// 캐릭터가 보유한 스킬 효과와 주고받은 오라를 관리한다.
 package l1j.server.server.model.character.skill;
 
-import l1j.server.server.model.AreaBasedRule;
-import l1j.server.server.model.CCreature;
-import l1j.server.server.model.character.combat.CCreatureTrigger;
-import l1j.server.server.model.character.combat.CItemTriggerSkills;
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.character.skill.aura.CSkillEffect_p_aura;
-import l1j.server.server.model.item.Exp.ExpBonusState;
-import l1j.server.server.model.npc.ai.NpcEventFactory;
+import static l1j.server.server.model.character.skill.CSkillId.ABSOLUTE_BARRIER;
+import static l1j.server.server.model.character.skill.CSkillId.ANTA_MESSAGE_6;
+import static l1j.server.server.model.character.skill.CSkillId.ANTA_MESSAGE_7;
+import static l1j.server.server.model.character.skill.CSkillId.ANTA_MESSAGE_8;
+import static l1j.server.server.model.character.skill.CSkillId.ANTA_SHOCKSTUN;
+import static l1j.server.server.model.character.skill.CSkillId.AREA_OF_SILENCE;
+import static l1j.server.server.model.character.skill.CSkillId.ARMOR_BRAKE;
+import static l1j.server.server.model.character.skill.CSkillId.BERSERKERS;
+import static l1j.server.server.model.character.skill.CSkillId.BONE_BREAK;
+import static l1j.server.server.model.character.skill.CSkillId.CONFUSION;
+import static l1j.server.server.model.character.skill.CSkillId.COUNTER_MAGIC;
+import static l1j.server.server.model.character.skill.CSkillId.DARK_BLIND;
+import static l1j.server.server.model.character.skill.CSkillId.DESERT_SKILL2;
+import static l1j.server.server.model.character.skill.CSkillId.DESPERADO;
+import static l1j.server.server.model.character.skill.CSkillId.EARTH_BIND;
+import static l1j.server.server.model.character.skill.CSkillId.EMPIRE;
+import static l1j.server.server.model.character.skill.CSkillId.ERASE_MAGIC;
+import static l1j.server.server.model.character.skill.CSkillId.FAUST_SPIRIT_SHOCK_STUN;
+import static l1j.server.server.model.character.skill.CSkillId.FOG_OF_SLEEPING;
+import static l1j.server.server.model.character.skill.CSkillId.ICE_LANCE;
+import static l1j.server.server.model.character.skill.CSkillId.MOB_BASILL;
+import static l1j.server.server.model.character.skill.CSkillId.MOB_COCA;
+import static l1j.server.server.model.character.skill.CSkillId.MOB_RANGESTUN_18;
+import static l1j.server.server.model.character.skill.CSkillId.MOB_RANGESTUN_19;
+import static l1j.server.server.model.character.skill.CSkillId.MOB_RANGESTUN_20;
+import static l1j.server.server.model.character.skill.CSkillId.MOB_RANGE_STUN_ALT_19;
+import static l1j.server.server.model.character.skill.CSkillId.MOB_SHOCKSTUN_30;
+import static l1j.server.server.model.character.skill.CSkillId.MOB_TIKAL_RANGE_STUN;
+import static l1j.server.server.model.character.skill.CSkillId.Maeno_STUN;
+import static l1j.server.server.model.character.skill.CSkillId.Mob_RANGESTUN_30;
+import static l1j.server.server.model.character.skill.CSkillId.NPC_MURYAN_HOLD;
+import static l1j.server.server.model.character.skill.CSkillId.OMAN_STUN;
+import static l1j.server.server.model.character.skill.CSkillId.PHANTASM;
+import static l1j.server.server.model.character.skill.CSkillId.PONOS_SHOCK_STUN;
+import static l1j.server.server.model.character.skill.CSkillId.POWERRIP;
+import static l1j.server.server.model.character.skill.CSkillId.SHOCK_STUN;
+import static l1j.server.server.model.character.skill.CSkillId.SILENCE;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_CHAT_PROHIBITED;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_FREEZE;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_POISON_SILENCE;
+import static l1j.server.server.model.character.skill.CSkillId.THUNDER_GRAB;
+import static l1j.server.server.model.character.skill.CSkillId.버닝샷;
+import static l1j.server.server.model.character.skill.CSkillId.쉐도우제약;
+
 import java.lang.invoke.VarHandle;
 import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLongFieldUpdater;
+import java.util.function.IntPredicate;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import static l1j.server.server.model.character.skill.CSkillId.*;
+import l1j.server.server.model.AreaBasedRule;
+import l1j.server.server.model.CCreature;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.combat.CCreatureTrigger;
+import l1j.server.server.model.character.combat.CItemTriggerSkills;
+import l1j.server.server.model.character.skill.aura.CSkillEffect_p_aura;
+import l1j.server.server.model.item.Exp.ExpBonusState;
+import l1j.server.server.model.npc.ai.NpcEventFactory;
 
-/**
- * Character-owned skill effect lifetime state.
- *
- * Mutation is single-owner only: all put/remove/clear/tick calls are serialized
- * through the character's CIOThread owner. Therefore no synchronized/lock is
- * used on the write path.
- *
- * Reads may still happen outside the owner thread. A tiny seqlock-style
- * revision protects contains()/getRemainingTimeSec() from observing a partial
- * swap-remove or array growth without adding a monitor to the hot path.
- */
 public final class SkillEffectContainer {
 	private static final Logger LOG = Logger.getLogger(SkillEffectContainer.class.getName());
 
@@ -41,9 +75,6 @@ public final class SkillEffectContainer {
 
 	private final CCreature owner;
 
-	// One allocation with three columns: contiguous IDs, signed seconds, and
-	// two ints per 64-bit deadline. An ID lookup touches only the first column.
-	// Aura and modifier state alone need no slots. Only the owner grows this array.
 	private int[] infectedSkills = EMPTY_SLOTS;
 	private int[] expiredScratch;
 	private CCreatureSkillMod m_SkillMod;
@@ -52,24 +83,16 @@ public final class SkillEffectContainer {
 
 	private int size;
 	private int timedCount;
-	// Trigger, experience and restriction bits share the active-ID revision.
 	private volatile long activeSkillMask;
     private byte activeNpcStuns;
-    // The active Berserkers lifetime owns its support-NPC variant.
     private boolean supportBerserkers;
 	private volatile long armorBreakSource;
-    // A signed word per ward: negative while active, positive after one attacker claims it.
     private volatile long wards;
-	// Legacy casts have no source generation. Real world identities always have one.
 	private static final long UNATTRIBUTED_ARMOR_BREAK = 1L;
 
 	private int heartbeatGeneration;
 	private boolean heartbeatArmed;
 
-	/*
-	 * even = stable snapshot, odd = owner mutation in progress.
-	 * Single writer means no CAS is required.
-	 */
 	private volatile int revision;
 
 	public SkillEffectContainer(CCreature owner) {
@@ -86,9 +109,7 @@ public final class SkillEffectContainer {
     public void setActiveAura(CSkillEffect_p_aura source) { activeAura = source; }
     public void setReceivedAura(CSkillEffect_p_aura source) { receivedAura = source; }
 
-	/** Restriction sources use the container's active IDs without instantiating a modifier. */
 	public static final class CCreatureSkillMod {
-        // The trigger and experience indexes use bits 0–30.
         private static final long SHOCK_STUN_BIT = 1L << 31;
         private static final long BONE_BREAK_BIT = 1L << 32;
         private static final long EMPIRE_BIT = 1L << 33;
@@ -348,10 +369,8 @@ public final class SkillEffectContainer {
             };
         }
 
-        // Created only for a stat modifier application or its initialization checks.
         CCreatureSkillMod() {}
 
-		// Two words per source, starting with the numeric ID.
 		long[] applied = new long[4];
 		int count;
 		int hp, mp, ac, mr, er, dg, meleeHit, meleeDamage, rangedDamage, sp;
@@ -363,11 +382,8 @@ public final class SkillEffectContainer {
 		int specialPierce;
 		long specialResistance;
 		int specialPenalty;
-		// Potential captures six independent values once, with two extra packed pairs.
 		long potentialMagic, potentialEvasion;
 
-		// Store the full signed sums during the pump. A benefit and penalty
-		// cancel before the published signed-byte lanes are clamped.
 		int primaryStr, primaryDex, primaryInt, primaryWis, primaryCon, primaryCha;
 
 		void addPrimaryLanes(long delta, int sign) {
@@ -379,7 +395,6 @@ public final class SkillEffectContainer {
 			primaryCha += sign * ((int) (delta >>> 40) & 0xff);
 		}
 
-		// Independent totals for water, wind, earth, and fire.
 		int waterResistance, windResistance, earthResistance, fireResistance;
 
 		void initializeSkillMod() {
@@ -396,10 +411,6 @@ public final class SkillEffectContainer {
 			specialPenalty = 0;
 		}
 
-		// Five distinct resistance kinds followed by spirit/all pierce.
-		// Ordinary packed-long addition carries a full byte into the next
-		// independent value. Saturate individual source totals before publish:
-		// Resistance.checkRange already clamps the externally visible result.
 		static long addSpecialLanes(long current, long delta) {
 			long result = 0L;
 			for (int shift = 0; shift <= 48; shift += 8) {
@@ -410,7 +421,6 @@ public final class SkillEffectContainer {
 			return result;
 		}
 
-        // Four independent packed pierce lanes: ability, spirit, dragon, fear.
         static int addSpecialPierceLanes(int current, int delta) {
             int result = 0;
             for (int shift = 0; shift < 32; shift += 8) {
@@ -421,7 +431,6 @@ public final class SkillEffectContainer {
             return result;
         }
 
-        /** Each signed byte is independent; never borrow into the next kind. */
         void addSpecialPenalty(int kindIndex, int delta) {
             if (kindIndex < 1 || kindIndex > 4) return;
             final int shift = (kindIndex - 1) << 3;
@@ -464,7 +473,7 @@ public final class SkillEffectContainer {
 		if (index < 0) {
 			index = state.count * 2;
 			if (index == state.applied.length)
-				state.applied = java.util.Arrays.copyOf(state.applied, index << 1);
+				state.applied = Arrays.copyOf(state.applied, index << 1);
 			state.applied[index] = skillId;
 			state.count++;
 		}
@@ -491,7 +500,6 @@ public final class SkillEffectContainer {
         return Math.max(0, RemoveInfectedSkillModifier(skillId, true));
     }
 
-    // Negative means absent. A zero mask is a valid removal with no vital changes.
     private int RemoveInfectedSkillModifier(int skillId, boolean notify) {
 		CCreatureSkillMod state = m_SkillMod;
 		if (state == null) return -1;
@@ -500,8 +508,6 @@ public final class SkillEffectContainer {
 		if (skillId == CSkillId.포텐셜) state.potentialMagic = state.potentialEvasion = 0;
 		int last = --state.count * 2;
 		if (state.count == 0) {
-			// A character with no migrated modifiers must not retain the
-			// backing array and per-effect accumulator for the entire session.
 			m_SkillMod = null;
 		} else {
 			state.applied[index] = state.applied[last];
@@ -594,7 +600,6 @@ public final class SkillEffectContainer {
         }
     }
 
-    /** Owner-only cleanup. A recast may have replaced the claimed lifetime. */
     public void finishWardClaim(int skillId, int claim) {
         final int shift = wardShift(skillId);
         if (shift >= 0 && claim != 0 && (int) (wards >>> shift) == Math.abs(claim)) {
@@ -615,7 +620,6 @@ public final class SkillEffectContainer {
         }
     }
 
-    /** Read one indexed effect with the same revision check as the ID lookup. */
     public boolean containsActiveSkillFlag(long mask) {
         return containsActiveSkillFlag(mask,
                 (mask & CCreatureSkillMod.MOB_SHOCKSTUN_30_BIT) != 0 ? -1 : 0);
@@ -651,9 +655,6 @@ public final class SkillEffectContainer {
 		}
 	}
 
-    /** One ID window for the current owner's dispel. A scalar survives slot swaps
-     * and nested stop callbacks without allocating or reusing heartbeat scratch.
-     * The caller checks liveness again (including claimed wards) at removal. */
     public long GetInfectedSkillMaskFromOwner(int first, int last) {
         for (;;) {
             final int before = revision;
@@ -677,8 +678,7 @@ public final class SkillEffectContainer {
         public static final ActiveSnapshot EMPTY = new ActiveSnapshot(NO_ACTIVE_EFFECTS, 0);
     }
 
-    /** Pack the skill ID and the existing wire duration from one stable active revision. */
-    public ActiveSnapshot snapshotActive(java.util.function.IntPredicate include,
+    public ActiveSnapshot snapshotActive(IntPredicate include,
             int firstSpriteEffect, int secondSpriteEffect) {
         long[] matched = NO_ACTIVE_EFFECTS;
         for (;;) {
@@ -728,9 +728,6 @@ public final class SkillEffectContainer {
 		}
 	}
 
-	/**
-	 * CIO owner only.
-	 */
 	public void put(int skillId, int timeMillis) {
 		put(skillId, timeMillis, UNATTRIBUTED_ARMOR_BREAK, -1);
 	}
@@ -743,7 +740,6 @@ public final class SkillEffectContainer {
 		return armorBreakSource;
 	}
 
-    /** Explicit source and timer are published in the same active revision. */
     public void putBerserkers(int timeMillis, boolean support) {
         put(BERSERKERS, timeMillis, UNATTRIBUTED_ARMOR_BREAK, support ? 1 : 0);
     }
@@ -766,7 +762,6 @@ public final class SkillEffectContainer {
 				final int oldRemaining = infectedSkills[capacity(infectedSkills) + offset];
                 if (skillId == BERSERKERS && berserkersVariant >= 0) {
                     supportBerserkers = berserkersVariant == 1;
-                    // Normal casts keep the original extend-only timer policy.
                     if (!supportBerserkers && timeMillis > 0 && oldRemaining >= 0
                             && (long) oldRemaining * 1000L >= timeMillis) return;
                 }
@@ -804,11 +799,6 @@ public final class SkillEffectContainer {
 		}
 	}
 
-	/**
-	 * CIO owner only.
-	 *
-	 * @param stop true = execute legacy stop cleanup after removing state.
-	 */
 	public boolean remove(int skillId, boolean stop) {
 		boolean removed = false;
 
@@ -841,11 +831,6 @@ public final class SkillEffectContainer {
 		return removed;
 	}
 
-	/**
-	 * CIO owner only.
-	 * Legacy clearSkillEffectTimer semantics: drop lifetime state without
-	 * invoking every stop handler.
-	 */
 	public int clear() {
         activeAura = null;
         receivedAura = null;
@@ -873,9 +858,6 @@ public final class SkillEffectContainer {
 		return heartbeatGeneration;
 	}
 
-	/**
-	 * CIO owner only.
-	 */
 	public int tryArmHeartbeat() {
 		if (heartbeatArmed || timedCount <= 0) {
 			return 0;
@@ -884,7 +866,6 @@ public final class SkillEffectContainer {
         return armHeartbeat();
     }
 
-    /** Reserve the existing heartbeat before publishing a finite transform. Owner only. */
     public int reserveTransformHeartbeat() {
         if (heartbeatArmed && timedCount > 0) return 0;
         return armHeartbeat();
@@ -901,9 +882,6 @@ public final class SkillEffectContainer {
 		return next;
 	}
 
-	/**
-	 * CIO owner only.
-	 */
 	public boolean isHeartbeatValid(int generation) {
 		return generation != 0
 				&& heartbeatArmed
@@ -911,9 +889,6 @@ public final class SkillEffectContainer {
 				&& timedCount > 0;
 	}
 
-	/**
-	 * CIO owner only.
-	 */
 	public void releaseHeartbeat(int generation) {
 		if (generation != 0
 				&& heartbeatArmed
@@ -923,10 +898,6 @@ public final class SkillEffectContainer {
 		}
 	}
 
-	/**
-	 * CIO owner only. One shared 1-second heartbeat for every timed effect
-	 * owned by this character.
-	 */
 	public long onHeartbeat(int generation) {
 		if (!isHeartbeatValid(generation)) {
 			return 0L;
@@ -953,10 +924,6 @@ public final class SkillEffectContainer {
 				long due = deadline(offset);
 
 				if (now >= due) {
-					/*
-					 * Do not lose elapsed seconds when the owner/wheel runs late.
-					 * Keep the original phase instead of doing "now + 1000".
-					 */
 					long elapsedTicks = ((now - due) / 1000L) + 1L;
 
 					final int id = infectedSkills[offset];
@@ -964,7 +931,6 @@ public final class SkillEffectContainer {
 							&& owner.getMap() != null && AreaBasedRule.isRawSafetyTile(owner);
 					if (!paused) {
 						if (elapsedTicks >= remaining) {
-							// Most ticks expire at most one effect. Keep its ID off the heap.
 							if (expiredCount == 0) firstExpired = id;
 							else saveAdditionalExpiry(expiredCount - 1, id);
 							expiredCount++;
@@ -989,10 +955,6 @@ public final class SkillEffectContainer {
 			endWrite();
 		}
 
-		/*
-		 * Stop handlers may re-enter skill-effect APIs. We are still on the
-		 * same CIO owner, so those mutations execute directly and remain ordered.
-		 */
 		final int expiryRevision = expiredCount == 0 ? 0 : revision;
 		final boolean invisibilityExpired = expiredCount != 0 && stopExpiredSkills(firstExpired, expiredCount);
 		if (invisibilityExpired && owner instanceof User pc
@@ -1000,8 +962,6 @@ public final class SkillEffectContainer {
 			NpcEventFactory.onPlayerVisibilityRestored(pc);
 		}
 
-		// The expiry pass already found the next survivor tick. Revisit it only
-		// if cleanup changed the active effects, while always validating generation.
 		if (expiredCount != 0) {
 			if (!isHeartbeatValid(generation)) return 0L;
 			if (expiryRevision != revision) {
@@ -1018,10 +978,6 @@ public final class SkillEffectContainer {
 
 		final long delay = nextDue - System.currentTimeMillis();
 
-		/*
-		 * Never drift the phase forward. If already due, run on the next wheel
-		 * opportunity; otherwise sleep exactly until the earliest effect tick.
-		 */
 		if (delay <= 0L) {
 			return 1L;
 		}
@@ -1035,8 +991,6 @@ public final class SkillEffectContainer {
 		try {
 			for (int i = 0; i < expiredCount; i++) {
 				final int expiredId = i == 0 ? firstExpired : expiredScratch[i - 1];
-				// An earlier stop handler may have reapplied this same skill.
-				// Never remove the newly installed lifetime with an old expiry.
 				if (contains(expiredId)) continue;
 				if (expiredId == CSkillId.INVISIBILITY || expiredId == CSkillId.BLIND_HIDING)
 					invisibilityExpired = true;
@@ -1064,7 +1018,6 @@ public final class SkillEffectContainer {
 
 	private void beginWrite() {
 		revision++;
-		// Publish the odd revision before changing any slot.
 		VarHandle.storeStoreFence();
 	}
 
@@ -1073,7 +1026,6 @@ public final class SkillEffectContainer {
 	}
 
 	private boolean isStable(int before) {
-		// Finish reading the slots before validating the volatile revision.
 		VarHandle.loadLoadFence();
 		return before == revision;
 	}
@@ -1092,8 +1044,6 @@ public final class SkillEffectContainer {
 	}
 
 	private static int indexOf(int[] slots, int count, int skillId) {
-		// A reader may observe a newer count before it sees the new array.
-		// Its revision check will then retry with the current array.
 		if (count > capacity(slots)) return -1;
 		for (int i = 0; i < count; i++) {
 			if (slots[i] == skillId) return i;

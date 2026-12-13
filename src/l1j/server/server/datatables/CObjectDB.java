@@ -1,17 +1,7 @@
+// 아이템과 NPC의 기본 정보를 불러와 제공한다.
 package l1j.server.server.datatables;
 
 import static l1j.server.server.model.character.combat.arena.dogfight.history.DogFightTicketIdManager.START_TICKET_ITEM_ID;
-
-import l1j.server.server.model.character.combat.arena.dogfight.DogFightSettings;
-import l1j.server.server.model.character.combat.arena.dogfight.history.DogFightTicketIdManager;
-import l1j.server.server.model.item.CDefinitionScript;
-
-import l1j.server.server.model.item.EquipmentBaseOptions;
-import l1j.server.server.model.item.drop.ItemDropStruct;
-import l1j.server.server.templates.CNPCClassConst.DropDefinition;
-import l1j.server.server.model.item.EtcItemBaseOptions;
-import l1j.server.server.model.item.EquipmentBaseOptions.Field;
-import l1j.server.server.model.item.proc.CWeaponEnchantMagic;
 
 import gnu.trove.map.TIntObjectMap;
 import gnu.trove.map.TLongObjectMap;
@@ -27,18 +17,20 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+
 import l1j.server.Config;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.IdFactory;
-import l1j.server.server.model.inventory.CSetItem;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.CAuctionBoard;
 import l1j.server.server.model.Instance.CBoard;
 import l1j.server.server.model.Instance.CCastleGuard;
 import l1j.server.server.model.Instance.CCata;
+import l1j.server.server.model.Instance.CControlTower;
 import l1j.server.server.model.Instance.CCrown;
-import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.Instance.CDwarf;
 import l1j.server.server.model.Instance.CEffect;
 import l1j.server.server.model.Instance.CFieldObject;
@@ -48,49 +40,52 @@ import l1j.server.server.model.Instance.CGuardian;
 import l1j.server.server.model.Instance.CHousekeeper;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.CItemFactory;
-import l1j.server.server.model.Instance.CShopKeeper;
+import l1j.server.server.model.Instance.CMerchant;
+import l1j.server.server.model.Instance.CMessenger;
 import l1j.server.server.model.Instance.CMobTrap;
 import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.CNPCCashShop;
+import l1j.server.server.model.Instance.CPeople;
+import l1j.server.server.model.Instance.CQuest;
+import l1j.server.server.model.Instance.CRaidPortal;
+import l1j.server.server.model.Instance.CRequest;
+import l1j.server.server.model.Instance.CScarecrow;
+import l1j.server.server.model.Instance.CShopKeeper;
+import l1j.server.server.model.Instance.CSignBoard;
+import l1j.server.server.model.character.combat.arena.dogfight.DogFightSettings;
+import l1j.server.server.model.character.combat.arena.dogfight.history.DogFightTicketIdManager;
+import l1j.server.server.model.inventory.CSetItem;
+import l1j.server.server.model.item.CDefinitionScript;
+import l1j.server.server.model.item.EquipmentBaseOptions;
+import l1j.server.server.model.item.EquipmentBaseOptions.Field;
+import l1j.server.server.model.item.EtcItemBaseOptions;
+import l1j.server.server.model.item.drop.ItemDropStruct;
+import l1j.server.server.model.item.proc.CWeaponEnchantMagic;
+import l1j.server.server.model.item.search.template.TableFindItemFilter;
 import l1j.server.server.model.npc.CDoppelganger;
 import l1j.server.server.model.npc.CIceMan;
 import l1j.server.server.model.npc.CTripleArrowArcher;
 import l1j.server.server.model.npc.ai.CClanHelpTable;
-import l1j.server.server.model.Instance.CNPCCashShop;
-import l1j.server.server.model.Instance.CNPC;
-import l1j.server.server.model.Instance.CMerchant;
-import l1j.server.server.model.Instance.CPeople;
-import l1j.server.server.model.Instance.CQuest;
-import l1j.server.server.model.world.instance.raid.CRaidDoor;
-import l1j.server.server.model.Instance.CRaidPortal;
-import l1j.server.server.model.Instance.CRequest;
-import l1j.server.server.model.Instance.CScarecrow;
-import l1j.server.server.model.Instance.CSignBoard;
 import l1j.server.server.model.npc.teleport.CTeleporter;
-import l1j.server.server.model.Instance.CControlTower;
-import l1j.server.server.model.Instance.CMessenger;
-import l1j.server.server.model.CWorld;
-import l1j.server.server.model.item.search.template.TableFindItemFilter;
+import l1j.server.server.model.world.door.CDoor;
+import l1j.server.server.model.world.instance.raid.CRaidDoor;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Craft.CraftOutputItem;
 import l1j.server.server.templates.CArmor;
 import l1j.server.server.templates.CArmorSet;
 import l1j.server.server.templates.CEtcItem;
 import l1j.server.server.templates.CItemConstInfo;
 import l1j.server.server.templates.CNPCClassConst;
+import l1j.server.server.templates.CNPCClassConst.DropDefinition;
 import l1j.server.server.templates.CRaceTicket;
 import l1j.server.server.templates.CWeapon;
 import l1j.server.server.utils.eKind;
 
-/**
- * Prototype and creation owner. Item IDs and NPC IDs are separate namespaces.
- * The existing SQL loaders are retained as the typed stores, not copied.
- * Live object identity and registration remain owned by CWorld/IdFactory.
- */
 public final class CObjectDB {
     private static final Logger LOG = Logger.getLogger(CObjectDB.class.getName());
 
     private CObjectDB() {}
 
-    // Independent lazy holders preserve the existing startup dependencies.
     private static final class Items {
         private static volatile ItemData current = new ItemData();
     }
@@ -133,7 +128,6 @@ public final class CObjectDB {
         return Npcs.current;
     }
 
-    /** Load both drop tables as NPC prototype data, not on the death path. */
     public static void LoadNPCDropData() {
         if (!NpcDrops.loaded) NpcDrops.EnsureLoaded();
     }
@@ -161,15 +155,12 @@ public final class CObjectDB {
         public int GetClassId() { return classId; }
         public DropDefinition GetSnapshot() { return snapshot; }
 
-        /** Direct class reference; load only on the pre-start fallback path. */
         public DropDefinition GetLoadedSnapshot() {
             if (!NpcDrops.loaded) NpcDrops.EnsureLoaded();
             return snapshot;
         }
     }
 
-    // A dedicated lock preserves the previous loader's lock domain and allows
-    // old and new templates of the same NPC ID to share reload publication.
     private static final class NpcDrops {
         private static final TIntObjectMap<CNpcClassDropData> classes = new TIntObjectHashMap<>(4096);
         private static volatile boolean loaded;
@@ -187,15 +178,12 @@ public final class CObjectDB {
             return holder;
         }
 
-        // Only used while compiling one reload. List equality includes order and repeated entries.
         private record DropGroup(List<ItemDropStruct> items, ItemDropStruct adena) {
             DropDefinition compile() {
                 return new DropDefinition(items.toArray(ItemDropStruct[]::new), adena);
             }
         }
 
-        /** Complete both reads and compile every definition before publication.
-         * A failed read/compile leaves all old definitions intact. No old map is cleared. */
         private static synchronized void Load() {
             final Map<ItemDropStruct, ItemDropStruct> records = new HashMap<>();
             final TIntObjectMap<ArrayList<ItemDropStruct>> normal = new TIntObjectHashMap<>(2048);
@@ -220,7 +208,6 @@ public final class CObjectDB {
                 throw new IllegalStateException("NPC drop reload failed; previous definitions retained", failure);
             }
 
-            // The per-mob lists are complete and no longer mutated. Neither lookup table is retained.
             final Map<DropGroup, DropDefinition> shared = new HashMap<>();
             final TIntObjectMap<DropDefinition> next = new TIntObjectHashMap<>(Math.max(16, normal.size() + adena.size()));
             for (int id : normal.keys()) {
@@ -232,7 +219,6 @@ public final class CObjectDB {
                 DropGroup group = new DropGroup(List.of(), adena.get(id));
                 next.put(id, shared.computeIfAbsent(group, DropGroup::compile));
             }
-            // Allocate any new holders before replacing a published definition.
             for (int id : next.keys()) Bind(id);
             for (int id : classes.keys()) {
                 final DropDefinition definition = next.get(id);
@@ -263,8 +249,6 @@ public final class CObjectDB {
         CSetItem.PostLoad();
     }
 
-    // Publish one completed loader generation; do not mutate an older reader's
-    // set list. The item generation is published only after equipment validation.
     public static synchronized void ReloadItem() {
         Items.current = new ItemData();
     }
@@ -304,7 +288,6 @@ public final class CObjectDB {
     }
 
     public static CItem CreateItem(CItemConstInfo template) {
-        // Legacy template/name overloads leave the instance's default unchanged.
         return CreateItem(template, false, false);
     }
 
@@ -317,8 +300,6 @@ public final class CObjectDB {
         return item;
     }
 
-    // Resolve once when the prototype's implementation is assigned. The
-    // spawn path uses only the primitive discriminator, including clones.
     private static final int NPC_UNSET = 0;
     private static final int NPC_CONTEXT_REQUIRED = -1;
     private static final int NPC_MONSTER = 1;
@@ -385,7 +366,6 @@ public final class CObjectDB {
             case "CNPCCashShop", "CNpcCashShop", "L1NpcCashShop", "L1NpcCashShopInstance" -> NPC_NPCCASHSHOP;
             case "CMobTrap", "L1MobTrap", "L1MobTrapInstance" -> NPC_MOBTRAP;
             case "CMessenger", "Messenger", "MessengerInstance" -> NPC_MESSENGER;
-            // These prototypes need a separate owner or are retired.
             case "CPet", "L1Pet", "L1PetInstance",
                  "CTowerFromLfc", "L1TowerFromLfc", "L1TowerFromLfcInstance",
                  "CMagicDoll", "L1Doll", "L1DollInstance",
@@ -398,7 +378,6 @@ public final class CObjectDB {
                  "CTrap", "L1Trap", "L1TrapInstance",
                  "User", "L1Pc", "L1PcInstance",
                  "CItem", "L1Item", "L1ItemInstance" -> NPC_CONTEXT_REQUIRED;
-            // Unimplemented event templates and unknown legacy names retain the monster fallback.
             default -> NPC_MONSTER;
         };
     }
@@ -435,12 +414,7 @@ public final class CObjectDB {
         }
     }
 
-    /**
-     * Resolve the former single-argument display and wand constructors before
-     * any item debit. A direct spawn does not apply the AI-specific monster
-     * substitutions or turn unknown names into spawnable monsters.
-     */
-    public static java.util.function.Supplier<CNPC> DirectNPCConstructor(CNPCClassConst template) {
+    public static Supplier<CNPC> DirectNPCConstructor(CNPCClassConst template) {
         final int type = template.getCreationType();
         final String impl = template.getImpl();
         if (impl == null || impl.endsWith("Instance") || switch (type) {
@@ -507,8 +481,6 @@ public final class CObjectDB {
         return new CMonster(template);
     }
 
-    // Per-catalog live names. Restorable IDs belong to the session, not to one
-    // catalog generation. Never hold this lock over SQL or inventory operations.
     private static final class CDogFightTickets {
         private static final class NamedTicket extends WeakReference<CEtcItem> {
             final CItemConstInfo base;
@@ -529,8 +501,6 @@ public final class CObjectDB {
             names.put(ticket.getItemId(), new NamedTicket(template, ticket));
         }
 
-        // A delivery may finish just after the round was retired. In that case
-        // restore its label, without altering a newer registration of the ID.
         synchronized void Update(CEtcItem ticket, boolean sold, CItemConstInfo base) {
             int id = ticket.getItemId();
             NamedTicket entry = names.get(id);
@@ -585,14 +555,11 @@ public final class CObjectDB {
         public final TIntObjectMap<CArmor> _armors;
         private final TIntObjectMap<List<CItemConstInfo>> descriptionItems;
         private final TIntObjectMap<TLongObjectMap<CItemConstInfo>> largeCraftGroups;
-    	
-        // Keep the first match in template traversal order. Only exact names with
-        // multiple matches need a list. Space-insensitive lookups only use the first.
+
         private final Map<String, CItemConstInfo> firstByName = new HashMap<>();
         private final Map<String, CItemConstInfo> firstByCompactName = new HashMap<>();
         private final Map<String, List<CItemConstInfo>> duplicateNames = new HashMap<>();
 
-        // Static catalog only. Resolve runtime race and arena tickets by ID.
         public TIntObjectMap<CItemConstInfo> getAllTemplates() {
     		return _allTemplates;
     	}
@@ -797,7 +764,7 @@ public final class CObjectDB {
                     armor.set_defense_water(options.integer(Field.defense_water));
                     armor.set_defense_wind(options.integer(Field.defense_wind));
                     armor.set_defense_fire(options.integer(Field.defense_fire));
-    				
+
                     armor.getSpecialStats().putResist(eKind.ABILITY.value(), options.integer(Field.ability_resis));
                     armor.getSpecialStats().putPierce(eKind.ABILITY.value(), options.integer(Field.ability_pierce));
                     armor.getSpecialStats().putResist(eKind.SPIRIT.value(), options.integer(Field.spirit_resis));
@@ -834,8 +801,6 @@ public final class CObjectDB {
     	}
 
         public void initRace() {
-            // Static entries inside the race interval are real items. The allocator
-            // skips them, so they must also survive startup cleanup.
             StringBuilder filter = new StringBuilder(" WHERE item_id > 8000000 AND item_id < ")
                     .append(START_TICKET_ITEM_ID);
             for (int id : _allTemplates.keys()) {
@@ -859,15 +824,14 @@ public final class CObjectDB {
     		_allTemplates.putAll(_etcitems);
     		_allTemplates.putAll(_weapons);
     		_allTemplates.putAll(_armors);
-    		
+
             final TIntObjectMap<List<CItemConstInfo>> descriptions = new TIntObjectHashMap<>(_allTemplates.size());
-    		
+
     		int[] keys = _allTemplates.keys();
     		for (int key : keys) {
                 CItemConstInfo item = _allTemplates.get(key);
                 if (item == null) continue;
 
-                // Preserve the same template-key order as findItemId on a cache miss.
                 final int description = item.getItemDescId();
                 List<CItemConstInfo> matching = descriptions.get(description);
                 if (matching == null) {
@@ -966,7 +930,6 @@ public final class CObjectDB {
                 throw new IllegalArgumentException("Reserved item ID " + new_item_id);
             CEtcItem etc = CopyDogFightTicket(item, new_item_id, name);
             dogFight.Register(item, etc);
-            // Explicit legacy templates may predate the current allocator.
             if (new_item_id < START_TICKET_ITEM_ID) legacyTickets = true;
             return etc;
         }
@@ -1017,7 +980,6 @@ public final class CObjectDB {
             return FindItem(id) != null;
         }
 
-        // 이미 정규화된 문자열은 재사용하고 기존 대소문자 비교 규칙을 유지한다.
         private static String FoldType(String value) {
             final int length = value.length();
             for (int i = 0; i < length; i++) {
@@ -1057,7 +1019,6 @@ public final class CObjectDB {
             };
         }
 
-        // 무기 분류 번호에서 기존 모션 번호를 구한다.
         private static int WeaponMotion(int type) {
             return switch (type) {
                 case 1 -> 4;
@@ -1088,8 +1049,6 @@ public final class CObjectDB {
             if (type == 0) System.out.println("invalid item weapon type " + s);
             return type;
         }
-
-
 
         public static int parseArmorType(String s) {
             return switch (FoldType(s)) {
@@ -1272,7 +1231,7 @@ public final class CObjectDB {
             List<CItemConstInfo> items = findDescCachedItems(description);
     		if(items == null)
     			return null;
-    		
+
     		int iconId = outputItem.get_iconId();
     		int bless = outputItem.get_bless();
             if (items.size() > CRAFT_INDEX_THRESHOLD) {
@@ -1282,10 +1241,10 @@ public final class CObjectDB {
                 CItemConstInfo item = items.get(i);
     			if(item.getGfxId() != iconId)
     				continue;
-    			
+
     			if(item.getBless() != bless)
     				continue;
-    			
+
     			return item;
     		}
     		return null;
@@ -1341,7 +1300,6 @@ public final class CObjectDB {
     	private void loadNpcData() {
     		try (var rs = CDefinitionScript.open("npc")) {
 
-                // Keep exact text shared across prototypes without retaining a global intern table.
                 final Map<String, String> text = new HashMap<>();
                 final boolean hasClassId = rs.hasColumn("class_id");
                 if (!hasClassId) _log.warning("[NPC class_id] npc definition class_id missing");
@@ -1350,7 +1308,7 @@ public final class CObjectDB {
     				int npcId = rs.getInt("npcid");
     				npc.set_npcId(npcId);
                     npc.set_class_id(hasClassId ? rs.getInt("class_id") : 0);
-     
+
                 npc.set_name(text.computeIfAbsent(rs.getString("name"), value -> value));
                 npc.set_nameid(text.computeIfAbsent(rs.getString("nameid"), value -> value));
                 npc.setImpl(text.computeIfAbsent(rs.getString("impl"), value -> value));
@@ -1427,7 +1385,6 @@ public final class CObjectDB {
     				npc.setCantResurrect(rs.getBoolean("cant_resurrect"));
     				npc.setShapeChange(rs.getBoolean("shape_change"));
 
-
     				_npcs.put(npcId, npc);
     			}
     		} catch (SQLException e) {
@@ -1489,8 +1446,6 @@ public final class CObjectDB {
     		return 0;
     	}
 
-        // The caller supplies a compact key. Skip literal spaces only in the
-        // stored name, without making a temporary string per candidate.
         private static boolean matchesCompactName(String stored, String key) {
             int space = stored.indexOf(' ');
             if (space < 0) return stored.equals(key);
@@ -1559,7 +1514,7 @@ public final class CObjectDB {
 				if (hasMeleeHit) as.setMeleeHit(rs.getInt("melee_hit"));
 				if (hasRangedDamage) as.setRangedDamage(rs.getInt("ranged_damage"));
 				if (hasSpellPower) as.setSpellPower(rs.getInt("spell_power"));
-    			
+
     			loaded.add(as);
     		}
     	}

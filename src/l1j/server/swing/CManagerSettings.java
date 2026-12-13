@@ -1,3 +1,4 @@
+// 관리 창에서 변경할 서버 운영 설정을 관리한다.
 package l1j.server.swing;
 
 import java.io.IOException;
@@ -11,9 +12,9 @@ import java.nio.file.attribute.BasicFileAttributes;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+
 import l1j.server.Config;
 
-/** Only the launcher reads the optional next-start file. No live reload or game thread does I/O here. */
 record CManagerSettings(short chat, short capacity, double xp, double adena, double items,
                         double weight, double lawful, double karma) {
     static final String FILE = "config/manager-startup.properties";
@@ -50,7 +51,6 @@ record CManagerSettings(short chat, short capacity, double xp, double adena, dou
     }
 
     void ApplyLive() {
-        // The listener and its buffer pool are sized together at boot.
         if (capacity != Config.MAX_ONLINE_USERS)
             throw new IllegalArgumentException("최대 인원 변경은 ‘다음 시작용 저장’을 사용하세요.");
         Config.GLOBAL_CHAT_LEVEL = chat;
@@ -100,7 +100,6 @@ record CManagerSettings(short chat, short capacity, double xp, double adena, dou
         return Parse(values);
     }
 
-    /** Called once before launching the server. A delayed reader cannot apply anything later. */
     static String LoadStartup() {
         FutureTask<CManagerSettings> read = new FutureTask<>(CManagerSettings::ReadStartup);
         try {
@@ -113,13 +112,11 @@ record CManagerSettings(short chat, short capacity, double xp, double adena, dou
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
         } catch (Exception unavailable) {
-            // Use the already loaded base configuration. Never partially apply malformed data.
         }
         read.cancel(false);
         return "다음 시작용 설정 읽기 실패 · 기본 설정 파일 사용";
     }
 
-    /** Null restores the original three properties files on the next launch. */
     static void SaveStartup(CManagerSettings settings) throws IOException {
         if (!writing.compareAndSet(false, true)) throw new IOException("저장 작업 실행 중");
         try {

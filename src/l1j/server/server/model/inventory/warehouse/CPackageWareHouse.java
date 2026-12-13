@@ -1,6 +1,6 @@
+// 계정별 패키지 보관함의 상품을 불러오고 지급 내역을 관리한다.
 package l1j.server.server.model.inventory.warehouse;
 
-import l1j.server.server.datatables.CObjectDB;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -10,9 +10,10 @@ import java.util.List;
 import l1j.server.Config;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.IdFactory;
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.templates.CItemConstInfo;
 import l1j.server.server.model.inventory.CInventory;
+import l1j.server.server.templates.CItemConstInfo;
 
 public final class CPackageWareHouse extends Warehouse {
     private static final long serialVersionUID = 1L;
@@ -23,8 +24,6 @@ public final class CPackageWareHouse extends Warehouse {
 
     synchronized boolean bindSession(long lease) {
         if (isRetired() || (cacheSessionLease != 0L && cacheSessionLease != lease)) return false;
-        // A new entry is already cold. It is never rebound while a previous lease
-        // is active or awaiting retirement, so its loaded snapshot is safe to reuse.
         cacheSessionLease = lease;
         return true;
     }
@@ -45,8 +44,7 @@ public final class CPackageWareHouse extends Warehouse {
         }
     }
 
-    /** Read detached items only; no warehouse/world mutation or JDBC writes. */
-    public static java.util.List<CItem> readDetachedSnapshot(ResultSet rows) throws SQLException {
+    public static List<CItem> readDetachedSnapshot(ResultSet rows) throws SQLException {
         return readWarehouseRows(rows, PACKAGE_ROWS);
     }
 

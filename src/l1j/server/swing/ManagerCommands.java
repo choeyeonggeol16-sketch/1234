@@ -1,26 +1,28 @@
+// 관리 창에서 요청한 운영 명령을 실행한다.
 package l1j.server.swing;
 
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
+
+import javax.swing.GroupLayout;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLayeredPane;
 import javax.swing.JTextField;
-
 import l1j.server.server.BuilderCmdHandler;
 import l1j.server.server.model.Instance.CManager;
 
 @SuppressWarnings("serial")
-public class ManagerCommands extends javax.swing.JFrame {
+public class ManagerCommands extends JFrame {
 	private static CManager _mngr;
-	
+
 	private JLayeredPane 	_layer;
 	private JTextField 		_tfCommand;
 	private JButton			_btnOk;
 	private JButton 		_btnCancel;
-	
+
 	public ManagerCommands(int x, int y){
 		if(_mngr == null)
 			_mngr = CManager.getInstance();
@@ -32,7 +34,7 @@ public class ManagerCommands extends javax.swing.JFrame {
 		setVisible(true);
 		setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
 	}
-	
+
 	private void initComponents() {
 		_layer = new JLayeredPane();
 		_tfCommand = new JTextField();
@@ -58,28 +60,28 @@ public class ManagerCommands extends javax.swing.JFrame {
 		_tfCommand.setBounds(0, 0, 200, 20);
 		_btnOk.setBounds(5, 30, 80, 20);
 		_btnCancel.setBounds(110, 30, 80, 20);
-		javax.swing.GroupLayout layout = new javax.swing.GroupLayout(getContentPane());
+		GroupLayout layout = new GroupLayout(getContentPane());
 		getContentPane().setLayout(layout);
 		layout.setHorizontalGroup(
-				layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+				layout.createParallelGroup(GroupLayout.Alignment.LEADING)
 				.addGroup(layout.createSequentialGroup()
-				.addComponent(_layer, javax.swing.GroupLayout.DEFAULT_SIZE, 200, javax.swing.GroupLayout.DEFAULT_SIZE))
+				.addComponent(_layer, GroupLayout.DEFAULT_SIZE, 200, GroupLayout.DEFAULT_SIZE))
 		);
 		layout.setVerticalGroup(
-				layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+				layout.createParallelGroup(GroupLayout.Alignment.LEADING)
 				.addGroup(layout.createSequentialGroup()
-				.addComponent(_layer, javax.swing.GroupLayout.PREFERRED_SIZE, 50, javax.swing.GroupLayout.PREFERRED_SIZE))
+				.addComponent(_layer, GroupLayout.PREFERRED_SIZE, 50, GroupLayout.PREFERRED_SIZE))
 		);
 		pack();
-		
+
 	}
-	
+
 	private void onKeyPressed(KeyEvent evt){
 		if(evt.getKeyCode() == KeyEvent.VK_ENTER){
 			onCommand(null);
 		}
 	}
-	
+
 	private void onCommand(ActionEvent evt){
 		String s = _tfCommand.getText();
 		if(s == null || s.equalsIgnoreCase("")){
@@ -91,11 +93,9 @@ public class ManagerCommands extends javax.swing.JFrame {
 		}catch(Exception e){
 			e.printStackTrace();
 		}finally{
-			//setVisible(false);
-			//dispose();
 		}
 	}
-	
+
 	private void onCancel(ActionEvent evt){
 		setVisible(false);
 		dispose();

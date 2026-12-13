@@ -1,3 +1,4 @@
+// 설정에 지정된 클래스의 형식을 확인하고 객체를 만든다.
 package l1j.server.server.shared.reflection;
 
 import java.util.Map;

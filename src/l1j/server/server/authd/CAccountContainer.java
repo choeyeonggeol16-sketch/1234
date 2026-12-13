@@ -1,3 +1,4 @@
+// 접속 중인 계정을 등록하고 조회한다.
 package l1j.server.server.authd;
 
 import java.time.Duration;
@@ -15,14 +16,9 @@ import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.thread.CServerTimer;
 
-/**
- * 로그인 세션 레지스트리
- */
 public final class CAccountContainer {
 
     private static final Logger _log = Logger.getLogger(CAccountContainer.class.getName());
-
-    // ---------------- 코어 ----------------
 
     private static volatile CAccountContainer _instance;
 
@@ -40,19 +36,15 @@ public final class CAccountContainer {
         return inst;
     }
 
-    /** 정규화된 accountName -> session */
     private final ConcurrentHashMap<String, CClientSession> _sessions =
             new ConcurrentHashMap<>(8192);
 
-    /** IP -> 접속 수 */
     private final ConcurrentHashMap<String, AtomicInteger> _perIp =
             new ConcurrentHashMap<>(4096);
 
-    /** C-Class -> 접속 수 */
     private final ConcurrentHashMap<String, AtomicInteger> _perCClass =
             new ConcurrentHashMap<>(4096);
 
-    /** accountName -> kick 예정 시각(ms) */
     private final ConcurrentHashMap<String, Long> _pendingKickUntil =
             new ConcurrentHashMap<>();
 
@@ -64,22 +56,12 @@ public final class CAccountContainer {
     private CAccountContainer() {
     }
 
-    // ---------------- 값/키 유틸 ----------------
-
-    /**
-     * 기존 AccountId.of()와 같은 정규화 규칙.
-     * AccountId 객체 자체는 만들지 않는다.
-     */
     static String accountKey(String raw) {
         if (raw == null) return null;
         String name = raw.trim();
         return name.isEmpty() ? null : name.toLowerCase(Locale.ROOT);
     }
 
-    /**
-     * 로그인 시점 IP 유효성 검증.
-     * 기존 SourceAddress.of()와 동일하게 null/빈 문자열을 거부한다.
-     */
     private static String requireIp(String rawIp) {
         Objects.requireNonNull(rawIp, "ip");
         if (rawIp.isEmpty()) {
@@ -88,16 +70,11 @@ public final class CAccountContainer {
         return rawIp;
     }
 
-    /**
-     * 기존 SourceAddress.cClass() 계산과 동일.
-     * 세션마다 cClass String을 장기 보관하지 않고 필요할 때만 만든다.
-     */
     private static String cClassOf(String ip) {
         final int idx = ip.lastIndexOf('.');
         return (idx > 0) ? ip.substring(0, idx) : ip;
     }
 
-    /** 세션 레코드: client + 로그인 당시 IP만 유지 */
     private static final class CClientSession {
         final CUserSocket client;
         final String ip;
@@ -107,8 +84,6 @@ public final class CAccountContainer {
             this.ip = ip;
         }
     }
-
-    // ---------------- 설정 ----------------
 
     public void setMaxAllowedOnlinePlayers(int max) {
         _maxAllowedOnlinePlayers = max;
@@ -121,8 +96,6 @@ public final class CAccountContainer {
     public void setReloginGrace(Duration d) {
         _reloginGraceMs = d.toMillis();
     }
-
-    // ---------------- 읽기 ----------------
 
     public int getOnlinePlayerCount() {
         return _online.get();
@@ -149,8 +122,6 @@ public final class CAccountContainer {
         final AtomicInteger c = _perCClass.get(cClassOf(validIp));
         return (c != null) ? c.get() : 0;
     }
-
-    // ---------------- 로그인 ----------------
 
     public void login(CUserSocket client, Account account)
             throws GameServerFullException, AccountAlreadyLoginException {
@@ -197,8 +168,6 @@ public final class CAccountContainer {
                     throw new AccountAlreadyLoginException();
                 }
 
-                // Terminal cleanup uses this key even if sending the login reply
-                // or publishing the Account object has not completed.
                 increment(_perCClass, cClassOf(ip));
                 client.setLoginRegistryKey(id);
                 registered = true;
@@ -245,13 +214,11 @@ public final class CAccountContainer {
         }
     }
 
-    // ---------------- 로그아웃 ----------------
-
     public boolean logout(CUserSocket client) {
         if (client == null) return false;
         synchronized (client) {
             final String id = client.loginRegistryKey();
-            if (id == null) return false; // never registered, including pre-auth transport close
+            if (id == null) return false;
             client.setLoginRegistryKey(null);
             final CClientSession existing = _sessions.get(id);
             if (existing == null || existing.client != client || !_sessions.remove(id, existing))
@@ -262,18 +229,11 @@ public final class CAccountContainer {
     }
 
     private void decrementSessionCounts(CClientSession removed) {
-        // 로그인 시점에 저장한 IP 기준으로 차감
         decrement(_perIp, removed.ip);
         decrement(_perCClass, cClassOf(removed.ip));
         decrementOnline();
     }
 
-    // ---------------- 킥 ----------------
-
-    /**
-     * 같은 계정에 이미 유효한 kick 예약이 있으면 Runnable을 추가로 만들지 않는다.
-     * 예약 시각이 이미 지났는데 작업이 아직 실행되지 않았다면 CAS로 새 예약을 건다.
-     */
     private void scheduleKickIfNeeded(final CClientSession old, final String id) {
         final long now = System.currentTimeMillis();
         final long dueAt = now + _reloginGraceMs;
@@ -291,7 +251,6 @@ public final class CAccountContainer {
                 return;
             }
 
-            // 이전 예약은 시간이 지났다. 그 값이 그대로일 때만 새 예약으로 교체.
             if (_pendingKickUntil.replace(id, existing, dueBox)) {
                 scheduleKick(old, id, dueAt, dueBox);
                 return;
@@ -317,9 +276,6 @@ public final class CAccountContainer {
             @Override
             public void run() {
                 try {
-                    // A socket can return to login and be reused by another
-                    // account (or the same account). Match the original record,
-                    // not just the socket, and serialize against account logout.
                     synchronized (old) {
                         if (_pendingKickUntil.get(id) != dueBox || _sessions.get(id) != expected) return;
                         try {
@@ -327,7 +283,6 @@ public final class CAccountContainer {
                                 SC_ServerMessage.send(old.getActiveChar(), 357);
                             }
                         } catch (Throwable ignore) {
-                            // Message failure cannot prevent the network close.
                         }
                         old.kick();
                     }
@@ -337,23 +292,14 @@ public final class CAccountContainer {
             }
         }, delay, clearKick);
         if (scheduled == null) {
-            // Schedule reports overload with null rather than
-            // throwing. Never keep an unscheduled deadline in the map: it
-            // would suppress every further kick attempt until it expires.
             clearKick.run();
             _log.warning("[CAccountContainer] duplicate session kick not scheduled: " + id);
         }
     }
 
-    // ---------------- 좀비 판정 ----------------
-
-    /** A login reserves the account before Account publication. Only cleanup
-     * completion identifies an old socket that can no longer own a session. */
     private static boolean isDeadSession(CUserSocket c) {
         return c == null || c.isClientCleanupComplete();
     }
-
-    // ---------------- 카운터 ----------------
 
     private static void increment(
             ConcurrentHashMap<String, AtomicInteger> map,
@@ -379,9 +325,6 @@ public final class CAccountContainer {
                 (k, v) -> (v.decrementAndGet() <= 0) ? null : v);
     }
 
-    /**
-     * 비정상 중복 정리에서도 음수까지 내려가지 않게 방어.
-     */
     private void decrementOnline() {
         for (;;) {
             final int current = _online.get();
@@ -396,8 +339,6 @@ public final class CAccountContainer {
         }
     }
 
-    // ---------------- 목록 순회 (콘솔/종료 용도) ----------------
-
     public Iterable<CUserSocket> sessions() {
         final List<CUserSocket> snapshot =
                 new ArrayList<>(_sessions.size());
@@ -410,8 +351,6 @@ public final class CAccountContainer {
 
         return snapshot;
     }
-
-    // ---------------- 관리 ----------------
 
     public int kickAll() {
         final List<CUserSocket> all =

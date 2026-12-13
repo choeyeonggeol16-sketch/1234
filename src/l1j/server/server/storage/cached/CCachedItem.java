@@ -1,42 +1,39 @@
+// 아이템의 저장 정보를 읽고 추가하거나 갱신한다.
 package l1j.server.server.storage.cached;
 
-import l1j.server.server.datatables.CObjectDB;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import java.lang.ref.WeakReference;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.logging.Level;
+import java.util.Objects;
 import java.util.logging.Logger;
+
 import l1j.server.DatabaseFactory;
-import l1j.server.server.storage.CacheD;
-import l1j.server.server.templates.CItemConstInfo;
-import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.CItemFactory;
+import l1j.server.server.model.character.companion.instance.CPetDB;
 import l1j.server.server.model.item.ItemTime;
+import l1j.server.server.storage.CacheD;
+import l1j.server.server.templates.CItemConstInfo;
 
-
-/** One item's pending write image and dirty bits; no duplicate game item allocation. */
 public final class CCachedItem extends CPendingState {
     private static final Logger _log = Logger.getLogger(CCachedItem.class.getName());
     public final int id;
     public ItemSnapshot latest;
     public long dirty;
     public int ownerId;
-    // Only allocated when one pending dirty item changes ownership. Preserve
-    // every former owner's flush boundary until its last write succeeds.
     public IntOpenHashSet pendingOwners;
 
     public CCachedItem(int id) { this.id = id; }
 
-    /** Called under the CacheD lock. */
     public void capture(ItemSnapshot snapshot, long mask) {
         latest = snapshot;
         dirty |= mask;
         version++;
     }
-    /** Keep the pending FIFO position and wakeup deadline when both indexed owners stay the same. */
     public boolean mergeQueued(CItem item, int owner, long mask) {
         if (!queued || owner != ownerId || latest.ownerId != owner) return false;
         if (latest.matchesSaveSource(item, owner)) {
@@ -47,19 +44,16 @@ public final class CCachedItem extends CPendingState {
         return true;
     }
 
-    /** RS 한 행 → 아이템. 컬럼 매핑이 이 프로젝트에 이 메서드 하나에만 존재함. */
     static CItem Load(ResultSet rs) throws SQLException {
         CItem item = LoadUnpublished(rs);
         item.getLastStatus().updateAll();
         return item;
     }
 
-    /** The login reader initializes the saved rows as a single private batch. */
     static CItem LoadUnpublished(ResultSet rs) throws SQLException {
         final int itemId = rs.getInt("item_id");
         CItemConstInfo template = CObjectDB.GetItem(itemId);
         if (template == null) {
-            // A partial inventory load must not silently hide persisted items.
             throw new SQLException("Missing item template while loading character_items: " + itemId);
         }
         final int persistedCount = rs.getInt("count");
@@ -80,20 +74,15 @@ public final class CCachedItem extends CPendingState {
         item.setAttrEnchantLevel(rs.getInt("attr_enchantlvl"));
         item.setSpecialEnchant(rs.getInt("special_enchant"));
         item.setEndTime(rs.getTimestamp("end_time"));
-        item.setPackage(rs.getInt("package") != 0);          // 패키지상점
+        item.setPackage(rs.getInt("package") != 0);
         item.set_bless_level(rs.getInt("bless_level"));
         item.set_bless_level2(rs.getInt("bless_level2"));
-        item.set_item_level(rs.getInt("item_level"));         // 특수 인챈트 시스템
-        item.setHotel_Town(rs.getString("Hotel_Town"));       // 여관 리뉴얼
-        l1j.server.server.model.character.companion.instance.CPetDB.readItemCard(rs, item);
+        item.set_item_level(rs.getInt("item_level"));
+        item.setHotel_Town(rs.getString("Hotel_Town"));
+        CPetDB.readItemCard(rs, item);
         return item;
     }
 
-    // ==================================================================
-    // 생성 / 삭제: CacheD 단일 실행 경로
-    // ==================================================================
-
-    /** Globally unique item IDs: never replace a conflicting owner's row. */
     public static void clearEquippedForClassChange(Connection con, int charId) throws SQLException {
         try (PreparedStatement update = con.prepareStatement(
                 "UPDATE character_items SET is_equipped=0 WHERE char_id=? AND is_equipped<>0")) {
@@ -118,8 +107,6 @@ public final class CCachedItem extends CPendingState {
         public final int remaining, bless, attr, special, pack, blessLevel, blessLevel2, itemLevel;
         public final ItemTime lastUsed, endTime;
         public final String hotelTown;
-        // SQL and retries use the captured values. A detached inventory need not
-        // stay reachable for the optional in-memory acknowledgement.
         private final WeakReference<CItem> source;
 
         private ItemSnapshot(int ownerId, CItem item, boolean idOnly) {
@@ -163,11 +150,6 @@ public final class CCachedItem extends CPendingState {
             return new ItemSnapshot(ownerId, item, false);
         }
 
-        /** Compare the live preimage without allocating a snapshot or copying
-         * timestamps. The captured SQL image remains immutable. Deliberately
-         * matches the transaction's original persisted-field comparison; the
-         * display name is not a mutable character_items precondition.
-         */
         public boolean matchesCurrent(CItem item, int expectedOwnerId) {
             return item != null && id == item.getId() && ownerId == expectedOwnerId
                     && itemId == item.getItemId() && count == item.getCount()
@@ -178,17 +160,15 @@ public final class CCachedItem extends CPendingState {
                     && attr == item.getAttrEnchantLevel() && special == item.getSpecialEnchant()
                     && pack == (item.isPackage() ? 1 : 0) && blessLevel == item.get_bless_level()
                     && blessLevel2 == item.get_bless_level2() && itemLevel == item.get_item_level()
-                    && java.util.Objects.equals(lastUsed, item.GetLastUsedValue())
-                    && java.util.Objects.equals(endTime, item.GetEndTimeValue())
-                    && java.util.Objects.equals(hotelTown, item.getHotel_Town());
+                    && Objects.equals(lastUsed, item.GetLastUsedValue())
+                    && Objects.equals(endTime, item.GetEndTimeValue())
+                    && Objects.equals(hotelTown, item.getHotel_Town());
         }
-        /** Dirty-write acknowledgements target the same live object that supplied the snapshot. */
         public boolean matchesSaveSource(CItem item, int owner) {
             return source != null && source.refersTo(item) && matchesCurrent(item, owner)
-                    && java.util.Objects.equals(itemName, item.getItem().getName());
+                    && Objects.equals(itemName, item.getItem().getName());
         }
 
-        /** Immutable SQL projection; never change the live item before COMMIT. */
         public static ItemSnapshot project(CItem item, int ownerId,
                                            int finalCount, int finalCharge) {
             if (item == null || finalCount <= 0 || finalCharge < 0)
@@ -208,8 +188,6 @@ public final class CCachedItem extends CPendingState {
             if (item == null) return;
             CItem.LastStatus status = item.getLastStatus();
             synchronized (status) {
-                // Record exactly what SQL committed, even if the live value
-                // changed back while the worker was writing.
                 if ((mask & 1L) != 0) status.itemId = itemId;
                 if ((mask & 2L) != 0) status.count = count;
                 if ((mask & 4L) != 0) status.isIdentified = identified != 0;
@@ -278,8 +256,6 @@ public final class CCachedItem extends CPendingState {
 
     public static void storeSnapshot(Connection con, ItemSnapshot v) throws SQLException {
         if (updateCharacterItemRow(con, v, v.ownerId, 0, 0)) return;
-        // UPDATE can report zero for an unchanged row. Distinguish it from a
-        // missing item and a different owner's unique ID before INSERT.
         try (PreparedStatement ps = con.prepareStatement(
                 "SELECT char_id,item_id FROM character_items WHERE id=? FOR UPDATE")) {
             ps.setInt(1, v.id);
@@ -287,16 +263,13 @@ public final class CCachedItem extends CPendingState {
                 if (rs.next()) {
                     if (rs.getInt(1) != v.ownerId || rs.getInt(2) != v.itemId)
                         throw new SQLException("Item ID belongs to another owner/type: " + v.id);
-                    return; // same-owner/type no-op UPDATE
+                    return;
                 }
             }
         }
-        // A concurrent INSERT with this ID now fails PK validation rather
-        // than ON DUPLICATE KEY silently stealing its owner and contents.
         insertTradeSnapshot(con, v);
     }
 
-    /** A trade INSERT must never turn into an UPDATE of another owner's ID. */
     public static void insertTradeSnapshot(Connection con, ItemSnapshot v) throws SQLException {
         try (PreparedStatement ps = con.prepareStatement(STRICT_INSERT_SQL)) {
             bindItemRow(ps, v, true, 0);
@@ -312,14 +285,12 @@ public final class CCachedItem extends CPendingState {
                 + "bless_level=?,bless_level2=?,item_level=?,Hotel_Town=? "
                 + "WHERE id=? AND char_id=? AND item_id=?";
 
-    /** A warehouse move additionally checks the quantity captured by its owner. */
     public static void updateWarehouseSnapshot(Connection con, ItemSnapshot v, int before) throws SQLException {
         if (before <= 0) throw new SQLException("Missing character move original count: " + v.id);
         if (!updateCharacterItemRow(con, v, v.ownerId, before, 0))
             throw new SQLException("Character move owner/type/count changed: " + v.id);
     }
 
-    /** Repair and other in-place mutations persist the same equipment state as inventory replay. */
     public static void updateEconomySnapshot(Connection con, ItemSnapshot v, int previousOwner) throws SQLException {
         final int equipped = previousOwner == v.ownerId ? v.equipped : 0;
         if (!updateCharacterItemRow(con, v, previousOwner, 0, equipped))
@@ -347,7 +318,6 @@ public final class CCachedItem extends CPendingState {
             throw new SQLException("Trade item UPDATE owner/type changed: " + v.id);
     }
 
-    /** Atomic mail-link item delete: owner and physical letter template. */
     public static void deleteLetterItemSnapshot(Connection con, int objectId,
                                                 int ownerId, int templateId) throws SQLException {
         if (objectId <= 0 || ownerId <= 0 || templateId < 49016 || templateId > 49025)
@@ -384,8 +354,6 @@ public final class CCachedItem extends CPendingState {
             ps.setInt(1, v.id);
             ps.setInt(2, v.ownerId);
             if (ps.executeUpdate() == 0) {
-                // A repeated, already applied DELETE is harmless; a reused or
-                // transferred ID is a stale command and must not be erased.
                 try (PreparedStatement check = con.prepareStatement(
                         "SELECT char_id FROM character_items WHERE id=?")) {
                     check.setInt(1, v.id);
@@ -398,17 +366,10 @@ public final class CCachedItem extends CPendingState {
         }
     }
 
-    /** Ownerless deletion cannot distinguish a stale reference from a current
-     * item. Keep binary/source compatibility, but never issue unsafe SQL.
-     */
     @Deprecated
     public static void deleteSnapshot(Connection con, int itemId) throws SQLException {
         throw new SQLException("Character item DELETE requires an owner snapshot: " + itemId);
     }
-
-    // ==================================================================
-    // 갱신 — CacheD 상태 병합
-    // ==================================================================
 
     private static final int ITEM_COLUMN_COUNT = 18;
     private static final long ALL_ITEM_COLUMNS = (1L << ITEM_COLUMN_COUNT) - 1;
@@ -449,16 +410,10 @@ public final class CCachedItem extends CPendingState {
         if ((mask & (1L << 16)) != 0) sql.append("Hotel_Town=?,");
         if ((mask & (1L << 17)) != 0) sql.append("special_enchant=?,");
         sql.setLength(sql.length() - 1);
-        // A stale item write must not modify a row that has changed owner.
         sql.append(" WHERE id=? AND char_id=?");
         return sql.toString();
     }
 
-    /**
-     * 배치 플러시용 부분 UPDATE — 마스크에 세팅된 컬럼만 갱신.
-     * 호출자: CacheD.
-     * 커넥션 획득/실행 지연 출력 — 안정화 후 제거 가능.
-     */
     public static void Save(ItemSnapshot s, long mask) throws SQLException {
         if (mask == 0L) return;
         if (s == null || s.id <= 0 || s.ownerId <= 0 || s.itemId <= 0 || s.count <= 0) {

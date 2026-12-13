@@ -1,16 +1,10 @@
+// 직업 변경과 능력치 초기화 아이템 사용을 처리한다.
 package l1j.server.server.model.item.function;
-
-import static l1j.server.server.model.item.function.CreatureItemActions.ITEM_USE2_LOG;
-import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableTwoInput;
-import static l1j.server.server.model.item.function.PotionEffects.useFruit;
-import static l1j.server.server.model.item.function.SpecialEnchantScrolls.isOwnedScrollTarget;
 
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.item.tam.TamFruitUseService;
 
-/** Item-specific Utility effects; selected once by ItemActionDispatcher. */
-/** Extracted CharacterServiceItems handlers; effect, consumption and transaction order unchanged. */
 final class CharacterServiceItems {
     private CharacterServiceItems() {}
 

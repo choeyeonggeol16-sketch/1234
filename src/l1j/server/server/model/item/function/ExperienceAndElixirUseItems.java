@@ -1,20 +1,17 @@
+// 레벨 조건에 따라 경험치 물약과 엘릭서 사용을 처리한다.
 package l1j.server.server.model.item.function;
-import static l1j.server.server.model.character.skill.CSkillId.STATUS_CURSE_BARLOG;
-import static l1j.server.server.model.character.skill.CSkillId.STATUS_CURSE_YAHEE;
-import static l1j.server.server.model.character.skill.CSkillId.STATUS_FREEZE;
-import static l1j.server.server.model.item.function.TravelUseTables.*;
 
 import l1j.server.Config;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
+
 final class ExperienceAndElixirUseItems {
     private ExperienceAndElixirUseItems() {}
     static void use(CUserSocket client, User pc, CItem itemInstance, int itemId) {
         int[] loc = null;
         switch (itemId) {
-		case 700000: { // 경험치 물약
+		case 700000: {
 			final int level = pc.getLevel();
 			if (level > Config.ExpPo2) {
 				pc.sendPackets("" + Config.ExpPo2 + "레벨 이하만 사용이 가능합니다.");
@@ -54,20 +51,13 @@ final class ExperienceAndElixirUseItems {
 			}
 			ExperiencePotionTransactions.useFixedExpPotion(pc, itemInstance, 360650);
 			break;
-//		case 350198:// 티칼달력
-//			if (CrockController.getInstance().isTimeCrock()) {
-//				pc.sendPackets(new SC_NPCTalkReturn(pc.getId(), "tcalendaro"));
-//			} else {
-//				pc.sendPackets(new SC_NPCTalkReturn(pc.getId(), "tcalendarc"));
-//			}
-//			break;
 
-		case 40033: // 엘릭서 힘
-		case 40034: // 엘릭서 체력
-		case 40035: // 엘릭서 민첩
-		case 40036: // 엘릭서 지능
-		case 40037: // 엘릭서 지혜
-		case 40038: // 엘릭서 매력
+		case 40033:
+		case 40034:
+		case 40035:
+		case 40036:
+		case 40037:
+		case 40038:
 			ElixirStatTransactions.UseElixirAtomic(pc, itemInstance);
 			break;
 

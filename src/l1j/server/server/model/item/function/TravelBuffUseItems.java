@@ -1,20 +1,23 @@
+// 야히와 발록 군사 버프 주문서의 사용 조건과 효과를 처리한다.
 package l1j.server.server.model.item.function;
+
 import static l1j.server.server.model.character.skill.CSkillId.STATUS_CURSE_BARLOG;
 import static l1j.server.server.model.character.skill.CSkillId.STATUS_CURSE_YAHEE;
-import static l1j.server.server.model.character.skill.CSkillId.STATUS_FREEZE;
-import static l1j.server.server.model.item.function.TravelUseTables.*;
+import static l1j.server.server.model.item.function.TravelUseTables.AUTO_BUFF_BOW;
+import static l1j.server.server.model.item.function.TravelUseTables.AUTO_BUFF_MELEE;
 
 import l1j.server.Config;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.character.skill.CSkillInfo;
 import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.character.skill.CSkillInfo;
 import l1j.server.server.model.character.skill.CSkillUse;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
+
 final class TravelBuffUseItems {
     private TravelBuffUseItems() {}
     static void use(CUserSocket client, User pc, CItem itemInstance, int itemId) {
@@ -33,13 +36,13 @@ final class TravelBuffUseItems {
 		}
 		break;
 
-		case 3000397: {// 야히군사 버프주문서
+		case 3000397: {
 			if (pc.hasSkillEffect(STATUS_CURSE_YAHEE)) {
 				SC_ServerMessage.send(pc, 79);
 				return;
 			}
 			ItemReceiptOperations.UseDurableConsume(pc, itemInstance, () -> {
-				pc.setSkillEffect(STATUS_CURSE_BARLOG, 1020 * 1000); // 1020
+				pc.setSkillEffect(STATUS_CURSE_BARLOG, 1020 * 1000);
 				SC_PacketBox.send(pc, SC_PacketBox.ICON_AURA, 1, 1020);
 				SC_SkillSound.send(pc, pc.getId(), 750);
 				SC_SkillSound.broadcast(pc, pc.getId(), 750);
@@ -48,7 +51,7 @@ final class TravelBuffUseItems {
 		}
 		break;
 
-		case 3000398: {// 발록군사 버프주문서
+		case 3000398: {
 			if (pc.hasSkillEffect(STATUS_CURSE_BARLOG)) {
 				SC_ServerMessage.send(pc, 79);
 				return;
@@ -86,7 +89,7 @@ final class TravelBuffUseItems {
 			break;
 		}
 
-		case 3000128: {// 메티스의 축복주문서
+		case 3000128: {
 			ItemReceiptOperations.UseDurableConsume(pc, itemInstance, () ->
 				CSkillUse.cast(pc, CSkillId.메티스축복주문서, pc.getId(), pc.getX(), pc.getY(), null, 0,
 					CSkillUse.TYPE_GMBUFF));

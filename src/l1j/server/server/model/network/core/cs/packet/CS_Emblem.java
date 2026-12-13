@@ -1,11 +1,12 @@
+// 혈맹 문장 등록 요청을 처리한다.
 package l1j.server.server.model.network.core.cs.packet;
 
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.datatables.CPledgeCrestDB;
-import l1j.server.server.model.CWorld;
 import l1j.server.server.model.CPledge;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 
@@ -32,7 +33,6 @@ public final class CS_Emblem {
 
             final int rank = player.getClanRank();
 
-            // 군주(4) 또는 부군주(10)만 엠블럼 등록 가능
             if (rank != 4 && rank != 10) {
                 return;
             }

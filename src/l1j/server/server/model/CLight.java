@@ -1,3 +1,4 @@
+// 캐릭터가 주변을 밝히는 반경을 계산하고 변경된 값을 알린다.
 package l1j.server.server.model;
 
 import l1j.server.server.model.Instance.CNPC;

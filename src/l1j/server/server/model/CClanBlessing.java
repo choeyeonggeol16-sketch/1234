@@ -1,3 +1,4 @@
+// 혈맹 축복의 남은 시간을 확인하고 만료된 효과를 해제한다.
 package l1j.server.server.model;
 
 import java.util.concurrent.RejectedExecutionException;
@@ -13,7 +14,6 @@ import l1j.server.server.model.network.thread.CServerTimer;
 import l1j.server.server.model.world.CWorldWork;
 import l1j.server.server.storage.CacheD;
 
-/** Drives the existing countdown for the world's active clan blessings. */
 public final class CClanBlessing implements Runnable {
     private static final Logger LOG = Logger.getLogger(CClanBlessing.class.getName());
     private static final CClanBlessing INSTANCE = new CClanBlessing();
@@ -36,8 +36,6 @@ public final class CClanBlessing implements Runnable {
         if (started.get()) return;
         stopped = false;
         final int epoch = ++generation;
-        // Reuse one worker callback for this start generation; an older callback
-        // cannot change the new generation's world state after stop/restart.
         final Runnable work = () -> {
             try {
                 if (!stopped && generation == epoch) run();
@@ -45,14 +43,12 @@ public final class CClanBlessing implements Runnable {
                 queued.set(false);
             }
         };
-        // The timer signals the existing world worker for each clan countdown.
         final CServerTimer future = CServerTimer.fixedDelaySignal(() -> {
             if (stopped || generation != epoch || !queued.compareAndSet(false, true)) return;
             try {
                 CWorldWork.execute(work);
             } catch (RejectedExecutionException rejected) {
                 queued.set(false);
-                // The next scheduled tick retries worker admission.
                 LOG.log(Level.WARNING, "Clan blessing tick admission rejected", rejected);
             }
         }, 0L, TICK_MS);
@@ -99,7 +95,6 @@ public final class CClanBlessing implements Runnable {
                     final int bless = clan.getBless();
                     if (bless == 0 || world.getClan(clanId) != clan || clan.hasPendingBlessingExpiry()
                             || cache.hasPendingOwnerApply(clanId)) continue;
-                    // The clock advances independently of worker availability and CacheD retries.
                     final long generation = clan.beginBlessingExpiry(bless);
                     if (generation == 0) continue;
                     try {

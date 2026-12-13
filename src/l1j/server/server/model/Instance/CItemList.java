@@ -1,5 +1,8 @@
+// 아이템 목록을 관리하고 저장이 필요한 변경 항목을 추적한다.
 package l1j.server.server.model.Instance;
 
+import gnu.trove.map.hash.TIntObjectHashMap;
+import gnu.trove.set.hash.TIntHashSet;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
@@ -20,18 +23,11 @@ import java.util.Spliterator;
 import java.util.function.Consumer;
 import java.util.function.ToIntFunction;
 
-import gnu.trove.map.hash.TIntObjectHashMap;
-import gnu.trove.set.hash.TIntHashSet;
-import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.templates.CItemConstInfo;
 
-/** Intrusive, ordered inventory membership. The list monitor protects only links;
- * never invoke persistence, packets, or callers under it. Existing owner locks
- * still protect item counts, transactions and game state. Snapshot traversal
- * preserves legacy iteration across transfers/removals without copying on writes.
- */
 public final class CItemList extends AbstractList<CItem> implements Serializable {
     private static final long serialVersionUID = 1L;
     private static final VarHandle OWNER;
@@ -52,8 +48,6 @@ public final class CItemList extends AbstractList<CItem> implements Serializable
     private transient volatile UserInventoryState userState;
 
     private static final class UserInventoryState {
-        // Store a single changed ID inline. On the second ID, insert both
-        // into the original map in notification order and keep it until empty.
         private CItem single;
         private int singleId;
         TIntObjectHashMap<CItem> rows;
@@ -126,7 +120,6 @@ public final class CItemList extends AbstractList<CItem> implements Serializable
         return candidates.rows.values(new CItem[candidates.rows.size()]);
     }
 
-    /** A clean image may retire only if no tracked mutation or SQL acknowledgement overlapped. */
     public synchronized boolean hasMissedPersistenceChange(CItem item, int columns, long revision) {
         final UserInventoryState candidates = userState;
         if (candidates == null || item.inventoryLinkOwner != this || revision != candidates.revision) return false;
@@ -163,8 +156,6 @@ public final class CItemList extends AbstractList<CItem> implements Serializable
 
     private static final int INDEX_COUNT = ItemKey.values().length;
 
-    // Lazily built under the existing list monitor. Small NPC or ground
-    // inventories need no maps; unique keys store the row directly.
     private transient ItemIndex[] indexes;
     private transient boolean reclaimIndexesWhenSmall;
     private transient boolean distinctTemplateClasses;
@@ -298,7 +289,6 @@ public final class CItemList extends AbstractList<CItem> implements Serializable
                 ? (previous == null ? first : previous.inventoryNext) : ItemIndex.at(rows, index);
     }
 
-    // The item setters take this monitor and recheck ownership before calling.
     void lookupKeyChanged(CItem item, int previousClass, CItemConstInfo previousTemplate) {
         if (userState != null) userState.clearAmmunition();
         final int previousTemplateId = previousTemplate == null ? previousClass : previousTemplate.getItemId();
@@ -332,7 +322,6 @@ public final class CItemList extends AbstractList<CItem> implements Serializable
         carryingWeight = -1L;
     }
 
-    /** Registered rows use the world index. Detached or multi-ID lookups rebuild lazily. */
     public synchronized void invalidateObjectIdIndex() {
         if (indexes == null) return;
         indexes[ItemKey.OBJECT.ordinal()] = null;
@@ -442,24 +431,19 @@ public final class CItemList extends AbstractList<CItem> implements Serializable
         return false;
     }
 
-    // OFF CInventory::GetCarryingWeight caches the aggregate. Store the raw
-    // L1 per-row rounded sum, not the rate-adjusted value. Negative means dirty.
     private transient volatile long carryingWeight;
     private transient volatile long weightEpoch;
 
     public long GetCarryingWeight() {
         final long epoch = CItemConstInfo.WeightEpoch();
-        // Read the publication stamp before its value.
         final long cachedEpoch = weightEpoch;
         final long cached = carryingWeight;
         if (cached >= 0 && cachedEpoch == epoch) return cached;
         return refreshCarryingWeight(false);
     }
 
-    /** Explicit OFF-style validation; rebuild even if the cached value is clean. */
     public long ValidateCarringWeight() { return refreshCarryingWeight(true); }
 
-    /** Rebuild on membership or template-generation changes; no snapshot. */
     private synchronized long refreshCarryingWeight(boolean force) {
         for (;;) {
             final long epoch = CItemConstInfo.WeightEpoch();
@@ -474,7 +458,6 @@ public final class CItemList extends AbstractList<CItem> implements Serializable
         }
     }
 
-    // Called with this list's existing monitor held by the item setter.
     int weightBeforeChange(CItem item) {
         assert Thread.holdsLock(this);
         return carryingWeight >= 0 && weightEpoch == CItemConstInfo.WeightEpoch()
@@ -488,8 +471,6 @@ public final class CItemList extends AbstractList<CItem> implements Serializable
         else carryingWeight = -1L;
     }
 
-    // Defensive publication race: a formerly detached setter must invalidate
-    // a newly linked destination, without acquiring any other list monitor.
     synchronized void invalidateCarryingWeight() { carryingWeight = -1L; }
 
     private void claim(CItem item) {
@@ -499,7 +480,6 @@ public final class CItemList extends AbstractList<CItem> implements Serializable
     }
 
     private void appendClaimed(CItem item) {
-        // Rebase only on integer exhaustion, never on a preset request.
         if (nextInventoryOrder == Integer.MAX_VALUE) {
             nextInventoryOrder = 0;
             for (CItem row = first; row != null; row = row.inventoryNext)
@@ -527,15 +507,12 @@ public final class CItemList extends AbstractList<CItem> implements Serializable
         if (userState != null) notePersistenceChange(item);
     }
 
-    /** Reject a still-owned item before any caller changes counts or persistence. */
     public static void requireDetached(CItem item) {
         Objects.requireNonNull(item, "inventory item");
         if (item.inventoryLinkOwner != null)
             throw new IllegalStateException("Item already linked: " + item.getId());
     }
 
-    /** Reconnect snapshots contain new, detached objects. Claim ALL before
-     * changing old membership, so a rejected row cannot empty the container. */
     public List<CItem> replaceDetached(Collection<? extends CItem> items) {
         final CItem[] rows = items.toArray(new CItem[0]);
         synchronized (this) {
@@ -555,7 +532,6 @@ public final class CItemList extends AbstractList<CItem> implements Serializable
 
     @Override public boolean add(CItem item) { return Push(item); }
 
-    // OFF CInventory::Push; keep L1's existing append/selection order.
     public synchronized boolean Push(CItem item) {
         claim(item);
         appendClaimed(item);
@@ -563,7 +539,6 @@ public final class CItemList extends AbstractList<CItem> implements Serializable
     }
 
     @Override public boolean addAll(Collection<? extends CItem> items) {
-        // Snapshot input before taking the monitor: no reciprocal list locks.
         final CItem[] rows = items.toArray(new CItem[0]);
         if (rows.length == 0) return false;
         synchronized (this) {
@@ -590,12 +565,8 @@ public final class CItemList extends AbstractList<CItem> implements Serializable
         size--;
         snapshot = null;
         carryingWeight = -1L;
-        // A list that stays small can keep its warm indexes across common
-        // shrink/regrow cycles. Retire the indexes built for larger lists.
         if (size == 0 || (size <= INDEX_RELEASE_SIZE && reclaimIndexesWhenSmall)) clearIndexes();
         else if (indexes != null) {
-            // Check only at geometric size boundaries. A trimmed map has room
-            // to grow before another crossing can make it oversized again.
             final boolean checkCapacity = Integer.bitCount(size) == 1;
             for (ItemIndex index : indexes) {
                 if (index == null) continue;
@@ -672,7 +643,6 @@ public final class CItemList extends AbstractList<CItem> implements Serializable
         return isLinkedItem(item);
     }
 
-    /** Admission can recheck the published identity without acquiring the list monitor. */
     public boolean isLinkedItem(CItem item) {
         return item != null && item.inventoryLinkOwner == this;
     }
@@ -695,7 +665,6 @@ public final class CItemList extends AbstractList<CItem> implements Serializable
 
     private CItem getLocked(int index) {
         Objects.checkIndex(index, size);
-        // Do not build a full snapshot for a single positional lookup.
         final List<CItem> rows = snapshot;
         if (rows != null) return rows.get(index);
         if (index < (size >>> 1)) {
@@ -708,7 +677,6 @@ public final class CItemList extends AbstractList<CItem> implements Serializable
         return item;
     }
 
-    /** Registered online item only: no linked-list fallback on stale preset IDs. */
     public synchronized CItem GetRegisteredItemByServerID(int objectId) {
         return registeredItemLocked(objectId);
     }
@@ -719,8 +687,6 @@ public final class CItemList extends AbstractList<CItem> implements Serializable
                 && isLinkedItem(item) ? item : null;
     }
 
-    /** Sort only the caller's selected rows, in the existing append/shuffle
-     * order. The monitor protects membership and order, with no callbacks. */
     public synchronized boolean SortSelectedByInventoryOrder(CItem[] selected, int count) {
         if (count < 0 || count > selected.length) return false;
         for (int i = 0; i < count; i++) {
@@ -739,8 +705,6 @@ public final class CItemList extends AbstractList<CItem> implements Serializable
     }
 
     public synchronized CItem GetByServerID(int objectId) {
-        // Published items already have a world registry index. Receipts and
-        // detached loads may link their rows before publishing that registry.
         final CItem registered = registeredItemLocked(objectId);
         if (registered != null) return registered;
         return firstBy(ItemKey.OBJECT, objectId);
@@ -758,7 +722,6 @@ public final class CItemList extends AbstractList<CItem> implements Serializable
         return firstBy(distinctTemplateClasses ? ItemKey.TEMPLATE : ItemKey.CLASS, classId);
     }
 
-    /** Continue in membership order while the caller holds the owning inventory's monitor. */
     public synchronized CItem GetNextItemByClassID(int classId, CItem previous) {
         final Object rows = lookup(ItemKey.CLASS, classId);
         if (rows != SMALL_LIST) {
@@ -771,7 +734,6 @@ public final class CItemList extends AbstractList<CItem> implements Serializable
         return null;
     }
 
-    /** The cached row is always the first matching identity under the membership monitor. */
     public synchronized CItem GetFirstSelectedAmmunition(int classId, boolean arrow) {
         final UserInventoryState state = userState;
         final boolean byTemplate = distinctTemplateClasses;
@@ -815,7 +777,6 @@ public final class CItemList extends AbstractList<CItem> implements Serializable
         return enchant;
     }
 
-    /** No snapshot or temporary collection for a compatible stack lookup. */
     public synchronized CItem GetMergeableStack(CItem incoming, boolean ground) {
         if (incoming == null) return null;
         final int classId = incoming.getItemId();
@@ -829,7 +790,6 @@ public final class CItemList extends AbstractList<CItem> implements Serializable
         return null;
     }
 
-    /** Same inventory order as an ordinary detached stack, before its allocation. */
     public synchronized CItem GetMergeableNewStack(CItemConstInfo template, int chargeCount, int remainingTime) {
         final int classId = template.getItemId();
         final Object rows = lookup(ItemKey.CLASS, classId);
@@ -841,7 +801,6 @@ public final class CItemList extends AbstractList<CItem> implements Serializable
         return null;
     }
 
-    /** Check the number of matching instances, not their accumulated quantity. */
     public synchronized boolean HasInstancesByClassID(int classId, int count) {
         if (count <= 0) return true;
         final Object rows = lookup(ItemKey.CLASS, classId);
@@ -851,7 +810,6 @@ public final class CItemList extends AbstractList<CItem> implements Serializable
         return false;
     }
 
-    /** Legacy non-stackable count: one per matching unequipped instance. */
     public synchronized int CountUnequippedInstancesByClassID(int classId) {
         final Object rows = lookup(ItemKey.CLASS, classId);
         int total = 0, i = 0;
@@ -864,7 +822,6 @@ public final class CItemList extends AbstractList<CItem> implements Serializable
         return (int) Math.min(Integer.MAX_VALUE, GetItemAmount(classId));
     }
 
-    /** OFF uses a 64-bit accumulator; preserve L1's quantity semantics. */
     public synchronized long GetItemAmount(int classId) {
         final Object rows = lookup(ItemKey.CLASS, classId);
         long total = 0;
@@ -972,8 +929,6 @@ public final class CItemList extends AbstractList<CItem> implements Serializable
             for (CItem item = candidate(rows, null, 0); item != null; item = candidate(rows, item, ++i)) {
                 if (key.of(item) != id || (unequipped && item.isEquipped())) continue;
                 if (count == result.length) {
-                    // A small group of IDs usually yields one row each. Larger
-                    // indexed groups already know how many candidates remain.
                     int remaining = rows instanceof ItemIndex.Multiple group ? group.size - i : 1;
                     long capacity = count == 0 ? Math.min(ids.length, 8) : 2L * count;
                     capacity = Math.max(capacity, (long) count + remaining);
@@ -993,7 +948,6 @@ public final class CItemList extends AbstractList<CItem> implements Serializable
         return false;
     }
 
-    /** Keep the original inventory order and evaluate mutable predicates once. */
     private CItem[] selectItems(ItemKey key, int id, boolean matchDesc, int descId, boolean unequipped) {
         final Object rows = lookup(key, id);
         CItem firstMatch = null;
@@ -1022,7 +976,6 @@ public final class CItemList extends AbstractList<CItem> implements Serializable
         return count == result.length ? result : Arrays.copyOf(result, count);
     }
 
-    /** Recipe quantity query uses the existing list monitor and no temporary rows. */
     public synchronized long GetRecipeMaterialAmount(int classId, int enchant,
             boolean matchEnchant, boolean countInstances) {
         final Object rows = lookup(ItemKey.CLASS, classId);
@@ -1049,10 +1002,7 @@ public final class CItemList extends AbstractList<CItem> implements Serializable
         return snapshot;
     }
 
-    /** Immutable membership view; item state itself is not frozen. */
     public List<CItem> snapshot() {
-        // Immutable membership snapshot: a volatile load safely publishes
-        // the cached rows. A racing writer invalidates under its lock.
         final List<CItem> rows = snapshot;
         if (rows != null) return rows;
         synchronized (this) { return snapshotLocked(); }
@@ -1065,7 +1015,6 @@ public final class CItemList extends AbstractList<CItem> implements Serializable
     @Override public <T> T[] toArray(T[] target) { return snapshot().toArray(target); }
     @Override public List<CItem> subList(int from, int to) { return snapshot().subList(from, to); }
 
-    /** Legacy random order operation; do not use List.set to duplicate links. */
     public synchronized void shuffle() {
         if (size < 2) return;
         final CItem[] rows = snapshotLocked().toArray(new CItem[size]);

@@ -1,10 +1,10 @@
+// 펫의 능력치에 따라 적용할 효과를 불러온다.
 package l1j.server.server.model.character.companion.basic.stat;
 
 import java.sql.SQLException;
 import java.util.HashMap;
 
 import l1j.server.server.model.item.CDefinitionScript;
-
 
 public class CompanionStatEffect {
 	private static volatile HashMap<Integer, HashMap<Integer, CompanionStatEffect>> m_stat_effects;
@@ -25,7 +25,7 @@ public class CompanionStatEffect {
 		}
 		m_stat_effects = stat_effects;
 	}
-	
+
 	public static CompanionStatEffect createInstance(int str, int con, int intel){
 		return createInstance(new CompanionStatEffect[]{
 				m_stat_effects.get(CompanionStatType.STR.to_int()).get(str),
@@ -33,7 +33,7 @@ public class CompanionStatEffect {
 				m_stat_effects.get(CompanionStatType.INTEL.to_int()).get(intel),
 		});
 	}
-	
+
 	private static CompanionStatEffect createInstance(CompanionStatEffect[] effects){
 		CompanionStatEffect new_effect = newInstance();
 		for(CompanionStatEffect effect : effects){
@@ -55,7 +55,7 @@ public class CompanionStatEffect {
 		}
 		return new_effect;
 	}
-	
+
 	private static CompanionStatEffect newInstance(CDefinitionScript.Rows rs) throws SQLException{
 		return newInstance()
 				.set_stat(rs.getString("stat_type"))
@@ -73,7 +73,7 @@ public class CompanionStatEffect {
 				.set_skill_cri(rs.getInt("skill_cri"))
 				.set_skill_ratio(rs.getInt("skill_ratio"));
 	}
-	
+
 	private static CompanionStatEffect newInstance(){
 		return new CompanionStatEffect();
 	}
@@ -93,7 +93,7 @@ public class CompanionStatEffect {
 	private int m_skill_cri;
 	private int m_skill_ratio;
 	private CompanionStatEffect(){}
-	
+
 	public CompanionStatEffect add_melee_dmg(int melee_dmg){
 		m_melee_dmg += melee_dmg;
 		return this;
@@ -127,7 +127,7 @@ public class CompanionStatEffect {
 		return this;
 	}
 	public CompanionStatEffect add_reduction(int reduction){
-		m_reduction += reduction;	
+		m_reduction += reduction;
 		return this;
 	}
 	public CompanionStatEffect add_skill_dmg(int skill_dmg){
@@ -183,7 +183,7 @@ public class CompanionStatEffect {
 		return this;
 	}
 	public CompanionStatEffect set_reduction(int reduction){
-		m_reduction = reduction;	
+		m_reduction = reduction;
 		return this;
 	}
 	public CompanionStatEffect set_skill_dmg(int skill_dmg){

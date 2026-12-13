@@ -1,6 +1,6 @@
+// 펫 스킬로 보정된 전투 능력치를 제공한다.
 package l1j.server.server.model.character.companion.basic.skills;
 
-/** Shared primitive skill values; each definition and accumulated effect owns its own fields. */
 public abstract class CompanionSkillStats {
 	int m_melee_dmg;
 	int m_melee_hit;

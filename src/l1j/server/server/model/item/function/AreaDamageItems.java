@@ -1,18 +1,20 @@
+// 맵과 레벨 조건을 확인하고 아이템의 범위 피해를 적용한다.
 package l1j.server.server.model.item.function;
 
+import java.util.logging.Level;
+
 import l1j.server.server.ActionCodes;
-import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.world.door.CDoor;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.Instance.CControlTower;
+import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.Instance.CControlTower;
-import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_UseAttackSkill;
+import l1j.server.server.model.world.door.CDoor;
 
-/** Area-damage consumables. Inventory debit is durable before damage or packets. */
 public final class AreaDamageItems {
     private AreaDamageItems() { }
 
@@ -51,8 +53,6 @@ public final class AreaDamageItems {
                 return;
         }
         if (pc.isInvisble()) return;
-        // Capture the original target identity, not merely a potentially reused object ID.
-        // The original code consumed even when the target ID could not be resolved.
         final CWorldObject target = CWorld.getInstance().findObject(targetId);
         ItemReceiptOperations.UseDurableConsume(pc, input, () -> {
             try {
@@ -72,14 +72,14 @@ public final class AreaDamageItems {
                     SC_UseAttackSkill.send(pc.getNetConnection(), pc, target.getId(), effect,
                             target.getX(), target.getY(), ActionCodes.ACTION_SkillAttack, 0);
                 } catch (RuntimeException notificationFailure) {
-                    CreatureItemActions.ITEM_USE2_LOG.log(java.util.logging.Level.WARNING,
+                    CreatureItemActions.ITEM_USE2_LOG.log(Level.WARNING,
                             "Area item attack notification failed after commit", notificationFailure);
                 }
                 try {
                     SC_UseAttackSkill.broadcast(pc, target.getId(), effect,
                             target.getX(), target.getY(), ActionCodes.ACTION_SkillAttack, 0);
                 } catch (RuntimeException notificationFailure) {
-                    CreatureItemActions.ITEM_USE2_LOG.log(java.util.logging.Level.WARNING,
+                    CreatureItemActions.ITEM_USE2_LOG.log(Level.WARNING,
                             "Area item attack broadcast failed after commit", notificationFailure);
                 }
             } finally {

@@ -1,3 +1,4 @@
+// 퀘스트 표식 보상과 책갈피 확장 요청을 처리한다.
 package l1j.server.server.model.item.function;
 
 import java.sql.PreparedStatement;
@@ -15,7 +16,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.storage.cached.CUser.CharacterSnapshot;
 
-/** Quest-bookmark capacity extension, committed with the input token. */
 final class QuestProgressItems {
     private static final Logger LOG = Logger.getLogger(QuestProgressItems.class.getName());
     private QuestProgressItems() {}
@@ -33,8 +33,6 @@ final class QuestProgressItems {
         final int next = before + 10;
         final int characterId = pc.getId();
         try {
-            // Persist any previously queued character/item state before the
-            // preimage-checked receipt. No JDBC executes on the CIO owner.
             CacheD.getInstance().saveCharacter(new CharacterSnapshot(pc));
             if (item.getRecordingColumns() != 0)
                 pc.getInventory().saveItem(item, CUserInventory.COL_SAVE_ALL);
@@ -62,8 +60,6 @@ final class QuestProgressItems {
                     if (pc.getMark_count() != before)
                         throw new IllegalStateException("Bookmark capacity changed before receipt apply: " + characterId);
                     pc.setMark_count(next);
-                    // The column and input debit have already committed; a later
-                    // character snapshot or client packet is only follow-up work.
                     try {
                         pc.save();
                     } catch (RuntimeException saveFailure) {

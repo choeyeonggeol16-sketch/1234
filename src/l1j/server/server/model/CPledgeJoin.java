@@ -1,18 +1,18 @@
+// 혈맹 가입 조건과 정원을 확인하고 가입 내역을 저장한다.
 package l1j.server.server.model;
 
-import l1j.server.server.model.quest.CQuestSystem;
-import l1j.server.server.model.network.core.sc.packet.SC_ClanName;
-
-
-import l1j.server.server.model.network.core.sc.packet.SC_CharTitle;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -21,24 +21,29 @@ import l1j.server.Config;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.datatables.ClanTable;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.CSkillUse;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.inventory.warehouse.ClanWarehouse;
+import l1j.server.server.model.inventory.warehouse.WarehouseManager;
+import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ActionUI;
+import l1j.server.server.model.network.core.sc.packet.SC_CharTitle;
+import l1j.server.server.model.network.core.sc.packet.SC_ClanName;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ReturnedStat;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.storage.CacheD;
-import l1j.server.server.model.inventory.warehouse.ClanWarehouse;
-import l1j.server.server.model.inventory.warehouse.WarehouseManager;
-
-import java.util.concurrent.RejectedExecutionException;
-import l1j.server.server.storage.CUserDb;
-import l1j.server.server.model.character.skill.CSkillId;
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
+import l1j.server.server.model.quest.CQuestSystem;
 import l1j.server.server.model.world.siege.CCastleSiegeManager;
+import l1j.server.server.storage.CUserDb;
+import l1j.server.server.storage.CacheD;
+import l1j.server.server.storage.cached.CTransaction;
+import l1j.server.server.templates.CCharName;
 import l1j.server.server.utils.ServerMessage;
-import l1j.server.server.model.inventory.CInventoryTransaction;
 
 public class CPledgeJoin {
 
@@ -57,16 +62,12 @@ public class CPledgeJoin {
 	}
 
 	private CPledgeJoin() { }
-	
+
     public void tutorialJoin(CPledge clan, User pc) {
         if (clan != null && pc != null)
             joinClanAtomic(clan, pc, Integer.MAX_VALUE, true, null);
     }
 
-    /** A single-character admission is committed before the world/packets
-     * change. Use the clan resource FIFO and the character's existing CacheD
-     * owner; admission is not a durable success acknowledgement.
-     */
     private static int dbClanCapacity(Connection con, int leaderId) throws SQLException {
         if (Config.MAX_CLAN_MEMBER > 0) return Config.MAX_CLAN_MEMBER;
         int level, charisma;
@@ -92,8 +93,6 @@ public class CPledgeJoin {
         return charisma * (quest45 ? 3 : 1) * (level >= 50 ? 3 : 2);
     }
 
-    /** CacheD worker preflight: read primitive IDs only, fail closed on SQL
-     * error or missing character. Never allocate a list of boxed/string IDs. */
     public static boolean CheckAccountPledge(String account, int characterId,
             int sourceClanId, int targetClanId) throws SQLException {
         try (Connection con = DatabaseFactory.getInstance().getConnection()) {
@@ -154,8 +153,6 @@ public class CPledgeJoin {
                 CPledgeJoinSystem.CheckLockedPledge(con, clanId, clanName, expectedPolicy);
                 if (account != null && !CheckAccountPledge(con, account, characterId, 0, clanId, true))
                     throw new SQLException("Account pledge restriction changed before COMMIT");
-                // The world roster is a fast preliminary bound; the DB row
-                // count under the same receipt owns the final capacity test.
                 final int allowed = capacity > 0 ? capacity : dbClanCapacity(con, clan.getLeaderId());
                 try (PreparedStatement ps = con.prepareStatement(
                         "SELECT objid FROM characters WHERE ClanID=? FOR UPDATE")) {
@@ -187,7 +184,6 @@ public class CPledgeJoin {
             tx.commitAfterInventoryRelease(() -> {
                 if (CWorld.getInstance().getClan(clanId) != clan || joinPc.getClanid() != 0)
                     throw new IllegalStateException("Stale clan admission after COMMIT");
-                // Commit the live state before encoding or sending any packet.
                 joinPc.setClanid(clanId);
                 joinPc.setClanname(clanName);
                 joinPc.setClanRank(rank);
@@ -195,12 +191,11 @@ public class CPledgeJoin {
                 joinPc.setTitle(tutorial ? Config.GAME_SERVER_NAME : "");
                 clan.addClanMember(joinPc.getName(), rank, characterId);
                 try {
-                    // Preserve the old notice recipients (exclude the new member).
-                    try (var notice = new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
+                    try (var notice = new CAsyncSendConstBuffer(
                             SC_ServerMessage.nativeWriter(94, joinPc.getName()), Integer.MIN_VALUE, Integer.MAX_VALUE)) {
                         for (User other : clan.getOnlineClanMember()) {
                             if (other != joinPc)
-                                l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipientBestEffort(notice, other);
+                                CSharedBroadcast.sendRecipientBestEffort(notice, other);
                         }
                     }
                     SC_CharTitle.send(joinPc, joinPc.getId(), joinPc.getTitle());
@@ -230,11 +225,6 @@ public class CPledgeJoin {
         }
     }
 
-    /** Transfer an entire source pledge in ONE durable receipt. A failed SQL
-     * operation leaves both rosters intact; no partial per-member save occurs.
-     * The source warehouse must be unused and empty: a merge must NEVER delete
-     * a clan warehouse holding items or race a pending warehouse transfer.
-     */
     private boolean mergeClanAtomic(CPledge target, CPledge source, User sourceLeader,
                                     int capacity, Consumer<Boolean> result) {
         return mergeClanAtomic(target, source, sourceLeader, capacity, result, null);
@@ -261,18 +251,12 @@ public class CPledgeJoin {
         for (CPledge.ClanMember member : roster)
             if (member == null || member.memberId <= 0 || !sourceIds.add(member.memberId)) return false;
         if (!sourceIds.contains(sourceLeader.getId())) return false;
-        // The caller owns only its own CIO shard. Do not mutate another
-        // connected player's clan fields from this shard. Offline members are
-        // transferred in SQL and will load the destination on next login.
         for (CPledge.ClanMember member : roster) {
             final User active = CWorld.getInstance().getPlayer(member.name);
             if (active != null && active != sourceLeader) {
                 SC_SystemMessage.send(sourceLeader, "혈맹 합병 전에 다른 혈맹원은 접속을 종료해야 합니다.");
                 return false;
             }
-            // A delayed offline snapshot could otherwise write ClanID back to
-            // the deleted source after this transaction commits. Nonblocking
-            // failure is safer than waiting for DB on the game-owner thread.
             if (active == null && !CacheD.getInstance().flushCharacter(member.name, 0L)) {
                 SC_SystemMessage.send(sourceLeader, "혈맹원 저장 작업이 완료된 후 다시 시도해 주세요.");
                 return false;
@@ -295,8 +279,6 @@ public class CPledgeJoin {
                             new int[]{CacheD.accountOrderKey(account)})) {
                 tx.requireTables("characters", "clan_data", "clan_warehouse", "character_quests");
                 tx.sql(con -> {
-                    // Lock both rows in a stable order. DB, not a stale roster,
-                    // decides whether either clan was replaced or gained a house.
                     try (PreparedStatement ps = con.prepareStatement(
                             "SELECT clan_id,clan_name,leader_id,hashouse,hascastle,alliance "
                             + "FROM clan_data WHERE clan_id IN (?,?) ORDER BY clan_id FOR UPDATE")) {
@@ -324,8 +306,6 @@ public class CPledgeJoin {
                     if (account != null && !CheckAccountPledge(con, account,
                             sourceLeader.getId(), sourceId, targetId, true))
                         throw new SQLException("Account pledge restriction changed before merge COMMIT");
-                    // Do not drop the former pledge's items. Lock a matching row
-                    // (when present) and require an empty warehouse at COMMIT.
                     try (PreparedStatement ps = con.prepareStatement(
                             "SELECT id FROM clan_warehouse WHERE clan_name=? LIMIT 1 FOR UPDATE")) {
                         ps.setString(1, sourceName);
@@ -333,8 +313,6 @@ public class CPledgeJoin {
                             if (rs.next()) throw new SQLException("Source pledge warehouse is not empty");
                         }
                     }
-                    // Detect online/offline membership changes instead of moving a
-                    // different DB roster than the one being replayed in the world.
                     int oldRows = 0, newRows = 0;
                     try (PreparedStatement ps = con.prepareStatement(
                             "SELECT objid,ClanID FROM characters WHERE ClanID IN (?,?) "
@@ -375,14 +353,9 @@ public class CPledgeJoin {
                     if (result != null) result.accept(false);
                 });
                 tx.commitAfterInventoryRelease(() -> {
-                    // This runs on the existing CIO owner, only AFTER the
-                    // durable commit. No offline character is restored/saved.
                     if (CWorld.getInstance().getClan(sourceId) != source
                             || CWorld.getInstance().getClan(targetId) != target)
                         throw new IllegalStateException("Stale clan merge replay after COMMIT");
-                    // A concurrent login after admission cannot be applied
-                    // safely by this shard. Fail closed and quarantine the
-                    // durable owner rather than replay another owner's state.
                     for (CPledge.ClanMember member : roster) {
                         final User live = CWorld.getInstance().getPlayer(member.name);
                         if (live != null && live != sourceLeader)
@@ -415,8 +388,6 @@ public class CPledgeJoin {
                             giveClanBless(target, online);
                         }
                     }
-                    // SQL has already deleted the old row. Do not issue a
-                    // second asynchronous deletion of the former warehouse.
                     ClanTable.getInstance().forgetCommittedClanMerge(source);
                     if (result != null) result.accept(true);
                 });
@@ -452,8 +423,6 @@ public class CPledgeJoin {
     private boolean ClanJoin(CPledge clan, User joinPc, Consumer<Boolean> result,
             String account) throws Exception {
         if (clan == null || joinPc == null) return false;
-        // Leader level and completed quest are resolved with the member SQL
-        // under one CacheD receipt, never with two JDBC round trips on CIO.
         final CPledge prior = joinPc.getClan();
         if (prior != null) {
             if (prior == clan) return false;
@@ -558,11 +527,11 @@ public class CPledgeJoin {
 		}
 		return 0;
 	}
-	
+
 	public LeaderInfo getOfflineClanLeaderInfo(int objid) {
 		try (Connection con = DatabaseFactory.getInstance().getConnection()) {
 			LeaderInfo info = new LeaderInfo();
-			
+
 			try (PreparedStatement pstm = con.prepareStatement("SELECT char_name, level, Cha FROM characters WHERE objid=?")) {
 				pstm.setInt(1, objid);
 				try (ResultSet rs = pstm.executeQuery()) {
@@ -572,7 +541,7 @@ public class CPledgeJoin {
 					info.lvl = rs.getInt("level");
 				}
 			}
-			
+
 			try (PreparedStatement pstm = con.prepareStatement("SELECT * FROM character_quests WHERE char_id=? AND quest_id=?")) {
 				pstm.setInt(1, objid);
 				pstm.setInt(2, CQuestSystem.QUEST_LEVEL45);
@@ -586,13 +555,13 @@ public class CPledgeJoin {
 		}
 		return null;
 	}
-	
+
 	class LeaderInfo {
 		public String name;
 		public int lvl;
 		public int cha;
 		public boolean is45Quest;
-		
+
 		@Override
 		public String toString() {
 			StringBuilder sb = new StringBuilder(128);
@@ -604,7 +573,6 @@ public class CPledgeJoin {
 		}
 	}
 
-    // Pledge lifecycle operations share the existing domain executor.
     public static void LeavePledge(
             CUserSocket client) {
 
@@ -639,10 +607,6 @@ public class CPledgeJoin {
 
         try {
 
-            /*
-             * 혈맹 군주:
-             * 혈맹 자체 해산.
-             */
             if (player.isCrown()
                     && player.getId()
                             == clan.getLeaderId()) {
@@ -654,10 +618,6 @@ public class CPledgeJoin {
                 return;
             }
 
-            /*
-             * 일반 혈맹원:
-             * 본인만 탈퇴.
-             */
             LeaveMember(
                     clan,
                     player);
@@ -682,9 +642,6 @@ public class CPledgeJoin {
         final String clanName =
                 player.getClanname();
 
-        /*
-         * 혈맹 무인 로봇 존재 시 해산 불가.
-         */
         if (player.hasSkillEffect(
                 CSkillId.무인혈맹)) {
 
@@ -696,9 +653,6 @@ public class CPledgeJoin {
             return;
         }
 
-        /*
-         * 성/아지트 보유 상태.
-         */
         if (clan.getCastleId() > 0
                 || clan.getHouseId() > 0) {
 
@@ -707,9 +661,6 @@ public class CPledgeJoin {
             return;
         }
 
-        /*
-         * 전쟁 중.
-         */
         if (clan.getCurrentWar() != null) {
 
             SC_ServerMessage.send(player, ServerMessage.CANNOT_BREAK_CLAN);
@@ -717,9 +668,6 @@ public class CPledgeJoin {
             return;
         }
 
-        /*
-         * 동맹 존재.
-         */
         if (clan.getAlliance() > 0) {
 
             SC_ServerMessage.send(player, ServerMessage.CANNOT_BREAK_CLAN_HAVING_FRIENDS);
@@ -730,7 +678,6 @@ public class CPledgeJoin {
         DeletePledge(clan, player, playerName, clanName);
     }
 
-    /** Reserve one dismissal and all roster/vault lanes. No game-owner JDBC. */
     private static void DeletePledge(CPledge clan, User player,
             String playerName, String clanName) {
         final int clanId = clan.getClanId(), leaderId = player.getId();
@@ -759,7 +706,7 @@ public class CPledgeJoin {
                     final String[] names = new String[n];
                     final boolean[] online = new boolean[n];
                     final User[] live = new User[n];
-                    final int[] owners = new int[n]; // n-1 member IDs + pledge lane
+                    final int[] owners = new int[n];
                     int ownerCount = 0;
                     boolean foundLeader = false;
                     final CIOThreadCallback cio = CIOThreadCallback.getInstance();
@@ -789,14 +736,12 @@ public class CPledgeJoin {
                         throw new IllegalStateException("Pledge leader missing from roster");
                     owners[ownerCount] = CacheD.accountOrderKey("clan-join:", clanId);
                     final int[] sqlIds = ids.clone();
-                    java.util.Arrays.sort(sqlIds);
+                    Arrays.sort(sqlIds);
                     for (int i = 1; i < n; i++)
                         if (sqlIds[i] == sqlIds[i - 1])
                             throw new IllegalStateException("Duplicate pledge member ID");
                     try (CacheD.WarehouseMove tx = CacheD.beginPledgeDismissMove(
                             leaderId, vault.transferOrderKey(), owners, ids, names, online)) {
-                        // A member can disconnect after the roster was captured.
-                        // Once the lanes are reserved, later logouts wait for this receipt.
                         for (int i = 0; i < live.length; i++) {
                             final User pc = live[i];
                             if (pc == null) continue;
@@ -808,10 +753,8 @@ public class CPledgeJoin {
                         }
                         ClanTable.stageDeletePledge(tx, clan, sqlIds);
                         tx.onError(failure -> {
-                            // A confirmed SQL rejection can reopen the pledge.
-                            // Unknown COMMIT or replay failures must stay fenced.
                             if (failure instanceof SQLException
-                                    && !(failure instanceof l1j.server.server.storage.cached.CTransaction.OutcomeUnknownException))
+                                    && !(failure instanceof CTransaction.OutcomeUnknownException))
                                 clan.CancelDismiss();
                             _log.log(Level.SEVERE, "Pledge dismissal persistence failed: " + clanId, failure);
                             cio.completeSession(leaderSocket, () -> {
@@ -832,20 +775,18 @@ public class CPledgeJoin {
         }
     }
 
-    /** DB COMMIT is confirmed; clear each live PC on its existing owner.
-     * Keep all reserved lanes until every owner and the world reply finish. */
     private static void ReplyDeletePledge(CacheD.WarehouseMove tx, CWorld world,
             ClanTable table, CPledge clan, ClanWarehouse vault,
             CPledge.ClanMember[] roster, User[] live, int[] shards, int[] stamps,
             String playerName, String clanName) {
         final CIOThreadCallback cio = CIOThreadCallback.getInstance();
         final int clanId = clan.getClanId();
-        int count = 1; // dispatch sentinel prevents early finalization
+        int count = 1;
         for (User pc : live) if (pc != null) count++;
-        final java.util.concurrent.atomic.AtomicInteger remaining =
-                new java.util.concurrent.atomic.AtomicInteger(count);
-        final java.util.concurrent.atomic.AtomicReference<Throwable> error =
-                new java.util.concurrent.atomic.AtomicReference<>();
+        final AtomicInteger remaining =
+                new AtomicInteger(count);
+        final AtomicReference<Throwable> error =
+                new AtomicReference<>();
         final Consumer<Throwable> done = failure -> {
             if (failure != null) error.compareAndSet(null, failure);
             if (remaining.decrementAndGet() != 0) return;
@@ -896,7 +837,6 @@ public class CPledgeJoin {
         done.accept(null);
     }
 
-    /** No packet, buff or membership change is published before SQL COMMIT. */
     public static void LeaveMember(CPledge clan, User player) {
         LeaveMember(clan, player, null);
     }
@@ -907,9 +847,9 @@ public class CPledgeJoin {
         final int oldClanId = clan.getClanId();
         final String playerName = player.getName();
         final String clanName = clan.getClanName();
-        try (l1j.server.server.model.inventory.CInventoryTransaction tx =
-                l1j.server.server.model.inventory.CInventoryTransaction.begin(player,
-                        l1j.server.server.storage.CacheD.accountOrderKey("$clan-membership"))) {
+        try (CInventoryTransaction tx =
+                CInventoryTransaction.begin(player,
+                        CacheD.accountOrderKey("$clan-membership"))) {
             tx.requireTables("characters");
             tx.sql(con -> {
                 try (PreparedStatement ps = con.prepareStatement(
@@ -922,13 +862,12 @@ public class CPledgeJoin {
                 }
             });
             tx.onFailure(() ->
-                    l1j.server.server.model.network.core.sc.packet.SC_SystemMessage.send(
+                    SC_SystemMessage.send(
                             player, "혈맹 탈퇴를 완료하지 못했습니다."));
             tx.commitAfterInventoryRelease(() -> {
                 if (player.getClanid() != oldClanId || player.getId() == clan.getLeaderId()
                         || CWorld.getInstance().getClan(oldClanId) != clan)
                     throw new IllegalStateException("Clan leave memory preimage changed after COMMIT");
-                // Make the membership state authoritative before any observable effect.
                 player.ClearCommittedClanData();
                 clan.removeClanMember(player.getId());
                 if (player.isClanBuff()) {
@@ -942,7 +881,7 @@ public class CPledgeJoin {
                 }
                 try {
                     player.NotifyClanDataCleared();
-                    l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendWrittenArrayBestEffort(
+                    CSharedBroadcast.sendWrittenArrayBestEffort(
                             clan.getOnlineClanMember(), SC_ServerMessage.nativeWriter(178, playerName, clanName, null));
                 } catch (RuntimeException failure) {
                     _log.log(Level.WARNING, "Committed pledge leave notification failed: " + player.getId(), failure);
@@ -951,7 +890,7 @@ public class CPledgeJoin {
             });
         } catch (RuntimeException error) {
             _log.log(Level.WARNING, "Clan leave receipt not admitted: " + playerName, error);
-            l1j.server.server.model.network.core.sc.packet.SC_SystemMessage.send(
+            SC_SystemMessage.send(
                     player, "혈맹 탈퇴를 시작하지 못했습니다.");
         }
     }
@@ -979,20 +918,12 @@ public class CPledgeJoin {
             return;
         }
 
-        /*
-         * 군주 본인 추방 방지.
-         */
         if (targetName.equalsIgnoreCase(
                 pc.getName())) {
 
             return;
         }
 
-        /*
-         * 원본은 clanId lookup이 아니라
-         * clanName 기반 findClan().
-         * semantics 그대로 유지.
-         */
         final CPledge clan =
                 CWorld
                         .getInstance()
@@ -1003,9 +934,6 @@ public class CPledgeJoin {
             return;
         }
 
-        /*
-         * 군주 권한 검증.
-         */
         if (!pc.isCrown()
                 || pc.getId()
                         != clan.getLeaderId()) {
@@ -1018,9 +946,6 @@ public class CPledgeJoin {
         final int castleId =
                 clan.getCastleId();
 
-        /*
-         * 공성 중 추방 불가.
-         */
         if (castleId != 0
                 && CCastleSiegeManager
                         .getInstance()
@@ -1031,9 +956,6 @@ public class CPledgeJoin {
             return;
         }
 
-        /*
-         * 먼저 온라인 캐릭터 검색.
-         */
         final User target =
                 CWorld
                         .getInstance()
@@ -1051,9 +973,6 @@ public class CPledgeJoin {
             return;
         }
 
-        /*
-         * 오프라인 혈맹원 ID 기반 추방.
-         */
         BanOfflineMember(
                 client,
                 pc,
@@ -1148,10 +1067,9 @@ public class CPledgeJoin {
         });
     }
 
-    /** CPledgeDb::OustPledgeMember: persist by database ID, not a restored PC. */
     private static void BanOfflineMember(
             CUserSocket client, User pc, CPledge clan, String targetName) {
-        final l1j.server.server.templates.CCharName known =
+        final CCharName known =
                 CUserDb.getInstance().GetCharName(targetName);
         if (known == null || known.getId() <= 0) {
             SC_ServerMessage.send(pc, 109, targetName);
@@ -1162,8 +1080,6 @@ public class CPledgeJoin {
         final String clanName = clan.getClanName();
         User online = null;
         try {
-            // Login publication uses the same short pledge monitor. No JDBC or
-            // waiting for owner work while holding it.
             synchronized (clan) {
                 if (clan.IsDismissed() || client.getActiveChar() != pc || pc.isLogoutStarted() || pc.isGhost()
                         || !pc.isCrown() || pc.getClanid() != clanId
@@ -1186,7 +1102,7 @@ public class CPledgeJoin {
                     try (CacheD.WarehouseMove tx =
                             CacheD.beginOfflinePledgeMove(targetId, lane, member.name)) {
                         tx.stageWarehouseSql(con -> {
-                            l1j.server.server.storage.cached.CTransaction.requireTransactionalTables(
+                            CTransaction.requireTransactionalTables(
                                     con, "characters", "clan_data");
                             try (PreparedStatement ps = con.prepareStatement(
                                     "SELECT leader_id FROM clan_data WHERE clan_id=? AND clan_name=? FOR UPDATE")) {
@@ -1215,8 +1131,6 @@ public class CPledgeJoin {
                             });
                         });
                         tx.commit(() -> {
-                            // The CacheD character lane stays fenced until the
-                            // committed roster is visible, even if the leader logs out.
                             Throwable replayFailure = null;
                             try {
                                 if (CWorld.getInstance().getClan(clanId) != clan

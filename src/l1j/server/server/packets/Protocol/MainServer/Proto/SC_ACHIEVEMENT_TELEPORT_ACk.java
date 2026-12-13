@@ -1,16 +1,9 @@
+// 업적 지역 이동 결과를 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 
-/**
- * SC_ACHIEVEMENT_TELEPORT_ACk — 도감(업적) 텔레포트 결과
- * wire: [1]=result enum(varint), [2]=achievement_id uint32
- */
 public final class SC_ACHIEVEMENT_TELEPORT_ACk extends ProtoPacket {
 
     public enum eResultCode {
@@ -39,11 +32,11 @@ public final class SC_ACHIEVEMENT_TELEPORT_ACk extends ProtoPacket {
         };
     }
 
-    private final int _result;          // 와이어는 int로 나가니까 enum → int로 보관
+    private final int _result;
     private final int _achievementId;
 
     public SC_ACHIEVEMENT_TELEPORT_ACk(eResultCode result, int achievementId) {
-        _result = result != null ? result.toInt() : 0;   // 구 fromInt null 방어 계승
+        _result = result != null ? result.toInt() : 0;
         _achievementId = achievementId;
     }
 
@@ -54,14 +47,11 @@ public final class SC_ACHIEVEMENT_TELEPORT_ACk extends ProtoPacket {
     @Override
     public int msgId() { return ProtoMsg.SC_ACHIEVEMENT_TELEPORT_ACk; }
 
-    
     @Override
     protected void body(ProtoWriter w) {
         writeFields(w, _result, _achievementId);
     }
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, int _result, int _achievementId) {
         w.enumV(1, _result);
         w.uint32(2, _achievementId);

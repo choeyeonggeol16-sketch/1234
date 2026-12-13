@@ -1,12 +1,13 @@
+// 화면에 나타난 문의 위치와 모양을 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
+import l1j.server.server.ActionCodes;
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.network.buffer.Assemble;
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
-import l1j.server.server.ActionCodes;
+import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.model.world.door.CDoor;
 
 public final class SC_DoorPack {
     private SC_DoorPack() {}
@@ -50,14 +51,13 @@ public final class SC_DoorPack {
                     buffer.writeD(1);
                     buffer.writeH(0);
 
-                    // 문 스프라이트 ID별 명칭 분기 처리
-                    if (spriteId == 12164 || spriteId == 12167 || spriteId == 12170 || // 오크요새 외성문
-                        spriteId == 12987 || spriteId == 12989 || spriteId == 12991 || // 켄트성 외성문
-                        spriteId == 12127 || spriteId == 12129 || spriteId == 12131 || spriteId == 12133) { // 기란성 외성문
+                    if (spriteId == 12164 || spriteId == 12167 || spriteId == 12170 ||
+                        spriteId == 12987 || spriteId == 12989 || spriteId == 12991 ||
+                        spriteId == 12127 || spriteId == 12129 || spriteId == 12131 || spriteId == 12133) {
                         buffer.writeS("$440");
-                    } else if (spriteId == 339 ||    // 켄트성 내성문
-                               spriteId == 1336 ||    // 기란성 내성문
-                               spriteId == 12163) { // 오크요새 내성문
+                    } else if (spriteId == 339 ||
+                               spriteId == 1336 ||
+                               spriteId == 12163) {
                         buffer.writeS("$441");
                     } else {
                         buffer.writeS(null);

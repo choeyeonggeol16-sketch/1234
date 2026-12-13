@@ -1,3 +1,4 @@
+// 할파스의 신성 효과 발동 조건과 재사용 대기 시간을 관리한다.
 package l1j.server.server.model.character.combat;
 
 import java.util.logging.Level;
@@ -12,7 +13,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.storage.CHalphasDivineReuse;
 
-/** Halphas's character-owned reuse deadline and transient PvP defense. */
 public final class CHalphasDivine {
     private static final Logger LOG = Logger.getLogger(CHalphasDivine.class.getName());
     private static final long RETRY_INTERVAL_MS = 5_000L;

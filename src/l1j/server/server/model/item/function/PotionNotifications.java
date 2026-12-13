@@ -1,3 +1,4 @@
+// 물약 사용 메시지와 연출을 전송하고 전송 실패를 기록한다.
 package l1j.server.server.model.item.function;
 
 import java.util.logging.Level;
@@ -7,7 +8,6 @@ import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 
-/** Isolate each delivery failure so other notifications and committed effects still run. */
 final class PotionNotifications {
     private final Logger log;
     private final String group;

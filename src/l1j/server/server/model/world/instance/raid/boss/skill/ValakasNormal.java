@@ -1,3 +1,4 @@
+// 발라카스의 일반 공격 동작과 대상별 피해를 처리한다.
 package l1j.server.server.model.world.instance.raid.boss.skill;
 
 import java.util.ArrayList;
@@ -84,12 +85,6 @@ public class ValakasNormal extends RaidBossSkill{
     }
 
     private void processAction(CNPC own, User pc){
-        // [TEST] S_OnlyEffect 임시 주석 처리 - 3.8 미지원 effectId 크래시 원인 확인용
-        /*if(_effectId > 0){
-            S_OnlyEffect oe = new S_OnlyEffect(pc.getId(), _effectId);
-            pc.sendPackets(oe, false);
-            Broadcaster.broadcastPacket(pc, oe);
-        }*/
 
         pc.receiveDamageWithMotion(own, Math.max(0, calcDamageForValakas(own, pc)));
     }

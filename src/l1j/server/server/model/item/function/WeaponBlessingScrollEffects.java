@@ -1,61 +1,23 @@
+// 무기 봉인 여부를 확인하고 축복 주문서 효과를 적용한다.
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.shared.GameRandom;
+import static l1j.server.server.model.item.function.SpecialEnchantScrolls.isOwnedScrollTarget;
 
-
-
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-
+import java.util.logging.Level;
 import java.util.logging.Logger;
-import l1j.server.server.model.item.enchant.CEnchantOptionDB;
-import l1j.server.server.storage.CacheD;
+
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
-
-
-
-import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-
-
-import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.item.enchant.CEnchantOptionDB;
 import l1j.server.server.model.network.core.cs.packet.CDB;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
+import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
+import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
+import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.shared.GameRandom;
+import l1j.server.server.storage.CacheD;
 
-
-import static l1j.server.server.model.item.function.EnchantmentItems.*;
-import static l1j.server.server.model.item.function.PotionEffects.*;
-import static l1j.server.server.model.item.function.TransformationItems.*;
-import static l1j.server.server.model.item.function.SpellBookItems.*;
-import static l1j.server.server.model.item.function.TowerTeleportAmulets.*;
-import static l1j.server.server.model.item.function.FurniturePlacementItems.*;
-import static l1j.server.server.model.item.function.WandInspectionItems.*;
-import static l1j.server.server.model.item.function.CombatSkillItemEffects.*;
-import static l1j.server.server.model.item.function.DogFightEnhancementItems.*;
-import static l1j.server.server.model.item.function.NpcWandAndSpawnItems.*;
-import static l1j.server.server.model.item.function.WarriorSkillBookItems.*;
-import static l1j.server.server.model.item.function.PcRoomPassTransactions.*;
-import static l1j.server.server.model.item.function.CashBuffTransactions.*;
-import static l1j.server.server.model.item.function.EquipmentItemActions.*;
-import static l1j.server.server.model.item.function.ChargedRewardBoxItems.*;
-import static l1j.server.server.model.item.function.DurabilityRepairItems.*;
-import static l1j.server.server.model.item.function.ItemReceiptOperations.*;
-import static l1j.server.server.model.item.function.EnchantedBagTransactions.*;
-import static l1j.server.server.model.item.function.LawfulPotionTransactions.*;
-import static l1j.server.server.model.item.function.InventorySlotExpansionItems.*;
-import static l1j.server.server.model.item.function.ReceiptCraftingItems.*;
-import static l1j.server.server.model.item.function.RevivalScrollCraftingItems.*;
-import static l1j.server.server.model.item.function.TowerCharmCraftingItems.*;
-import static l1j.server.server.model.item.function.ImmuneBladeSkillItems.*;
-import static l1j.server.server.model.item.function.BossSummonWandItems.*;
-import static l1j.server.server.model.item.function.PetVoucherTransactions.*;
-import static l1j.server.server.model.item.function.ElixirStatTransactions.*;
-import static l1j.server.server.model.item.function.CombatAbilityItems.*;
-import static l1j.server.server.model.item.function.DollEffectItems.*;
-
-import static l1j.server.server.model.item.function.CreatureItemActions.*;
-import static l1j.server.server.model.item.function.SpecialEnchantScrolls.*;
-
-/** Effect implementation; public entrypoints remain in SpecialEnchantScrolls. */
 final class WeaponBlessingScrollEffects {
     private static final Logger ITEM_USE2_LOG = CreatureItemActions.ITEM_USE2_LOG;
     private WeaponBlessingScrollEffects() {}
@@ -102,9 +64,9 @@ final class WeaponBlessingScrollEffects {
                     : roll < options.setting("축복5단"));
         }
         final String itemName = target.getLogName();
-        try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+        try (CInventoryTransaction tx =
                 CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
-                        l1j.server.server.storage.CacheD.accountOrderKey("item-use:", pc.getId()))) {
+                        CacheD.accountOrderKey("item-use:", pc.getId()))) {
             if (!tx.debit(scroll, 1)) return;
             if (success) tx.change(target, image -> {
                 image.setBless(0);
@@ -118,16 +80,16 @@ final class WeaponBlessingScrollEffects {
                                             ? "\\aL에 축복의 기운 " + (level + 1) + "단계가 스며듭니다."
                                             : "\\fH에 축복의 기운이 스며들지 못했습니다."));
                 } catch (RuntimeException notificationFailure) {
-                    ITEM_USE2_LOG.log(java.util.logging.Level.WARNING, "Special enchant post-commit notification failed", notificationFailure);
+                    ITEM_USE2_LOG.log(Level.WARNING, "Special enchant post-commit notification failed", notificationFailure);
                 }
                 try {
                     if (success) SC_SkillSound.send(pc, pc.getId(), 8857);
                 } catch (RuntimeException notificationFailure) {
-                    ITEM_USE2_LOG.log(java.util.logging.Level.WARNING, "Special enchant post-commit notification failed", notificationFailure);
+                    ITEM_USE2_LOG.log(Level.WARNING, "Special enchant post-commit notification failed", notificationFailure);
                 }
             });
         } catch (RuntimeException failure) {
-            ITEM_USE2_LOG.log(java.util.logging.Level.WARNING,
+            ITEM_USE2_LOG.log(Level.WARNING,
                     "Weapon blessing prepare failed: " + pc.getId(), failure);
             SC_SystemMessage.send(pc, "무기 축복 주문서를 처리하지 못했습니다.");
         }

@@ -1,3 +1,4 @@
+// 진행 중인 레이드를 관리하고 참가자의 귀환과 재접속 위치를 결정한다.
 package l1j.server.server.model.world.instance.raid;
 
 import java.util.Collection;
@@ -5,6 +6,7 @@ import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+
 import l1j.server.server.model.CSetting;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.CNPC;
@@ -13,7 +15,6 @@ import l1j.server.server.model.world.instance.CInstantZone;
 import l1j.server.server.model.world.instance.CInstantZoneManager;
 import l1j.server.server.model.world.instance.raid.loader.RaidLoadManager;
 
-/** Dragon raid scripts run inside private instant zones. */
 public final class RaidSpace {
     private static final Logger LOG = Logger.getLogger(RaidSpace.class.getName());
     private static final RaidSpace INSTANCE = new RaidSpace();
@@ -82,7 +83,6 @@ public final class RaidSpace {
         CWorld.setPlayerExitPosition(pc, x, y, exitMap);
     }
 
-    /** The restart path resolves the raid exit without moving the published character. */
     public long getRestartPoint(CSetting settings, User pc, int mapId) {
         if (!isInInstance(mapId)) return settings.GetRestartPoint(pc);
         final RaidType type = getRaidType(mapId);

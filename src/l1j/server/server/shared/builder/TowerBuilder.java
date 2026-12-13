@@ -1,7 +1,8 @@
+// 탑을 생성하고 배치할 위치를 지정한다.
 package l1j.server.server.shared.builder;
 
-import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.IdFactory;
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.world.instance.shared.CBattleTower;
 
@@ -14,22 +15,22 @@ public class TowerBuilder {
 		_npcid = npcid;
 		return this;
 	}
-	
+
 	public TowerBuilder set_x(int x){
 		_x = x;
 		return this;
 	}
-	
+
 	public TowerBuilder set_y(int y){
 		_y = y;
 		return this;
 	}
-	
+
 	public TowerBuilder set_map_id(short map_id){
 		_map_id = map_id;
 		return this;
 	}
-	
+
 	public CBattleTower build(){
         CBattleTower tower = new CBattleTower(CObjectDB.LoadNPC().getTemplate(_npcid));
 		tower.setId(IdFactory.getInstance().nextId());

@@ -1,9 +1,10 @@
+// 직업 변경 물약 사용 시 스킬과 능력치를 초기화하고 직업을 바꾼다.
 package l1j.server.server.model.item.classchange;
 
 import java.util.Arrays;
 import java.util.logging.Level;
-import java.util.stream.IntStream;
 import java.util.logging.Logger;
+import java.util.stream.IntStream;
 
 import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.Instance.CItem;
@@ -11,6 +12,7 @@ import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.classinfo.EClassesType;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.CSkillUse;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.network.core.cs.packet.CS_CharSelect;
 import l1j.server.server.model.network.core.sc.packet.SC_CharVisualUpdate;
 import l1j.server.server.model.network.core.sc.packet.SC_DelSkill;
@@ -19,9 +21,9 @@ import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus2;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.rank.loader.RankUserLoader;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_TOP_RANKER_NOTI;
-import l1j.server.server.model.inventory.CInventoryTransaction;
-import l1j.server.server.storage.mysql.CSkillAcquireStorage;
 import l1j.server.server.storage.cached.CCachedItem;
+import l1j.server.server.storage.mysql.CSkillAcquireStorage;
+
 public final class ClassChange {
     private static final Logger LOG = Logger.getLogger(ClassChange.class.getName());
     private static final int[] RETIRED_SKILL_ITEMS = {
@@ -31,12 +33,9 @@ public final class ClassChange {
 
     private ClassChange() {}
 
-
-    // 클래스 ID 정의 (남성, 여성)
     private static final int[] MALE_CLASSES = { 0, 61, 138, 734, 2786, 6658, 6671, 12490 };
     private static final int[] FEMALE_CLASSES = { 1, 48, 37, 1186, 2796, 6661, 6650, 12494 };
-    
-    // 아이콘 종료 패킷 송신 + 스킬 효과 삭제 대상
+
     private static final int[] skillsWithIcons = {
             CSkillId.램페이지, CSkillId.래스트, CSkillId.맥시멈, CSkillId.게일샷,
             CSkillId.버서크, CSkillId.할파스, CSkillId.포스스턴, CSkillId.레이징포스,
@@ -45,8 +44,7 @@ public final class ClassChange {
             CSkillId.이베이젼, CSkillId.솔리드캐리지, CSkillId.프라이드, CSkillId.일루션리치,
             CSkillId.일루션골렘, CSkillId.비욘드
         };
-    
-    // 스킬 효과만 삭제 대상 (아이콘 처리 없음)
+
     private static final int[] skillsOnly = {
             CSkillId.어드밴스, CSkillId.에볼루션,
             CSkillId.카배마스터, CSkillId.프라임, CSkillId.포텐셜,
@@ -59,18 +57,16 @@ public final class ClassChange {
             CSkillId.SHINING_ARMOR, CSkillId.MAJESTY
         };
 
-    
     private static final int[] RETIRED_EFFECTS = IntStream.concat(Arrays.stream(skillsWithIcons),
             IntStream.concat(Arrays.stream(skillsOnly), IntStream.concat(Arrays.stream(restoredClassBuffs),
                     IntStream.of(CSkillId.에테리얼, CSkillId.SHAPE_CHANGE, CSkillId.POLY_RING_MASTER)))).toArray();
 
-    // 클래스 이름
     private static final String[] CLASS_NAMES = { "군주", "기사", "요정", "마법사", "다크엘프", "용기사", "환술사", "전사" };
 
     public static void usePotion(User pc, CItem item) {
         int targetType = item.getItemId() - 51093;
         if (targetType < 0 || targetType >= CLASS_NAMES.length) return;
-        
+
         if (!AreaBasedRule.isRawSafetyTile(pc)) {
             SC_SystemMessage.send(pc, "이 아이템은 마을에서 사용 할 수 있습니다.");
             return;
@@ -85,7 +81,7 @@ public final class ClassChange {
             SC_SystemMessage.send(pc, "당신은 이미 " + CLASS_NAMES[targetType] + " 클래스 입니다.");
             return;
         }
-        
+
         if (pc.getLevel() < 51) {
             SC_SystemMessage.send(pc, "클래스 변경은 51레벨부터 가능합니다.");
             return;
@@ -140,7 +136,6 @@ public final class ClassChange {
         clearNewSkills(pc);
         resetStats(pc, previousClass);
 
-        // 스킬 및 스펠 삭제
         SC_DelSkill.send(pc, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
                 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255);
         pc.clearSlotChange();
@@ -149,7 +144,6 @@ public final class ClassChange {
     private static void finishClassChange(User pc, int newGfx) {
         pc.setCurrentSprite(newGfx);
 
-        // 랭킹 시스템 업데이트
         SC_TOP_RANKER_NOTI noti = RankUserLoader.getInstance().get(pc.getId());
         if (noti != null) {
             noti.set_class(EClassesType.fromGfx(pc.getClassId()).toInt());
@@ -161,7 +155,7 @@ public final class ClassChange {
     private static void handleRestart(final User pc) {
         CS_CharSelect.requestRestartAfter(pc, 500L);
     }
-    
+
     private static void clearNewSkills(User pc) {
         for (int skillId : skillsWithIcons) {
             if (pc.hasSkillEffect(skillId)) {
@@ -186,7 +180,6 @@ public final class ClassChange {
         }
     }
 
-    
     private static void resetStats(User pc, int previousClass) {
         try {
             CSkillUse.cast(
@@ -205,7 +198,6 @@ public final class ClassChange {
             SC_OwnCharStatus2.send(pc);
 
         } catch (Exception e) {
-            // 에러 메시지를 좀 더 명확하게 출력
             System.err.println("[Error] 캐릭터 스텟 초기화 중 예외 발생: " + pc.getName());
             e.printStackTrace();
         }

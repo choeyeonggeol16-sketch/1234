@@ -1,17 +1,17 @@
+// 요청을 수락하는 첫 번째 NPC 동작을 등록 순서에 맞게 찾는다.
 package l1j.server.server.model.npc.action;
 
+import gnu.trove.map.TIntObjectMap;
+import gnu.trove.map.hash.TIntObjectHashMap;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import gnu.trove.map.TIntObjectMap;
-import gnu.trove.map.hash.TIntObjectHashMap;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
 
-/** Static selectors narrow the search while the XML load order controls priority. */
 public final class NpcActionIndex {
     private record Candidate(int order, CNpcXmlAction action) {}
 
@@ -22,7 +22,6 @@ public final class NpcActionIndex {
         Candidate[] forNpc(CNPC npc) {
             if (npc == null || exactNpcs.isEmpty()) return NO_CANDIDATES;
             var template = npc.getNpcTemplate();
-            // With no template, the first NPC-specific predicate is still evaluated in XML order.
             if (template == null) return firstExactNpc;
             Candidate[] candidates = exactNpcs.get(template.get_npcId());
             return candidates == null ? NO_CANDIDATES : candidates;
@@ -59,7 +58,6 @@ public final class NpcActionIndex {
     private static CNpcAction firstAccepted(String name, User pc, CWorldObject obj,
             Candidate[] namedNpc, Candidate[] namedAnyNpc, Candidate[] anyNameNpc, Candidate[] anyNameAnyNpc) {
         int i = 0, j = 0, k = 0, l = 0;
-        // Wildcards may have higher priority than exact matches. Merge the four ordered subsets.
         for (;;) {
             Candidate a = next(namedNpc, i);
             Candidate b = next(namedAnyNpc, j);

@@ -1,14 +1,15 @@
+// 주문 시전 조건을 확인하고 피격이나 대상 소실에 대응한다.
 package l1j.server.server.model.character.action;
 
-import l1j.server.server.model.character.skill.CSkillDB;
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillDB;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.CSkillUse;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.character.skill.core.SkillUseInitializer;
 import l1j.server.server.model.character.skill.helper.SkillUseHelper;
-import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
@@ -90,7 +91,6 @@ public final class CSkillAction extends CNewAction {
 
     @Override
     public void OnEnd(boolean bFinishedWell) {
-        // CSkillUse.cast()가 packet/effect 종료 처리를 소유한다.
     }
 
     private boolean validateSpellValidation(
@@ -105,17 +105,16 @@ public final class CSkillAction extends CNewAction {
             SC_ServerMessage.send(owner, 563);
             return false;
         }
-        
-        if (owner.isSkillDelay() || owner.getSkillReuseDelay().isActive(skillId)) {	
+
+        if (owner.isSkillDelay() || owner.getSkillReuseDelay().isActive(skillId)) {
         	owner.teleportunLock(skillId);
         	return false;
         }
-        
-        // 스킬을 배우지 않았는데 사용하는 경우
+
         if (!owner.HaveSkill(skillId) && !owner.getEquipment().HasGrantedSkill(skillId)) {
         	return false;
         }
- 
+
         if (!CCreatureSkillMod.CanAct(owner)) {
             return false;
         }
@@ -161,7 +160,6 @@ public final class CSkillAction extends CNewAction {
         owner.offFishing();
         return true;
     }
-    
 
     private boolean checkMorph(User owner, int tId) {
         if (owner.isGm() || tId == owner.getId() || tId == 0) {

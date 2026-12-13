@@ -1,3 +1,4 @@
+// 추가 아이템의 소유 여부와 사용 대상을 확인하고 효과를 실행한다.
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.Instance.CItem;
@@ -11,7 +12,6 @@ final class SupplementalItemActions {
     private SupplementalItemActions() {}
 
     static void use(CUserSocket client, User pc, CItem item, int requestedTargetId) {
-        // Only dispatch the inventory instance validated at the packet entry point.
         if (pc == null || client == null || client.getActiveChar() != pc
                 || item == null || item.getItem() == null
                 || pc.getInventory().GetByServerID(item.getId()) != item) {
@@ -24,7 +24,6 @@ final class SupplementalItemActions {
         if (!SupplementalEarringTargetRules.allow(pc, item, target, itemId)) return;
 
         switch (itemId) {
-            // Crafting and account items
             case 5200101, 5200102, 5200103 -> CardFusionChanceItems.use(client, pc, item, itemId, target);
             case 5990 -> RankBusiness.getInstance().onExpendiantItem(pc, item);
             case 820018, 30106, 3000356, 3000363, 3000364, 3000365, 410094, 210082 ->
@@ -36,7 +35,6 @@ final class SupplementalItemActions {
             case 60035, 40925, 40926, 40927, 40928, 40929 ->
                     TargetedCraftingAndPurificationItems.use(client, pc, item, itemId, target);
 
-            // World and event items
             case 3000106, 3000354, 3000394, 3000396, 3000395, 40824, 40825, 43201, 40826, 40616, 40782,
                     40783, 40692, 41208, 3000193 ->
                     WorldTravelScrollItems.use(client, pc, item, itemId, target);
@@ -58,7 +56,6 @@ final class SupplementalItemActions {
 
             case 70705 -> SC_ServerMessage.send(pc, 79);
 
-            // Rewards and consumables
             case 3000195, 474750, 474751 -> TradingBoardAccessItems.use(pc, item, itemId, target);
             case 810011, 3000048, 40328, 45450, 45451, 45452, 45453, 12301, 41354 ->
                     EventUtilityConsumables.use(pc, item, itemId, target);
@@ -74,7 +71,6 @@ final class SupplementalItemActions {
             case 3000150, 5922794, 3000175, 4100120, 4100119, 3000039, 3000169, 718, 698, 776 ->
                     RewardReceiptConsumables.use(pc, item, itemId, target);
 
-            // Travel and recovery
             case 3000147, 202099, 3000229, 875640424, 875640415, 3000413, 240100 ->
                     IslandReturnScrollUse.use(client, pc, item, itemId);
             case 748, 749 -> ShopTeleportAmuletUse.use(client, pc, item, itemId);
@@ -91,7 +87,6 @@ final class SupplementalItemActions {
             case 3000123 -> BossInvocationScrollItems.use(client, pc, item, itemId);
             case 210104 -> AccountPositionRecoveryItems.use(client, pc, item, itemId);
 
-            // Ability items share their spell-book mapping. Unmapped IDs have no effect.
             default -> AdvancedAbilityItems.use(pc, item, itemId);
         }
     }

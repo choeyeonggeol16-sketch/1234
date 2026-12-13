@@ -1,24 +1,13 @@
+// 금전 상자와 불탄 부적의 무작위 보상을 지급하고 저장한다.
 package l1j.server.server.model.item.function;
-import java.sql.PreparedStatement;
-import java.sql.SQLException;
-import l1j.server.server.datatables.ExpTable;
-import l1j.server.server.storage.CacheD;
-import l1j.server.server.storage.cached.CUser.CharacterSnapshot;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import l1j.server.server.utils.CommonUtil;
-
 
 import l1j.server.Config;
-import l1j.server.server.IdFactory;
-import l1j.server.server.model.inventory.CInventoryTransaction;
-import l1j.server.server.model.inventory.CInventory;
-import l1j.server.server.templates.CItemConstInfo;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventory;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-
-import static l1j.server.server.model.item.function.EnchantBoxRollTables.*;
-import static l1j.server.server.model.item.function.ClassGiftBundleTable.*;
+import l1j.server.server.utils.CommonUtil;
 
 final class MoneyBoxTransactions {
     private MoneyBoxTransactions() {}
@@ -52,7 +41,6 @@ final class MoneyBoxTransactions {
             break;
         default: return;
         }
-        // Preserve the original <=0.3 check against the integer 0..99 roll.
         final boolean attendanceBonus = id == 3000194 && CommonUtil.random(100) <= 0.3d;
         if (count <= 0) return;
         try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, box.getId())) {

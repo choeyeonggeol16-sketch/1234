@@ -1,3 +1,4 @@
+// 소지품 창에 표시할 아이템 아이콘을 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import java.util.HashMap;
@@ -29,14 +30,6 @@ public final class SC_InventoryIcon {
 	public static final int TYPE_EFF_CUSTOM = 0x0B;
 	public static final int TYPE_EFF_COUNT = 0x0C;
 
-	/*
-	 * iconId:
-	 *   0이면 CollectionSpell.xicon 사용
-	 *   0보다 크면 여기 등록된 아이콘 번호를 우선 사용
-	 *
-	 * tooltipId / newId / endId:
-	 *   클라이언트 string 번호
-	 */
 	private static final HashMap<Integer, StrMessageId> _skillIdToMsgIds =
 			new HashMap<Integer, StrMessageId>(32);
 
@@ -90,17 +83,10 @@ public final class SC_InventoryIcon {
 		public final int newId;
 		public final int endId;
 
-		/*
-		 * 기존 등록 코드 호환용.
-		 * 아이콘은 CollectionSpell.xicon을 사용한다.
-		 */
 		public StrMessageId(int tooltipId, int newId, int endId) {
 			this(0, tooltipId, newId, endId);
 		}
 
-		/*
-		 * 아이콘까지 직접 지정할 때 사용.
-		 */
 		public StrMessageId(
 				int iconId,
 				int tooltipId,
@@ -113,7 +99,6 @@ public final class SC_InventoryIcon {
 			this.endId = endId;
 		}
 	}
-
 
 	private static StrMessageId getInfo(int skillId) {
 		final StrMessageId sid = _skillIdToMsgIds.get(skillId);
@@ -133,8 +118,6 @@ public final class SC_InventoryIcon {
 
     private SC_InventoryIcon() {}
 
-    // Only class skill buffs use the general buff ordering. Keep item/system
-    // icons and all debuffs (including ELEMENTAL_FALL_DOWN) at legacy priority.
     private static int timedIconPriority(int skillId, boolean isGood) {
         if (!isGood) return 3;
         return switch (skillId) {

@@ -1,5 +1,11 @@
+// 앱센터의 조회 요청을 처리하고 응답을 만든다.
 package l1j.server.server.appcenter;
 
+import static java.lang.Character.isISOControl;
+
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpHandler;
+import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetAddress;
@@ -12,8 +18,10 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -22,30 +30,21 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.ThreadPoolExecutor;
-import l1j.server.server.model.network.thread.CServerTimer;
-import l1j.server.server.model.world.CWorldWork;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import com.sun.net.httpserver.HttpExchange;
-import com.sun.net.httpserver.HttpHandler;
-import com.sun.net.httpserver.HttpServer;
-
 import l1j.server.DatabaseFactory;
-import l1j.server.server.model.Instance.CMerchant;
 import l1j.server.server.model.CTaxCalculator;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.CMerchant;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.model.network.thread.CServerTimer;
 import l1j.server.server.model.shop.CBuySell;
 import l1j.server.server.model.shop.NpcShopManager;
+import l1j.server.server.model.world.CWorldWork;
 import l1j.server.server.templates.CShopItem;
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CWorld;
-import l1j.server.server.model.network.core.connection.CUserSocket;
 
-/**
- * Embedded read-only app center: same RKern JVM, isolated fixed HTTP executor.
- * No HTTP request calls JDBC or CIO, and no endpoint mutates game state.
- * Client HTML is untrusted; it cannot authorize any operation.
- */
 public final class AppCenterService {
     private static final int MAX_RESPONSE = 64 * 1024;
     private static final int MAX_QUERY = 48;
@@ -90,7 +89,6 @@ public final class AppCenterService {
     private record Clan(String name,String leader,int clanId,int castleId,int house,int joinSetting,int joinType,int members) {}
     private record ClanRecruitment(int clanId,int joinSetting,int joinType) {}
     private static final ConcurrentHashMap<String,ClanRecruitment> liveClanSettings=new ConcurrentHashMap<>();
-    /** Game packet -> CacheD SQL COMMIT -> publish latest settings to open AppCenter pages. */
     public static void publishClanSettings(int clanId,String clanName,int joinSetting,int joinType) {
         if (clanId<=0 || clanName==null || clanName.isEmpty() || listener==null) return;
         if (liveClanSettings.size()>5000) liveClanSettings.clear();
@@ -105,7 +103,6 @@ public final class AppCenterService {
     private static volatile Snapshot snapshot;
     private static volatile AppCenterMarketIndex marketIndex;
 
-    /** Game owners only publish the changed ID. The AppCenter timer reads the committed state. */
     public static void privateShopChanged(User pc) {
         final AppCenterMarketIndex current = marketIndex;
         if (current != null) current.mark(pc.getId());
@@ -131,9 +128,6 @@ public final class AppCenterService {
             return true;
         }
     }
-    // Static in-memory assets and read-only API calls have different budgets.
-    // A single page needs several parallel assets, and users may share a NAT IP.
-    // Keep bounded limits so a flood cannot consume game-side resources.
     private static final Bucket staticGlobal=new Bucket(1800);
     private static final Bucket apiGlobal=new Bucket(360);
     private static final Bucket[] staticIpBuckets=new Bucket[IP_STRIPES];
@@ -160,13 +154,9 @@ public final class AppCenterService {
     private static volatile ThreadPoolExecutor httpPool;
     private static CServerTimer snapshotTimer;
 
-    /** Start after the existing DB pool, world and CIO have initialized.
-     * Never fail game startup if HTTP port is unavailable. */
     public static synchronized void start() {
         if (listener != null) return;
         try {
-            // JDK21 HttpServer request-header/count and slow-request deadlines.
-            // These protect the HTTP parser before a request reaches our handler.
             System.setProperty("sun.net.httpserver.maxConnections", "384");
             System.setProperty("sun.net.httpserver.maxIdleConnections", "64");
             System.setProperty("sun.net.httpserver.maxReqHeaders", "32");
@@ -174,8 +164,6 @@ public final class AppCenterService {
             System.setProperty("sun.net.httpserver.maxReqTime", "3");
             System.setProperty("sun.net.httpserver.maxRspTime", "5");
             System.setProperty("sun.net.httpserver.drainAmount", "0");
-            // Public read-only endpoints, one additional TCP port on SAME server.
-            // No reverse proxy or second JVM is required. No secrets enter HTTP.
             HttpServer service=HttpServer.create(new InetSocketAddress("0.0.0.0",18085),64);
             listener=service;
             final AppCenterMarketIndex market = new AppCenterMarketIndex();
@@ -217,7 +205,7 @@ public final class AppCenterService {
             try {
                 final CWorld world = CWorld.getInstance();
                 market.refresh(world, refreshNpcMarket(world));
-            } catch(RuntimeException ignored){/* retain last complete snapshot */}
+            } catch(RuntimeException ignored){ }
             if (!pendingMarketSearch.isEmpty()) {
                 final long now=System.nanoTime();
                 pendingMarketSearch.entrySet().removeIf(e -> now-e.getValue().deadlineNanos() >= 0);
@@ -235,7 +223,6 @@ public final class AppCenterService {
         }
     }
 
-    /** No new requests or snapshots after shutdown begins. */
     public static synchronized void stop(){
         if(snapshotTimer!=null)snapshotTimer.cancel();
         snapshotTimer=null;
@@ -250,8 +237,6 @@ public final class AppCenterService {
         liveClanSettings.clear();
     }
     private static Connection connection() throws SQLException {
-        // Reuse the game server's already installed JDBC driver and Hikari pool.
-        // One background refresh worker; HTTP threads NEVER borrow connections.
         Connection c=DatabaseFactory.getInstance().getConnection();
         try { c.setReadOnly(true);return c; }
         catch(SQLException ex){c.close();throw ex;}
@@ -261,7 +246,6 @@ public final class AppCenterService {
         p.setQueryTimeout(3);
         return p;
     }
-    /** Stable keyset traversal. Only a complete, ordered list can be published to HTTP readers. */
     private static final class CUserList {
         private static final int PAGE_ROWS = 2048;
         private static final String SELECT_PAGE =
@@ -271,7 +255,6 @@ public final class AppCenterService {
 
         static List<Character> LoadUserList(Connection c) throws SQLException {
             final ArrayList<Character> rows = new ArrayList<>();
-            // One consistent view across pages, including concurrent renames and level changes.
             c.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);
             c.setAutoCommit(false);
             try {
@@ -304,13 +287,11 @@ public final class AppCenterService {
                 c.setAutoCommit(true);
             }
             rows.sort(Comparator.comparingInt(Character::level).reversed().thenComparing(Character::name));
-            return java.util.Collections.unmodifiableList(rows);
+            return Collections.unmodifiableList(rows);
         }
     }
 
     private static Snapshot refresh() throws SQLException {
-        // The existing timer owns all JDBC reads. An unavailable character list must
-        // not starve notices or siege information, nor extend stale character data.
         try(Connection c=connection()) {
             List<Character> characters;
             long characterNanos;
@@ -338,7 +319,6 @@ public final class AppCenterService {
             }catch(SQLException unavailable){
                 System.err.println("[AppCenter] Notice list unavailable");
             }
-            // Public castle status and clan roster only.  No inventory/weapon/item schema scans.
             Map<Integer,String> castleOwners=new HashMap<>();
             try(PreparedStatement ps=query(c,"SELECT clan_name,hascastle FROM clan_data " +
                     "WHERE hascastle BETWEEN 1 AND 8");ResultSet rs=ps.executeQuery()){
@@ -378,13 +358,12 @@ public final class AppCenterService {
     static String validText(String s,int max){
         if(s==null)return "";
         if(s.length()>max)s=s.substring(0,max);
-        // The common path already contains clean text from the snapshot.
         for (int i = 0; i < s.length(); i++) {
-            if (!java.lang.Character.isISOControl(s.charAt(i))) continue;
+            if (!isISOControl(s.charAt(i))) continue;
             StringBuilder b = new StringBuilder(s.length()).append(s, 0, i);
             for (int j = i + 1; j < s.length(); j++) {
                 char c = s.charAt(j);
-                if (!java.lang.Character.isISOControl(c)) b.append(c);
+                if (!isISOControl(c)) b.append(c);
             }
             return b.toString();
         }
@@ -401,7 +380,6 @@ public final class AppCenterService {
                 }
                 try{process(ex);}finally{requests.release();}
             }catch(RuntimeException e){
-                // No stack traces, paths, SQL, or secrets returned to an HTTP client.
                 try{send(ex,500,"text/plain","Internal error".getBytes(StandardCharsets.US_ASCII));}
                 catch(IOException ignored){}
             }finally{ex.close();}
@@ -425,8 +403,6 @@ public final class AppCenterService {
                 apiGlobal.admit(180,360,now);
         }
         private void process(HttpExchange ex) throws IOException {
-            // Unknown / cross-site origins are not trusted, including file:// pages.
-            // This is defense-in-depth; no user identity is inferred from headers.
             String fetchSite=ex.getRequestHeaders().getFirst("Sec-Fetch-Site");
             if("cross-site".equalsIgnoreCase(fetchSite)){
                 send(ex,403,"text/plain",new byte[0]);return;
@@ -518,7 +494,7 @@ public final class AppCenterService {
                 String v=URLDecoder.decode(pair.substring(pos+1),StandardCharsets.UTF_8);
                 if(k.length()>20||v.length()>(k.equals("name")?50:MAX_QUERY)||p.putIfAbsent(k,v)!=null)return null;
                 if(!k.equals("q")&&!k.equals("page")&&!k.equals("type")&&!k.equals("id")&&!k.equals("board")&&!k.equals("name"))return null;
-                for(int i=0;i<v.length();i++)if(java.lang.Character.isISOControl(v.charAt(i)))return null;
+                for(int i=0;i<v.length();i++)if(isISOControl(v.charAt(i)))return null;
             }catch(IllegalArgumentException e){return null;}
         }
         return p;
@@ -674,7 +650,6 @@ public final class AppCenterService {
     }
     private static List<Market> refreshNpcMarket(CWorld world) {
         final ArrayList<Market> result = new ArrayList<>();
-        // An active merchant stays in the market while its world registration outlives spatial visibility.
         NpcShopManager shops = NpcShopManager.getInstance();
         for (CMerchant npc : world.getAllShopNpc()) {
             if (result.size() >= AppCenterMarketIndex.MAX_ROWS) break;
@@ -715,8 +690,6 @@ public final class AppCenterService {
         }
     }
 
-    // Invoked only by the authenticated game-socket opcode that receives
-    // a native /시세 item-name search; never authorizes a game action over HTTP.
     public static void registerMarketSearch(User pc,String raw) {
         if (pc==null || raw==null || listener==null) return;
         CUserSocket client=pc.getNetConnection();
@@ -726,9 +699,6 @@ public final class AppCenterService {
         String ip=client.getIp();
         if (ip==null || ip.isEmpty()) return;
         if (pendingMarketSearch.size()>2048) pendingMarketSearch.clear();
-        // If two game sessions behind the same NAT issue commands concurrently,
-        // do not deliver one player's search to the other player's browser.
-        // Repeated commands from the same character replace the older term.
         final long expiry=System.nanoTime()+15L*NANO;
         final int playerId=pc.getId();
         pendingMarketSearch.compute(ip,(key,old)->{
@@ -751,7 +721,7 @@ public final class AppCenterService {
 
     private static Map<String,Profile> refreshProfiles(){
         HashMap<String,Profile> found=new HashMap<>();
-        java.util.HashSet<String> ambiguous=new java.util.HashSet<>();
+        HashSet<String> ambiguous=new HashSet<>();
         for(User pc:CWorld.getInstance().getAllPlayers()){
             if(pc==null)continue;
             CUserSocket client=pc.getNetConnection();
@@ -768,8 +738,6 @@ public final class AppCenterService {
     }
     private static String personalProfile(InetAddress remote){
         if(remote==null)return "{\"found\":false}";
-        // IP is an availability hint, not proof of identity.  Only the public
-        // character name/level may be displayed, and shared IPs are suppressed.
         Profile p=liveProfiles.get(remote.getHostAddress());
         if(p==null)return "{\"found\":false}";
         StringBuilder b=new StringBuilder(128).append("{\"found\":true,\"name\":");
@@ -804,8 +772,6 @@ public final class AppCenterService {
         String path=ex.getRequestURI().getRawPath();
         if(status==200 && path!=null && path.startsWith("/img/") &&
            AppCenterAssets.isStaticPath(path)){
-            // Asset names are stable for a build; image caching prevents
-            // navigation from repeatedly downloading expensive atlases.
             h.set("Cache-Control","private, max-age=3600");
         }else if(status==200 && ("/app.css".equals(path)||"/app.js".equals(path))){
             h.set("Cache-Control","no-cache, must-revalidate");
@@ -817,8 +783,6 @@ public final class AppCenterService {
         h.set("X-AppCenter-Build","RKern-AppCenter-PreRemaster-ClassPledgeMarket-20261106-v8");
         h.set("Referrer-Policy","no-referrer");h.set("X-Frame-Options","DENY");
         h.set("Content-Security-Policy","default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; form-action 'none'; object-src 'none'; base-uri 'none'");
-        // HttpServer manages keep-alive for bounded, completed response bodies.
-        // Forcing close here created a new TCP connection for every small asset.
         if(bytes.length>limit){status=503;bytes=new byte[0];}
         if(bytes.length==0){ex.sendResponseHeaders(status,-1);return;}
         ex.sendResponseHeaders(status,bytes.length);

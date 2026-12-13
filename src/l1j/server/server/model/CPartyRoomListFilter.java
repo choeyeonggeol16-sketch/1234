@@ -1,6 +1,6 @@
+// 파티 모집 목록의 검색 조건을 해석해 일치하는 글을 가려낸다.
 package l1j.server.server.model;
 
-/** Filter first, then paginate the matching posts. Level zero selects all levels. */
 record CPartyRoomListFilter(int level, int page, String keyword) {
     static final int MAX_LIST_COUNT = 15;
 

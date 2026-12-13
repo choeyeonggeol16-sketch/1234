@@ -1,18 +1,18 @@
-
+// 스킬 효과를 계산할 대상인지와 적용 실패 여부를 판정한다.
 package l1j.server.server.model.character.skill.core;
 
 import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.CCreature;
-import l1j.server.server.model.Instance.CPet;
-import l1j.server.server.model.world.door.CDoor;
+import l1j.server.server.model.Instance.CControlTower;
 import l1j.server.server.model.Instance.CMonster;
-import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CSummon;
 import l1j.server.server.model.Instance.CSupport;
-import l1j.server.server.model.Instance.CControlTower;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.CSkillUse;
 import l1j.server.server.model.character.skill.CSkillUse.FailReason;
+import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.templates.CNPCClassConst;
 
 public enum TargetRules {
@@ -58,7 +58,6 @@ public enum TargetRules {
 
         final int sid = su.hdSkillId();
 
-        // TU는 "언데드 몬스터"만 허용. 몬스터 아니면 전부 실패 처리.
         if (sid == CSkillId.TURN_UNDEAD) {
             if (!(cha instanceof CMonster)) {
             	su.fail(FailReason.INVALID_TARGET);
@@ -83,7 +82,7 @@ public enum TargetRules {
         }
 
         if (!(cha instanceof CMonster)) {
-            return false; 
+            return false;
         }
 
         final CMonster mon = (CMonster) cha;
@@ -96,7 +95,7 @@ public enum TargetRules {
 
         if (sid == CSkillId.TURN_UNDEAD) {
             if (undeadType == 0 || undeadType == 2) {
-                su.fail(FailReason.INVALID_TARGET); 
+                su.fail(FailReason.INVALID_TARGET);
                 return true;
             }
             if (!isTU) {

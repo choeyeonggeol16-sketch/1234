@@ -1,13 +1,13 @@
+// 아데나 수표의 봉인 여부를 확인하고 아데나로 환전한다.
 package l1j.server.server.model.item.function;
-import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
-import l1j.server.server.model.inventory.CInventoryTransaction;
-import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
+
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-
-
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.item.function.SpecialConsumableRouter.Result;
+import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
+import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
+import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
 final class AdenaVoucherTransactions {
     private AdenaVoucherTransactions() {}
@@ -43,8 +43,6 @@ final class AdenaVoucherTransactions {
             return Result.NOT_HANDLED;
         }
 
-        // Enforce the original 2-billion warning as a real projected limit.
-        // Using subtraction also avoids an int overflow near MAX_AMOUNT.
         final int heldAdena = pc.getInventory().GetUnequippedItemAmount(ITEM_ADENA);
         if (heldAdena < 0 || heldAdena > ADENA_EXCHANGE_LIMIT - adena) {
             SC_ServerMessage.send(pc, 3369);

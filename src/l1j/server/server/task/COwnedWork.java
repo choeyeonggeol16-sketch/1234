@@ -1,3 +1,4 @@
+// 소유자별 예약 작업을 실행하고 취소한다.
 package l1j.server.server.task;
 
 import java.util.concurrent.ArrayBlockingQueue;
@@ -12,7 +13,6 @@ import java.util.logging.Logger;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.network.thread.CServerTimer;
 
-/** Bounded off-owner work owned by a single service. CIO owns its deadlines. */
 public final class COwnedWork {
     private static final Logger LOG = Logger.getLogger(COwnedWork.class.getName());
     private static final ThreadLocal<COwnedWork> CURRENT = new ThreadLocal<>();

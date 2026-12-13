@@ -1,3 +1,4 @@
+// 펫 품종별 스킬 목록과 습득 단계를 조회한다.
 package l1j.server.server.model.character.companion.basic.skills;
 
 import java.sql.SQLException;
@@ -32,33 +33,32 @@ public class CompanionClassSkillInfo {
 		}
         catalog = new Catalog(companion_class_skills, companion_id_to_tier);
 	}
-	
+
 	public static CompanionClassSkillInfo get_companion_skills(String class_name, int tier){
 		HashMap<Integer, CompanionClassSkillInfo> skills = catalog.classes().get(class_name);
 		return skills == null ? null : skills.get(tier);
 	}
-	
+
 	public static int id_to_tier(int skill_id){
 		return catalog.tiers().getOrDefault(skill_id, -1);
 	}
-	
+
 	private static CompanionClassSkillInfo newInstance(CDefinitionScript.Rows rs) throws SQLException{
 		return newInstance()
 				.set_class_name(rs.getString("class_name"))
 				.set_tier(rs.getInt("tier"))
 				.set_skills_id(GameUtils.parseToIntArrange(rs.getString("skill_id"), "\\,"));
 	}
-	
+
 	private static CompanionClassSkillInfo newInstance(){
 		return new CompanionClassSkillInfo();
 	}
-	
-	
+
 	private String m_class_name;
 	private int m_tier;
 	private int[] m_skills_id;
 	private CompanionClassSkillInfo(){}
-	
+
 	public CompanionClassSkillInfo set_class_name(String class_name){
 		m_class_name = class_name;
 		return this;
@@ -74,14 +74,14 @@ public class CompanionClassSkillInfo {
 				continue;
 			temporary.add(id);
 		}
-		
+
 		int size = temporary.size();
 		m_skills_id = new int[size];
 		for(int i=0; i<size; ++i)
 			m_skills_id[i] = temporary.get(i);
 		return this;
 	}
-	
+
 	public String get_class_name(){
 		return m_class_name;
 	}

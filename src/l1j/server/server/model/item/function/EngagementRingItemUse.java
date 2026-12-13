@@ -1,19 +1,14 @@
+// 약혼반지로 파트너에게 이동할 수 있는지 확인하고 이동한다.
 package l1j.server.server.model.item.function;
 
-import static l1j.server.server.model.item.function.CreatureItemActions.ITEM_USE2_LOG;
-import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableTwoInput;
-import static l1j.server.server.model.item.function.PotionEffects.useFruit;
-import static l1j.server.server.model.item.function.SpecialEnchantScrolls.isOwnedScrollTarget;
-
+import l1j.server.server.model.CCastleLocation;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CCastleLocation;
 import l1j.server.server.model.inventory.CUserInventory;
-import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
-/** Dedicated item action; original transaction and effect ordering preserved. */
 final class EngagementRingItemUse {
     private EngagementRingItemUse() {}
 

@@ -1,3 +1,4 @@
+// 장비 교환 후보를 보여 주고 선택한 장비와 교환권을 확인한다.
 package l1j.server.server.model.shop;
 
 import java.util.logging.Level;
@@ -14,7 +15,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_PremiumShopSellList;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.storage.CacheD;
 
-/** Settles a server-issued, session-bound equipment exchange selection. */
 public final class CEquipmentExchange {
     private static final Logger LOG = Logger.getLogger(CEquipmentExchange.class.getName());
 
@@ -75,7 +75,7 @@ public final class CEquipmentExchange {
         for (String value : ids.split(",")) {
             try {
                 if (Integer.parseInt(value.trim()) == itemId) return true;
-            } catch (NumberFormatException ignored) { /* Ignore invalid configuration entries. */ }
+            } catch (NumberFormatException ignored) { }
         }
         return false;
     }

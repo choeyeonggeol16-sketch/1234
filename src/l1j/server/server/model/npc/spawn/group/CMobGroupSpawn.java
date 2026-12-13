@@ -1,31 +1,13 @@
-/*
- * This program is free software; you can redistribute it and/or modify it under
- * the terms of the GNU General Public License as published by the Free Software
- * Foundation; either version 2, or (at your option) any later version.
- * 
- * This program is distributed in the hope that it will be useful, but WITHOUT
- * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
- * FOR A PARTICULAR PURPOSE. See the GNU General Public License for more
- * details.
- * 
- * You should have received a copy of the GNU General Public License along with
- * this program; if not, write to the Free Software Foundation, Inc., 59 Temple
- * Place - Suite 330, Boston, MA 02111-1307, USA.
- * 
- * http://www.gnu.org/copyleft/gpl.html
- */
+// 무리 설정에 맞춰 우두머리와 부하 몬스터를 함께 배치한다. (GPL 2 이상, 무보증. src/NOTICE.txt 참조)
 package l1j.server.server.model.npc.spawn.group;
 
-import l1j.server.server.model.CWorld;
-import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.IdFactory;
+import l1j.server.server.datatables.CObjectDB;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.templates.CNPCClassConst;
-
-// Referenced classes of package l1j.server.server.model:
-// CMobGroupSpawn
 
 public class CMobGroupSpawn {
 
@@ -49,7 +31,6 @@ public class CMobGroupSpawn {
 		}
 	}
 
-	/** Attach the leader before it becomes visible to combat or timed deletion. */
 	public CMobGroupInfo prepareGroup(CNPC leader, int groupId) {
 		final CMobGroup definition = MobGroupTable.getInstance().getTemplate(groupId);
 		return definition == null ? null : new CMobGroupInfo(definition, leader);
@@ -104,7 +85,6 @@ public class CMobGroupSpawn {
 				}
 			}
 
-			// Publish membership before perception and the first AI tick.
 			if (!group.beginMemberSpawn(mob, leader.isReSpawn())) return;
 			final CWorld world = CWorld.getInstance();
 			boolean registered = false;

@@ -1,10 +1,12 @@
+// 지속 효과의 피해를 주기적으로 적용하고 종료 시 효과를 제거한다.
 package l1j.server.server.model.Instance;
 
 import l1j.server.server.model.CCastleLocation;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.character.skill.CSkillDB;
 import l1j.server.server.model.character.skill.CSkillEffect_i_m_attack;
-import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.CWorld;
+import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
 import l1j.server.server.model.network.core.sc.packet.SC_RemoveObject;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.world.siege.CCastleSiegeManager;
@@ -81,7 +83,6 @@ public class CEffect extends CNPC {
 
             } else if (obj instanceof CMonster) {
                 CMonster mob = (CMonster) obj;
-                // Only a grounded monster occupies the Fire Wall's damage plane.
                 if (mob.isDead() || mob.getHiddenStatus() != HIDDEN_STATUS_NONE) {
                     continue;
                 }
@@ -105,7 +106,7 @@ public class CEffect extends CNPC {
             allTargetClear();
             CWorld.getInstance().removeVisibleObject(this);
             CWorld.getInstance().removeObject(this);
-            try (var shared = new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
+            try (var shared = new CAsyncSendConstBuffer(
                     SC_RemoveObject.nativeWriter(getId()), Integer.MIN_VALUE, Integer.MAX_VALUE)) {
                 try (var neighbors = CWorld.getInstance().GetNeighborUsers(this, -1)) {
                     for (int index = 0; index < neighbors.size(); index++) {

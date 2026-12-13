@@ -1,6 +1,6 @@
+// 직업별 선물 꾸러미의 구성품과 수량을 정의한다.
 package l1j.server.server.model.item.function;
 
-/** Immutable legacy item result tables; initialized on first relevant item action. */
 final class ClassGiftBundleTable {
     private ClassGiftBundleTable() {}
 

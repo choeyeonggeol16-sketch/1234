@@ -1,26 +1,18 @@
+// 퀘스트 재료를 확인하고 반지 보상 획득 여부를 판정한다.
 package l1j.server.server.model.item.function;
+
+import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableConsume;
+import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableTwoInput;
+import static l1j.server.server.model.item.function.SpecialEnchantScrolls.isOwnedScrollTarget;
+
+import java.util.logging.Level;
 
 import l1j.server.Config;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.network.core.cs.packet.CDB;
-import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
-import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
-import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
-import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
-import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.storage.CacheD;
-import static l1j.server.server.model.item.function.CreatureItemActions.ITEM_USE2_LOG;
-import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableConsume;
-import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableConsumeTwoInput;
-import static l1j.server.server.model.item.function.DurabilityRepairItems.UseDurableRepair;
-import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableTwoInput;
-import static l1j.server.server.model.item.function.SpecialEnchantScrolls.isOwnedScrollTarget;
 
-/** Dedicated item-use handler extracted from a mixed domain. */
 final class QuestRingCollection {
     private QuestRingCollection() {}
 
@@ -49,7 +41,7 @@ final class QuestRingCollection {
                     try {
                         SC_ServerMessage.send(pc, successCode, ringName);
                     } catch (RuntimeException outputFailure) {
-                        CreatureItemActions.ITEM_USE2_LOG.log(java.util.logging.Level.WARNING,
+                        CreatureItemActions.ITEM_USE2_LOG.log(Level.WARNING,
                                 "Committed ring success notice failed: " + pc.getId(), outputFailure);
                     } finally {
                         ItemActionCompletion.finishCommittedConsumable(pc, item);
@@ -61,7 +53,7 @@ final class QuestRingCollection {
                     try {
                         SC_ServerMessage.send(pc, failureCode, catalystName);
                     } catch (RuntimeException outputFailure) {
-                        CreatureItemActions.ITEM_USE2_LOG.log(java.util.logging.Level.WARNING,
+                        CreatureItemActions.ITEM_USE2_LOG.log(Level.WARNING,
                                 "Committed ring failure notice failed: " + pc.getId(), outputFailure);
                     } finally {
                         ItemActionCompletion.finishCommittedConsumable(pc, item);

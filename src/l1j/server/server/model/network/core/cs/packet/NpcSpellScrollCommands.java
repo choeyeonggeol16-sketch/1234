@@ -1,17 +1,17 @@
+// 마법 주문서 관련 대화 명령을 실행한다.
 package l1j.server.server.model.network.core.cs.packet;
 
 import l1j.server.server.model.CPledge;
-import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.CSkillUse;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
-/** Gendor scroll crafting and village buff. Static recipe data, existing owner/CacheD only. */
 final class NpcSpellScrollCommands {
     private NpcSpellScrollCommands() {}
     private static final String[] EMPTY_PAGE_ARGS = new String[6];
@@ -36,7 +36,6 @@ final class NpcSpellScrollCommands {
 
     private static int recipeIndex(String command) {
         if (command.length() != 1) return -1;
-        // Same String.equalsIgnoreCase semantics as the legacy A--Y branches.
         for (int i = 0; i < RECIPE_COMMANDS.length; i++) {
             if (command.equalsIgnoreCase(RECIPE_COMMANDS[i])) return i;
         }

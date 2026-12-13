@@ -1,13 +1,13 @@
+// 상점별 판매 목록의 항목을 구성한다.
 package l1j.server.server.templates;
-
-import l1j.server.server.model.item.CDefinitionScript;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 public class CShopEntry {
 
-    /** Read only the current row; the caller owns its JDBC cursor and connection. */
     public static CShopEntry readRow(ResultSet rs) throws SQLException {
         return readDefinition(CDefinitionScript.Row.jdbc(rs));
     }
@@ -28,7 +28,6 @@ public class CShopEntry {
         shop.setShopName(rs.getString("shop_name"));
         return shop;
     }
-
 
 	public CShopEntry() {
 	}

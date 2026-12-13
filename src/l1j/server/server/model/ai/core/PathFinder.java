@@ -1,4 +1,7 @@
+// 이동 중 장애물을 확인하며 목적지나 근접 공격 위치까지의 경로를 찾는다.
 package l1j.server.server.model.ai.core;
+
+import java.util.Arrays;
 
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.map.CMap;
@@ -18,7 +21,6 @@ public final class PathFinder {
         return leaderPassingPositions;
     }
 
-    /* Static route trace only. Disable after validation. */
     private static final boolean DEBUG_FLOW = false;
 
     private static final int TRACE_RAW    = 0;
@@ -57,12 +59,6 @@ public final class PathFinder {
         }
     }
 
-    /*
-     * Bounded L1 body-occupancy route, separate from the persistent static
-     * PathNode destination. This is only requested for a blocked melee-slot
-     * hand-off. Fixed primitive workspace belongs to the existing per-owner
-     * AstarProvider PathFinder; no per-search nodes, queue or worker allocation.
-     */
     private static final int BODY_ROUTE_RADIUS = 20;
     private static final int BODY_ROUTE_LOCAL_RADIUS = 12;
     private static final int BODY_ROUTE_SIDE = BODY_ROUTE_RADIUS * 2 + 1;
@@ -71,21 +67,11 @@ public final class PathFinder {
     private final int[] bodyRouteSeen = new int[BODY_ROUTE_CELLS];
     private final short[] bodyRouteDistance = new short[BODY_ROUTE_CELLS];
     private final byte[] bodyRouteFirst = new byte[BODY_ROUTE_CELLS];
-    // Only local 41 x 41 grid indices (0..1680) go in the queue. World positions stay full width.
     private final short[] bodyRouteQueue = new short[BODY_ROUTE_CELLS];
     private int bodyRouteEpoch;
     private int bodyRouteOriginX;
     private int bodyRouteOriginY;
 
-    /**
-     * Dynamic reachability for the target's eight melee slots or a reserved
-     * slot's next physical step. The static graph stays authoritative for
-     * normal chase; this bounded L1 grid test is not a second world A*.
-     *
-     * Returns no route if the tile lies outside the bounded neighbourhood.
-     * Occupancy can change immediately after the scan: movement still needs
-     * the ordinary atomic WorldCollisionHash reservation/commit.
-     */
     public void scanBodyRoute(
             final CWorldObject actor,
             final int goalX,
@@ -94,13 +80,6 @@ public final class PathFinder {
         scanBodyRouteInternal(actor, goalX, goalY, stopAtGoal, 0);
     }
 
-    /**
-     * Scan only until every currently usable melee-ring candidate is reached.
-     * The caller supplies the eight-bit slot mask after checking static attack
-     * geometry and occupancy. Ordinary chases use a small local window; a miss
-     * retries a larger bounded window covering actor and target. No ownership is
-     * reserved by this scan: the caller must claim its chosen slot afterwards.
-     */
     public void scanBodyRouteToMeleeRing(
             final CWorldObject actor,
             final int targetX,
@@ -124,7 +103,6 @@ public final class PathFinder {
 
         final int sx = actor.getX();
         final int sy = actor.getY();
-        // A local search cannot reach a goal that lies outside its window.
         final int localRing = stopAtGoal ? 0 : localBodyRouteRing(sx, sy, goalX, goalY, candidateMask);
         if (stopAtGoal ? inBodyRouteWindow(sx, sy, goalX, goalY, BODY_ROUTE_LOCAL_RADIUS) : localRing != 0) {
             scanBodyRouteWindow(actor, goalX, goalY, stopAtGoal, localRing,
@@ -137,7 +115,6 @@ public final class PathFinder {
                 }
             }
         }
-        // Keep the original fallback window centered between actor and goal.
         scanBodyRouteWindow(actor, goalX, goalY, stopAtGoal, candidateMask,
                 (int) (((long) sx + goalX) / 2L),
                 (int) (((long) sy + goalY) / 2L), BODY_ROUTE_RADIUS);
@@ -174,7 +151,7 @@ public final class PathFinder {
             final int radius) {
         int epoch = ++bodyRouteEpoch;
         if (epoch <= 0) {
-            java.util.Arrays.fill(bodyRouteSeen, 0);
+            Arrays.fill(bodyRouteSeen, 0);
             epoch = bodyRouteEpoch = 1;
         }
 
@@ -237,7 +214,6 @@ public final class PathFinder {
                         || !collision.canEnter(mapId, worldX, worldY, actorId)) {
                     continue;
                 }
-                // Do not pass between two occupied corner cells on a diagonal.
                 if (DX[heading] != 0 && DY[heading] != 0
                         && !collision.canEnter(mapId, x + DX[heading], y, actorId)
                         && !collision.canEnter(mapId, x, y + DY[heading], actorId)) {
@@ -303,20 +279,11 @@ public final class PathFinder {
     private static final int ROUTE_CACHE_SIZE = 4096;
     private static final int ROUTE_CACHE_MASK = ROUTE_CACHE_SIZE - 1;
 
-    /**
-     * Combat local-chase boundary.
-     * The 40-tile boundary remains; PathNodeWorld still owns macro/static
-     * first-destination routing outside that local range.
-     */
     private static final int NATIVE_ASTAR_MAX_DISTANCE = 40;
 
-    /* Generic/follow legacy one-tile cache only. Native combat does not use
-     * target/actor drift invalidation. */
     private static final int ROUTE_TARGET_DRIFT = 4;
     private static final int ROUTE_ACTOR_DRIFT = 4;
 
-    // AstarProvider owns one finder per thread. Direct moves, cache misses and
-    // invalidation need no storage. Allocate each mode only on its first write.
     private static final class FollowRoutes {
         final long[] key = new long[ROUTE_CACHE_SIZE];
         final long[] target = new long[ROUTE_CACHE_SIZE];
@@ -325,30 +292,15 @@ public final class PathFinder {
     }
     private FollowRoutes followRoutes;
 
-    /*
-     * Native CMoveToTargetAction pathnode destination state.
-     *
-     * No target-drift or actor-drift invalidation. Native keeps the first
-     * PathNode destination until the mover reaches it; target motion does not
-     * force a new PathFind.
-     */
     private static final class NativeRoutes {
         final long[] key = new long[ROUTE_CACHE_SIZE];
         final long[] waypoint = new long[ROUTE_CACHE_SIZE];
     }
     private NativeRoutes nativeRoutes;
 
-    /*
-     * One-time combat A* entry: 0 = not armed, 1 = pending first successful
-     * A* chase step, 2 = consumed. A direct chase never arms this pause.
-     */
     private final int[] initialChaseActor = new int[ROUTE_CACHE_SIZE];
     private final byte[] initialChaseState = new byte[ROUTE_CACHE_SIZE];
 
-    /*
-     * Per-call observation only. True only when the current native searchTail()
-     * actually created a new PathFind first-destination, not on cache hits.
-     */
     private boolean lastNativeAstarBuilt;
 
     private static final int[] DX =
@@ -356,25 +308,10 @@ public final class PathFinder {
     private static final int[] DY =
             { -1, -1, 0, 1, 1, 1, 0, -1 };
 
-    /*
-     * PathFinder owns only the static route -> one-tile projection.
-     * PathNodeWorld chooses the final/waypoint destination.  Native keeps an
-     * FVector and derives heading from atan2(arrival-current); L1 projects that
-     * vector to the nearest 8-way tile heading.  No local sidestep lives here.
-     */
     private final Node source = new Node();
     private final Node next = new Node();
     private final Node nativeDestination = new Node();
 
-    /**
-     * Static route entry.
-     *
-     * Combat/native movement (useObjects=false) returns a destination, not a
-     * one-tile step. SetMoving owns CalcMidDest/heading/collision response.
-     *
-     * Generic movement (useObjects=true) keeps the legacy one-tile adapter so
-     * follow/group movement is not changed by this combat restoration.
-     */
     public Node searchTail(
             final CWorldObject actor,
             final int targetX,
@@ -413,13 +350,6 @@ public final class PathFinder {
                         "NO_GRAPH");
             }
 
-            /*
-             * Keep the 40-tile PathFinder boundary, but do not confuse it with
-             * the macro/static route owner.  Beyond the local chase boundary
-             * PathNodeWorld still has to return the first macro destination;
-             * returning the raw target here makes a far NPC walk straight into
-             * the first wall forever.
-             */
             if (distance > NATIVE_ASTAR_MAX_DISTANCE) {
                 return searchNativeMacroDestination(
                         actor,
@@ -444,10 +374,6 @@ public final class PathFinder {
                 useObjects);
     }
 
-    /**
-     * Combat fallback only for maps with no PathNode graph.
-     * Return the real target coordinate as the destination.
-     */
     private Node searchNativeDirectDestination(
             final CWorldObject actor,
             final int targetX,
@@ -480,11 +406,6 @@ public final class PathFinder {
             return null;
         }
 
-        /*
-         * If the chase leaves the near-field A* range, an old PathNode
-         * destination must not survive and keep steering the actor away from
-         * the real target.
-         */
         clearNativeWaypoint(actor, mapId);
 
         nativeDestination.reuse(
@@ -511,27 +432,12 @@ public final class PathFinder {
         return nativeDestination;
     }
 
-    /**
-     * Far combat chase.  The local PathFinder cutoff remains 40 tiles; this
-     * path only asks PathNodeWorld (the macro/static route owner) for the same
-     * persistent first destination used by the near chase.
-     */
     private Node searchNativeMacroDestination(
             final CWorldObject actor,
             final int targetX,
             final int targetY,
             final int mapId) {
 
-        /*
-         * Far/macro pursuit is deliberately separate from the native
-         * MoveToTarget near-field search budget.  The 40-tile boundary remains:
-         * near chase keeps the recovered 0x190 (400) budget, while the macro
-         * graph bridge uses PathNodeWorld's existing 0x3E8 (1000) budget.
-         *
-         * Without this split, a rear NPC can sit on the same tile forever:
-         * every replan enters the macro graph but is still aborted at 401
-         * expansions before a firstDestination is produced.
-         */
         return searchNativeDestination(
                 actor,
                 targetX,
@@ -540,15 +446,6 @@ public final class PathFinder {
                 PathNodeWorld.SEARCH_LIMIT_LONG);
     }
 
-    /**
-     * CMoveToTargetAction::SetMoving static destination contract.
-     *
-     * Native behavior:
-     * - keep a PathNode first-destination until it is reached;
-     * - do not discard it because the final target moved;
-     * - do not re-test direct target visibility while that waypoint is active;
-     * - once reached, call PathFind again.
-     */
     private Node searchNativeDestination(
             final CWorldObject actor,
             final int targetX,
@@ -786,13 +683,6 @@ public final class PathFinder {
                 stepTargetX, stepTargetY);
 
         if (heading < 0) {
-            /*
-             * For a cached PathFind segment, this now means either:
-             *   - the actor left the exact raster segment unexpectedly, or
-             *   - GEO changed after PathFind (for example a door state change).
-             *
-             * It no longer means "Bresenham was restarted with a new phase".
-             */
             clearCachedWaypoint(actor, mapId);
             lastResult = RESULT_NO_ROUTE;
 
@@ -833,7 +723,6 @@ public final class PathFinder {
         lastResult = RESULT_STEP;
         return next;
     }
-
 
     public int getXY(int heading, boolean xAxis) {
         return xAxis ? DX[heading] : DY[heading];
@@ -917,10 +806,6 @@ public final class PathFinder {
         }
     }
 
-    // ------------------------------------------------------------------
-    // Native MoveToTarget PathNode destination cache
-    // ------------------------------------------------------------------
-
     private long getNativeWaypoint(
             final CWorldObject actor,
             final int mapId,
@@ -943,10 +828,6 @@ public final class PathFinder {
         final int wx = PathNodeWorld.unpackX(waypoint);
         final int wy = PathNodeWorld.unpackY(waypoint);
 
-        /*
-         * Native's reach threshold is sub-Geo-cell. On L1's integer grid this
-         * collapses to the waypoint tile itself.
-         */
         if (sx == wx && sy == wy) {
             nativeRoutes.key[slot] = 0L;
             return PathNodeWorld.NO_PATH;
@@ -988,10 +869,6 @@ public final class PathFinder {
             nativeRoutes.key[slot] = 0L;
         }
     }
-
-    // ------------------------------------------------------------------
-    // PathNode waypoint cache
-    // ------------------------------------------------------------------
 
     private long getCachedWaypoint(
             CWorldObject actor,
@@ -1065,20 +942,6 @@ public final class PathFinder {
             return PathNodeWorld.NO_PATH;
         }
 
-        /*
-         * C3 retail keeps PathFind's return-1 destination in the move action
-         * and continues consuming that same destination through CalcMidDest.
-         * It does NOT re-run a full current-position -> waypoint visibility
-         * test after every movement tick.
-         *
-         * L1 snaps every move to an integer tile, so re-running Bresenham from
-         * the snapped tile changes the raster phase.  At a wall tip that can
-         * falsely invalidate an originally valid PathFind segment and make the
-         * next A* choose the opposite first destination, producing a two-tile
-         * ping-pong.  Keep the waypoint until it is reached, the target drifts,
-         * or the actor actually jumps away.  projectedStraightHeading() still
-         * validates every physical one-tile move before it is returned.
-         */
         followRoutes.last[slot] = PathNodeWorld.pack(sx, sy);
         return waypoint;
     }
@@ -1100,7 +963,6 @@ public final class PathFinder {
         followRoutes.key[slot] = routeKey(actorId, mapId);
     }
 
-
     private void clearCachedWaypoint(CWorldObject actor, int mapId) {
         final int actorId = actor.getId();
 
@@ -1115,13 +977,6 @@ public final class PathFinder {
         }
     }
 
-    /**
-     * L1 projection of native SetMoving's continuous vector heading.
-     *
-     * Use only the nearest 8-way heading to the same PathFind/CalcMidDest
-     * destination.  If that tile is not statically legal, use the exact first
-     * MoveStraight3 cell crossing instead of inventing a side direction.
-     */
     private static int projectedStraightHeading(
             final CMap map,
             final int x,
@@ -1152,11 +1007,6 @@ public final class PathFinder {
                 targetX, targetY);
     }
 
-    /**
-     * Nearest 45-degree L1 heading to a continuous XY vector.
-     * tan(22.5 deg) ~= 0.4142.  Integer comparisons avoid atan2() in the hot
-     * path and keep the result stable for long shallow/steep segments.
-     */
     private static int nearestVectorHeading8(
             final int x,
             final int y,
@@ -1182,12 +1032,10 @@ public final class PathFinder {
             return sx > 0 ? 2 : 6;
         }
 
-        /* Within 22.5 degrees of the vertical axis. */
         if (ax * 10000L <= ay * 4142L) {
             return sy < 0 ? 0 : 4;
         }
 
-        /* Within 22.5 degrees of the horizontal axis. */
         if (ay * 10000L <= ax * 4142L) {
             return sx > 0 ? 2 : 6;
         }
@@ -1215,6 +1063,5 @@ public final class PathFinder {
     private static int chebyshev(int x0, int y0, int x1, int y1) {
         return Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
     }
-
 
 }

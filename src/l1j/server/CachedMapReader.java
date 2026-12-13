@@ -1,3 +1,4 @@
+// 캐시에서 지도 지형을 읽어 온다.
 package l1j.server;
 
 import java.io.BufferedInputStream;
@@ -6,8 +7,8 @@ import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.FileNotFoundException;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
@@ -26,16 +27,13 @@ import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.map.CTileMap;
 import l1j.server.server.utils.FileUtil;
 
-/**
- * 텍스트 맵을 캐싱 해 read 시간을 단축한다
- */
 public class CachedMapReader extends MapReader {
 
     private static final String MAP_DIR = "./maps/";
     private static final String CACHE_DIR = "./data/mapcache/";
     private static final String CACHE_EXT = ".map";
 
-    private static final int CACHE_MAGIC = 0x4C314D50; // "L1MP"
+    private static final int CACHE_MAGIC = 0x4C314D50;
     private static final int CACHE_VER   = 1;
     private static final int IO_BUF = 256 * 1024;
     private static final int RETIRED_CLAN_PASSAGE_MAP = 12014;
@@ -91,7 +89,6 @@ public class CachedMapReader extends MapReader {
                 final int id = Integer.parseInt(idStr);
                 if (id != RETIRED_CLAN_PASSAGE_MAP) ids.add(id);
             } catch (NumberFormatException ignore) {
-                // skip
             }
         }
 
@@ -151,7 +148,6 @@ public class CachedMapReader extends MapReader {
             final int total = Math.multiplyExact(w, h);
             final byte[] flat = new byte[total];
 
-            // Persist actual terrain bytes; the previous commented copy wrote zero-only cache files.
             map.copyRawTilesTo(flat);
 
             out.write(flat);
@@ -193,8 +189,6 @@ public class CachedMapReader extends MapReader {
         final File file = cacheFile(mapId);
         if (!file.exists()) return cacheMap(mapId);
 
-        // Do not rebuild inside the open DataInputStream: Windows cannot reliably
-        // replace/delete an open map cache file.
         try {
             final int id, xLoc, yLoc, width, height;
             final byte[] flat;
@@ -221,8 +215,6 @@ public class CachedMapReader extends MapReader {
                 flat = new byte[total];
                 in.readFully(flat);
             }
-            // Earlier versions wrote a fully zero-filled byte array to cache.
-            // Source mtime can still match; never accept those broken files.
             boolean allZero = true;
             for (byte tile : flat) {
                 if (tile != 0) { allZero = false; break; }
@@ -239,8 +231,6 @@ public class CachedMapReader extends MapReader {
                 throw new IOException("Gludio cached entry terrain is not traversable " + mapId);
             return cached;
         } catch (IOException corruptCache) {
-            // The source TXT is authoritative. Rebuild only after the cache
-            // input stream has been closed. If TXT is invalid, fail explicitly.
             return rebuildCache(mapId);
         }
     }
@@ -256,7 +246,6 @@ public class CachedMapReader extends MapReader {
         int threads = Math.min(8, Runtime.getRuntime().availableProcessors());
         threads = Math.min(threads, n);
 
-        // 💡 단일 스레드 모드일 때의 에러 방어막
         if (threads <= 1) {
             for (int id : ids) {
                 try {

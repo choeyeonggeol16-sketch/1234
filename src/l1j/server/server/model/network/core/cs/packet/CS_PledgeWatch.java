@@ -1,3 +1,4 @@
+// 주시할 혈맹을 등록하거나 해제한다.
 package l1j.server.server.model.network.core.cs.packet;
 
 import java.util.Arrays;
@@ -38,29 +39,18 @@ public final class CS_PledgeWatch {
 
         switch (data) {
 
-        /*
-         * 문장 주시 혈맹 추가.
-         */
         case 0:
             addWatch(
                     pc,
                     targetClanName);
             return;
 
-        /*
-         * 문장 주시 삭제.
-         */
         case 1:
             removeWatch(
                     pc,
                     targetClanName);
             return;
 
-        /*
-         * 목록 조회.
-         *
-         * 원본에서도 아무 작업 없음.
-         */
         case 2:
         default:
             return;
@@ -200,9 +190,6 @@ public final class CS_PledgeWatch {
             return;
         }
 
-        /*
-         * 상호 주시 제거.
-         */
         clan.removeGazelist(
                 targetClan.getClanName());
 

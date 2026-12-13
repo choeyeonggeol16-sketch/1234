@@ -1,3 +1,4 @@
+// 레이드 보스가 대상을 정해 기술을 시전하는 공통 절차를 처리한다.
 package l1j.server.server.model.world.instance.raid.boss.skill;
 
 import java.util.ArrayList;
@@ -7,7 +8,6 @@ import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.shared.GameRandom;
 
-/** Shared cast handling for raid skills that apply an effect to each eligible target. */
 abstract class TargetedRaidBossSkill extends RaidBossSkill {
     @Override
     public void action(CNPC owner, ArrayList<User> targets) {

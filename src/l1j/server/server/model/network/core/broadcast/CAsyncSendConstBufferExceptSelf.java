@@ -1,8 +1,8 @@
+// 발신자를 제외한 수신자에게 공유 버퍼를 전송한다.
 package l1j.server.server.model.network.core.broadcast;
 
 import l1j.server.server.model.network.core.connection.CUserSocket;
 
-/** Original ExceptSelf predicate compares the source object's ID. */
 public final class CAsyncSendConstBufferExceptSelf extends CAsyncSendConstBuffer {
     public CAsyncSendConstBufferExceptSelf(CSharedBroadcast.NativeWireWriter writer,
                     int senderId,int pendingLimit) {

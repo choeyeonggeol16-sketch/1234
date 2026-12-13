@@ -1,64 +1,52 @@
+// 음식과 물약을 사용하고 포만도 및 우호도 변화를 알린다.
 package l1j.server.server.model.item.function;
+
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_FLOATING_EYE;
+import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableConsume;
+import static l1j.server.server.model.item.function.PotionEffects.useCashScroll;
+
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import l1j.server.Config;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.character.skill.CSkillId;
-import l1j.server.server.model.character.skill.CSkillUse;
-import l1j.server.server.model.network.core.cs.packet.CS_Attr;
 import l1j.server.server.model.network.core.sc.packet.SC_CurseBlind;
 import l1j.server.server.model.network.core.sc.packet.SC_Karma;
-import l1j.server.server.model.network.core.sc.packet.SC_MessageYN;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.model.character.effect.poison.DamagePoison;
-import static l1j.server.server.model.character.skill.CSkillId.STATUS_FLOATING_EYE;
-import static l1j.server.server.model.character.skill.CSkillId.STATUS_HOLY_MITHRIL_POWDER;
-import static l1j.server.server.model.character.skill.CSkillId.STATUS_HOLY_WATER;
-import static l1j.server.server.model.character.skill.CSkillId.STATUS_HOLY_WATER_OF_EVA;
-import static l1j.server.server.model.item.function.CombatAbilityItems.블레이즈스턴;
-import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableConsume;
-import static l1j.server.server.model.item.function.PcRoomPassTransactions.피씨방코인;
-import static l1j.server.server.model.item.function.PotionEffects.useCashScroll;
-import static l1j.server.server.model.item.function.PotionEffects.usePotionCase;
 
-/** Item-specific Consumables effects; selected once by ItemActionDispatcher. */
-/** Extracted FoodAndPotionConsumables handlers; effect, consumption and transaction order unchanged. */
 final class FoodAndPotionConsumables {
-    private static final java.util.logging.Logger LOG =
-            java.util.logging.Logger.getLogger(FoodAndPotionConsumables.class.getName());
+    private static final Logger LOG =
+            Logger.getLogger(FoodAndPotionConsumables.class.getName());
 
     private FoodAndPotionConsumables() {}
 
-    // The inventory debit has already committed before optional packets are sent.
     private static void sendFoodNotices(User pc, String nameId,
                                          boolean blindNotice, boolean foodNotice) {
         if (blindNotice) {
             try {
                 SC_CurseBlind.send(pc, 2);
             } catch (RuntimeException failure) {
-                LOG.log(java.util.logging.Level.WARNING, "Committed floating-eye food: blind notice failed", failure);
+                LOG.log(Level.WARNING, "Committed floating-eye food: blind notice failed", failure);
             }
-            // Preserve the old client ordering: blindness notice precedes reveal sync.
-            // The reveal path only publishes AOI presentation, not inventory state.
             try {
                 pc.showFloatingEyeToInvis();
             } catch (RuntimeException failure) {
-                LOG.log(java.util.logging.Level.WARNING, "Committed floating-eye food: reveal sync failed", failure);
+                LOG.log(Level.WARNING, "Committed floating-eye food: reveal sync failed", failure);
             }
         }
         if (foodNotice) {
             try {
                 SC_PacketBox.send(pc, SC_PacketBox.FOOD, pc.get_food());
             } catch (RuntimeException failure) {
-                LOG.log(java.util.logging.Level.WARNING, "Committed food: hunger packet failed", failure);
+                LOG.log(Level.WARNING, "Committed food: hunger packet failed", failure);
             }
             try {
                 SC_ServerMessage.send(pc, 76, nameId);
             } catch (RuntimeException failure) {
-                LOG.log(java.util.logging.Level.WARNING, "Committed food: item notice failed", failure);
+                LOG.log(Level.WARNING, "Committed food: item notice failed", failure);
             }
         }
     }
@@ -67,12 +55,12 @@ final class FoodAndPotionConsumables {
         try {
             SC_Karma.send(pc);
         } catch (RuntimeException failure) {
-            LOG.log(java.util.logging.Level.WARNING, "Committed karma potion: karma packet failed", failure);
+            LOG.log(Level.WARNING, "Committed karma potion: karma packet failed", failure);
         }
         try {
             SC_SystemMessage.send(pc, pc.getName() + "님의 우호도가 향상되었습니다.");
         } catch (RuntimeException failure) {
-            LOG.log(java.util.logging.Level.WARNING, "Committed karma potion: notice failed", failure);
+            LOG.log(Level.WARNING, "Committed karma potion: notice failed", failure);
         }
     }
 
@@ -110,7 +98,6 @@ final class FoodAndPotionConsumables {
         User pc = use.player();
         CItem item = use.item();
         int itemId = use.itemId();
-        // Capture immutable template data before the receipt can remove the input stack.
         final int foodVolume = item.getItem().getFoodVolume() / 10;
         final String nameId = item.getItem().getNameId();
         final boolean floatingEye = itemId == 40057;
@@ -128,7 +115,6 @@ final class FoodAndPotionConsumables {
                     if (extraFood) pc.set_food(pc.get_food() + 90);
                     pc.add_food(foodVolume <= 0 ? 5 : foodVolume);
                 }
-                // The committed gameplay state cannot be skipped by any UI/AOI failure.
                 sendFoodNotices(pc, nameId, blindNotice, foodNotice);
             } finally {
                 ItemActionCompletion.finishCommittedConsumable(pc, item);

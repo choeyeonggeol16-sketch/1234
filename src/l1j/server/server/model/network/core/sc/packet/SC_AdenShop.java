@@ -1,20 +1,21 @@
+// 아덴 상점의 상품과 이용 정보를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
-import l1j.server.server.model.shop.NpcShopView;
-import l1j.server.server.datatables.CObjectDB;
 import java.nio.charset.Charset;
 import java.util.List;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.shop.ShopTable;
-import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.model.item.assembly.CItemAssemblerSendToCLNT;
-import l1j.server.server.model.Instance.User;
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.CTaxCalculator;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.item.assembly.CItemAssemblerSendToCLNT;
 import l1j.server.server.model.network.buffer.Assemble;
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.shop.CBuySell;
+import l1j.server.server.model.shop.NpcShopView;
+import l1j.server.server.model.shop.ShopTable;
 import l1j.server.server.templates.CItemConstInfo;
 import l1j.server.server.templates.CShopItem;
 

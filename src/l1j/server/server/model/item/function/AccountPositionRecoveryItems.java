@@ -1,8 +1,5 @@
+// 계정의 캐릭터 좌표를 복구하고 재접속을 안내한다.
 package l1j.server.server.model.item.function;
-import static l1j.server.server.model.character.skill.CSkillId.STATUS_CURSE_BARLOG;
-import static l1j.server.server.model.character.skill.CSkillId.STATUS_CURSE_YAHEE;
-import static l1j.server.server.model.character.skill.CSkillId.STATUS_FREEZE;
-import static l1j.server.server.model.item.function.TravelUseTables.*;
 
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -13,10 +10,13 @@ import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.cs.packet.CDB;
 import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.storage.CacheD;
+
 final class AccountPositionRecoveryItems {
     private AccountPositionRecoveryItems() {}
     static void use(CUserSocket client, User pc, CItem itemInstance, int itemId) {
@@ -41,15 +41,12 @@ final class AccountPositionRecoveryItems {
 			}
 
             final String recoveryAccount = client.getAccountName();
-            try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+            try (CInventoryTransaction tx =
                     CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
-                        l1j.server.server.storage.CacheD.accountOrderKey(recoveryAccount))) {
+                        CacheD.accountOrderKey(recoveryAccount))) {
                 if (!tx.debit(itemInstance, 1)) return;
                 tx.requireTables("characters");
                 tx.sql(con -> {
-                    // Never consume a recovery ticket merely because another offline
-                    // character on the account was updated: the active character
-                    // itself must have an eligible, locked row in this transaction.
                     try (PreparedStatement check = con.prepareStatement(
                             "SELECT objid FROM characters WHERE account_name=? AND objid=? "
                             + "AND MapID NOT IN (38,5001,99,997,5166,39,34,701,2000,1708) FOR UPDATE")) {
@@ -70,8 +67,6 @@ final class AccountPositionRecoveryItems {
                 tx.onFailure(() -> SC_SystemMessage.send(pc,
                         "좌표 복구가 확정되지 않았습니다. 아이템을 확인해 주세요."));
                 CDB.RequestUseItem(pc, tx, () -> {
-                    // Logout's final snapshot must contain the durable recovery
-                    // position; never let the old location overwrite this SQL.
                     CWorld.setPlayerExitPosition(pc, 33432, 32807, 4);
                     SC_SystemMessage.send(pc,"좌표 복구를 저장했습니다. 다시 접속해 주세요.");
                     client.kick();
@@ -81,7 +76,6 @@ final class AccountPositionRecoveryItems {
             }
 
 			break;
-
 
         }
     }

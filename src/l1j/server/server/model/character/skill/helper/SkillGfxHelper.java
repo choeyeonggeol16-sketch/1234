@@ -1,18 +1,20 @@
+// 시전자와 대상에게 공격 마법 연출과 효과음을 전송한다.
 package l1j.server.server.model.character.skill.helper;
 
 import l1j.server.server.ActionCodes;
 import l1j.server.server.model.AreaBasedRule;
+import l1j.server.server.model.CCreature;
+import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CShopKeeper;
-import l1j.server.server.model.Instance.CNPC;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.Instance.CSummon;
 import l1j.server.server.model.Instance.CSupport;
-import l1j.server.server.model.CCreature;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.CSkillUse;
 import l1j.server.server.model.character.skill.CSkillUse.FailReason;
 import l1j.server.server.model.character.skill.passive.PassiveID;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_ChangeHeading;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_OnlyEffect;
@@ -23,6 +25,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_Sound;
 import l1j.server.server.model.network.core.sc.packet.SC_UseAttackSkill;
 import l1j.server.server.templates.CSkillData;
+
 public final class SkillGfxHelper {
 
     private SkillGfxHelper() {}
@@ -59,7 +62,6 @@ public final class SkillGfxHelper {
         final int tx = su.exTargetX();
         final int ty = su.exTargetY();
 
-        // The target owner sends the damage action after damage is accepted.
         SC_UseAttackSkill.sendAndBroadcast(player, targetId, castgfx, tx, ty, actionId, MISS_FLAG);
         if (su.hdSkillId() == CSkillId.CONE_OF_COLD) {
             final int impact = castgfx == CONE_VIOLET_PROJECTILE ? CONE_VIOLET_IMPACT : CONE_IMPACT;
@@ -102,7 +104,6 @@ public final class SkillGfxHelper {
         }
         if (castgfx == 0) return;
 
-        // UNCANNY_DODGE
         if (skillId == CSkillId.UNCANNY_DODGE) {
             if (!(target instanceof User)) return;
             final User pc = (User) target;
@@ -127,17 +128,12 @@ public final class SkillGfxHelper {
             fy = user.getY();
         }
 
-        // 단일 공격마법인데 타겟리스트가 0으로 떨어진 케이스(카운터매직/무효화 등)
         final boolean needSingleAttackMissileFallback =
                 (isAttackTarget && !hasArea && skillId != 18 && target != null);
 
-        // =========================================================
-        // 1) PC 시전자
-        // =========================================================
         if (user instanceof User) {
             if (player == null) return;
 
-            // FIRE_WALL / LIFE_STREAM
             if (skillId == CSkillId.FIRE_WALL || skillId == CSkillId.LIFE_STREAM) {
                 final User pc = (User) user;
 
@@ -156,7 +152,6 @@ public final class SkillGfxHelper {
 
             final int targetId = (target != null ? target.getId() : 0);
 
-            // ===== 스턴/엠파/그룹스턴 등 특례 유지 =====
             if (SkillUseHelper.isEmpireSkill(skillId)) {
                 sendEffectToTarget(target, EMPIRE_EFFECT);
                 return;
@@ -173,12 +168,10 @@ public final class SkillGfxHelper {
                 return;
             }
 
-            // LIGHT 사운드
             if (skillId == CSkillId.LIGHT && target instanceof User) {
                 SC_Sound.send(((User) target), 145);
             }
 
-            // SOUL_OF_FLAME 버프아이콘/사운드
             if (skillId == CSkillId.SOUL_OF_FLAME && target instanceof User) {
                 final User pc = (User) target;
                 SC_PacketBox.send(pc, SC_PacketBox.BUFFICON, 11778, getBuffIconDuration);
@@ -187,7 +180,6 @@ public final class SkillGfxHelper {
                 SC_SkillSound.sendPacked(pc, ss);
             }
 
-            // UNCANNY_DODGE 사운드
             if (skillId == CSkillId.UNCANNY_DODGE && target instanceof User) {
                 final User pc = (User) target;
                 final int snd = (pc.getAc() <= -100) ? 11766 : 11765;
@@ -196,7 +188,6 @@ public final class SkillGfxHelper {
                 SC_SkillSound.broadcastFastPacked(pc, ss);
             }
 
-            // 타겟 없는 버프/디버프(단일) 액션 처리
             if (arrSize == 0 && !isNoneTarget && !(isAttackTarget && hasArea) && !needSingleAttackMissileFallback) {
                 final int sprite = player.getCurrentSpriteId();
                 if (sprite == 5727 || sprite == 5730) actionId = ActionCodes.ACTION_SkillBuff;
@@ -209,12 +200,8 @@ public final class SkillGfxHelper {
                 return;
             }
 
-            // =========================================================
-            // 공격계열
-            // =========================================================
             if (isAttackTarget && skillId != CSkillId.TURN_UNDEAD) {
 
-                // PVP 금지 / 논피브이피: 미스 패킷만
                 if (isPcSummonPet(calcType, target)) {
                     if (AreaBasedRule.blocksHostileSkill(player, target)) {
 
@@ -226,7 +213,6 @@ public final class SkillGfxHelper {
                     }
                 }
 
-                // 범위 스킬은 여기서 처리
                 if (hasArea) {
                     if (arrSize > 0) {
                         SC_RangeSkill.sendAndBroadcastFast(player, targetsArr, arrSize, castgfx, actionId,
@@ -243,9 +229,6 @@ public final class SkillGfxHelper {
                 return;
             }
 
-            // =========================================================
-            // none 타겟 공격
-            // =========================================================
             if (isNoneTarget && skill.getType() == CSkillData.TYPE_ATTACK) {
                 if (arrSize > 0) {
                 	SC_RangeSkill.sendAndBroadcastFast(player, targetsArr, arrSize, castgfx, actionId, SC_RangeSkill.TYPE_NODIR);
@@ -255,9 +238,6 @@ public final class SkillGfxHelper {
                 return;
             }
 
-            // =========================================================
-            // 그 외(버프/디버프/일반)
-            // =========================================================
             if (skillId != CSkillId.TELEPORT && skillId != CSkillId.MASS_TELEPORT && skillId != CSkillId.TELEPORT_TO_MATHER) {
 
                 if (isSkillAction && skillId != CSkillId.DESPERADO) {
@@ -270,14 +250,14 @@ public final class SkillGfxHelper {
 
                 } else if (skillId == CSkillId.TRUE_TARGET) {
                     return;
-         
+
                 } else if (skillId == CSkillId.ARMOR_BRAKE) {
                     int sndGfx = castgfx;
                     if (player.isPassive(PassiveID.ARMOR_BREAK_DESTINY.toInt())) sndGfx = 17226;
 
                     final long snd = SC_SkillSound.pack(targetId, sndGfx);
                     if (player.isInParty()) {
-                        l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendWrittenArrayBestEffort(
+                        CSharedBroadcast.sendWrittenArrayBestEffort(
                                 player.getParty().getMembers(),
                                 SC_SkillSound.nativeWriter((int) (snd >> 32), (int) snd & 0xffff));
                     } else {
@@ -310,9 +290,6 @@ public final class SkillGfxHelper {
             return;
         }
 
-        // =========================================================
-        // 2) NPC 시전자
-        // =========================================================
         if (user instanceof CNPC) {
 
             if (target == null
@@ -377,9 +354,6 @@ public final class SkillGfxHelper {
             }
         }
     }
-
-    // ===== 내부 유틸 =====
-
 
     private static void sendEffectToTarget(final CCreature target, final int gfx) {
         if (target == null) return;

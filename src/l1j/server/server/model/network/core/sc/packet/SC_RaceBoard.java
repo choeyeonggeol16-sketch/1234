@@ -1,12 +1,14 @@
+// 경주 게시판의 출전 선수와 상태를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
-import l1j.server.server.Opcodes;
-import l1j.server.server.model.network.buffer.Assemble;
-import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import java.nio.charset.Charset;
-import l1j.server.server.model.world.event.bugrace.CBugRace;
+
+import l1j.server.server.Opcodes;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.network.buffer.Assemble;
+import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
+import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.model.world.event.bugrace.CBugRace;
 
 public final class SC_RaceBoard {
     private static final Charset MS949 = Charset.forName("MS949");

@@ -1,3 +1,4 @@
+// 성의 소유권과 공성 진행 상태를 조회하고 변경 내역을 저장한다.
 package l1j.server.server.model.world.siege;
 
 import java.sql.Connection;
@@ -15,7 +16,6 @@ import l1j.server.DatabaseFactory;
 import l1j.server.server.model.gametime.CGameTime;
 import l1j.server.server.storage.cached.CTransaction;
 
-/** Loads the complete castle configuration before the manager publishes a replacement. */
 final class CastleSiegeTable {
     record Entry(int castleId, String name, CastleSiegeSchedule schedule, int taxRate, int publicMoney,
                  CastleSiegeState phase) {}
@@ -76,8 +76,6 @@ final class CastleSiegeTable {
         requireOwner(con, castleId, oldOwner);
         if (oldOwner != 0) changeOwnership(con, oldOwner, castleId, 0);
         changeOwnership(con, winner, 0, castleId);
-        // The round was locked above. A recapture at the original cap may
-        // produce an unchanged row even though clan ownership changed.
         try (var statement = con.prepareStatement(
                 "UPDATE castle SET name=?,tax_rate=?,siege_end_ms=? WHERE castle_id=?")) {
             statement.setString(1, name);
@@ -129,8 +127,6 @@ final class CastleSiegeTable {
         }
     }
 
-    /** A single conditional update publishes the whole round. Closing and
-     * advancing the date are indivisible, including the normal tax reset. */
     static boolean transition(Connection con, int castleId, CastleSiegeState before,
             CastleSiegeSchedule previous, CastleSiegeState after, CastleSiegeSchedule next,
             boolean resetTax) throws SQLException {
@@ -140,7 +136,6 @@ final class CastleSiegeTable {
         try (PreparedStatement statement = con.prepareStatement(
                 "UPDATE castle SET war_time=?,siege_phase=?,siege_end_ms=?,siege_limit_ms=?" + tax
                 + " WHERE castle_id=? AND war_time=? AND siege_phase=? AND siege_end_ms=? AND siege_limit_ms=?")) {
-            // war_time is a local KST DATETIME, independent of the JVM default zone.
             Calendar kst = CGameTime.getRealTimeCalendar();
             statement.setTimestamp(1, new Timestamp(next.startMillis), kst);
             statement.setInt(2, after.toInt());
@@ -157,7 +152,6 @@ final class CastleSiegeTable {
             if (updated == 1) return true;
             if (updated > 1) throw new SQLException("Duplicate castle identity");
         }
-        // A lost commit acknowledgement must not start a second siege.
         if (matches(con, castleId, after, next)) return false;
         throw new SQLException("Castle round changed " + castleId);
     }
@@ -179,7 +173,6 @@ final class CastleSiegeTable {
     }
 
     static void saveMetadata(int castleId, String name, int taxRate) {
-        // A delayed tax write must never replace a newer phase, start or deadline.
         try (var connection = DatabaseFactory.getInstance().getConnection();
              var statement = connection.prepareStatement(
                      "UPDATE castle SET name=?,tax_rate=? WHERE castle_id=?")) {

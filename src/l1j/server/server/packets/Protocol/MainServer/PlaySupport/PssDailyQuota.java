@@ -1,3 +1,4 @@
+// 자동 사냥의 하루 사용 한도와 남은 시간을 계산한다.
 package l1j.server.server.packets.Protocol.MainServer.PlaySupport;
 
 import java.sql.Connection;
@@ -7,10 +8,10 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+
 import l1j.server.DatabaseFactory;
 import l1j.server.server.shared.GameRandom;
 
-/** Persisted per-character PSS allowance. Called on the existing CacheD DB lane only. */
 final class PssDailyQuota {
     private static final ZoneId KOREA = ZoneId.of("Asia/Seoul");
 
@@ -18,7 +19,6 @@ final class PssDailyQuota {
 
     private PssDailyQuota() {}
 
-    /** Configurable reset boundary in Korea time; all persisted timestamps are epoch milliseconds. */
     static long dayStart(long epochMs) {
         return dayStart(epochMs, PssConfig.get().resetMinuteOfDay());
     }
@@ -36,7 +36,6 @@ final class PssDailyQuota {
                 .toInstant().toEpochMilli();
     }
 
-    /** Lock and rotate one row; never grant a lease before the DB COMMIT. */
     static Grant claim(int charId, long nowMs) throws SQLException {
         PssConfig.Settings settings = PssConfig.get();
         return claim(charId, nowMs, settings.dailySeconds(), settings.resetMinuteOfDay(), settings.resetNotBeforeMs());
@@ -59,8 +58,6 @@ final class PssDailyQuota {
             try {
                 ensureRow(con, charId, day);
                 Row row = lock(con, charId);
-                // A reset-time change must never rewind the persisted window or refund used time.
-                // Only a reset boundary strictly later than the last persisted boundary rotates it.
                 boolean rotate = day > row.day && day > resetNotBeforeMs;
                 long persistedDay = rotate ? day : row.day;
                 long used = rotate ? 0L : effectiveUsed(row, nowMs);
@@ -82,7 +79,6 @@ final class PssDailyQuota {
         }
     }
 
-    /** Close only the matching lease; stale logout/timer callbacks cannot debit a newer lease. */
     static int finish(int charId, long day, long token, long nowMs) throws SQLException {
         PssConfig.Settings settings = PssConfig.get();
         return finish(charId, day, token, nowMs, settings.dailySeconds(), settings.resetMinuteOfDay(), settings.resetNotBeforeMs());
@@ -154,7 +150,6 @@ final class PssDailyQuota {
         }
     }
 
-    /** Atomically renew a still-owned lease at reset or after a config reload. */
     static Grant renew(int charId, long oldDay, long oldToken, long nowMs,
             int dailySeconds, int resetMinuteOfDay, long resetNotBeforeMs) throws SQLException {
         final long day = dayStart(nowMs, resetMinuteOfDay);
@@ -168,7 +163,6 @@ final class PssDailyQuota {
                     return null;
                 }
                 boolean rotate = day > row.day && day > resetNotBeforeMs;
-                // An expired quota before the new reset must never become free play.
                 if (rotate && row.expiresMs < day) {
                     con.commit();
                     return null;

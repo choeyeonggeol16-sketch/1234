@@ -1,10 +1,8 @@
+// 투견 경기 진행 시점별로 실행할 이벤트를 불러온다.
 package l1j.server.server.model.character.combat.arena.dogfight.game.trigger;
 
-import l1j.server.server.model.item.CDefinitionScript;
-
-
 import l1j.server.DatabaseFactory;
-
+import l1j.server.server.model.item.CDefinitionScript;
 
 public class DogFightTriggerInfo {
 	public static DogFightTriggerInfo do_load(final int game_id, final int corner_id, final int member_id){
@@ -35,7 +33,7 @@ public class DogFightTriggerInfo {
 		}
 		return tInfo;
 	}
-	
+
 	private static DogFightTriggerInfo newInstance(){
 		return new DogFightTriggerInfo();
 	}
@@ -76,4 +74,3 @@ public class DogFightTriggerInfo {
 	}
 
 }
-

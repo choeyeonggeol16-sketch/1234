@@ -1,6 +1,5 @@
+// 함정 설정을 검증하고 지도별로 배치된 함정을 등록하거나 회수한다.
 package l1j.server.server.model.world.trap;
-
-import l1j.server.server.model.item.CDefinitionScript;
 
 import java.sql.SQLException;
 import java.util.ArrayDeque;
@@ -17,11 +16,12 @@ import java.util.logging.Logger;
 
 import l1j.server.server.IdFactory;
 import l1j.server.server.datatables.CObjectDB;
-import l1j.server.server.model.CWorld;
 import l1j.server.server.model.CLocation;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillDB;
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.map.CWorldMap;
 import l1j.server.server.model.network.thread.CServerTimer;
@@ -32,7 +32,6 @@ public class CWorldTrapDB {
     private static final Logger LOG = Logger.getLogger(CWorldTrapDB.class.getName());
     private static volatile CWorldTrapDB instance;
 
-    // Null values are armed traps or bases. Non-null values own a cooldown.
     private final IdentityHashMap<CWorldTrap, Respawn> traps = new IdentityHashMap<>();
     private final IdentityHashMap<CMap, Integer> trapCounts = new IdentityHashMap<>();
     private volatile Set<CMap> trapMaps = Set.of();
@@ -44,7 +43,6 @@ public class CWorldTrapDB {
             int radiusX, int radiusY, int count, int span) {}
 
     private record TrapSet(Map<Integer, CWorldTrapInfo> definitions, List<Placement> placements) {}
-
 
     public static CWorldTrapDB getInstance() {
         if (instance == null) {
@@ -300,8 +298,6 @@ public class CWorldTrapDB {
             trap.disableTrap();
         }
         try {
-            // A retired generation cannot start a new effect. An effect that
-            // has started runs to completion on the player's existing owner.
             synchronized (this) {
                 if (stopped || traps.get(trap) != cooldown || !currentTerrain(map)
                         || !trap.isPublishedIn(map) || player.getMap() != map
@@ -321,7 +317,6 @@ public class CWorldTrapDB {
         return true;
     }
 
-    /** Existing world maintenance retries a bounded number of refused timer admissions. */
     public static void retryRespawns() {
         CWorldTrapDB current = instance;
         if (current == null || current.rejected == null) return;

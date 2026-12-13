@@ -1,8 +1,9 @@
+// 운영자 명령에 대한 응답 데이터를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 
 public final class SC_BuilderPacket {
     private final byte[] bytes;

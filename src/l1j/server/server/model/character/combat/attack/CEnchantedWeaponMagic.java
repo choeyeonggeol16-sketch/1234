@@ -1,17 +1,17 @@
+// 강화 무기의 마법 발동 여부와 피해 및 흡수량을 판정한다.
 package l1j.server.server.model.character.combat.attack;
 
 import static l1j.server.server.model.item.proc.CItemTriggerSkill.Kind.MAGIC_CRITICAL;
 
 import java.util.concurrent.atomic.AtomicIntegerFieldUpdater;
-import org.jctools.queues.MpmcArrayQueue;
 
 import l1j.server.server.model.AreaBasedRule;
-import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.CCreature;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CWorld;
-import l1j.server.server.model.CCreature;
 import l1j.server.server.model.character.combat.CCreatureTrigger;
 import l1j.server.server.model.character.combat.CItemTriggerSkills;
 import l1j.server.server.model.character.skill.CSkillDB;
@@ -26,7 +26,6 @@ import l1j.server.server.model.item.proc.CWeaponEnchantMagic.EffectType;
 import l1j.server.server.model.item.proc.CWeaponEnchantMagic.EraseMode;
 import l1j.server.server.model.item.proc.CWeaponEnchantMagic.Formula;
 import l1j.server.server.model.item.proc.CWeaponEnchantMagic.Kind;
-
 import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.map.CWorldMap;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
@@ -35,8 +34,8 @@ import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.network.thread.CIOThreadCallback.RetainedWheelTask;
 import l1j.server.server.model.npc.ai.action.dMoveTo;
 import l1j.server.server.shared.GameRandom;
+import org.jctools.queues.MpmcArrayQueue;
 
-/** Resolves a validated normal attack's weapon proc. The attack owns the HP commit. */
 public final class CEnchantedWeaponMagic {
     private static final long ARMOR_MAGIC_CRITICAL = Long.MIN_VALUE;
     private static final int VALAKAS_MAGIC_EFFECT = 15841;
@@ -48,7 +47,6 @@ public final class CEnchantedWeaponMagic {
 
     public static boolean shouldRoll(User attacker, Definition definition, int enchant) {
         if (definition == null) return false;
-        // Status effects roll after base-hit acceptance; immutable contracts are constructor-validated.
         if (definition.kind() == Kind.STATUS) return definition.allows(enchant);
         return GameRandom.isWinning(100, definition.chancePercent(enchant));
     }
@@ -71,7 +69,6 @@ public final class CEnchantedWeaponMagic {
         final boolean consumesErase = definition.eraseMode() != EraseMode.NONE;
         int effectiveMr = definition.formula() != Formula.MIND_BREAK
                 && (definition.magic() || definition.drainStaffFormula()) ? target.GetMDefend() : 0;
-        // Consume once even when the mana drain has no associated HP damage or the target has no mana.
         if (consumesErase && target.consumeWeaponProcErase()) effectiveMr /= 2;
 
         final boolean rollsDamage = kind != Kind.MP_DRAIN && kind != Kind.HP_DRAIN;
@@ -80,8 +77,6 @@ public final class CEnchantedWeaponMagic {
         final int damage = rollsDamage
                 ? resolveDamage(attacker, target, definition, effectiveMr, armorCritical, balance) : 0;
         final boolean magicDamage = definition.magic() && damage > 0;
-        // Resolve the weapon's added magic before it can credit drains or roll linked effects.
-        // Mortal Body retaliates through the shared reaction without cancelling this hit.
         if (magicDamage && target instanceof User pc
                 && CCreatureTrigger.TriggerSkillByMagicDamage(attacker, pc)) return 0L;
 
@@ -108,7 +103,6 @@ public final class CEnchantedWeaponMagic {
         return (int) result;
     }
 
-    /** Requested drain before limiting the credit to the accepted HP hit or actual MP debit. */
     public static int drainAmount(long result) {
         return (int) (result >>> 32) & DRAIN_MASK;
     }
@@ -123,12 +117,10 @@ public final class CEnchantedWeaponMagic {
         if (mana != 0 && (definition.kind() == Kind.MP_DRAIN || definition.kind() == Kind.MP_DRAIN_DAMAGE)
                 && !target.isDead()) {
             final int debited = target.drainWeaponProcMp(mana);
-            // A pure MP drain can destroy part of the actual debit; damage-based drains keep their existing receipt.
             final int recovery = definition.kind() == Kind.MP_DRAIN && definition.drainDivisor() > 0
                     ? debited / definition.drainDivisor() : debited;
             if (recovery > 0) attacker.ApplyItemTriggerMp(recovery);
         }
-        // A combined profile has its own status receipt and visual, independently of the MP debit.
         if (definition.statusBaseChancePercent() == 0) publishEffect(attacker, target, definition);
         if ((result & ARMOR_MAGIC_CRITICAL) != 0L)
             SC_SkillSound.sendAndBroadcast(attacker, VALAKAS_MAGIC_EFFECT);
@@ -148,7 +140,6 @@ public final class CEnchantedWeaponMagic {
         }
     }
 
-    /** The successful delayed proc reuses the existing character wheel and owner mailbox. */
     public static boolean scheduleDelayed(User attacker, CCreature target, CItem weapon,
             Definition definition, int enchant) {
         if (definition.delayMillis() <= 0 || weapon == null
@@ -166,7 +157,6 @@ public final class CEnchantedWeaponMagic {
         }
     }
 
-    /** One secondary target on its existing owner; no area-origin or per-hit wrapper. */
     static void postAreaImpact(User attacker, CCreature target, CItem weapon,
             Definition definition, int enchant, CMap terrain, int x, int y, boolean admitsPlayers,
             long sourceId, long targetId, long sourceLife, long targetLife, int sourceSession,
@@ -176,25 +166,21 @@ public final class CEnchantedWeaponMagic {
             proc.initializeArea(attacker, target, weapon, definition, enchant, terrain, x, y,
                     admitsPlayers, sourceId, targetId, sourceLife, targetLife, sourceSession,
                     targetSession, sourceTerrainRevision, targetTerrainRevision, weaponGeneration);
-            // Same immediate admission/drop policy as the old AreaHit. No timer or retry.
             CIOThreadCallback.getInstance().postCharacterEffectOnOwner(target, proc);
         } finally {
             proc.releaseWheelReference();
         }
     }
 
-    // Existing bounded idle cache, shared by delayed and immediate area impacts.
-    // A miss still allocates, so admission is not changed under concurrent load.
     private static final MpmcArrayQueue<ProcImpact> PROC_IMPACT_POOL = new MpmcArrayQueue<>(2048);
 
     private static ProcImpact obtainImpact() {
         ProcImpact proc = PROC_IMPACT_POOL.poll();
         if (proc == null) proc = new ProcImpact();
-        proc.references = 1; // Submitting stack owns the initial reference.
+        proc.references = 1;
         return proc;
     }
 
-    /** Every published wheel node or owner mailbox slot owns one reference. */
     private static final class ProcImpact implements RetainedWheelTask {
         private static final AtomicIntegerFieldUpdater<ProcImpact> REFERENCES =
                 AtomicIntegerFieldUpdater.newUpdater(ProcImpact.class, "references");
@@ -216,7 +202,6 @@ public final class CEnchantedWeaponMagic {
         private int remainingHits;
         private int retryCount;
         private boolean linkedProcsHandled;
-        // AREA definitions are immediate only. These fields are unused for delayed hits.
         private int areaX, areaY, sourceTerrainRevision, targetTerrainRevision;
         private boolean admitsPlayers;
 
@@ -235,7 +220,6 @@ public final class CEnchantedWeaponMagic {
             sourceSession = attacker.getSessionStamp();
             targetSession = target instanceof User pc ? pc.getSessionStamp() : 0;
             weaponGeneration = attacker.getWeaponGeneration();
-            // Keep one balance generation for the whole activation, including every repeat.
             magicBalance = definition.formula() == Formula.STAT_SP ? CSkillDB.getInstance().magicBalance() : null;
             remainingHits = definition.hitCount();
             retryCount = 0;
@@ -284,7 +268,6 @@ public final class CEnchantedWeaponMagic {
             } while (!REFERENCES.compareAndSet(this, count, count - 1));
             if (count != 1) return;
 
-            // No timer or owner slot can still use this activation. Do not retain world objects in the idle cache.
             attacker = null;
             target = null;
             weapon = null;
@@ -297,7 +280,7 @@ public final class CEnchantedWeaponMagic {
             linkedProcsHandled = false;
             areaX = areaY = sourceTerrainRevision = targetTerrainRevision = 0;
             admitsPlayers = false;
-            PROC_IMPACT_POOL.offer(this); // Full cache: allow the now-unreachable object to be collected.
+            PROC_IMPACT_POOL.offer(this);
         }
 
         private boolean isAreaCancelled() {
@@ -349,7 +332,7 @@ public final class CEnchantedWeaponMagic {
         private void apply(CCreature actor) {
             if (actor != target || isCancelled()) return;
             if (definition.kind() == Kind.AREA) {
-                remainingHits = 0; // One accepted owner impact; never enqueue a timer.
+                remainingHits = 0;
                 CWeaponProcHit.settleAreaSecondary(attacker, target, definition, enchant);
                 return;
             }
@@ -358,9 +341,7 @@ public final class CEnchantedWeaponMagic {
             } else if (CAttackHelper.isSafeZoneAttackBlocked(attacker, target)) {
                 return;
             }
-            // Counter Magic blocks its own wave. Later waves can still land and see newly applied wards.
             if (definition.kind() == Kind.MP_DRAIN) {
-                // Pure mana waves must not enter a zero-HP attack or roll any linked damage effect.
                 if (!(target instanceof User) && !(target instanceof CMonster)) return;
                 final long result = CWeaponProcHit.resolve(attacker, target, definition, enchant, 0, null);
                 applyLanded(attacker, target, definition, result);
@@ -371,7 +352,6 @@ public final class CEnchantedWeaponMagic {
             }
             if (--remainingHits > 0) {
                 retryCount = 0;
-                // Base the interval on settlement so a delayed owner cannot bunch up multiple impacts.
                 CIOThreadCallback.getInstance().scheduleCharacterEffectTick(target, this, definition.intervalMillis());
             }
         }
@@ -385,12 +365,10 @@ public final class CEnchantedWeaponMagic {
         return definition != null && definition.kind() == Kind.SPECIAL && isDiceDagger(definition.itemId());
     }
 
-    /** Only CWeaponProcHit's committed-consumption event may enter this branch. */
     static long resolveCommittedDiceDagger(User attacker, CCreature target, Definition definition) {
         if (!supportsDiceDagger(definition) || !isTargetAdmitted(attacker, target)) return 0L;
         if (target instanceof User pc
                 && AreaBasedRule.blocksPcWeaponHit(attacker, pc)) return 0L;
-        // The dagger has already been consumed, including when Counter Magic wins.
         if (target.consumeWeaponProcCounterMagic()) return 0L;
         int damage = Math.max(0, target.getCurrentHp()) / 2;
         if (target instanceof User pc) {
@@ -426,7 +404,6 @@ public final class CEnchantedWeaponMagic {
     }
 
     private static int rollStaffDrain(int enchant, int effectiveMr) {
-        // The cap applies after the inclusive roll: higher enchant increases the frequency of cap hits.
         final int maximum = Math.clamp((long) enchant + 3L, 1, Integer.MAX_VALUE);
         final int amount = Math.min(9, GameRandom.next(1, maximum));
         return GameRandom.isWinning(100, Math.clamp(effectiveMr, 0, 100)) ? amount / 2 : amount;
@@ -447,7 +424,6 @@ public final class CEnchantedWeaponMagic {
                 && GameRandom.isWinning(100, CSkillEffect_i_m_attack.characterMagicCriticalChance(attacker)));
         final int damage;
         if (mindBreak) {
-            // Displayed SP includes base SP, equipment and skill SP. Exact floor(SP * 3.8).
             final long raw = Math.max(0L, (long) attacker.GetStatSp()) * 38L / 10L;
             damage = Math.clamp(critical ? raw * 3L / 2L : raw, 0, Integer.MAX_VALUE);
         } else {

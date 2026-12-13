@@ -1,12 +1,12 @@
+// 공성전에 필요한 수호탑과 왕관, 깃발을 배치한다.
 package l1j.server.server.model;
 
 import java.util.BitSet;
 
-import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.IdFactory;
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.templates.CNPCClassConst;
-
 
 public class CWarSpawn {
 
@@ -58,8 +58,6 @@ public class CWarSpawn {
 		spawnFlags(castleId, new BitSet());
 	}
 
-	/** Each edge slot is distinct, including the two orientations at a corner.
-	 * Retain successful slots across retries of the same battlefield only. */
 	public boolean spawnFlags(int castleId, BitSet installed) {
 		int slot = 0;
 		CNPCClassConst npcTemplate = CObjectDB.GetNPC(81122);
@@ -88,8 +86,8 @@ public class CWarSpawn {
 			gfxId = 10473;
 		else if (castleId == 7)
 			gfxId = 10449;
-		else if (castleId == 8) 
-			gfxId = 10457;		      
+		else if (castleId == 8)
+			gfxId = 10457;
 
 		for (x = locx1, y = locy1; x <= locx2; x += 8) {
 			if (!installed.get(slot) && SpawnWarObject(npcTemplate, x, y, mapid, gfxId) != null)
@@ -132,7 +130,7 @@ public class CWarSpawn {
 					npc.setCurrentSprite(gfxId);
 				}
 				CWorld.getInstance().storeAndEnterWorld(npc);
-				
+
 				return npc;
 			}
 		} catch (Exception exception) {

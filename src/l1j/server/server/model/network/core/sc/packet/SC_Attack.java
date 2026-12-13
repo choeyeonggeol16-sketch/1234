@@ -1,3 +1,4 @@
+// 공격자와 대상의 전투 동작을 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import java.util.concurrent.atomic.AtomicInteger;
@@ -10,7 +11,6 @@ import l1j.server.server.model.network.core.config.CIOConfig;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 
-/** Dedicated keylink S_ATTACK layout, including the captured projectile geometry. */
 public final class SC_Attack {
     private static final AtomicInteger SEQ = new AtomicInteger();
     private static final int WIRE_SIZE = CIOConfig.HEADER_SIZE + 37;

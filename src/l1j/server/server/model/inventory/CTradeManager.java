@@ -1,12 +1,10 @@
+// 플레이어 간 거래를 생성하고 진행 중인 거래를 조회하거나 취소한다.
 package l1j.server.server.model.inventory;
 
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 
-/** Active trade registry. Only participants in a live exchange occupy entries.
- * The registry monitor never calls a trade method that acquires its monitor.
- */
 public final class CTradeManager {
     private static final CTradeManager INSTANCE = new CTradeManager();
     private final Int2ObjectOpenHashMap<CTrade> trades = new Int2ObjectOpenHashMap<>(16);
@@ -34,8 +32,6 @@ public final class CTradeManager {
         if (a == null || b == null || !CTrade.IsPairEligible(first, a, second, b)
                 || first.getAccountName() == null || second.getAccountName() == null
                 || first.getAccountName().equalsIgnoreCase(second.getAccountName())) return null;
-        // Exclude a racing non-trade receipt before publishing either PC's trade.
-        // These are the existing short CAS item gates, not an additional per-PC lock.
         final int at = first.tryReserveItemTransfer(a, as);
         if (at == 0) return null;
         int bt = 0;

@@ -1,11 +1,12 @@
+// 낚시에 필요한 소지품 여유와 투척 거리를 확인한다.
 package l1j.server.server.model.item.function;
+
+import static l1j.server.server.model.character.fishing.CFishingDB.FISHING_MAX_SLOTS;
 
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.map.CWorldMap;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-
-import static l1j.server.server.model.character.fishing.CFishingDB.FISHING_MAX_SLOTS;
 
 final class FishingUseRules {
     private FishingUseRules() {}
@@ -17,7 +18,7 @@ final class FishingUseRules {
                 SC_SystemMessage.send(pc, "무게가 너무 무거워서 낚시를 할 수 없습니다.");
                 return false;
             }
-            if (pc.getInventory().getSize() > FISHING_MAX_SLOTS) { // Controller와 동일(>)
+            if (pc.getInventory().getSize() > FISHING_MAX_SLOTS) {
                 SC_ServerMessage.send(pc, 263);
                 return false;
             }

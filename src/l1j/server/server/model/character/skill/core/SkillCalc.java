@@ -1,3 +1,4 @@
+// 스킬 피해량과 성공 확률을 계산하고 언데드 유형을 판별한다.
 package l1j.server.server.model.character.skill.core;
 
 import l1j.server.server.model.CCreature;
@@ -14,9 +15,6 @@ import l1j.server.server.templates.CSkillData;
 public enum SkillCalc {
     INSTANCE;
 
-    // =========================================================
-    // ATTACK / HEAL damage
-    // =========================================================
     public int calcDamage(final CSkillUse su, final CCreature target) {
         if (su == null || target == null) return 0;
 
@@ -29,12 +27,8 @@ public enum SkillCalc {
         final int skillId = su.hdSkillId();
         final int skillType = skill.getType();
 
-        // =====================================================
-        // ATTACK
-        // =====================================================
         if (skillType == CSkillData.TYPE_ATTACK && user.getId() != target.getId()) {
             final int damage = switch (skillId) {
-                // Counter Detection calculates affected player damage after Erase Magic is cleared.
                 case CSkillId.COUNTER_DETECTION -> 0;
                 case CSkillId.HOWL -> user instanceof User
                         ? skill.getDamageValue() : CSkillFunc.calcMagicAttackDamage(su, target, skillId);
@@ -54,10 +48,6 @@ public enum SkillCalc {
         return 0;
     }
 
-
-    // =========================================================
-    // CURSE / PROBABILITY
-    // =========================================================
     public boolean calcProbability(final CSkillUse su, final CCreature target) {
         if (su == null || target == null) return false;
 
@@ -73,23 +63,14 @@ public enum SkillCalc {
         final CCreature user = su.hdUser();
         final boolean success = CSkillFunc.calcProbabilityMagic(su, target, skillId);
 
-        // =====================================================
-        // PinkName
-        // =====================================================
         if (target instanceof User && user instanceof User) {
             User.OnVioletAction((User) target, user);
         }
 
-        // =====================================================
-        // ERASE 제거
-        // =====================================================
         if (skillId != CSkillId.ERASE_MAGIC && skillId != CSkillId.EARTH_BIND) {
             SkillUseHelper.removeEraseMagicIfPresent(target);
         }
 
-        // =====================================================
-        // 수면 / 팬텀 제거
-        // =====================================================
         if (skillId != CSkillId.FOG_OF_SLEEPING) {
             target.removeSkillEffect(CSkillId.FOG_OF_SLEEPING);
         }
@@ -98,9 +79,6 @@ public enum SkillCalc {
             target.removeSkillEffect(CSkillId.PHANTASM);
         }
 
-        // =====================================================
-        // 실패
-        // =====================================================
         if (!success) {
             if (skillId == CSkillId.FOG_OF_SLEEPING && target instanceof User) {
                 SC_ServerMessage.send(((User) target), 297);
@@ -111,9 +89,6 @@ public enum SkillCalc {
         return true;
     }
 
-    // =========================================================
-    // Undead
-    // =========================================================
     public int resolveUndeadType(final CCreature target) {
         if (target instanceof CMonster) {
             try {

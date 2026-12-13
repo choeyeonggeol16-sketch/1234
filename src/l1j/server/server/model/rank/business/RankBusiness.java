@@ -1,39 +1,36 @@
+// 캐릭터 순위를 주기적으로 갱신하고 순위 변동을 알린다.
 package l1j.server.server.model.rank.business;
 
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
-import l1j.server.server.model.inventory.CInventoryTransaction;
-import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.storage.CacheD;
-import l1j.server.server.storage.cached.CUser.CharacterSnapshot;
-import l1j.server.server.datatables.ExpTable;
-import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import l1j.server.Config;
-import l1j.server.server.model.world.CWorldWork;
+import l1j.server.server.datatables.ExpTable;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.gametime.CDateTime;
 import l1j.server.server.model.gametime.CGameTime;
 import l1j.server.server.model.gametime.CTimeListener;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.rank.loader.RankLoadManager;
 import l1j.server.server.model.rank.loader.RankUserLoader;
+import l1j.server.server.model.world.CWorldWork;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacketWriter;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_MY_RANKING_ACK;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_TOP_RANKER_ACK;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_TOP_RANKER_NOTI;
+import l1j.server.server.storage.CacheD;
+import l1j.server.server.storage.cached.CUser.CharacterSnapshot;
 
-/**
- * 랭킹 비즈니스 로직.
- */
 public class RankBusiness implements CTimeListener{
     private static RankBusiness _instance;
     public static RankBusiness getInstance(){
@@ -41,10 +38,9 @@ public class RankBusiness implements CTimeListener{
             _instance = new RankBusiness();
         return _instance;
     }
-    
+
     private int _accumulate_second;
     private volatile int _expendiant;
-    /** Publish a complete set of native pages with the exact version used to encode it. */
     private record CUserRanking(long version, byte[][][] pages) {
         byte[][] GetRanking(int classId) {
             return classId >= 0 && classId < pages.length ? pages[classId] : null;
@@ -60,22 +56,21 @@ public class RankBusiness implements CTimeListener{
     private volatile long _refreshGeneration;
     private volatile SC_TOP_RANKER_NOTI _lastTopRanker;
     private volatile boolean _isrun;
-    
+
     private RankBusiness(){
         _accumulate_second = 0;
-        
+
         _nowNotServiceAck = new SC_TOP_RANKER_ACK()
                 .resultCodeOnly(SC_TOP_RANKER_ACK.ResultCode.NOW_NOT_SERVICE.toInt())
                 .encode();
-        
+
         _rankInfos = new SC_TOP_RANKER_ACK[9][2];
         for(int i=8; i>=0; --i){
             _rankInfos[i][0] = SC_TOP_RANKER_ACK.newInstance(i, 2, 1);
             _rankInfos[i][1] = SC_TOP_RANKER_ACK.newInstance(i, 2, 2);
         }
     }
-    
-    /** One-off ranking refreshes: no permanently parked instant-pool worker. */
+
     public synchronized void run(){
         if (_isrun) {
             requestRefresh();
@@ -96,7 +91,6 @@ public class RankBusiness implements CTimeListener{
         CGameTime.removeRealListener(this, Calendar.SECOND);
     }
 
-
     @Override
     public void onSecondChanged(CDateTime time) {
         if (!_isrun) return;
@@ -107,7 +101,6 @@ public class RankBusiness implements CTimeListener{
                 CWorld.getInstance().broadcastServerMessage(Config.랭킹멘트);
             }
         } else if (_refreshPending) {
-            // A rejected admission is retried by the existing clock, not inline.
             trySubmitRefresh();
         }
     }
@@ -138,13 +131,10 @@ public class RankBusiness implements CTimeListener{
                     ITEM_LOG.log(Level.SEVERE, "Rank refresh failed", failure);
                 } finally {
                     _refreshRunning.set(false);
-                    // A refresh requested while one was executing stays pending
-                    // and is admitted on the next clock tick. Never spin on rejection.
                 }
             });
         } catch (RejectedExecutionException rejected) {
             _refreshRunning.set(false);
-            // _refreshPending stays set. No ranking work runs on an IO/owner thread.
         }
     }
 
@@ -157,11 +147,11 @@ public class RankBusiness implements CTimeListener{
             _rankInfos[i][1].set_version(_buildingVersion);
         }
     }
-    
+
     private void makeStream(){
         if(!RankLoadManager.MRK_SYS_ISON)
             return;
-        
+
         byte[][][] acks = new byte[9][2][];
         for(int i=8; i>=0; --i){
             int totalPage = 1;
@@ -179,7 +169,7 @@ public class RankBusiness implements CTimeListener{
         }
         _ranking = new CUserRanking(_buildingVersion, acks);
     }
-    
+
     private void doUpdateRank(){
         ArrayList<SC_TOP_RANKER_NOTI> rankers = RankUserLoader.getInstance().createSortSnapshot();
         if (rankers == null) {
@@ -189,10 +179,10 @@ public class RankBusiness implements CTimeListener{
         }
         SC_TOP_RANKER_NOTI top = null;
         int potionExp = 0;
-        
+
         int[] currentPlace = new int[]{1,1,1,1,1,1,1,1,1};
         SC_TOP_RANKER_NOTI[] prevRankers = new SC_TOP_RANKER_NOTI[9];
-        
+
         try{
             int size = rankers.size();
             for(int i=0; i<size; ++i){
@@ -214,15 +204,15 @@ public class RankBusiness implements CTimeListener{
                         prevRankers[class_id] = rnk;
                         currentPlace[class_id] = ++current_class_place;
                     }
-                    
+
                     if(current_total_place <= RankLoadManager.MRK_SYS_TOTAL_RANGE){
                         if(current_total_place == 1)
                             top = rnk;
-                        
+
                         _rankInfos[8][current_total_place > 100 ? 1 : 0].add_rankers(rnk.get_total_ranker());
                         prevRankers[8] = rnk;
-                        
-                        if(current_total_place == RankLoadManager.MRK_SYS_RANK_POTION - 1) 
+
+                        if(current_total_place == RankLoadManager.MRK_SYS_RANK_POTION - 1)
                             potionExp = rnk.get_exp();
                         currentPlace[8] = ++current_total_place;
                     }
@@ -235,14 +225,13 @@ public class RankBusiness implements CTimeListener{
             rankers.clear();
         }
     }
-    
+
     public int getExpendiant(){
         return _expendiant;
     }
 
     private static final Logger ITEM_LOG = Logger.getLogger(RankBusiness.class.getName());
 
-    /** The rank reward and its consumable must survive or roll back together. */
     public void onExpendiantItem(User pc, CItem input) {
         if (pc == null || input == null || input.getItemId() != 5990
                 || pc.getInventory().GetByServerID(input.getId()) != input) return;
@@ -266,7 +255,6 @@ public class RankBusiness implements CTimeListener{
         final int afterExp = (int) Math.min((long) ExpTable.MAX_EXP, (long) rankExp + 5L);
         if (afterExp <= beforeExp || level <= 0 || level >= ExpTable.MAX_LEVEL) return;
         try {
-            // Serialize the character save ahead of the item+EXP receipt.
             CacheD.getInstance().saveCharacter(new CharacterSnapshot(pc));
             try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, input.getId())) {
                 if (!tx.debit(input, 1)) return;
@@ -301,17 +289,17 @@ public class RankBusiness implements CTimeListener{
         try{
             if(pc == null)
                 return false;
-            
+
             if(_expendiant <= 0 || !RankLoadManager.MRK_SYS_ISON){
                 pc.sendPackets("운영자에 의해 랭킹 시스템이 중단되어 있는 상태입니다.");
                 return false;
             }
-            
+
             if(pc.isGm()){
                 pc.sendPackets("GM은 해당 아이템을 사용할 수 없습니다.");
                 return false;
             }
-            
+
             SC_TOP_RANKER_NOTI noti = RankUserLoader.getInstance().get(pc.getId());
             if(noti == null){
                 noti = RankUserLoader.getInstance().create_user_information(pc);
@@ -321,7 +309,7 @@ public class RankBusiness implements CTimeListener{
                     return false;
                 }
             }
-            
+
             pc.setExp((int)(_expendiant + 5));
             pc.sendPackets(String.format("%s님의 경험치가 랭킹 %d위의 경험치로 재조정 됩니다.", pc.getName(), RankLoadManager.MRK_SYS_RANK_POTION));
             return true;
@@ -331,14 +319,14 @@ public class RankBusiness implements CTimeListener{
             return false;
         }
     }
-    
+
     public void noti(CUserSocket clnt, int objid){
         SC_TOP_RANKER_NOTI noti = RankUserLoader.getInstance().get(objid);
         if(noti != null) {
             clnt.sendPacket(noti);
         }
     }
-    
+
     public void ack_private_version(User pc, long version){
         final long current = _ranking.version();
         if(!RankLoadManager.MRK_SYS_ISON){
@@ -352,7 +340,7 @@ public class RankBusiness implements CTimeListener{
             }
         }
     }
-    
+
     public void ack(User pc, int classId, long version){
         final CUserRanking published = _ranking;
         if (!RankLoadManager.MRK_SYS_ISON) {
@@ -372,15 +360,15 @@ public class RankBusiness implements CTimeListener{
         for(int i=0; i<streams.length; ++i){
             byte[] data = streams[i];
             if(data != null){
-                l1j.server.server.packets.Protocol.MainServer.Proto.Proto.sendRaw(pc, data);
+                Proto.sendRaw(pc, data);
                 ++sending;
             }
         }
         if(sending == 0) {
-            l1j.server.server.packets.Protocol.MainServer.Proto.Proto.sendRaw(pc, _nowNotServiceAck);
+            Proto.sendRaw(pc, _nowNotServiceAck);
         }
     }
-    
+
     public SC_TOP_RANKER_NOTI getLastTopRanker(){
         return _lastTopRanker;
     }

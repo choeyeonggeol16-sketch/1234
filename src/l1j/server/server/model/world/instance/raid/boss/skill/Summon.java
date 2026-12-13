@@ -1,3 +1,4 @@
+// 레이드 보스의 소환 기술에 따라 지원 몬스터를 등장시킨다.
 package l1j.server.server.model.world.instance.raid.boss.skill;
 
 import java.util.ArrayList;
@@ -13,7 +14,6 @@ public class Summon extends RaidBossSkill{
     public String toString(){
         return Summon.class.getName();
     }
-
 
     @Override
     public void action(CNPC own, ArrayList<User> pcs) {

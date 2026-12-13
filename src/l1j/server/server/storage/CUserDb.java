@@ -1,34 +1,32 @@
+// 캐릭터의 이름과 식별 정보를 조회하고 갱신한다.
 package l1j.server.server.storage;
 
+import gnu.trove.map.TIntObjectMap;
+import gnu.trove.map.hash.TIntObjectHashMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.CompletableFuture;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import gnu.trove.map.TIntObjectMap;
-import gnu.trove.map.hash.TIntObjectHashMap;
+import l1j.server.Config;
 import l1j.server.DatabaseFactory;
-import l1j.server.server.model.CWorld;
 import l1j.server.server.model.CCastleLocation;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.combat.statistics.CUserKillDeathDB;
-import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.templates.CCharName;
-
-import java.sql.Timestamp;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.concurrent.CompletableFuture;
-
-import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
-import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
-import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
-import l1j.server.Config;
 import l1j.server.server.model.network.core.cs.packet.CDB.LoginVitals;
+import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.world.town.CResidenceSettlement;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.shared.ObjectWrapper;
@@ -36,12 +34,12 @@ import l1j.server.server.storage.cached.CAccount;
 import l1j.server.server.storage.cached.CTransaction;
 import l1j.server.server.storage.cached.CUser;
 import l1j.server.server.storage.mysql.CSkillAcquireStorage;
+import l1j.server.server.templates.CCharName;
 
 public final class CUserDb {
     private static final CUserDb INSTANCE = new CUserDb();
     private static final Logger _log = Logger.getLogger(CUserDb.class.getName());
 
-    // Access to the active and pending registries is serialized by CacheD's existing lock.
     final Map<String, CAccount> activeAccounts = new HashMap<>();
     final Int2ObjectOpenHashMap<CUser> activeUsers = new Int2ObjectOpenHashMap<>();
     final Map<String, CUser> characters = new HashMap<>();
@@ -53,15 +51,12 @@ public final class CUserDb {
 	private Names names = new Names();
 	private volatile long nameRevision;
 
-    /** Published after a complete identity change under nameLock. */
     public long GetNameRevision() { return nameRevision; }
 
-	// Hash buckets hold existing identities, without a tree node or a second name per row.
 	private static final class Names {
 		final TIntObjectMap<CCharName> ids = new TIntObjectHashMap<>();
 		final Long2ObjectOpenHashMap<Object> folded = new Long2ObjectOpenHashMap<>();
 
-		/** The JDK comparator uses simple Unicode case folding, including supplementary letters. */
 		private static long foldedHash(String name) {
 			long hash = 0xcbf29ce484222325L ^ name.length();
 			for (int i = 0; i < name.length();) {
@@ -119,7 +114,6 @@ public final class CUserDb {
 			if (value instanceof CCharName row) return key.equalsIgnoreCase(row.getName()) ? row : null;
 			CCharName match = null;
 			for (CCharName row : group(value)) {
-				// A hash collision alone does not make the folded name ambiguous.
 				final String name = row.getName();
 				if (name.length() != key.length() || String.CASE_INSENSITIVE_ORDER.compare(name, key) != 0) continue;
 				if (match != null) return null;
@@ -134,7 +128,6 @@ public final class CUserDb {
 		}
 	}
 
-	/** Publish identity indexes only after the complete creation receipt commits. */
 	public void registerCreatedCharacter(User pc) {
 		publishIdentity(pc.getId(), pc.getName(), pc.getAccountName());
 	}
@@ -163,13 +156,11 @@ public final class CUserDb {
         }
     }
 
-    /** The caller holds the character, account, identity and kill/death lanes and owns COMMIT. */
     public void RenameCharacter(Connection con, int id, String oldName, String newName) throws SQLException {
         try (var ps = con.prepareStatement(
                 "UPDATE characters AS src LEFT JOIN characters AS existing "
                 + "ON existing.char_name=? AND existing.objid<>src.objid "
                 + "SET src.char_name=? WHERE src.objid=? "
-                // The legacy column may be EUC-KR while JDBC supplies UTF-8.
                 + "AND BINARY CONVERT(src.char_name USING utf8mb4)=BINARY CONVERT(? USING utf8mb4) "
                 + "AND existing.objid IS NULL")) {
             ps.setString(1, newName);
@@ -183,7 +174,6 @@ public final class CUserDb {
             ps.setInt(2, id);
             ps.executeUpdate();
         }
-        // Incoming relationships are one-way; the owner is not the renamed user.
         try (var ps = con.prepareStatement("UPDATE character_buddys SET buddy_name=? WHERE buddy_id=?")) {
             ps.setString(1, newName);
             ps.setInt(2, id);
@@ -193,14 +183,10 @@ public final class CUserDb {
 
     private record AccountChangeIdentity(String name, int clanId) {}
 
-    /** Read the locked account's purchased capacity, never the session's copy.
-     * A legacy NULL reads as zero. Existing characters remain selectable. */
     private static int GetUsableCharacterSlotCount(ResultSet account) throws SQLException {
         return Math.clamp(account.getInt("charslot"), 0, 8);
     }
 
-    /** Called only after locking the destination account in this receipt.
-     * A locking read sees the latest count even under repeatable read. */
     private static boolean CanCreateCharacter(Connection con, String account, int slots) throws SQLException {
         if (slots == 0) return false;
         try (var count = con.prepareStatement(
@@ -212,7 +198,6 @@ public final class CUserDb {
         }
     }
 
-    /** Account changes require an offline actor and publish identity only after COMMIT. */
     public CompletableFuture<Void> ChangeAccount(int id, String currentAccount, String newAccount) {
         if (currentAccount == null || currentAccount.isEmpty() || newAccount == null || newAccount.isEmpty()
                 || currentAccount.equals(newAccount)) throw new IllegalArgumentException("Invalid account change");
@@ -262,7 +247,6 @@ public final class CUserDb {
                     final AccountChangeIdentity identity = changedIdentity.value;
                     publishIdentity(id, identity.name(), newAccount);
                     if (identity.clanId() > 0 && ("MJBOT".equals(currentAccount) || "MJBOT".equals(newAccount))) {
-                        // An offline rank-zero member's displayed rank depends on this account.
                         final var clan = CWorld.getInstance().getClan(identity.clanId());
                         if (clan != null) clan.invalidateRosterDetails();
                     }
@@ -294,7 +278,6 @@ public final class CUserDb {
 		synchronized (nameLock) { return names.exact(name); }
 	}
 
-	/** Includes offline characters. A folded key shared by multiple IDs is ambiguous. */
 	public CCharName getUniqueCharNameIgnoringCase(String name) {
 		if (name == null || name.isEmpty()) return null;
 		synchronized (nameLock) { return names.uniqueIgnoringCase(name); }
@@ -334,7 +317,6 @@ public final class CUserDb {
         try (Connection con = DatabaseFactory.getInstance().getConnection();
              PreparedStatement ps = con.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
-            // Share exact account strings across characters, then discard the temporary pool.
             final ObjectOpenHashSet<String> accounts = new ObjectOpenHashSet<>();
             while (rs.next()) {
                 int id = rs.getInt("objid");
@@ -381,9 +363,6 @@ public final class CUserDb {
 		}
 	}
 
-	/**
-	 * [SQL 최적화] 기존 2번 왕복하던 쿼리를 서브쿼리 활용 단일 쿼리로 통합
-	 */
 	public ArrayList<String> CharacterClanCheck(String charName) {
 		ArrayList<String> clanIdList = new ArrayList<>();
 		String sql = "SELECT clanid FROM characters WHERE account_name = (SELECT account_name FROM characters WHERE char_name = ?)";
@@ -445,9 +424,6 @@ public final class CUserDb {
 
     private void sendAccountBatch(User pc, Connection con, ArrayList<AccountCheckRow> batch,
                                   boolean sameIp) throws SQLException {
-        // Bind each original login as before. Net uses different charsets for
-        // accounts.login and characters.account_name; a direct join can lose
-        // the character account index. The ordinal also retains empty accounts.
         final StringBuilder sql = new StringBuilder(batch.size() * 130);
         for (int i = 0; i < batch.size(); i++) {
             if (i > 0) sql.append(" UNION ALL ");
@@ -478,8 +454,6 @@ public final class CUserDb {
     }
 
     private static final class CUserDbHelper {
-        // Use one row image. A durable EXP credit may legitimately be ahead
-        // of its level after a restart, so never infer the saved level here.
         static User MakeInitialState(ResultSet row) throws SQLException {
             final User pc = new User();
             pc.setAccountName(row.getString("account_name"));
@@ -584,7 +558,6 @@ public final class CUserDb {
 				pc.setMark_count(rs.getInt("Mark_Count"));
 				pc.setAge(rs.getInt("Age"));
 
-				/**컬렉션**/
 				pc.setBcol_y(rs.getInt("col_y"));
 				pc.setBcol_m(rs.getInt("col_m"));
 				pc.setBcol_l(rs.getInt("col_l"));
@@ -597,8 +570,6 @@ public final class CUserDb {
 				pc.setElfAttrInitCount(rs.getInt("elf_attrinit_count"));
 				pc.setLastTopBless(rs.getTimestamp("last_topBless"));
                 pc.restoreHpMpGrowth(rs.getString("hp_mp_growth"));
-                // Permanent CON/WIS and type are restored before clamping
-                // saved current vitals against their effective maxima.
                 pc.setCurrentHp(currentHp);
                 pc.setCurrentMp(currentMp);
                 if (vitals != null) vitals.capture(currentHp, currentMp, pc);
@@ -620,7 +591,6 @@ public final class CUserDb {
 		return pc;
 	}
 
-    /** Caller owns the receipt transaction; never open/commit another connection. */
     public void CreateUser(Connection con, User pc) throws SQLException {
         final String account = pc.getAccountName();
         final int slots;
@@ -752,13 +722,10 @@ public final class CUserDb {
     public boolean DeleteExpiredChar(String accountName, CAccount.CharacterInfo candidate) throws Exception {
         if (!candidate.expired() || candidate.objectId() <= 0 || !CAccount.IsStillExpired(accountName, candidate))
             return false;
-        // Keep the identity for which the account + character lanes were reserved.
         try {
             DeleteChar(accountName, candidate.name(), candidate.objectId(), true);
             return true;
         } catch (CTransaction.ReceiptRejectedException cancelled) {
-            // A cancellation won the row lock. The receipt rolled back, so the
-            // refreshed list must retain the character and its clan membership.
             return false;
         }
     }
@@ -809,8 +776,6 @@ public final class CUserDb {
                     ps.setInt(1,characterId);
                     try(ResultSet rows=ps.executeQuery()){if(rows.next())throw new SQLException("Claim pending credits before deleting character");}
                 }
-                // Legacy schemas can omit the Monster Book table. If installed,
-                // its row must retire in the same receipt as the character.
                 final boolean monsterBookTable;
                 try (PreparedStatement ps = con.prepareStatement("SELECT ENGINE FROM information_schema.TABLES "
                         + "WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='mbook_characterinfo'");
@@ -851,7 +816,6 @@ public final class CUserDb {
         } catch(CTransaction.OutcomeUnknownException failure) {
             uncertain=true;throw failure;
         } finally {
-            // Keep the deletion barrier if the DB outcome is unresolved.
             if (!uncertain) {
                 try {
                     if (killDeathFenced) killDeath.finishDelete(characterId, committed);
@@ -867,7 +831,6 @@ public final class CUserDb {
         }
     }
 
-    /** Lock the character row and store karma inside the caller's item receipt. */
     public static void writeKarmaReceipt(Connection con, int characterId, int karma) throws SQLException {
         try (PreparedStatement lock = con.prepareStatement("SELECT Karma FROM characters WHERE objid=? FOR UPDATE")) {
             lock.setInt(1, characterId);

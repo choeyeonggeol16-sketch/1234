@@ -1,3 +1,4 @@
+// 게시판을 연 캐릭터의 열람과 글쓰기 요청을 처리한다.
 package l1j.server.server.model.world.community;
 
 import java.nio.charset.Charset;
@@ -86,7 +87,6 @@ public final class CCommunity {
         }
     }
 
-    /** CIO-owned view and remote access grant for one character session. */
     public static final class BoardSession {
         private final int stamp;
         private long boardIdentity;
@@ -130,7 +130,6 @@ public final class CCommunity {
         Open(Resolve(pc, npc, false, false));
     }
 
-    /** Used by the existing server-side item and NPC menu actions. */
     public static void RequestBBSOpenRemote(User pc, CNPC npc) {
         if (!(npc instanceof CBoard board)) return;
         final int template = board.getNpcId();

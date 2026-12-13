@@ -1,16 +1,16 @@
+// 스프라이트 크기와 동작별 재생 시간 정보를 제공한다.
 package l1j.server.server.model.character.animation;
-
-import l1j.server.server.model.item.CDefinitionScript;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.List;
 
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CCreature;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.animation.intervaldecorator.ActionIntervalDecoratorFactory;
+import l1j.server.server.model.item.CDefinitionScript;
 
-/** Shared SPR metadata and base timing for one sprite in a loaded table. */
 public final class CSpriteTiming {
     private static final int MAX_ACTIONS = 256;
     private static final CActionTiming[] NO_ACTIONS = new CActionTiming[0];
@@ -90,7 +90,6 @@ public final class CSpriteTiming {
     private synchronized CActionTiming missingTiming(EActionCodes code) {
         CActionTiming action = get(code.toInt());
         if (action == null) {
-            // Numeric aliases retain their existing first-use fallback.
             action = CActionTiming.defaultFor(code);
             put(action);
         }
@@ -107,9 +106,6 @@ public final class CSpriteTiming {
         put(action.withLevelRates(rates));
     }
 
-    /** Finalize a new generation after all XML rates and exceptions have been applied.
-     * Copy on change, so even a reader of the old array sees an intact snapshot.
-     */
     public synchronized void shareLoadedTimings(CActionTiming.LoadInterner interner) {
         CActionTiming[] current = actions;
         CActionTiming[] shared = current;
@@ -125,11 +121,10 @@ public final class CSpriteTiming {
         if (shared != current) actions = shared;
     }
 
-    /** Same non-companion walk decoration for a non-Creature doll projection. */
     public double getDollWalkInterval(int moveSpeed, int braveSpeed) {
         double interval = timing(EActionCodes.walk).baseMillis();
-        if (moveSpeed == 1) interval *= l1j.server.server.model.character.animation.intervaldecorator.ActionIntervalDecoratorFactory.HASTE_WALK_ACCELERATION;
-        if (braveSpeed == 1) interval *= l1j.server.server.model.character.animation.intervaldecorator.ActionIntervalDecoratorFactory.BRAVE_WALK_ACCELERATION;
+        if (moveSpeed == 1) interval *= ActionIntervalDecoratorFactory.HASTE_WALK_ACCELERATION;
+        if (braveSpeed == 1) interval *= ActionIntervalDecoratorFactory.BRAVE_WALK_ACCELERATION;
         return interval;
     }
 

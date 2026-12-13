@@ -1,41 +1,46 @@
+// 아이템 제작 요청을 처리한다.
 package l1j.server.server.model.network.core.cs.packet;
 
 import static l1j.server.server.model.network.core.sc.packet.SC_ChatMessageNoti.CHAT_NORMAL;
 import static l1j.server.server.model.network.core.sc.packet.SC_ChatMessageNoti.CHAT_SHOUT;
 
+import java.lang.ref.WeakReference;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import l1j.server.Config;
 import l1j.server.DatabaseFactory;
-import l1j.server.server.model.character.combat.arena.stadium.StadiumManager;
 import l1j.server.server.BuilderCmdHandler;
 import l1j.server.server.UserCommands;
 import l1j.server.server.auth.captcha.loader.CaptchaLoadManager;
-import l1j.server.server.storage.CUserDb;
 import l1j.server.server.datatables.ClanBuffTable;
 import l1j.server.server.datatables.ClanBuffTable.ClanBuff;
+import l1j.server.server.logd.CLogD;
+import l1j.server.server.logd.CLogD.ChatType;
+import l1j.server.server.model.CChatParty;
+import l1j.server.server.model.CExcludingList;
+import l1j.server.server.model.CParty;
+import l1j.server.server.model.CPledge;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CChatParty;
-import l1j.server.server.model.CPledge;
-import l1j.server.server.model.rank.CPledgeRanking;
-import l1j.server.server.model.rank.CPledgeRanking.RankData;
-import l1j.server.server.model.CExcludingList;
+import l1j.server.server.model.character.combat.arena.stadium.StadiumManager;
 import l1j.server.server.model.character.post.PostUtil;
-import l1j.server.server.model.inventory.CInventoryTransaction;
-import l1j.server.server.model.CParty;
-import l1j.server.server.model.inventory.CUserInventory;
-import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.skill.CSkillId;
-import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.character.skill.CSkillUse;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
-import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.broadcast.CPledgeMemberService;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ActionUI2;
+import l1j.server.server.model.network.core.sc.packet.SC_EinhasadClanBuff;
 import l1j.server.server.model.network.core.sc.packet.SC_NewChat;
 import l1j.server.server.model.network.core.sc.packet.SC_NpcChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
@@ -44,18 +49,21 @@ import l1j.server.server.model.network.core.sc.packet.SC_Pledge;
 import l1j.server.server.model.network.core.sc.packet.SC_RankingClan;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.npc.CDoppelganger;
-import l1j.server.server.logd.CLogD.ChatType;
-import l1j.server.server.logd.CLogD;
+import l1j.server.server.model.rank.CPledgeRanking;
+import l1j.server.server.model.rank.CPledgeRanking.RankData;
+import l1j.server.server.packets.Protocol.MainServer.PlaySupport.window.PlaySupportWindow;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_CHAR_STAT;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SLOT_CHANGE;
+import l1j.server.server.storage.CUserDb;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.templates.CCharName;
 import l1j.server.server.utils.StatContext;
 
 public final class CS_Craft {
-    private static final java.util.logging.Logger _log =
-            java.util.logging.Logger.getLogger(CS_Craft.class.getName());
+    private static final Logger _log =
+            Logger.getLogger(CS_Craft.class.getName());
 
 	private static final int PACKET_CHAT = 0x02;
 	private static final int PACKET_EXCLUDE = 0x1F;
@@ -145,12 +153,12 @@ public final class CS_Craft {
             stageClanBuff(tx, clan, before, after, false);
             tx.commit(() -> {
                 after.install(clan);
-                l1j.server.server.model.network.core.sc.packet.SC_EinhasadClanBuff.send(pc, pc);
+                SC_EinhasadClanBuff.send(pc, pc);
             });
         } catch (RuntimeException failure) {
-            _log.log(java.util.logging.Level.WARNING, "Clan buff reroll not admitted", failure);
+            _log.log(Level.WARNING, "Clan buff reroll not admitted", failure);
         }
-    
+
         }
     }
 
@@ -179,12 +187,12 @@ public final class CS_Craft {
                     SC_Paralysis.send(pc, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
                     pc.TeleportToLocation(buff.teleportX, buff.teleportY, (short) buff.teleportM,
                             pc.getHeading(), 169, true, false);
-                } else l1j.server.server.model.network.core.sc.packet.SC_EinhasadClanBuff.send(pc, pc);
+                } else SC_EinhasadClanBuff.send(pc, pc);
             });
         } catch (RuntimeException failure) {
-            _log.log(java.util.logging.Level.WARNING, "Clan buff choice not admitted", failure);
+            _log.log(Level.WARNING, "Clan buff choice not admitted", failure);
         }
-    
+
         }
     }
 
@@ -200,8 +208,6 @@ public final class CS_Craft {
         try {
             if (equipType == 16) {
                 pc.getChangeSlot(slot);
-                // Announce only after the admitted swap completes. applySlot
-                // updates the selected slot, including an empty/no-op preset.
                 SC_SLOT_CHANGE.sendCreate(pc, SC_SLOT_CHANGE.SLOT_CHANGE, slot);
             } else {
                 pc.addSlotItem(slot, 0, true);
@@ -233,7 +239,7 @@ public final class CS_Craft {
                 for (User member : clan.getOnlineClanMember()) {
                     if (member == null) continue;
                     final int stamp = member.getSessionStamp();
-                    l1j.server.server.model.network.thread.CIOThreadCallback.getInstance()
+                    CIOThreadCallback.getInstance()
                             .completeWarehouseMove(member, stamp, () -> {
                         if (member.getClan() != clan) return;
                         final CPledge.Blessing current = clan.getBlessing();
@@ -251,9 +257,9 @@ public final class CS_Craft {
                 }
             });
         } catch (RuntimeException failure) {
-            _log.log(java.util.logging.Level.WARNING, "Clan buff activation not admitted", failure);
+            _log.log(Level.WARNING, "Clan buff activation not admitted", failure);
         }
-    
+
         }
     }
 
@@ -274,7 +280,6 @@ public final class CS_Craft {
         long installBlessing(CPledge clan) {
             synchronized (clan) {
                 install(clan);
-                // Re-selecting the active stance must not restart it after a delayed commit.
                 if (clan.getBless() != bless) clan.setBuffTime(times[0], times[1], times[2], times[3]);
                 clan.setBlessCount(points);
                 clan.setBless(bless);
@@ -292,7 +297,7 @@ public final class CS_Craft {
                     "SELECT EinhasadBlessBuff,Buff_List1,Buff_List2,Buff_List3,bless,bless_count "
                     + "FROM clan_data WHERE clan_id=? FOR UPDATE")) {
                 check.setInt(1, clanId);
-                try (java.sql.ResultSet rows = check.executeQuery()) {
+                try (ResultSet rows = check.executeQuery()) {
                     if (!rows.next() || rows.getInt(1)!=before.selection || rows.getInt(2)!=before.first
                             || rows.getInt(3)!=before.second || rows.getInt(4)!=before.third
                             || (blessing && (rows.getInt(5)!=before.bless || rows.getInt(6)!=before.points)))
@@ -317,8 +322,6 @@ public final class CS_Craft {
 
 	private static void handleItemSeal(User pc, int sealItemObjId) {
 		try {
-			// Refuse before touching the target or charging the fee.  Inventory
-			// update/save gates run too late to undo a direct setBless call.
 			if (pc == null || pc.isItemTransferBusy() || pc.getTradeID() != 0) return;
 			final CItem targetItem = pc.getInventory().GetByServerID(sealItemObjId);
 
@@ -413,8 +416,8 @@ public final class CS_Craft {
             final var entry = add ? new CExcludingList.Entry(subType, target.getId(), target.getName()) : existing;
             final var legacy = !add && entry.id() > 0 ? list.findLegacy(subType, charName) : null;
             final int stamp = pc.getSessionStamp(), ownerId = pc.getId();
-            final var actor = new java.lang.ref.WeakReference<>(pc);
-            final var socket = new java.lang.ref.WeakReference<>(pc.getNetConnection());
+            final var actor = new WeakReference<>(pc);
+            final var socket = new WeakReference<>(pc.getNetConnection());
             try {
                 CacheD.getInstance().submitDbJobRetryOrdered(ownerId, PostUtil.mailboxOrderKey(ownerId), () -> {
                     writeExclude(ownerId, entry, legacy, add);
@@ -429,7 +432,7 @@ public final class CS_Craft {
                     final CUserSocket session = socket.get();
                     if (session == null) return;
                     try {
-                        l1j.server.server.model.network.thread.CIOThreadCallback.getInstance().completeSession(session, () -> {
+                        CIOThreadCallback.getInstance().completeSession(session, () -> {
                             final User recipient = session.getActiveChar();
                             if (recipient == null || recipient.getId() != ownerId
                                     || recipient.getSessionStamp() != stamp || recipient.getBlockList() != list) return;
@@ -437,12 +440,12 @@ public final class CS_Craft {
                                     subType, entry.displayName());
                         });
                     } catch (RuntimeException failure) {
-                        _log.log(java.util.logging.Level.FINE, "Exclude notification unavailable", failure);
+                        _log.log(Level.FINE, "Exclude notification unavailable", failure);
                     }
                 });
             } catch (RuntimeException refused) {
                 list.finishChange();
-                _log.log(java.util.logging.Level.WARNING, "Character exclude save not admitted", refused);
+                _log.log(Level.WARNING, "Character exclude save not admitted", refused);
             }
         }
     }
@@ -453,7 +456,7 @@ public final class CS_Craft {
 				return;
 			}
 
-			if (l1j.server.server.packets.Protocol.MainServer.PlaySupport.window.PlaySupportWindow.handleLinkCommand(pc, message)) return;
+			if (PlaySupportWindow.handleLinkCommand(pc, message)) return;
 
 			if (!pc.isGm() && (pc.isGhost() || StadiumManager.getInstance().is_on_stadium(pc.getMapId()))) {
 				SC_SystemMessage.send(pc, "현재 채팅을 하실 수 없는 상태입니다.");
@@ -533,7 +536,6 @@ public final class CS_Craft {
 			SC_ServerMessage.send(pc, 912);
 			return;
 		}
-
 
 		if (!pc.isGm() && pc.getMapId() == 5153 && chatType != 0) {
 			SC_SystemMessage.send(pc, "프리미엄 배틀존 진행 중에는 일반채팅만 가능합니다.");

@@ -1,3 +1,4 @@
+// 접속한 플레이어의 상태를 갱신하고 계정과 혈맹에 따라 분류한다.
 package l1j.server.server.model;
 
 import java.util.Arrays;
@@ -8,18 +9,19 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentSkipListMap;
+import java.util.concurrent.atomic.AtomicLong;
 
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.world.town.CResidenceSettlement;
 
-/** Online users by character name and the other characters on their account. */
 final class CWorldUsers {
     record OnlineClanPlayers(long revision, User[] players) {}
     private static final OnlineClanPlayers NO_CLAN_PLAYERS = new OnlineClanPlayers(0L, new User[0]);
-    private static final java.util.concurrent.atomic.AtomicLong CLAN_REVISION = new java.util.concurrent.atomic.AtomicLong();
+    private static final AtomicLong CLAN_REVISION = new AtomicLong();
 
     private static final class Keys {
         String name;
@@ -32,9 +34,7 @@ final class CWorldUsers {
     private final Collection<User> online = Collections.unmodifiableCollection(byName.values());
     private final ConcurrentSkipListMap<String, User[]> byAccount =
             new ConcurrentSkipListMap<>(String.CASE_INSENSITIVE_ORDER);
-    // Writers also need the keys from before an in-place rename or account change.
-    // Indexed reads never acquire this monitor or call into the world under it.
-    private final java.util.Set<User> residents = ConcurrentHashMap.newKeySet();
+    private final Set<User> residents = ConcurrentHashMap.newKeySet();
     private final Collection<User> residentView = Collections.unmodifiableSet(residents);
     private final HashSet<User> gms = new HashSet<>();
     private volatile List<User> gmAudience = List.of();
@@ -146,7 +146,6 @@ final class CWorldUsers {
         if (entry != null) publishState(pc, entry, false, null, 0);
     }
 
-    // Readers of either index see the previous or final state for a name replacement.
     private void publishState(User pc, Keys entry, boolean indexed, User displaced,
             int connectedDelta) {
         final boolean removedGm = displaced != null && gms.remove(displaced);
@@ -165,7 +164,6 @@ final class CWorldUsers {
             final CUserSocket previous = entry.countedSocket;
             if (previous != null) {
                 final Integer count = countedSockets.get(previous);
-                // A disconnected socket's entire contribution was removed together.
                 if (count != null) {
                     if (count == 1) countedSockets.remove(previous);
                     else countedSockets.put(previous, count - 1);

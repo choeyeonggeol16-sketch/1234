@@ -1,16 +1,12 @@
+// 생명의 마안 조각을 소모하고 완성된 마안을 지급한다.
 package l1j.server.server.model.item.function;
 
-import l1j.server.Config;
-import l1j.server.server.IdFactory;
-import l1j.server.server.model.inventory.CInventoryTransaction;
-import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-import l1j.server.server.templates.CItemConstInfo;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import static l1j.server.server.model.item.function.WeaponTransformationTables.*;
 
-/** Dedicated item action; original transaction and effect ordering preserved. */
 final class LifeEyeCraftReceipt {
     private LifeEyeCraftReceipt() {}
 
@@ -28,7 +24,7 @@ final class LifeEyeCraftReceipt {
             }
             tx.onFailure(() -> SC_SystemMessage.send(pc, "생명의 마안 제작이 확정되지 않았습니다."));
             tx.commitAfterInventoryRelease(() ->
-                    l1j.server.server.model.network.core.sc.packet.SC_ChatPacket.sendDirect(
+                    SC_ChatPacket.sendDirect(
                             pc, pc, "생명의마안 이 제작되었습니다."));
         } catch (RuntimeException failure) {
             SC_SystemMessage.send(pc, "아이템 처리가 진행 중이거나 제작할 수 없습니다.");

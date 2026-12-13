@@ -1,8 +1,7 @@
+// 여관의 객실과 홀 정보를 불러오고 현재 위치가 여관 안인지 판별한다.
 package l1j.server.server.model.world.instance.inn.loader;
 
 import l1j.server.server.model.item.CDefinitionScript;
-
-
 import l1j.server.server.model.world.instance.inn.InnMapInfo;
 
 public class InnMapInfoLoader {
@@ -17,7 +16,7 @@ public class InnMapInfoLoader {
 		} catch (Exception e) { throw new IllegalStateException("Cannot load inn_mapinfo definitions", e); }
 		return infos;
 	}
-		
+
 	private static int parseHall(boolean isHall){
 		return isHall ? 1 : 0;
 	}
@@ -49,10 +48,10 @@ public class InnMapInfoLoader {
 				return 8;
 			break;
 		}
-		
+
 		return -1;
 	}
-	
+
 	public static boolean isInnArea(int x, int y, int mapId){
 		return (x == 32600 && y == 32930 && mapId == 0)
 		|| (x == 33986 && y == 33312 && mapId == 4)

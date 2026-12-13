@@ -1,7 +1,7 @@
+// 스킬 습득에 필요한 마법서와 전사 기술서를 조회한다.
 package l1j.server.server.model.character.skill.acquire;
 
-import l1j.server.server.model.item.CDefinitionScript;
-
+import gnu.trove.map.hash.TIntObjectHashMap;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -10,13 +10,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
-import gnu.trove.map.hash.TIntObjectHashMap;
 import l1j.server.server.model.character.skill.CSkillDB;
 import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.templates.CItemConstInfo;
 import l1j.server.server.templates.CSkillData;
 
-/** The L1 spell trainer and book rules indexed for the current definition snapshot. */
 public final class CSkillAcquireDB {
     public enum Book {
         GENERAL(1, 80, "마법서 (", 224, -1),
@@ -42,7 +41,6 @@ public final class CSkillAcquireDB {
         }
     }
 
-    // The NPC's offer count and the per-tier purchase thresholds were independent.
     private static final int[] OFFER_COUNT = {16, 8, 23, 23, 16, 0, 0, 8};
     private static final int[][] MINIMUM_LEVEL = {
         {10, 20}, {50}, {8, 16, 24}, {4, 8, 12}, {12, 24}, {}, {}, {50}
@@ -94,7 +92,6 @@ public final class CSkillAcquireDB {
 
     public List<CSkillData> findBook(Book book, CItemConstInfo item) {
         IndexedBook indexed = booksByItemId.get(book).get(item.getItemId());
-        // Item definitions can reload independently. Preserve the current item's legacy name rule.
         return indexed != null && indexed.name.equalsIgnoreCase(item.getName())
                 ? indexed.skills : findBook(book, item.getName());
     }

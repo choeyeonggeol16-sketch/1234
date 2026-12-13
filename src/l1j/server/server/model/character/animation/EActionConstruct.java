@@ -1,3 +1,4 @@
+// 애니메이션 동작 유형을 구분하는 비트 값을 정의한다.
 package l1j.server.server.model.character.animation;
 
 public class EActionConstruct {

@@ -1,6 +1,6 @@
+// 공격 알림에 사용할 화살과 투사체의 그래픽을 선택한다.
 package l1j.server.server.model.character.combat.attack;
 
-/** Only sprite-to-projectile lookups; packet emission belongs to CAttackAction. */
 public final class CAttackPacketHelper {
     private CAttackPacketHelper() {}
 
@@ -35,7 +35,7 @@ public final class CAttackPacketHelper {
             case 190: return 2349;
             case 10000: return 8771;
             case 202011: return 8916;
-            case 7000136: return 2989; // 영웅의 활 무형 화살
+            case 7000136: return 2989;
             default: return -1;
         }
     }

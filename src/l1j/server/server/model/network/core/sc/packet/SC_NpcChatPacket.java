@@ -1,9 +1,10 @@
+// 주변 캐릭터에게 대화 상대의 말을 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CCreature;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast.NativeWireWriter;
@@ -37,8 +38,6 @@ public final class SC_NpcChatPacket {
         }
     }
 
-
-    
     private static boolean sendFormatted(User pc, int npcId, int color, String text) {
         if (pc == null || text == null) return false;
         final CUserSocket connection = pc.getNetConnection();
@@ -76,9 +75,6 @@ public final class SC_NpcChatPacket {
         broadcastNpc(source, npc, chat, type);
     }
 
-    /** Preformat an NPC's message once for identical multi-recipient dialogue.
-     * Reuses precisely the normal sendNpc() formatter, object ID and color.
-     */
     public static NativeWireWriter nativeNpcWriter(CNPC npc, String chat, int type) {
         final String formatted = formatNpcChat(npc, chat, type);
         return formatted == null ? null
@@ -101,7 +97,6 @@ public final class SC_NpcChatPacket {
         return encoded != null && encoded.length <= CIOBufferPool.MAX_WIRE_BYTES - FIXED_WIRE_BYTES
                 ? FIXED_WIRE_BYTES + encoded.length : 0;
     }
-
 
     public static boolean sendNpc(User pc, CNPC npc, String chat, int type) {
         if (npc == null) return false;

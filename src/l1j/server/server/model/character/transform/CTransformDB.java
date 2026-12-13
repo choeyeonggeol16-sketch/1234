@@ -1,18 +1,18 @@
+// 변신 정보를 불러오고 랭킹 및 이벤트 변신 여부를 확인한다.
 package l1j.server.server.model.character.transform;
 
-import l1j.server.server.model.item.CDefinitionScript;
-
+import gnu.trove.map.hash.TIntObjectHashMap;
+import gnu.trove.set.hash.TIntHashSet;
 import java.sql.SQLException;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import gnu.trove.map.hash.TIntObjectHashMap;
-import gnu.trove.set.hash.TIntHashSet;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.item.CDefinitionScript;
 
-/** Immutable lookup snapshot of the existing polymorph table. */
 public final class CTransformDB {
     private static final Logger LOG = Logger.getLogger(CTransformDB.class.getName());
     private static volatile boolean polyEvent;
@@ -55,7 +55,6 @@ public final class CTransformDB {
                 var combat = new CTransformCombatData(rows.getInt("weaponequip"), rows.getInt("armorequip"),
                         rows.getBoolean("isSkillUse"));
                 var definition = new CTransform(common, combat);
-                // Multiple names and rows may refer to the same model. Keep the original lookup precedence.
                 if (name != null) {
                     names.put(name, definition);
                     if (name.startsWith("rangking")) ranks.add(sprite);
@@ -115,7 +114,7 @@ public final class CTransformDB {
 
     private static int parseOption(String option) {
         if (option == null || option.isEmpty()) return 0;
-        return switch (option.toLowerCase(java.util.Locale.ROOT)) {
+        return switch (option.toLowerCase(Locale.ROOT)) {
             case "poly_scroll" -> 1;
             case "poly_ringmaster" -> 2;
             case "poly_event" -> 3;

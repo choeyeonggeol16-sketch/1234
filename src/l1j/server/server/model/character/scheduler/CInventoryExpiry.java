@@ -1,7 +1,7 @@
+// 인벤토리의 기간제 아이템을 등록하고 만료를 처리한다.
 package l1j.server.server.model.character.scheduler;
-import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
+import java.sql.PreparedStatement;
 import java.util.ArrayList;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -10,16 +10,18 @@ import java.util.concurrent.locks.LockSupport;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CMagicDoll;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.item.CItemId;
+import l1j.server.server.model.item.ItemTime;
+import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
+import l1j.server.server.model.network.core.sc.packet.SC_SkillIconGFX;
+import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.network.thread.CIOThreadCallback.WheelTask;
-import l1j.server.server.model.Instance.CMagicDoll;
-import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.item.ItemTime;
-import l1j.server.server.model.item.CItemId;
 
-import l1j.server.server.model.network.core.sc.packet.SC_SkillIconGFX;
 public final class CInventoryExpiry {
 
 	private static final Logger LOG = Logger.getLogger(CInventoryExpiry.class.getName());
@@ -35,15 +37,10 @@ public final class CInventoryExpiry {
 	}
 
 	private final IndexedExpiryHeap queue = new IndexedExpiryHeap();
-    // Per-session index avoids scanning every player during logout. Each entry
-    // holds only the session's currently registered tasks, not stale logins.
     private final ConcurrentHashMap<User, ConcurrentHashMap<Integer, ExpiryTask>> byPc =
             new ConcurrentHashMap<>();
-    // One logical expiry registration for an item object, including in-flight work.
     private final ConcurrentHashMap<Integer, ExpiryTask> scheduled = new ConcurrentHashMap<>();
 	private final AtomicBoolean running = new AtomicBoolean(false);
-    // Initial pre-start registration is allowed, as in the original scheduler.
-    // Explicit stop closes admission until the next start.
     private volatile boolean accepting = true;
     private final AtomicInteger activeRegistrations = new AtomicInteger();
 
@@ -62,7 +59,6 @@ public final class CInventoryExpiry {
 
     private CInventoryExpiry() {}
 
-    /** L1 inventory expiry uses the existing CIO timer; no dedicated threads. */
     public synchronized void start() {
         if (!running.compareAndSet(false, true)) return;
         accepting = true;
@@ -106,9 +102,6 @@ public final class CInventoryExpiry {
         }
     }
 
-	/**
-	 * 유저의 모든 기간제 아이템 등록
-	 */
 	public void register(User pc) {
 		if (pc == null || pc.isLogoutStarted() || pc.getInventory() == null) return;
 
@@ -119,9 +112,6 @@ public final class CInventoryExpiry {
 		}
 	}
 
-	/**
-	 * 개별 아이템 스케줄 등록
-	 */
     private void indexTask(ExpiryTask task) {
         byPc.compute(task.pc, (pc, index) -> {
             if (index == null) index = new ConcurrentHashMap<>();
@@ -137,7 +127,6 @@ public final class CInventoryExpiry {
         });
     }
 
-    /** Retire a task only if no replacement/new login owns the same item id. */
     private void removeTask(ExpiryTask task) {
         if (scheduled.remove(task.item.getId(), task)) {
             queue.remove(task);
@@ -147,10 +136,6 @@ public final class CInventoryExpiry {
 
     public void scheduleItem(User pc, CItem item) {
         if (!accepting || pc == null || item == null || !item.HasEndTime()) return;
-        // The PC monitor is the per-session admission barrier. Logout marks
-        // the PC destroyed *before* unregister(), so every registration that
-        // passed the earlier test must finish publishing before unregister
-        // drains its heap/index entries. There is no global admission stall.
         synchronized (pc) {
             final ItemTime expiry = item.GetEndTimeValue();
             if (!accepting || pc.isLogoutStarted() || pc.is무인상점() || expiry == null) return;
@@ -180,8 +165,6 @@ public final class CInventoryExpiry {
         }
     }
 
-    /** Publish only after the scheduled identity is visible; cancellation or
-     * replacement between map publication and heap insertion is rechecked. */
     private void publish(ExpiryTask task) {
         task.pendingPublication = false;
         queue.offer(task);
@@ -190,7 +173,6 @@ public final class CInventoryExpiry {
 
     public void cancelItem(User pc, CItem item) {
         if (pc == null || item == null) return;
-        // A concurrent scheduleItem cannot publish after an explicit cancel.
         synchronized (pc) {
             final ExpiryTask old = scheduled.get(item.getId());
             if (old != null && old.pc == pc && old.item == item) removeTask(old);
@@ -199,9 +181,6 @@ public final class CInventoryExpiry {
 
     public void unregister(User pc) {
         if (pc == null) return;
-        // Only wait for THIS session's admitted registrations/retries. Holding
-        // this lock guarantees a producer cannot publish a task after cleanup;
-        // the logout flag was already set by User.logout().
         synchronized (pc) {
             final ConcurrentHashMap<Integer, ExpiryTask> index = byPc.remove(pc);
             if (index == null) return;
@@ -213,8 +192,6 @@ public final class CInventoryExpiry {
     }
 
     private void retryExpiry(ExpiryTask task, long delayMs) {
-        // Retry callbacks can arrive from a different worker AFTER logout;
-        // they need the same per-session admission boundary as scheduleItem.
         synchronized (task.pc) {
             if (!accepting || task.pc.isLogoutStarted() || task.pc.is무인상점()
                     || task.pc.getSessionStamp() != task.sessionStamp) {
@@ -246,8 +223,6 @@ public final class CInventoryExpiry {
         }
     }
 
-    /** Bounded deadline dispatch outside the timer's monitor. Cross-shard
-     * mutations still go through the original owner-completion API. */
     private void TimerExpired(ExpiryTimer current) {
         for (int i = 0; i < MAX_EXPIRY_PER_TICK && !current.isCancelled(); i++) {
             final ExpiryTask task = queue.poll();
@@ -294,9 +269,6 @@ public final class CInventoryExpiry {
             rescheduleChangedDeadline(task, now);
             return;
         }
-        // These items require more than a delete. Use one durable CacheD
-        // receipt for the source debit and reward/related SQL. Never retry an
-        // ambiguous COMMIT; CInventoryTransaction quarantines that session.
         if (item.getItemId() == CItemId.MERIN_CONTRACT
                 || item.getItemId() == CItemId.KILLTON_CONTRACT
                 || item.getItemId() == 80500) {
@@ -310,8 +282,6 @@ public final class CInventoryExpiry {
         }
         try {
             if (!validateExpiryUnderReservation(task)) return;
-            // Ordinary expiry has no extra durable reward. Contract/key cases
-            // take the atomic receipt path above.
             if (inventory.DeleteItemAmount(item) <= 0) {
                 throw new IllegalStateException("Expiry debit was not accepted: " + item.getId());
             }
@@ -324,7 +294,6 @@ public final class CInventoryExpiry {
             if (pc.getInventory().GetByServerID(item.getId()) == item) {
                 retryExpiry(task, 5000L);
             } else {
-                // The debit was already applied; never retry a post-debit reward.
                 removeTask(task);
             }
         } finally {
@@ -332,9 +301,6 @@ public final class CInventoryExpiry {
         }
     }
 
-    /** A taken task is no longer in the heap, even if its wall-clock
-     * deadline became future again without changing the stored timestamp.
-     */
     private void rescheduleChangedDeadline(ExpiryTask task, long now) {
         final ItemTime expiry = task.item.GetEndTimeValue();
         if (expiry == null) { removeTask(task); return; }
@@ -343,7 +309,6 @@ public final class CInventoryExpiry {
         else scheduleItem(task.pc, task.item);
     }
 
-    /** Revalidate after acquiring the same reservation as equipment/receipts. */
     private boolean validateExpiryUnderReservation(ExpiryTask task) {
         final User pc = task.pc;
         final CItem item = task.item;
@@ -378,12 +343,10 @@ public final class CInventoryExpiry {
                 if (tx.grant(reward, 1) == null)
                     throw new IllegalStateException("Expired contract reward unavailable: " + reward);
             } else {
-                // This key's auxiliary row is deleted in the SAME SQL commit
-                // as the character_items row, not in a separate connection.
                 final int keyId = item.getKeyId();
                 tx.requireTables("item_key_boss");
                 tx.sql(con -> {
-                    try (java.sql.PreparedStatement ps = con.prepareStatement(
+                    try (PreparedStatement ps = con.prepareStatement(
                             "DELETE FROM item_key_boss WHERE key_id=?")) {
                         ps.setInt(1, keyId);
                         ps.executeUpdate();
@@ -417,7 +380,6 @@ public final class CInventoryExpiry {
 	}
 
 	private void cleanupExpiredDoll(User pc, CItem item) {
-		// 인형 정리
 		if (item.getItemId() >= 30022 && item.getItemId() <= 30025) {
 			for (CMagicDoll doll : pc.getDollList().values()) {
 				if (doll != null && item.getId() == doll.getItemObjId()) {
@@ -428,7 +390,6 @@ public final class CInventoryExpiry {
 		}
 	}
 
-    /** Indexed deadline store with immediate O(log N) cancellation. The shared CIO timer drives it. */
     private static final class IndexedExpiryHeap {
         private final ArrayList<ExpiryTask> heap = new ArrayList<>();
 

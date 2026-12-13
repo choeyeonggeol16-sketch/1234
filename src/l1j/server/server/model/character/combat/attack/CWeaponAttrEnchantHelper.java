@@ -1,12 +1,10 @@
+// 대상의 속성 저항을 반영해 무기와 화살의 속성 피해를 계산한다.
 package l1j.server.server.model.character.combat.attack;
 
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.templates.CSkillData;
 
-/**
- * 무기 속성 인챈트 추가 대미지 계산 (PC-PC / PC-NPC 공용)
- */
 public final class CWeaponAttrEnchantHelper {
 
 	private CWeaponAttrEnchantHelper() {}
@@ -17,27 +15,24 @@ public final class CWeaponAttrEnchantHelper {
 
 	public static double calcAttrEnchantDamage(
 			final int attrLevel,
-			final int arrowItemId,           // 없으면 0
+			final int arrowItemId,
 			final User targetPc,
 			final CNPC targetNpc
 			) {
 		if (attrLevel <= 0) return 0;
 
-		// 1) 내 속성 구간 판정 
 		final AttrType type = AttrType.fromAttrLevel(attrLevel);
 		if (type == AttrType.NONE) return 0;
 
-		int dmg = 1 + (type.offsetInBand(attrLevel) << 1); // 1, 3, 5, 7, 9
+		int dmg = 1 + (type.offsetInBand(attrLevel) << 1);
 
         dmg += arrowElementalBonus(arrowItemId);
 
-		// 3) 타겟이 PC인 경우: 해당 속성 저항 %로 감산 
 		if (targetPc != null) {
 			final int resist = type.getPcResist(targetPc);
 			return resistedBonus(dmg, resist);
 		}
 
-		// 4) NPC: 약점이 아니어도 속성 추타는 적용. 약점 비트는 해당 속성 저항 -50으로 처리.
 		if (targetNpc != null) {
 			final int weak = targetNpc.getNpcTemplate().get_weakAttr();
 			final int npcResist = type.getNpcResist(targetNpc)
@@ -49,15 +44,9 @@ public final class CWeaponAttrEnchantHelper {
 	}
 
     private static int resistedBonus(int bonus, int resistance) {
-        // The only owner of physical enchant resistance and its FLOOR.
-        // Signed weakness is preserved; only the positive side is capped.
         final long scale = 100L - Math.min(100, resistance);
         return (int) (((long) bonus * scale) / 100L);
     }
-
-	// =========================
-	// internal
-	// =========================
 
 	private enum AttrType {
 		FIRE(1, 5),
@@ -83,7 +72,6 @@ public final class CWeaponAttrEnchantHelper {
 		}
 
 		int offsetInBand(int attrLevel) {
-			// 1~5 => 0..4, 6~10 => 0..4 ...
 			return attrLevel - min;
 		}
 

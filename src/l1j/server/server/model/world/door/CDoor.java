@@ -1,3 +1,4 @@
+// 문의 개폐와 파괴 상태를 관리하고 주변 캐릭터에게 변화를 알린다.
 package l1j.server.server.model.world.door;
 
 import java.util.Set;
@@ -8,12 +9,12 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.ActionCodes;
-import l1j.server.server.model.CWorld;
 import l1j.server.server.model.CCastleLocation;
+import l1j.server.server.model.CCreature;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.CCastleGuard;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CCreature;
 import l1j.server.server.model.character.action.CAttackAction;
 import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
@@ -24,7 +25,6 @@ import l1j.server.server.model.world.CWorldWork;
 import l1j.server.server.model.world.residence.HouseTable;
 import l1j.server.server.templates.CNPCClassConst;
 
-/** A stationary world door with one synchronized transition for state and collision. */
 public final class CDoor extends CNPC {
     private static final long serialVersionUID = 1L;
     private static final Logger LOG = Logger.getLogger(CDoor.class.getName());
@@ -176,7 +176,6 @@ public final class CDoor extends CNPC {
         if (openStatus == status) return false;
         clearDeadline();
         ValidatePlaneCollision(status);
-        // Publish status after the matching collision so lock-free callers can trust it.
         openStatus = status;
         if (open) {
             final long duration = autoCloseDelay();
@@ -249,7 +248,6 @@ public final class CDoor extends CNPC {
         }
     }
 
-    /** Runs only while an existing deadline or a committed action still needs delivery. */
     public static void RetryPending() {
         if (NEED_WORK.isEmpty() || !RECOVERING.compareAndSet(false, true)) return;
         boolean submitted = false;
@@ -281,8 +279,6 @@ public final class CDoor extends CNPC {
     public synchronized void LeaveWorld() {
         attachedMap = null;
         clearCollision();
-        // The wake-up belongs to the old world attachment, but visibility removal
-        // can be temporary. Keep the deadline for a subsequent EnterWorld.
         if (++generation == 0) ++generation;
         timerQueued = false;
         retryTimer = false;

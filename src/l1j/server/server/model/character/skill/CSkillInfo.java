@@ -1,10 +1,296 @@
+// 스킬별 즉시 효과와 시전 및 지속 효과를 등록하고 조회한다.
 package l1j.server.server.model.character.skill;
 
-import java.util.Iterator;
+import static l1j.server.server.model.character.skill.CSkillEffect.Bonus.AC;
+import static l1j.server.server.model.character.skill.CSkillEffect.Bonus.ALL_PIERCE;
+import static l1j.server.server.model.character.skill.CSkillEffect.Bonus.ARMOR_REDUCTION;
+import static l1j.server.server.model.character.skill.CSkillEffect.Bonus.BASE_MAGIC_HIT;
+import static l1j.server.server.model.character.skill.CSkillEffect.Bonus.BOW_DAMAGE_RATE;
+import static l1j.server.server.model.character.skill.CSkillEffect.Bonus.BOW_HIT_RATE;
+import static l1j.server.server.model.character.skill.CSkillEffect.Bonus.DG;
+import static l1j.server.server.model.character.skill.CSkillEffect.Bonus.ELEMENTAL_RESISTANCE;
+import static l1j.server.server.model.character.skill.CSkillEffect.Bonus.ELEMENTAL_WEAKNESS;
+import static l1j.server.server.model.character.skill.CSkillEffect.Bonus.ER;
+import static l1j.server.server.model.character.skill.CSkillEffect.Bonus.HP_REGEN;
+import static l1j.server.server.model.character.skill.CSkillEffect.Bonus.IMPACT_PROBABILITY;
+import static l1j.server.server.model.character.skill.CSkillEffect.Bonus.MAGIC_CRITICAL;
+import static l1j.server.server.model.character.skill.CSkillEffect.Bonus.MAGIC_HIT;
+import static l1j.server.server.model.character.skill.CSkillEffect.Bonus.MAX_HP;
+import static l1j.server.server.model.character.skill.CSkillEffect.Bonus.MAX_MP;
+import static l1j.server.server.model.character.skill.CSkillEffect.Bonus.MELEE_DAMAGE;
+import static l1j.server.server.model.character.skill.CSkillEffect.Bonus.MELEE_HIT;
+import static l1j.server.server.model.character.skill.CSkillEffect.Bonus.MP_REGEN;
+import static l1j.server.server.model.character.skill.CSkillEffect.Bonus.MR;
+import static l1j.server.server.model.character.skill.CSkillEffect.Bonus.PRIMARY_PENALTY;
+import static l1j.server.server.model.character.skill.CSkillEffect.Bonus.PRIMARY_STATS;
+import static l1j.server.server.model.character.skill.CSkillEffect.Bonus.PVP_DAMAGE;
+import static l1j.server.server.model.character.skill.CSkillEffect.Bonus.PVP_MAGIC_REDUCTION;
+import static l1j.server.server.model.character.skill.CSkillEffect.Bonus.PVP_REDUCTION;
+import static l1j.server.server.model.character.skill.CSkillEffect.Bonus.RANGED_CRITICAL;
+import static l1j.server.server.model.character.skill.CSkillEffect.Bonus.RANGED_DAMAGE;
+import static l1j.server.server.model.character.skill.CSkillEffect.Bonus.RANGED_HIT;
+import static l1j.server.server.model.character.skill.CSkillEffect.Bonus.SP;
+import static l1j.server.server.model.character.skill.CSkillEffect.Bonus.SPECIAL_PIERCE_FOUR;
+import static l1j.server.server.model.character.skill.CSkillEffect.Bonus.SPECIAL_RESISTANCE;
+import static l1j.server.server.model.character.skill.CSkillEffect.Bonus.SPIRIT_PIERCE;
+import static l1j.server.server.model.character.skill.CSkillEffect.Bonus.WEAPON_DAMAGE_RATE;
+import static l1j.server.server.model.character.skill.CSkillEffect.Bonus.WEAPON_HIT_RATE;
+import static l1j.server.server.model.character.skill.CSkillId.ABSOLUTE_BARRIER;
+import static l1j.server.server.model.character.skill.CSkillId.ABSOLUTE_BLADE;
+import static l1j.server.server.model.character.skill.CSkillId.ADVANCE_SPIRIT;
+import static l1j.server.server.model.character.skill.CSkillId.ANTA_BUFF;
+import static l1j.server.server.model.character.skill.CSkillId.ANTA_MAAN;
+import static l1j.server.server.model.character.skill.CSkillId.AQUA_PROTECTER;
+import static l1j.server.server.model.character.skill.CSkillId.AQUA_SHOT;
+import static l1j.server.server.model.character.skill.CSkillId.ARMOR_BRAKE;
+import static l1j.server.server.model.character.skill.CSkillId.BERSERKERS;
+import static l1j.server.server.model.character.skill.CSkillId.BIRTH_MAAN;
+import static l1j.server.server.model.character.skill.CSkillId.BLESSED_ARMOR;
+import static l1j.server.server.model.character.skill.CSkillId.BLESS_WEAPON;
+import static l1j.server.server.model.character.skill.CSkillId.BLIND_HIDING;
+import static l1j.server.server.model.character.skill.CSkillId.BLOOD_LUST;
+import static l1j.server.server.model.character.skill.CSkillId.BLOW_ATTACK;
+import static l1j.server.server.model.character.skill.CSkillId.BOUNCE_ATTACK;
+import static l1j.server.server.model.character.skill.CSkillId.BRAVE_AURA;
+import static l1j.server.server.model.character.skill.CSkillId.BRAVE_AVATAR_1ST;
+import static l1j.server.server.model.character.skill.CSkillId.BUFF_CRAY;
+import static l1j.server.server.model.character.skill.CSkillId.BUFF_GUNTER;
+import static l1j.server.server.model.character.skill.CSkillId.BUFF_SAEL;
+import static l1j.server.server.model.character.skill.CSkillId.BUFF_Vala;
+import static l1j.server.server.model.character.skill.CSkillId.BUFF_특별한공격축복;
+import static l1j.server.server.model.character.skill.CSkillId.BUFF_특별한방어축복;
+import static l1j.server.server.model.character.skill.CSkillId.BUFF_특별한성장축복;
+import static l1j.server.server.model.character.skill.CSkillId.BURNING_SPIRIT;
+import static l1j.server.server.model.character.skill.CSkillId.BURNING_WEAPON;
+import static l1j.server.server.model.character.skill.CSkillId.CLAN_BUFF1;
+import static l1j.server.server.model.character.skill.CSkillId.CLAN_BUFF2;
+import static l1j.server.server.model.character.skill.CSkillId.CLAN_BUFF3;
+import static l1j.server.server.model.character.skill.CSkillId.CLAN_BUFF4;
+import static l1j.server.server.model.character.skill.CSkillId.CLEAR_MIND;
+import static l1j.server.server.model.character.skill.CSkillId.COMA_A;
+import static l1j.server.server.model.character.skill.CSkillId.COMA_B;
+import static l1j.server.server.model.character.skill.CSkillId.COUNTER_MIRROR;
+import static l1j.server.server.model.character.skill.CSkillId.CUBE_AVATAR;
+import static l1j.server.server.model.character.skill.CSkillId.CUBE_GOLEM;
+import static l1j.server.server.model.character.skill.CSkillId.CUBE_OGRE;
+import static l1j.server.server.model.character.skill.CSkillId.CUBE_RICH;
+import static l1j.server.server.model.character.skill.CSkillId.CURSE_BLIND;
+import static l1j.server.server.model.character.skill.CSkillId.CYCLONE;
+import static l1j.server.server.model.character.skill.CSkillId.DANCING_BLADES;
+import static l1j.server.server.model.character.skill.CSkillId.DARKNESS;
+import static l1j.server.server.model.character.skill.CSkillId.DARK_BLIND;
+import static l1j.server.server.model.character.skill.CSkillId.DEATH_HEAL;
+import static l1j.server.server.model.character.skill.CSkillId.DEATH_HEAL_Mob;
+import static l1j.server.server.model.character.skill.CSkillId.DECREASE_WEIGHT;
+import static l1j.server.server.model.character.skill.CSkillId.DESPERADO;
+import static l1j.server.server.model.character.skill.CSkillId.DISEASE;
+import static l1j.server.server.model.character.skill.CSkillId.DRAGON_HUNTER_BLESS;
+import static l1j.server.server.model.character.skill.CSkillId.DRAGON_SET;
+import static l1j.server.server.model.character.skill.CSkillId.DRAKE_WIND_SHACKLE;
+import static l1j.server.server.model.character.skill.CSkillId.DRESS_DEXTERITY;
+import static l1j.server.server.model.character.skill.CSkillId.DRESS_EVASION;
+import static l1j.server.server.model.character.skill.CSkillId.DRESS_MIGHTY;
+import static l1j.server.server.model.character.skill.CSkillId.EAGGLE_EYE;
+import static l1j.server.server.model.character.skill.CSkillId.EARTH_GUARDIAN;
+import static l1j.server.server.model.character.skill.CSkillId.EARTH_WEAPON;
+import static l1j.server.server.model.character.skill.CSkillId.ELEMENTAL_FALL_DOWN;
+import static l1j.server.server.model.character.skill.CSkillId.ELEMENTAL_PROTECTION;
+import static l1j.server.server.model.character.skill.CSkillId.ENCHANT_ACURUCY;
+import static l1j.server.server.model.character.skill.CSkillId.ENCHANT_WEAPON;
+import static l1j.server.server.model.character.skill.CSkillId.FAFU_BUFF;
+import static l1j.server.server.model.character.skill.CSkillId.FAFU_MAAN;
+import static l1j.server.server.model.character.skill.CSkillId.FAUST_SPIRIT_SHOCK_STUN;
+import static l1j.server.server.model.character.skill.CSkillId.FEAR;
+import static l1j.server.server.model.character.skill.CSkillId.FEATHER_BUFF_A;
+import static l1j.server.server.model.character.skill.CSkillId.FEATHER_BUFF_B;
+import static l1j.server.server.model.character.skill.CSkillId.FEATHER_BUFF_C;
+import static l1j.server.server.model.character.skill.CSkillId.FEATHER_BUFF_D;
+import static l1j.server.server.model.character.skill.CSkillId.FIRE_SHIELD;
+import static l1j.server.server.model.character.skill.CSkillId.FOCUS_SPRITS;
+import static l1j.server.server.model.character.skill.CSkillId.FOCUS_WAVE;
+import static l1j.server.server.model.character.skill.CSkillId.FOG_OF_SLEEPING;
+import static l1j.server.server.model.character.skill.CSkillId.FREEZEENG_ARMOR;
+import static l1j.server.server.model.character.skill.CSkillId.GIGANTIC;
+import static l1j.server.server.model.character.skill.CSkillId.GLOWING_AURA;
+import static l1j.server.server.model.character.skill.CSkillId.GRACE_AVATAR;
+import static l1j.server.server.model.character.skill.CSkillId.GUARD_BREAK;
+import static l1j.server.server.model.character.skill.CSkillId.God_buff;
+import static l1j.server.server.model.character.skill.CSkillId.HOLY_WALK;
+import static l1j.server.server.model.character.skill.CSkillId.HOLY_WEAPON;
+import static l1j.server.server.model.character.skill.CSkillId.HORROR_OF_DEATH;
+import static l1j.server.server.model.character.skill.CSkillId.HUNTER_BLESS;
+import static l1j.server.server.model.character.skill.CSkillId.HUNTER_BLESS2;
+import static l1j.server.server.model.character.skill.CSkillId.HURRICANE;
+import static l1j.server.server.model.character.skill.CSkillId.IMMUNE_TO_HARM;
+import static l1j.server.server.model.character.skill.CSkillId.IMPACT;
+import static l1j.server.server.model.character.skill.CSkillId.INSIGHT;
+import static l1j.server.server.model.character.skill.CSkillId.INVISIBILITY;
+import static l1j.server.server.model.character.skill.CSkillId.IRON_SKIN;
+import static l1j.server.server.model.character.skill.CSkillId.IllUSION_AVATAR;
+import static l1j.server.server.model.character.skill.CSkillId.IllUSION_DIAMONDGOLEM;
+import static l1j.server.server.model.character.skill.CSkillId.IllUSION_LICH;
+import static l1j.server.server.model.character.skill.CSkillId.IllUSION_OGRE;
+import static l1j.server.server.model.character.skill.CSkillId.LIFE_BLESSING;
+import static l1j.server.server.model.character.skill.CSkillId.LIFE_MAAN;
+import static l1j.server.server.model.character.skill.CSkillId.LIND_MAAN;
+import static l1j.server.server.model.character.skill.CSkillId.LUCIFER;
+import static l1j.server.server.model.character.skill.CSkillId.MAJESTY;
+import static l1j.server.server.model.character.skill.CSkillId.MIRROR_IMAGE;
+import static l1j.server.server.model.character.skill.CSkillId.MOB_DISEASE_1;
+import static l1j.server.server.model.character.skill.CSkillId.MOB_DISEASE_30;
+import static l1j.server.server.model.character.skill.CSkillId.MOB_RANGE_STUN_ALT_19;
+import static l1j.server.server.model.character.skill.CSkillId.MOB_TIKAL_RANGE_STUN;
+import static l1j.server.server.model.character.skill.CSkillId.MOB_WEAKNESS_1;
+import static l1j.server.server.model.character.skill.CSkillId.MOB_WINDSHACKLE_1;
+import static l1j.server.server.model.character.skill.CSkillId.MOEBIUS;
+import static l1j.server.server.model.character.skill.CSkillId.MOVING_ACCELERATION;
+import static l1j.server.server.model.character.skill.CSkillId.Mob_RANGESTUN_30;
+import static l1j.server.server.model.character.skill.CSkillId.NEW_START_BLESSING;
+import static l1j.server.server.model.character.skill.CSkillId.NPC_DISEASE;
+import static l1j.server.server.model.character.skill.CSkillId.NPC_MURYAN_HOLD;
+import static l1j.server.server.model.character.skill.CSkillId.NPC_STRIKER_GALE;
+import static l1j.server.server.model.character.skill.CSkillId.N_BUFF_ALL_RESIST;
+import static l1j.server.server.model.character.skill.CSkillId.N_BUFF_DEX;
+import static l1j.server.server.model.character.skill.CSkillId.N_BUFF_DMG;
+import static l1j.server.server.model.character.skill.CSkillId.N_BUFF_EARTH;
+import static l1j.server.server.model.character.skill.CSkillId.N_BUFF_EARTH_DMG;
+import static l1j.server.server.model.character.skill.CSkillId.N_BUFF_FIRE;
+import static l1j.server.server.model.character.skill.CSkillId.N_BUFF_FIRE_DMG;
+import static l1j.server.server.model.character.skill.CSkillId.N_BUFF_HOLD;
+import static l1j.server.server.model.character.skill.CSkillId.N_BUFF_HPMP;
+import static l1j.server.server.model.character.skill.CSkillId.N_BUFF_INT;
+import static l1j.server.server.model.character.skill.CSkillId.N_BUFF_PVP_DMG;
+import static l1j.server.server.model.character.skill.CSkillId.N_BUFF_REDUCT;
+import static l1j.server.server.model.character.skill.CSkillId.N_BUFF_SP;
+import static l1j.server.server.model.character.skill.CSkillId.N_BUFF_STR;
+import static l1j.server.server.model.character.skill.CSkillId.N_BUFF_STUN;
+import static l1j.server.server.model.character.skill.CSkillId.N_BUFF_WATER;
+import static l1j.server.server.model.character.skill.CSkillId.N_BUFF_WATER_DMG;
+import static l1j.server.server.model.character.skill.CSkillId.N_BUFF_WIND;
+import static l1j.server.server.model.character.skill.CSkillId.N_BUFF_WIND_DMG;
+import static l1j.server.server.model.character.skill.CSkillId.N_BUFF_WIS;
+import static l1j.server.server.model.character.skill.CSkillId.PANIC;
+import static l1j.server.server.model.character.skill.CSkillId.PATIENCE;
+import static l1j.server.server.model.character.skill.CSkillId.PHANTASM;
+import static l1j.server.server.model.character.skill.CSkillId.PHYSICAL_ENCHANT_DEX;
+import static l1j.server.server.model.character.skill.CSkillId.PHYSICAL_ENCHANT_STR;
+import static l1j.server.server.model.character.skill.CSkillId.POLY_RING_MASTER;
+import static l1j.server.server.model.character.skill.CSkillId.PONOS_SHOCK_STUN;
+import static l1j.server.server.model.character.skill.CSkillId.POWERRIP;
+import static l1j.server.server.model.character.skill.CSkillId.PRIDE;
+import static l1j.server.server.model.character.skill.CSkillId.REDUCE_WEIGHT;
+import static l1j.server.server.model.character.skill.CSkillId.REDUCTION_ARMOR;
+import static l1j.server.server.model.character.skill.CSkillId.RESIST_ELEMENTAL;
+import static l1j.server.server.model.character.skill.CSkillId.RESIST_MAGIC;
+import static l1j.server.server.model.character.skill.CSkillId.RE_START_BLESSING;
+import static l1j.server.server.model.character.skill.CSkillId.RINDVIOR_SILENCE;
+import static l1j.server.server.model.character.skill.CSkillId.RINDVIOR_WIND_SHACKLE;
+import static l1j.server.server.model.character.skill.CSkillId.RINDVIOR_WIND_SHACKLE_1;
+import static l1j.server.server.model.character.skill.CSkillId.RIND_BUFF;
+import static l1j.server.server.model.character.skill.CSkillId.SAND_STORM;
+import static l1j.server.server.model.character.skill.CSkillId.SCALES_EARTH_DRAGON;
+import static l1j.server.server.model.character.skill.CSkillId.SCALES_FIRE_DRAGON;
+import static l1j.server.server.model.character.skill.CSkillId.SCALES_RINDVIOR_DRAGON;
+import static l1j.server.server.model.character.skill.CSkillId.SCALES_WATER_DRAGON;
+import static l1j.server.server.model.character.skill.CSkillId.SHADOW_ARMOR;
+import static l1j.server.server.model.character.skill.CSkillId.SHADOW_FANG;
+import static l1j.server.server.model.character.skill.CSkillId.SHAPE_CHANGE;
+import static l1j.server.server.model.character.skill.CSkillId.SHAPE_MAAN;
+import static l1j.server.server.model.character.skill.CSkillId.SHIELD;
+import static l1j.server.server.model.character.skill.CSkillId.SHINING_ARMOR;
+import static l1j.server.server.model.character.skill.CSkillId.SHINING_AURA;
+import static l1j.server.server.model.character.skill.CSkillId.SIDE_OF_ME_BLESSING;
+import static l1j.server.server.model.character.skill.CSkillId.SOLID_CARRIAGE;
+import static l1j.server.server.model.character.skill.CSkillId.SOUL_BARRIER;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_CASHSCROLL;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_CASHSCROLL2;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_CASHSCROLL3;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_CASHSCROLL4;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_CASHSCROLL5;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_CASHSCROLL6;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_FREEZE;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_WISDOM_POTION;
+import static l1j.server.server.model.character.skill.CSkillId.STORM_EYE;
+import static l1j.server.server.model.character.skill.CSkillId.STORM_SHOT;
+import static l1j.server.server.model.character.skill.CSkillId.STRIKER_GALE;
+import static l1j.server.server.model.character.skill.CSkillId.THUNDER_GRAB;
+import static l1j.server.server.model.character.skill.CSkillId.TITANL_RISING;
+import static l1j.server.server.model.character.skill.CSkillId.TOGO_BUFF;
+import static l1j.server.server.model.character.skill.CSkillId.TOMAHAWK;
+import static l1j.server.server.model.character.skill.CSkillId.UNCANNY_DODGE;
+import static l1j.server.server.model.character.skill.CSkillId.USER_WANTED;
+import static l1j.server.server.model.character.skill.CSkillId.USER_WANTED1;
+import static l1j.server.server.model.character.skill.CSkillId.VALA_MAAN;
+import static l1j.server.server.model.character.skill.CSkillId.WEAKNESS;
+import static l1j.server.server.model.character.skill.CSkillId.WIND_SHACKLE;
+import static l1j.server.server.model.character.skill.CSkillId.ac5;
+import static l1j.server.server.model.character.skill.CSkillId.hp300;
+import static l1j.server.server.model.character.skill.CSkillId.miso1;
+import static l1j.server.server.model.character.skill.CSkillId.miso2;
+import static l1j.server.server.model.character.skill.CSkillId.miso3;
+import static l1j.server.server.model.character.skill.CSkillId.mp300;
+import static l1j.server.server.model.character.skill.CSkillId.mr15;
+import static l1j.server.server.model.character.skill.CSkillId.pvp감소7;
+import static l1j.server.server.model.character.skill.CSkillId.pvp대미지7;
+import static l1j.server.server.model.character.skill.CSkillId.sp5;
+import static l1j.server.server.model.character.skill.CSkillId.격전의주문서;
+import static l1j.server.server.model.character.skill.CSkillId.공포내성3;
+import static l1j.server.server.model.character.skill.CSkillId.공포적중5;
+import static l1j.server.server.model.character.skill.CSkillId.근거리대미지5;
+import static l1j.server.server.model.character.skill.CSkillId.근거리명중5;
+import static l1j.server.server.model.character.skill.CSkillId.기술내성8;
+import static l1j.server.server.model.character.skill.CSkillId.기술적중5;
+import static l1j.server.server.model.character.skill.CSkillId.대미지감소5;
+import static l1j.server.server.model.character.skill.CSkillId.덱3;
+import static l1j.server.server.model.character.skill.CSkillId.루돌프의버프;
+import static l1j.server.server.model.character.skill.CSkillId.마법적중5;
+import static l1j.server.server.model.character.skill.CSkillId.메티스축복주문서;
+import static l1j.server.server.model.character.skill.CSkillId.모든내성3;
+import static l1j.server.server.model.character.skill.CSkillId.모든속성저항20;
+import static l1j.server.server.model.character.skill.CSkillId.모든적중3;
+import static l1j.server.server.model.character.skill.CSkillId.민첩빙수;
+import static l1j.server.server.model.character.skill.CSkillId.버닝샷;
+import static l1j.server.server.model.character.skill.CSkillId.버서크;
+import static l1j.server.server.model.character.skill.CSkillId.성혈버프;
+import static l1j.server.server.model.character.skill.CSkillId.아우라;
+import static l1j.server.server.model.character.skill.CSkillId.어드밴스;
+import static l1j.server.server.model.character.skill.CSkillId.완력빙수;
+import static l1j.server.server.model.character.skill.CSkillId.용언내성3;
+import static l1j.server.server.model.character.skill.CSkillId.용언적중5;
+import static l1j.server.server.model.character.skill.CSkillId.원거리대미지5;
+import static l1j.server.server.model.character.skill.CSkillId.원거리명중5;
+import static l1j.server.server.model.character.skill.CSkillId.위즈3;
+import static l1j.server.server.model.character.skill.CSkillId.인트3;
+import static l1j.server.server.model.character.skill.CSkillId.잠재력저지먼트1;
+import static l1j.server.server.model.character.skill.CSkillId.잠재력저지먼트2;
+import static l1j.server.server.model.character.skill.CSkillId.잠재력저지먼트3;
+import static l1j.server.server.model.character.skill.CSkillId.잠재력저지먼트4;
+import static l1j.server.server.model.character.skill.CSkillId.잠재력저지먼트5;
+import static l1j.server.server.model.character.skill.CSkillId.정령내성8;
+import static l1j.server.server.model.character.skill.CSkillId.정령적중5;
+import static l1j.server.server.model.character.skill.CSkillId.정상의가호;
+import static l1j.server.server.model.character.skill.CSkillId.지식빙수;
+import static l1j.server.server.model.character.skill.CSkillId.천하장사버프;
+import static l1j.server.server.model.character.skill.CSkillId.콘3;
+import static l1j.server.server.model.character.skill.CSkillId.포텐셜;
+import static l1j.server.server.model.character.skill.CSkillId.프라임;
+import static l1j.server.server.model.character.skill.CSkillId.프라임1;
+import static l1j.server.server.model.character.skill.CSkillId.혈맹버프AC;
+import static l1j.server.server.model.character.skill.CSkillId.혈맹버프HP증가;
+import static l1j.server.server.model.character.skill.CSkillId.혈맹버프PVP감소;
+import static l1j.server.server.model.character.skill.CSkillId.혈맹버프PVP추가;
+import static l1j.server.server.model.character.skill.CSkillId.혈맹버프마방;
+import static l1j.server.server.model.character.skill.CSkillId.혈맹버프올내성;
+import static l1j.server.server.model.character.skill.CSkillId.혈맹버프올스텟;
+import static l1j.server.server.model.character.skill.CSkillId.혈맹버프올적중;
+import static l1j.server.server.model.character.skill.CSkillId.혈맹버프회복;
+import static l1j.server.server.model.character.skill.CSkillId.힘3;
 
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
-import l1j.server.server.model.Instance.User;
+import java.util.Iterator;
+
 import l1j.server.server.model.CCreature;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.effect.PcClanBuffEffects;
 import l1j.server.server.model.character.skill.aura.CSkillEffect_p_aura;
 import l1j.server.server.model.network.core.sc.packet.SC_InventoryIcon;
@@ -12,10 +298,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus2;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.utils.eKind;
 
-import static l1j.server.server.model.character.skill.CSkillEffect.Bonus.*;
-import static l1j.server.server.model.character.skill.CSkillId.*;
-
-/** One immutable runtime definition per ID. CSkillData still owns the game metadata. */
 public final class CSkillInfo {
     public static final int TOGO_BUFF_SECONDS = 1800;
     public static final int TOP_RANKER_BLESSING_SECONDS = 600;
@@ -66,7 +348,6 @@ public final class CSkillInfo {
                 fixed(WEAPON_DAMAGE_RATE, 5), fixed(MELEE_HIT, 5),
                 fixed(RANGED_DAMAGE, 5), fixed(RANGED_HIT, 5),
                 fixed(SP, 5), fixed(ARMOR_REDUCTION, 5), fixed(AC, -5));
-        // Persistent external potential bonuses share one source per skill ID.
         registerManaged(hp300, null, fixed(MAX_HP, 300));
         registerManaged(mp300, null, fixed(MAX_MP, 300L << 32));
         registerManaged(대미지감소5, null, fixed(ARMOR_REDUCTION, 5));
@@ -299,8 +580,6 @@ public final class CSkillInfo {
         registerContextual(INVISIBILITY, CSkillEffectActivation::castInvisibility, CSkillEffectActivation::startInvisibility);
         registerContextual(BLIND_HIDING, CSkillEffectActivation::castInvisibility, CSkillEffectActivation::startInvisibility);
         registerContextual(RINDVIOR_SILENCE, CSkillEffectActivation::castRindviorSilence, CSkillEffectActivation::startRindviorSilence);
-        // Dedicated control casts: target PC state/visuals must execute on that
-        // target's existing 32-slot controller FIFO. NPC admission remains on NpcServer.
         registerContextual(SHAPE_CHANGE, CSkillEffectActivation::onShapeChange, CSkillEffectActivation::PumpStartTransformSkill);
         registerContextual(TOMAHAWK, CSkillEffectActivation::onTomahawk, CSkillEffectActivation::startTomahawkFromOwner);
         registerContextual(ARMOR_BRAKE, CSkillEffectActivation::castArmorBreak, CSkillEffectActivation::startArmorBreakFromOwner);
@@ -319,9 +598,6 @@ public final class CSkillInfo {
                 fixed(BOW_HIT_RATE, 9), fixed(BOW_DAMAGE_RATE, 9),
                 fixed(WEAPON_HIT_RATE, 9), fixed(WEAPON_DAMAGE_RATE, 9),
                 fixed(SP, 6), fixed(MAGIC_HIT, 6), fixed(MAX_HP, 500));
-        // Legacy item/skill grant paths formerly changed base stats directly.
-        // Five externally imposed Judgment debuffs must be removed by source,
-        // not by inverse arithmetic against already-capped resistance totals.
         registerManaged(잠재력저지먼트1, null, new CSkillEffect.SpecialPenalty(eKind.ABILITY.value(), -15));
         registerManaged(잠재력저지먼트2, null, new CSkillEffect.SpecialPenalty(eKind.SPIRIT.value(), -15));
         registerManaged(잠재력저지먼트3, null, new CSkillEffect.SpecialPenalty(eKind.DRAGON_SPELL.value(), -15));
@@ -329,7 +605,6 @@ public final class CSkillInfo {
         registerManaged(잠재력저지먼트5, null, fixed(MR, -15L << 32));
         registerManaged(어드밴스, null, MAX_HP, MAX_MP);
         registerManaged(STATUS_WISDOM_POTION, null, fixed(SP, 2), fixed(MP_REGEN, 2));
-        // The master polymorph ring grants fixed bonuses independent of other sources.
         registerManaged(POLY_RING_MASTER, null, fixed(MAX_HP, 200),
                 fixed(PRIMARY_STATS, 0x010101010101L));
         registerManaged(BRAVE_AVATAR_1ST, null, fixed(MR, 10L << 32),
@@ -479,7 +754,6 @@ public final class CSkillInfo {
         return new CSkillEffect.Fixed(effect, captured);
     }
 
-    /** Resolve the chosen source on the recipient owner without stacking the modifier. */
     public static void ActivateAuraSkill(User pc, CSkillEffect_p_aura source) {
         if (source == null) {
             if (pc.hasSkillEffect(BRAVE_AVATAR_1ST)) pc.skillEffectRemoveFromOwner(BRAVE_AVATAR_1ST, true);
@@ -564,7 +838,6 @@ public final class CSkillInfo {
         return info != null && info.effects != null;
     }
 
-    /** The existing character_buff.poly_id field carries this marker for Berserkers only. */
     public static final int BERSERKERS_SUPPORT_VARIANT = 1;
 
     public static long berserkersModifier(boolean support) {
@@ -572,11 +845,9 @@ public final class CSkillInfo {
     }
 
     public static boolean submitSupportBerserkers(User target) {
-        // The negative duration selects the support NPC's distinct attack bonuses.
         return target.submitSkillPumpStart(BERSERKERS, -320);
     }
 
-    /** Shared stat application for casts and login restores with distinct timer and packet rules. */
     public static void applyFixedModifierFromOwner(User target, int skillId) {
         final long captured = switch (skillId) {
             case AQUA_PROTECTER, FREEZEENG_ARMOR -> 5;
@@ -624,7 +895,6 @@ public final class CSkillInfo {
             int rangedDamage, int rangedHit, int sp, int magicHit, int pvpReduction,
             int ac, int mr, int pvpDamage, int allResistance, int allPierce, long primaryStats) {}
 
-    /** Resolves fixed scroll stats without applying them to a live character. */
     public static FixedItemBonuses fixedItemBonuses(int skillId) {
         final CSkillInfo info = get(skillId);
         if (info == null || info.effects == null) {

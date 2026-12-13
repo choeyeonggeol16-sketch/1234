@@ -1,11 +1,12 @@
+// 배울 수 있는 마법과 구매 조건을 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillDB;
-import l1j.server.server.model.Instance.*;
 import l1j.server.server.model.network.buffer.Assemble;
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 
 public final class SC_SkillBuy {
     private SC_SkillBuy() {}

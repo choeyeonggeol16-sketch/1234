@@ -1,32 +1,14 @@
-/*
- * This program is free software; you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation; either version 2, or (at your option)
- * any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA
- * 02111-1307, USA.
- *
- * http://www.gnu.org/copyleft/gpl.html
- */
+// NPC 대화에서 지정된 안내 화면을 플레이어에게 보여 준다. (GPL 2 이상, 무보증. src/NOTICE.txt 참조)
 package l1j.server.server.model.npc.action;
 
 import java.util.ArrayList;
-
-import org.w3c.dom.Element;
-import org.w3c.dom.NodeList;
 
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.npc.dialog.CNpcHtml;
 import l1j.server.server.utils.IterableElementList;
+import org.w3c.dom.Element;
+import org.w3c.dom.NodeList;
 
 public class CNpcShowHtmlAction extends CNpcXmlAction {
 	private final String _htmlId;

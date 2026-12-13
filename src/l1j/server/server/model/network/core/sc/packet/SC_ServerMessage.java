@@ -1,3 +1,4 @@
+// 서버 메시지 번호와 치환 문구를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
@@ -80,14 +81,6 @@ public final class SC_ServerMessage {
                 .putShort((short)type).put((byte)0));
     }
 
-    
-
-
-    /**
-     * Wire-compatible single-parameter message-code packet for shared fanout.
-     * The same MS949 bytes and terminating NUL as Assemble.writeS.
-     */
-
     public static CSharedBroadcast.NativeWireWriter nativeWriter(int type) {
         return b -> b.put((byte)Opcodes.S_MESSAGE_CODE)
                      .putShort((short)type).put((byte)0);
@@ -108,9 +101,5 @@ public final class SC_ServerMessage {
             if(msg3!=null){CSharedBroadcast.writeMS949(b,msg3);b.put((byte)0);}
         };
     }
-
-
-
-    
 
 }

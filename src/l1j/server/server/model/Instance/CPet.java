@@ -1,12 +1,11 @@
+// 펫의 성장과 능력치, 주인과의 관계 및 행동을 관리한다.
 package l1j.server.server.model.Instance;
 
-import l1j.server.server.storage.cached.CCachedItem;
-import l1j.server.server.storage.cached.CTransaction;
-import l1j.server.server.datatables.CObjectDB;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
@@ -18,16 +17,12 @@ import java.util.logging.Logger;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.ActionCodes;
 import l1j.server.server.IdFactory;
-import l1j.server.server.model.AreaBasedRule;
-import l1j.server.server.model.world.CWorldWork;
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.datatables.ExpTable;
+import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.CCreature;
-import l1j.server.server.model.inventory.CGroundInventory;
-import l1j.server.server.model.inventory.CInventoryTransaction;
-import l1j.server.server.model.inventory.CInventory;
-import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.character.action.CAttackAction;
 import l1j.server.server.model.character.combat.statistics.CUserKillDeathInfo;
 import l1j.server.server.model.character.companion.CompanionSettings;
@@ -43,19 +38,23 @@ import l1j.server.server.model.character.companion.instance.CPetDB;
 import l1j.server.server.model.character.companion.instance.CompanionTraining;
 import l1j.server.server.model.character.companion.instance.CompanionUpdateFlag;
 import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.inventory.CInventory;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_HPMeter;
 import l1j.server.server.model.network.core.sc.packet.SC_RemoveObject;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
+import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.npc.ai.CNPCServer;
 import l1j.server.server.model.npc.ai.NpcEventFactory;
+import l1j.server.server.model.npc.ai.action.CNpcGetItemAction;
 import l1j.server.server.model.npc.ai.action.dFollow;
 import l1j.server.server.model.npc.ai.action.dPetDefault;
-import l1j.server.server.model.npc.ai.action.CNpcGetItemAction;
+import l1j.server.server.model.world.CWorldWork;
 import l1j.server.server.model.world.instance.shared.CEffectTrigger;
 import l1j.server.server.packets.Protocol.MainServer.Companion.Proto.CompanionT.eCommand;
 import l1j.server.server.packets.Protocol.MainServer.Companion.Proto.SC_COMPANION_BUFF_NOTI;
@@ -65,15 +64,18 @@ import l1j.server.server.packets.Protocol.MainServer.Companion.Proto.SC_COMPANIO
 import l1j.server.server.packets.Protocol.MainServer.Inventory.Proto.SC_UPDATE_INVENTORY_NOTI;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_WORLD_PUT_OBJECT_NOTI;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.storage.CacheD;
 import l1j.server.server.storage.CUserDb;
+import l1j.server.server.storage.CacheD;
+import l1j.server.server.storage.cached.CCachedItem;
+import l1j.server.server.storage.cached.CTransaction;
 import l1j.server.server.templates.CNPCClassConst;
+
 public class CPet extends CNPC{
     private static final Logger COMPANION_LOG = Logger.getLogger(CPet.class.getName());
     private static final AtomicReferenceFieldUpdater<CPet, CIOThreadCallback.WheelTask> FOLLOW_TRANSFER =
             AtomicReferenceFieldUpdater.newUpdater(CPet.class, CIOThreadCallback.WheelTask.class,
                     "pendingFollowTransfer");
-    
+
     public static void do_store_companions(){
         for(CPet companion : CWorld.getInstance().getAllCompanions()){
             synchronized (companion) {
@@ -84,23 +86,23 @@ public class CPet extends CNPC{
             }
         }
     }
-    
+
     private static boolean unload_companion(User master, CItem item){
         CPet companion = master.get_companion();
         if(companion == null)
             return false;
-        
+
         if(companion.get_control_object_id() == item.getId()){
-            master.remove_companion();		
+            master.remove_companion();
             return true;
         }
         return false;
     }
-    
+
     private static boolean use_stats_initialized(User master, CItem item){
         if(item.getItemId() != CompanionSettings.STATS_INITIALIZED_ITEM_ID)
             return false;
-        
+
         CPet companion = master.get_companion();
         if(companion == null){
             master.sendPackets("펫을 소환한 상태에서 사용해주세요.");
@@ -117,17 +119,17 @@ public class CPet extends CNPC{
         companion.do_stats_initialized();
         return true;
     }
-    
+
     private static boolean use_name_change_initialized(User master, CItem item){
         if(item.getItemId() != CompanionSettings.NAME_CHANGED_ITEM_ID)
             return false;
-        
+
         CPet companion = master.get_companion();
         if(companion == null){
             master.sendPackets("펫을 소환한 상태에서 사용해주세요.");
             return true;
         }
-        
+
         if(!master.getInventory().DeleteItemInInventory(CompanionSettings.NAME_CHANGED_ITEM_ID, 1)){
             master.sendPackets("아이템 정보를 찾을 수 없습니다.");
             return true;
@@ -138,12 +140,12 @@ public class CPet extends CNPC{
         master.sendPackets(String.format("%s의 이름을 초기화했습니다.", source_name));
         return true;
     }
-    
+
     private static boolean use_friend_ship_bonuses(User master, CItem item){
         CompanionFriendShipBonus bonus = CompanionFriendShipBonus.from_item_id(item.getItemId());
         if(bonus == null)
             return false;
-        
+
         CPet companion = master.get_companion();
         if(companion == null){
             master.sendPackets("펫을 소환한 상태에서 사용해주세요.");
@@ -173,12 +175,12 @@ public class CPet extends CNPC{
             companion.send_effect(bonus.get_effect_id());
         return true;
     }
-    
+
     private static boolean use_buff_item(User master, CItem item){
         CompanionBuffInfo bInfo = CompanionBuffInfo.from_item_id(item.getItemId());
         if(bInfo == null)
             return false;
-        
+
         CPet companion = master.get_companion();
         if(companion == null){
             master.sendPackets("펫을 소환한 상태에서 사용해주세요.");
@@ -187,8 +189,6 @@ public class CPet extends CNPC{
         synchronized (companion) {
             if (companion.retiring || companion.isDestroyed() || master.get_companion() != companion
                     || companion.m_master != master || !CNPCServer.getInstance().isRunning()) return true;
-            // Take the inventory monitor before the short handoff lock. This
-            // also prevents another request from taking the same item during admission.
             final boolean accepted;
             synchronized (master.getInventory()) {
                 accepted = companion.AddInfectedSkill(bInfo, bInfo.get_duration(), item);
@@ -218,21 +218,21 @@ public class CPet extends CNPC{
             use_elixir(master, item_id, new int[]{ 1, 0, 0});
         }else if(item_id == CompanionSettings.ELIXIR_CON_ITEM_ID){
             use_elixir(master, item_id, new int[]{ 0, 1, 0});
-        }else if(item_id == CompanionSettings.ELIXIR_INT_ITEM_ID){			
+        }else if(item_id == CompanionSettings.ELIXIR_INT_ITEM_ID){
             use_elixir(master, item_id, new int[]{ 0, 0, 1});
         }else{
             return false;
         }
         return true;
     }
-    
+
     private static void use_elixir(User master, int item_id, int[] added_stats){
         CPet companion = master.get_companion();
         if(companion == null){
             master.sendPackets("펫을 소환한 상태에서 사용해주세요.");
             return;
         }
-        if(companion.get_remain_elixir() <= 0){			
+        if(companion.get_remain_elixir() <= 0){
             master.sendPackets("펫에게 남아있는 엘릭서 갯수가 모자랍니다.");
             return;
         }
@@ -256,35 +256,35 @@ public class CPet extends CNPC{
         companion.update_elixir_use_count();
         SC_COMPANION_STATUS_NOTI.send(master, companion, CompanionUpdateFlag.UPDATE_ALL);
     }
-    
+
     public static boolean use_item(User master, CItem item){
         if(use_stats_initialized(master, item))
             return true;
-        
+
         if(use_friend_ship_bonuses(master, item))
             return true;
-        
+
         if(use_buff_item(master, item))
             return true;
-        
+
         if(use_elixir(master, item))
             return true;
-        
+
         if(use_name_change_initialized(master, item))
             return true;
-        
+
         CompanionClassInfo cInfo = CompanionClassInfo.from_item_id(item.getItemId());
         if(cInfo == null)
             return false;
-        
+
         if(unload_companion(master, item))
             return true;
-        
+
         if(master.get_companion() != null){
             master.remove_companion();
             return true;
         }
-        
+
         final int controlId = item.getId();
         if (!canOpenNecklace(master, item)) return true;
         if (CPetDB.needsRecovery(controlId)) {
@@ -315,8 +315,6 @@ public class CPet extends CNPC{
                     return true;
                 }
                 companion = newInstance(master, cInfo, controlId);
-                // The first base row and initial skills commit together. Never
-                // use the regular UPSERT when a missing row is being created.
                 uncertain = true;
                 if (!companion.create_instance()) {
                     master.sendPackets("펫을 저장하지 못했습니다. 다시 시도해주세요.");
@@ -329,7 +327,6 @@ public class CPet extends CNPC{
                     master.sendPackets("펫 정보가 일치하지 않습니다. 관리자에게 문의해주세요.");
                     return true;
                 }
-                // Read all persistent skill data before charging resurrection.
                 if (!companion.load_skills()) {
                     master.sendPackets("펫 스킬을 읽을 수 없습니다. 다시 시도해주세요.");
                     return true;
@@ -345,7 +342,6 @@ public class CPet extends CNPC{
                     return true;
                 }
                 if (!canOpenNecklace(master, item)) return true;
-                // Reserve every saved effect before charging for resurrection.
                 buffsApplied = true;
                 for (int i = 0; i < buffs.length; i++) {
                     if (buffs[i] > 0 && !companion.AddInfectedSkill(
@@ -361,8 +357,6 @@ public class CPet extends CNPC{
                     companion.resurrect(companion.get_base_max_hp() / 4);
                     companion.setResurrect(true);
                 }
-                // Preserve existing binding persistence (regular save / removal).
-                // Pending/active admission already prevents transfers meanwhile.
                 companion.set_is_oblivion(false);
             }
 
@@ -379,8 +373,6 @@ public class CPet extends CNPC{
             companion.setHeading(master.getHeading());
             companion.setLightSize(companion.getNpcTemplate().getLightSize());
             if (loaded.companion != null) {
-                // A restart after activation must not reopen a previously
-                // oblivious necklace as transferable. Persist the binding first.
                 uncertain = true;
                 if (loaded.wasOblivion && !companion.persistBinding()) {
                     master.sendPackets("펫 소환 상태를 저장하지 못했습니다. 다시 시도해주세요.");
@@ -404,8 +396,6 @@ public class CPet extends CNPC{
                     if (CWorld.getInstance().findObject(companion.getId()) == companion) {
                         companion.deleteMe();
                     } else {
-                        // Failed publication must not persist or delete some
-                        // other actor that already owns the world ID.
                         try {
                             master.clear_companion(companion);
                             companion.set_master(null);
@@ -428,7 +418,7 @@ public class CPet extends CNPC{
             }
         }
     }
-    
+
     private static boolean canOpenNecklace(User master, CItem item) {
         return !master.isLogoutStarted() && !master.isItemTransferBusy()
                 && master.getTradeID() == 0 && !master.isTradeResolving()
@@ -444,8 +434,6 @@ public class CPet extends CNPC{
 
         void restoreVitals() {
             if (companion == null) return;
-            // The saved current values can exceed the bare maximum until
-            // learned skills and buffs are restored. Keep a fresh resurrection.
             if (currentHp > 0) companion.setCurrentHp(currentHp);
             companion.setCurrentMp(currentMp);
         }
@@ -472,13 +460,13 @@ public class CPet extends CNPC{
         }
         return loaded;
     }
-    
+
     private static CPet newInstance(User master, CompanionClassInfo cInfo, int control_object_id){
         CPet companion = newInstance();
         companion.setId(IdFactory.getInstance().nextId());
         companion.set_control_object_id(control_object_id);
         companion.set_class_info(cInfo);
-        
+
         CNPCClassConst npc = companion.getNpcTemplate();
         companion.setName(cInfo.get_class_npc_name_id());
         companion.setLevel(1);
@@ -495,7 +483,7 @@ public class CPet extends CNPC{
         companion.installTier(class_skill_info);
         return companion;
     }
-    
+
     private static CPet newInstance(User master, ResultSet rs) throws SQLException{
         CPet companion = newInstance();
         companion.setId(rs.getInt("object_id"));
@@ -522,11 +510,11 @@ public class CPet extends CNPC{
         companion.set_name_changed_count(rs.getInt("name_changed_count"));
         return companion;
     }
-    
+
     private static CPet newInstance(){
         return new CPet();
     }
-    
+
     private static final long serialVersionUID = 1L;
     private int m_control_object_id;
     private CompanionClassInfo m_class_info;
@@ -555,13 +543,11 @@ public class CPet extends CNPC{
     private volatile CompanionStatEffect m_stat_effect;
     private boolean m_is_teleporting;
     private long m_pink_name_millis;
-    // Buff expiry can race replacement or retirement. Detach under this
-    // short lock, then dispose world objects outside the trigger lock.
     private final Object triggerLock = new Object();
     private volatile ConcurrentHashMap<Integer, CEffectTrigger> m_triggers;
     private CPet(){
         super(null);
-    
+
         m_exercise_skills = new ArrayList<Skill>();
         m_non_exercise_skills = new ArrayList<Skill>();
         m_is_combo_time = false;
@@ -570,7 +556,7 @@ public class CPet extends CNPC{
         m_combo_count = 0;
         m_name_changed_count = 0;
     }
-    
+
     public void set_control_object_id(int control_object_id){
         m_control_object_id = control_object_id;
     }
@@ -590,18 +576,11 @@ public class CPet extends CNPC{
     public void set_command_state(eCommand command_state){
         m_command_state = command_state;
         final boolean collecting = command_state == eCommand.TM_GetItem;
-        // Publish the pickup command to the existing CIO owner. Before,
-        // find_items() only assigned _targetItem; CNpcAI required
-        // isPickupItem() and never entered ACTION_GET_ITEM.
         if (!collecting) {
-            // Publish canceled item A before the pickup-mode flag changes,
-            // so a concurrent CIO owner cannot observe the new command
-            // while still finding the old pickup target.
             _targetItem = null;
         }
         setPickupItem(collecting);
         if (collecting) {
-            // Search must run on the CIO NPC owner, not the command thread.
             _itemSearchCooldown = 0;
         }
         if (!isAiRunning()) {
@@ -612,12 +591,10 @@ public class CPet extends CNPC{
         return m_command_state;
     }
 
-    /** A temporary map mismatch may have stopped the existing follow action. */
     public void resumeAfterFollowTeleport() {
         startAI();
     }
 
-    /** Keep a rejected wheel submission for the existing owner heartbeat. */
     public void deferFollowTransferRetry(CIOThreadCallback.WheelTask transfer) {
         for (;;) {
             if (retiring || isDestroyed()) return;
@@ -722,7 +699,7 @@ public class CPet extends CNPC{
                 (get_is_combo_time() ? CompanionSettings.COMBO_ATTACK_DELAY_REDUCE : 0D);
     }
     public double get_movedelay_reduce(){
-        return m_skill_effect == null ? 0D : m_skill_effect.get_move_delay_reduce() + 
+        return m_skill_effect == null ? 0D : m_skill_effect.get_move_delay_reduce() +
                 (get_is_combo_time() ? CompanionSettings.COMBO_MOVE_DELAY_REDUCE : 0D);
     }
     public int get_pvp_dmg_ratio(){
@@ -749,7 +726,7 @@ public class CPet extends CNPC{
     public CompanionSkillInfo select_exercise_skills(){
         if(m_exercise_skills == null || m_exercise_skills.size() <= 0)
             return null;
-        
+
         Skill sk = m_exercise_skills.get(GameRandom.next(m_exercise_skills.size()));
         return sk == null ? null : CompanionSkillInfo.get_companion_skills(sk.get_id(), sk.get_enchant());
     }
@@ -778,7 +755,7 @@ public class CPet extends CNPC{
         }
         return null;
     }
-    
+
     public CompanionSkillEffect get_skill_effect(){
         return m_skill_effect;
     }
@@ -860,7 +837,6 @@ public class CPet extends CNPC{
         final CEffectTrigger displaced;
         synchronized (triggerLock) {
             if (retiring || isDestroyed()) {
-                // Ownership was already handed to this method by the publisher.
                 displaced = trigger;
             } else {
                 if (m_triggers == null) m_triggers = new ConcurrentHashMap<>();
@@ -901,12 +877,12 @@ public class CPet extends CNPC{
             return m_triggers == null ? null : new ArrayList<>(m_triggers.values());
         }
     }
-    
+
     public int get_pink_name_remain_seconds(){
         long diff = System.currentTimeMillis() - get_pink_name_millis();
         return (int)(diff >= 1000 && diff < 20000 ? diff / 1000 : 0);
     }
-    
+
     public void do_name_change(String replace_name){
         setName(replace_name);
         update_name();
@@ -927,7 +903,7 @@ public class CPet extends CNPC{
         if(m_master != null)
             SC_COMPANION_STATUS_NOTI.send(m_master, this, CompanionUpdateFlag.UPDATE_NAME);
     }
-    
+
     public synchronized boolean do_open_tier(CompanionClassSkillInfo class_skill_info){
         if (retiring || isDestroyed()) return false;
         return update_skills(installTier(class_skill_info));
@@ -952,31 +928,28 @@ public class CPet extends CNPC{
         int level = getLevel();
         int total_added_stats = getNonSkillAddedStatStr() + getNonSkillAddedStatCon()
                 + getNonSkillAddedStatInt() - get_elixir_use_count();
-        
+
         int added_stat = (Math.min(level, 50)) / 10;
         if(level > 50)
             added_stat += (level - 50);
-        
+
         return added_stat - total_added_stats;
     }
-    
+
     public int get_remain_elixir(){
         int level = getLevel();
         if(level < CompanionSettings.ELIXIR_MIN_USE_LEVEL)
             return 0;
-        
+
         int remain_level = (level - CompanionSettings.ELIXIR_MIN_USE_LEVEL) + CompanionSettings.ELIXIR_BY_LEVEL;
         int remain_elixir = remain_level / CompanionSettings.ELIXIR_BY_LEVEL;
         return Math.min(remain_elixir, CompanionSettings.ELIXIR_MAX_USE_COUNT);
     }
-    
-    // Dedicated event codes in the existing NPC inbox. Neither is combat credit.
+
     public static final int PET_ATTACK = Integer.MIN_VALUE + 10;
     public static final int PET_PULL_BACK = Integer.MIN_VALUE + 11;
     private final PetSummonActionHelper petCommands = new PetSummonActionHelper();
 
-    // Serialize only this pet's order producers. Never retain a character or a pooled
-    // event in the duplicate filter, and never take a combat/inventory lock here.
     private static final class PetSummonActionHelper {
         private volatile long pendingAttack;
 
@@ -1008,7 +981,6 @@ public class CPet extends CNPC{
         if (!isAiRunning()) startAI();
     }
 
-    /** Only the NPC owner may change the current target for a player order. */
     public boolean OnPetCommand(int command, CCreature target) {
         petCommands.pendingAttack = 0L;
         if (command == PET_PULL_BACK) {
@@ -1035,7 +1007,7 @@ public class CPet extends CNPC{
             }
         }
     }
-    
+
     private synchronized void do_death_penalty() {
         if (retiring || isDestroyed()) return;
         if (trainingClaim != null) {
@@ -1052,7 +1024,6 @@ public class CPet extends CNPC{
 
         final User master = m_master;
         if (master != null && master.getInventory().HaveItemByClassId(CompanionSettings.EXP_SAFETY_ITEMID)) {
-            // A retiring inventory cannot safely disprove the protection.
             if (!master.getInventory().tryBeginEquipmentChange()) return;
             try {
                 if (master.getInventory().DeleteItemInInventory(CompanionSettings.EXP_SAFETY_ITEMID, 1)) {
@@ -1067,9 +1038,6 @@ public class CPet extends CNPC{
         int exp = (int)(need_exp * 0.05);
         final int controlObjectId = get_control_object_id();
         final int ownerId = m_master != null ? m_master.getId() : getId();
-        // Admission precedes the memory mutation. If CacheD is full/closed,
-        // leave the companion's XP untouched rather than accepting a change
-        // with no persistence work. SQL failures remain in the ordered retry lane.
         try {
             CacheD.getInstance().submitDbJobRetryOrdered(ownerId, () -> {
             synchronized (this) {
@@ -1080,21 +1048,19 @@ public class CPet extends CNPC{
                 ps.setInt(1, exp);
                 ps.setInt(2, controlObjectId);
                 ps.executeUpdate();
-            } catch (java.sql.SQLException ex) {
+            } catch (SQLException ex) {
                 throw new IllegalStateException("Companion recovery persistence failed: " + controlObjectId, ex);
             }
             }
             });
         } catch (RejectedExecutionException rejected) {
-            // Death/cleanup must still complete. Do NOT apply an XP penalty
-            // if its recovery value cannot be durably queued.
             COMPANION_LOG.log(Level.SEVERE, "Companion penalty persistence admission failed: " + controlObjectId, rejected);
             return;
         }
         set_keep_exp(exp);
         applyExpChange(-exp, CompanionUpdateFlag.UPDATE_EXP, ExpChange.COMBAT, notify);
     }
-    
+
     public void do_restore_keep_exp(boolean is_pass_needed){
         int keep_exp = get_keep_exp();
         if(keep_exp <= 0){
@@ -1109,7 +1075,7 @@ public class CPet extends CNPC{
                 return;
             }
         }
-        
+
         synchronized (this) {
             if (get_keep_exp() != keep_exp) return;
             set_keep_exp(0);
@@ -1117,7 +1083,7 @@ public class CPet extends CNPC{
             update_keep_exp();
         }
     }
-    
+
     public void do_combo_run(){
         synchronized (this) {
             int generation = comboGeneration + 1;
@@ -1153,14 +1119,11 @@ public class CPet extends CNPC{
     }
 
     private static long companionRegenerationIntervalMs() {
-        // A nonpositive setting used to trigger on every second of the game clock.
         return Math.max(1, CompanionSettings.REGENERATION_TICK_SECONDS) * 1_000L;
     }
 
-    // The NPC monitor serializes registration, ticks, and retirement.
     final long startCompanionRegeneration(long nowMs) {
         ++companionRegenerationGeneration;
-        // Spread newly registered companions across their first configured interval.
         companionRegenerationAt = nowMs + 1L + GameRandom.nextLong(companionRegenerationIntervalMs());
         return companionRegenerationAt;
     }
@@ -1204,9 +1167,7 @@ public class CPet extends CNPC{
         }
         if (getCurrentMp() < getMaxMp()) changeNpcMp(1L);
     }
-    
-    // This instance may never write after retirement starts. The existing
-    // instance monitor orders all pet writes against the retirement transaction.
+
     private volatile boolean retiring;
     private boolean retirementCleanupPending;
     private boolean retirementSaved;
@@ -1235,9 +1196,6 @@ public class CPet extends CNPC{
             }
         }
 
-        // Preserve the old reset values and order, but do not perform any
-        // separate child-table write. If preparation or commit fails, retire
-        // without a fallback save that could overwrite the authoritative row.
         retiring = true;
         boolean prepared = false;
         try {
@@ -1246,7 +1204,6 @@ public class CPet extends CNPC{
             for (int spellId : CSkillId.COMPANION_BUFFS) {
                 if (hasSkillEffect(spellId)) removeSkillEffect(spellId);
             }
-            // Replace rather than clear arrays a concurrent reader may hold.
             set_exercise_skills(new ArrayList<Skill>());
             set_non_exercise_skills(new ArrayList<Skill>());
             installTier(tierOne);
@@ -1265,11 +1222,11 @@ public class CPet extends CNPC{
     public void do_stats_initialized(){
         if(m_master == null)
             return;
-        
+
         resetAllocatedStats();
         update_stats();
         update_instance();
-        SC_COMPANION_STATUS_NOTI.send(m_master, this, CompanionUpdateFlag.UPDATE_ALL);		
+        SC_COMPANION_STATUS_NOTI.send(m_master, this, CompanionUpdateFlag.UPDATE_ALL);
     }
 
     private void resetAllocatedStats() {
@@ -1277,7 +1234,7 @@ public class CPet extends CNPC{
         AddStatBonusCon(-getNonSkillAddedStatCon());
         AddStatBonusInt(-getNonSkillAddedStatInt());
     }
-    
+
     public void do_traning(boolean skipCosts) {
         final User owner = m_master;
         if (owner == null) return;
@@ -1320,7 +1277,6 @@ public class CPet extends CNPC{
                 });
                 receipt.commitAfterInventoryRelease(() -> finishTraining(claim, false, true));
             } catch (RuntimeException | Error failure) {
-                // try-with-resources releases the staging gate before normal exception handling.
                 finishTrainingOutsideOwner(claim, false);
                 throw failure;
             }
@@ -1342,12 +1298,8 @@ public class CPet extends CNPC{
     }
 
     private void finishTrainingOutsideOwner(TrainingClaim claim, boolean uncertain) {
-        // Terminal publication can originate from CacheD or a retiring CIO wheel.
-        // World cleanup may write pet rows and must run off the storage worker.
         final Runnable finish = () -> finishTraining(claim, uncertain, false);
         if (!CWorldWork.tryExecute(finish)) {
-            // Shutdown drains CacheD after world admission closes. Preserve the
-            // authoritative state and release this exact companion in that case.
             finish.run();
         }
     }
@@ -1405,7 +1357,6 @@ public class CPet extends CNPC{
         final boolean notify = attached && ownerReplay;
         final boolean remove = !attached || uncertain || (claim.committed && !ownerReplay);
         if (uncertain && !claim.committed) {
-            // An unknown commit may have installed the new XP. Never save the old image over it.
             retireAfterTraining(false);
             return;
         }
@@ -1420,8 +1371,6 @@ public class CPet extends CNPC{
         }
 
         try {
-            // Relative monster/fishing XP is calculated from the committed progression.
-            // An explicit GM total remains an absolute assignment.
             if (claim.deferredExp != null) {
                 for (var exp : claim.deferredExp) {
                     try {
@@ -1508,8 +1457,6 @@ public class CPet extends CNPC{
 
     @Override
     public void pickupTargetItem(CItem targetItem) {
-        // A pending AI action must finish before the final inventory check,
-        // or observe retirement before it takes anything from the ground.
         synchronized (this) {
             if (retiring || isDestroyed() || m_master == null) return;
             super.pickupTargetItem(targetItem);
@@ -1519,7 +1466,7 @@ public class CPet extends CNPC{
     private void find_items() {
         searchTargetItem();
     }
-    
+
     private synchronized void do_drain_items(){
         if (retiring || isDestroyed() || m_master == null) return;
         final CInventory source = getInventoryIfPresent();
@@ -1535,7 +1482,7 @@ public class CPet extends CNPC{
             }
         }
     }
-    
+
     private CInventory find_drop_inventory(){
         final User owner = m_master;
         if (owner != null && !owner.isLogoutComplete()) return owner.getInventory();
@@ -1546,10 +1493,10 @@ public class CPet extends CNPC{
                 return pc.getInventory();
         }
         return CUserDb.getInstance().GetCharNameById(m_master_id) != null ?
-                null : 
+                null :
                 CWorld.getInstance().getInventory(getX(), getY(), getMapId());
     }
-    
+
     private static final class LootPending extends IllegalStateException {
         private static final long serialVersionUID = 1L;
         LootPending(int id) { super("Companion loot transfer pending " + id); }
@@ -1561,13 +1508,11 @@ public class CPet extends CNPC{
         final CInventory target = find_drop_inventory();
         for (CItem item : source.getItems()) {
             if (target == null) {
-                // A previously queued stack must not be submitted again if a later
-                // item fails. Match clearItems' world cleanup only after acceptance.
                 synchronized (source) {
                     if (source.GetByServerID(item.getId()) != item) continue;
                     try {
                         CCachedItem.Store(m_master_id, item);
-                    } catch (java.util.concurrent.RejectedExecutionException busy) {
+                    } catch (RejectedExecutionException busy) {
                         throw new LootPending(item.getId());
                     } catch (Exception failure) {
                         throw new IllegalStateException("Companion item submission failed " + item.getId(), failure);
@@ -1581,8 +1526,6 @@ public class CPet extends CNPC{
             final boolean full = target instanceof CUserInventory bag
                     && bag.CheckAddableTransfer(item, count, false) != CInventory.OK;
             if (full || source.tradeItem(item, count, target) == null) {
-                // Normal returns wait out transient owner locks. Training already
-                // uses the pet tile when the former owner cannot receive loot.
                 if (!full && !trainingRetirement) throw new LootPending(item.getId());
                 var ground = CWorld.getInstance().getInventory(getX(), getY(), getMapId());
                 if (ground == target || source.tradeItem(item, count, ground) == null)
@@ -1596,8 +1539,6 @@ public class CPet extends CNPC{
     private volatile boolean lootRetryQueued;
     private byte lootRetryStep;
 
-    // Called with the companion monitor held. The timer captures the world
-    // generation only, so a replacement pet with the same numeric ID is safe.
     private void retryLootRemoval() {
         if (lootRetryQueued) return;
         final long delay = 250L << lootRetryStep;
@@ -1628,24 +1569,24 @@ public class CPet extends CNPC{
         if (CWorld.getInstance().findObjectBySmartId(identity) instanceof CPet pet)
             pet.lootRetryQueued = false;
     }
-    
+
     public void do_pink_name(){
         update_pink_name_millis();
         send_pink_name(20);
     }
-    
+
     public void on_master_attacked(User receiver){
         if(m_command_state.equals(eCommand.TM_Aggressive)){
             update_pink_name_millis();
             send_pink_name(20);
         }
     }
-    
+
     public boolean on_buff_stopped(int skill_id){
         CompanionBuffInfo bInfo = CompanionBuffInfo.from_spell_id(skill_id);
         if(bInfo == null)
             return false;
-        
+
         if(m_master != null){
             SC_COMPANION_BUFF_NOTI.send(m_master, skill_id, 0);
             if(bInfo.get_pvp_offense() > 0)
@@ -1656,7 +1597,7 @@ public class CPet extends CNPC{
         }
         return true;
     }
-    
+
     @Override
     protected void onDeath(CCreature last_attacker) {
         if (!Die()) return;
@@ -1681,7 +1622,6 @@ public class CPet extends CNPC{
                 SC_COMPANION_STATUS_NOTI.send(m_master, this, CompanionUpdateFlag.UPDATE_ALL);
         } finally {
             DeathFinished(false);
-            // A revived or replaced pet must not inherit this death deadline.
             if (smartId != 0L) {
                 CWorldWork.scheduleActorTimer(smartId, 60_000L, sid -> {
                     final CWorld world = CWorld.getInstance();
@@ -1718,8 +1658,6 @@ public class CPet extends CNPC{
         retire(false, true);
     }
 
-    /** One persistent retirement, then the original world cleanup. Never
-     * release transfer protection if world removal failed or commit is unknown. */
     private boolean retire(boolean reset, boolean prepared) {
         try {
             if(get_is_combo_time()) set_is_combo_time(false);
@@ -1732,8 +1670,6 @@ public class CPet extends CNPC{
     }
 
     private boolean finishRetirement() {
-        // Delayed loot admission needs the persisted owner id, not a retired
-        // player, its follow task or a reference to a replacement session.
         pendingFollowTransfer = null;
         if (m_master != null && m_master.isLogoutComplete()) {
             m_master.clear_companion(this);
@@ -1770,30 +1706,22 @@ public class CPet extends CNPC{
     @Override
     public void onPerceive(User perceivedFrom) {
 		if (perceivedFrom == null) return;
-        
-        
+
         if (!SC_WORLD_PUT_OBJECT_NOTI.sendNewInstance(perceivedFrom, this)) return;
 		perceivedFrom.addKnownObject(this);
         if(perceivedFrom.getId() == get_master_id()){
             SC_COMPANION_STATUS_NOTI.send(perceivedFrom, this, CompanionUpdateFlag.UPDATE_ALL);
         }
-//        if(isDead()){
-//            SC_DoActionGFX.send(perceivedFrom.getNetConnection(), getId(), ActionCodes.ACTION_Die);
-//        }else{
-//            int remain_pink_name_seconds = get_pink_name_remain_seconds();
-//            if(remain_pink_name_seconds > 0)
-//                perceivedFrom.sendPackets(S_PinkName.create(getId(), remain_pink_name_seconds));
-//        }
     }
-    
+
     public int get_temp_max_hp(){
         return m_skill_effect == null ? 0 : m_skill_effect.get_max_hp();
     }
-    
+
     public int get_base_max_hp(){
         return super.getMaxHp();
     }
-    
+
     @Override
     protected void on_moved(){
         final var triggers = m_triggers;
@@ -1801,15 +1729,15 @@ public class CPet extends CNPC{
         for(CEffectTrigger trigger : triggers.values())
             trigger.do_move(getX(), getY(), getHeading());
     }
-    
+
     public void on_attacked(){
     }
-    
+
     @Override
     public int getMaxHp() {
         return get_base_max_hp() + get_temp_max_hp();
     }
-    
+
     @Override
     public void setCurrentHp(int i){
         synchronized (this) {
@@ -1820,7 +1748,7 @@ public class CPet extends CNPC{
             SC_HPMeter.send(m_master, this);
         }
     }
-    
+
     @Override
     protected void onNpcAtomicHpChanged(int hp) {
         if (m_master != null) {
@@ -1833,7 +1761,7 @@ public class CPet extends CNPC{
     public void setCurrentMp(int i) {
         super.setCurrentMp(i);
     }
-    
+
     @Override
     public boolean noTarget(){
         final User master = m_master;
@@ -1843,7 +1771,6 @@ public class CPet extends CNPC{
             return true;
         }
         if (master.getMapId() != getMapId()) {
-            // A map-changing owner must not leave an obsolete follow goal.
             dPetDefault.follow(this, master);
             return true;
         }
@@ -1851,8 +1778,6 @@ public class CPet extends CNPC{
         if (m_command_state.equals(eCommand.TM_GetItem)) {
             find_items();
             if (_targetItem != null) {
-                // Item collection has its own CGetItemAction destination.
-                // Stop carrying a stale pet-default follow goal into it.
                 dFollow.clear(this);
                 return false;
             }
@@ -1871,7 +1796,7 @@ public class CPet extends CNPC{
     public boolean noTargetMaster(){
         return noTarget();
     }
-    
+
     @Override
     public void receiveDamage(CCreature attacker, int damage) {
         receiveDamage(attacker, damage, false);
@@ -1899,20 +1824,19 @@ public class CPet extends CNPC{
             }
             User.OnVioletAction(m_master, attacker);
         }
-        
+
         if(getCurrentHp() <= 0) return;
         if(hasSkillEffect(CSkillId.FOG_OF_SLEEPING)){
             removeSkillEffect(CSkillId.FOG_OF_SLEEPING);
         }else if (hasSkillEffect(CSkillId.PHANTASM)){
             removeSkillEffect(CSkillId.PHANTASM);
         }
-        
+
         if (damage <= 0) return;
         damage -= get_dmg_reduction();
         if (damage <= 0) return;
 
         if (attacker instanceof User player) {
-            // Signed PvP defence is a flat adjustment before the PC-to-pet multiplier.
             final long adjusted = (long) damage - CompanionBuffInfo.get_pvp_melee_defense_bonus(this);
             if (adjusted <= 0) return;
             damage = (int) Math.min(Integer.MAX_VALUE, adjusted);
@@ -1923,27 +1847,27 @@ public class CPet extends CNPC{
         int new_hp = applyNpcHpDelta(-(long) damage, showDamageMotion, spellHpDrain ? attacker : null);
         if (new_hp == 0) onDeath(attacker);
     }
-    
+
     @Override
     public void onAction(User player){
         if(player == null)
             return;
-        
+
         if(m_master == null){
             deleteMe();
             return;
         }
-        
+
         if(m_master.get_teleport())
             return;
-        
+
         if (AreaBasedRule.isSafetyZone(this)) {
             CAttackAction.swingOnly(player, this);
             return;
         }
         if (player.checkNonPvP(player, this))
             return;
-        
+
         CAttackAction.attackPcNpc(player, this, false);
     }
     @Override
@@ -1970,14 +1894,14 @@ public class CPet extends CNPC{
             deleteMe();
             return true;
         }
-        
+
         if(m_master.isInWarArea()){
             m_master.remove_companion();
             return true;
         }
         return false;
     }
-    
+
     private void update_friend_ship_by_exp(int exp){
         double guage = exp * CompanionSettings.FRIEND_SHIP_BY_EXP;
         double guage_bonus = CompanionBuffInfo.get_friend_ship_bonus_percent(this);
@@ -1985,14 +1909,14 @@ public class CPet extends CNPC{
             guage += (exp * guage_bonus);
         add_friend_ship_guage((int)guage);
     }
-    
+
     private int calculate_total_exp(int exp){
         int total_exp = (int)((exp > 0 ? (exp * CompanionSettings.EXP_SCALE) : exp) + getExp());
         int exp_by_level = ExpTable.getExpByLevel(CompanionSettings.COMPANION_MAX_LEVEL + 1);
         total_exp = Math.min(total_exp, exp_by_level - 1);
         return total_exp;
     }
-    
+
     public synchronized void update_exp(int exp) {
         changeExp(exp, CompanionUpdateFlag.UPDATE_EXP, ExpChange.COMBAT);
     }
@@ -2091,13 +2015,13 @@ public class CPet extends CNPC{
         set_non_exercise_skills(non_exercise);
         return true;
     }
-    
+
     public synchronized boolean update_skills(){
         if (retiring || isDestroyed()) return false;
         final ArrayList<Skill> skills = get_all_skills();
         return update_skills(skills);
     }
-    
+
     public synchronized boolean update_skills(ArrayList<Skill> skills){
         if (retiring || isDestroyed()) return false;
         try {
@@ -2117,7 +2041,7 @@ public class CPet extends CNPC{
         }
         return true;
     }
-    
+
     private static int InfectedSkillSlot(int id) {
         for (int i = 0; i < CSkillId.COMPANION_BUFFS.length; i++) {
             if (CSkillId.COMPANION_BUFFS[i] == id) return i;
@@ -2125,9 +2049,6 @@ public class CPet extends CNPC{
         return -1;
     }
 
-    // Old upserts left mutually exclusive leaves in separate rows. There is no
-    // application timestamp. Keep the longest valid remaining time, breaking
-    // ties by the stronger EXP effect, without transferring time between rows.
     private int[] LoadInfectedSkills() {
         int[] seconds = new int[CSkillId.COMPANION_BUFFS.length];
         try (var connection = DatabaseFactory.getInstance().getConnection();
@@ -2170,9 +2091,6 @@ public class CPet extends CNPC{
         }
     }
 
-    // Only a pet holding a persistent effect needs this fixed, five-slot overlay.
-    // A necklace may be removed before the NPC owner handles an accepted buff.
-    // Never wait for its shard or hold this lock during SQL.
     private transient volatile int[] pendingInfectedSkills;
 
     private synchronized boolean AddInfectedSkill(CompanionBuffInfo info, int seconds, CItem payment) {
@@ -2184,16 +2102,12 @@ public class CPet extends CNPC{
         final int[] pending = pendingInfectedSkills;
         final boolean local = CNPCServer.getInstance().isOwnerThread(this);
         synchronized (pending) {
-            // Never queue two competing grants before the owner has consumed the first.
             if (pending[slot] != 0) return false;
             for (int other : info.get_deduplications_spell_id()) {
                 int index = InfectedSkillSlot(other);
                 if (index >= 0 && pending[index] != 0) return false;
             }
             if (!local) {
-                // The owner takes the same short lock before applying the command.
-                // Reserve its existing event lease before charging. A rejected debit
-                // leaves the slot cancelled (-1) until this event is consumed.
                 if (!CIOThreadCallback.getInstance().trySubmitNpcSkillSet(this, id, seconds * 1000)) return false;
                 pending[slot] = -1;
             }
@@ -2211,8 +2125,6 @@ public class CPet extends CNPC{
             final int seconds;
             synchronized (pending) { seconds = pending[slot]; }
             if (seconds != 0) {
-                // Never hold the handoff monitor in effect callbacks or packet
-                // delivery. A concurrent save still sees the accepted command.
                 try {
                     if (seconds > 0 && !isDestroyed()) ApplyInfectedSkill(CompanionBuffInfo.from_spell_id(id), seconds * 1000);
                 } finally {
@@ -2225,8 +2137,6 @@ public class CPet extends CNPC{
     }
 
     private void ApplyInfectedSkill(CompanionBuffInfo info, int millis) {
-        // A single owner command replaces the whole exclusive family. A refresh
-        // of the same ID must not emit a late zero-duration notification.
         final int id = info.get_spell_id();
         for (int other : info.get_deduplications_spell_id()) {
             if (other != id && hasSkillEffect(other)) super.skillEffectRemoveFromOwner(other, true);
@@ -2239,13 +2149,13 @@ public class CPet extends CNPC{
             addAc(-m_skill_effect.get_ac());
             AddMDefend(-m_skill_effect.get_mr());
         }
-        
+
         CompanionSkillEffect buff_effect = CompanionSkillEffect.newInstance();
         for(Skill skInfo : get_non_exercise_skills()){
             CompanionSkillInfo cskInfo = CompanionSkillInfo.get_companion_skills(skInfo.get_id(), skInfo.get_enchant());
             if(cskInfo == null)
                 continue;
-            
+
             buff_effect.add_melee_dmg(cskInfo.get_melee_dmg())
             .add_melee_hit(cskInfo.get_melee_hit())
             .add_melee_cri_hit(cskInfo.get_melee_cri_hit())
@@ -2275,7 +2185,7 @@ public class CPet extends CNPC{
         addAc(m_skill_effect.get_ac());
         AddMDefend(m_skill_effect.get_mr());
     }
-    
+
     public void update_stats(){
         if(m_stat_effect != null){
             addAc(-m_stat_effect.get_ac());
@@ -2286,7 +2196,7 @@ public class CPet extends CNPC{
         addAc(m_stat_effect.get_ac());
         AddMDefend(m_stat_effect.get_mr());
     }
-    
+
     public synchronized boolean update_buffs() {
         if (retiring || isDestroyed()) return false;
         try {
@@ -2303,7 +2213,6 @@ public class CPet extends CNPC{
         }
     }
 
-    /** Detached duration snapshot shared by the initial notification and DB save. */
     public int[] GetInfectedSkillsToDBSave() {
         final int[] seconds = new int[CSkillId.COMPANION_BUFFS.length];
         final int[] pending = pendingInfectedSkills;
@@ -2331,7 +2240,6 @@ public class CPet extends CNPC{
         SaveSummonInfectedSkills(connection, reset ? null : GetInfectedSkillsToDBSave());
     }
 
-    // The parent row is locked first. Even an empty set replaces the old rows.
     private void SaveSummonInfectedSkills(Connection connection, int[] seconds) throws SQLException {
         try (PreparedStatement delete = connection.prepareStatement(
                 "DELETE FROM companion_instance_buff WHERE object_id=?")) {
@@ -2354,7 +2262,7 @@ public class CPet extends CNPC{
             int[] result = insert.executeBatch();
             checkBatch(result, count);
             for (int n : result) {
-                if (n != 1 && n != java.sql.Statement.SUCCESS_NO_INFO)
+                if (n != 1 && n != Statement.SUCCESS_NO_INFO)
                     throw new SQLException("Incomplete companion effect insert");
             }
         }
@@ -2375,7 +2283,7 @@ public class CPet extends CNPC{
             DatabaseFactory.logOperationFailure(CPet.class, "update_elixir_use_count", failure);
         }
     }
-    
+
     public synchronized void update_friend_ship_marble(){
         if (retiring || isDestroyed()) return;
         if (trainingClaim != null) {
@@ -2391,7 +2299,7 @@ public class CPet extends CNPC{
             DatabaseFactory.logOperationFailure(CPet.class, "update_friend_ship_marble", failure);
         }
     }
-    
+
     public synchronized void update_name(){
         if (retiring || isDestroyed()) return;
         CPetDB.update_cache(this, true);
@@ -2405,7 +2313,7 @@ public class CPet extends CNPC{
             DatabaseFactory.logOperationFailure(CPet.class, "update_name", failure);
         }
     }
-    
+
     public synchronized void update_tier(){
         if (retiring || isDestroyed()) return;
         try (var connection = DatabaseFactory.getInstance().getConnection();
@@ -2417,7 +2325,7 @@ public class CPet extends CNPC{
             DatabaseFactory.logOperationFailure(CPet.class, "update_tier", failure);
         }
     }
-    
+
     public synchronized void update_name_changed_count(){
         if (retiring || isDestroyed()) return;
         try (var connection = DatabaseFactory.getInstance().getConnection();
@@ -2429,7 +2337,7 @@ public class CPet extends CNPC{
             DatabaseFactory.logOperationFailure(CPet.class, "update_name_changed_count", failure);
         }
     }
-    
+
     public synchronized void update_keep_exp(){
         if (retiring || isDestroyed()) return;
         try (var connection = DatabaseFactory.getInstance().getConnection();
@@ -2441,7 +2349,7 @@ public class CPet extends CNPC{
             DatabaseFactory.logOperationFailure(CPet.class, "update_keep_exp", failure);
         }
     }
-    
+
     private static final String INSERT_PET = "insert into companion_instance set object_id=?, control_object_id=?, class_name=?, companion_name=?, friend_ship_guage=?, friend_ship_marble=?, level=?, exp=?, keep_exp=?, current_hp=?, current_mp=?, max_hp=?, max_mp=?, lawful=?, tier=?, str=?, con=?, intel=?, elixir_use_count=?, is_oblivion=?, name_changed_count=?";
     private static final String UPSERT_PET = INSERT_PET + " on duplicate key update companion_name=?, friend_ship_guage=?, friend_ship_marble=?, level=?, exp=?, keep_exp=?, current_hp=?, current_mp=?, max_hp=?, max_mp=?, lawful=?, tier=?, str=?, con=?, intel=?, elixir_use_count=?, is_oblivion=?, name_changed_count=?";
 
@@ -2513,7 +2421,7 @@ public class CPet extends CNPC{
                         skills.addBatch();
                     }
                     for (int count : skills.executeBatch()) {
-                        if (count != 1 && count != java.sql.Statement.SUCCESS_NO_INFO)
+                        if (count != 1 && count != Statement.SUCCESS_NO_INFO)
                             throw new SQLException("Pet initial skill INSERT failed");
                     }
                 }
@@ -2532,7 +2440,6 @@ public class CPet extends CNPC{
         }
     }
 
-    /** Lock/validate the persistent necklace identity before touching children. */
     private void lockPetRow(Connection connection) throws SQLException {
         try (PreparedStatement row = connection.prepareStatement(
                 "SELECT object_id FROM companion_instance WHERE control_object_id=? FOR UPDATE")) {
@@ -2551,8 +2458,6 @@ public class CPet extends CNPC{
             row.setInt(1, get_control_object_id());
             row.setInt(2, getId());
             if (row.executeUpdate() == 0) {
-                // Drivers may report changed rows only. Verify the unchanged
-                // row and its exact binding instead of creating a new row.
                 try (PreparedStatement check = connection.prepareStatement(
                         "SELECT object_id, is_oblivion FROM companion_instance WHERE control_object_id=?")) {
                     check.setInt(1, get_control_object_id());
@@ -2569,9 +2474,6 @@ public class CPet extends CNPC{
         }
     }
 
-    /** Both ordinary retirement and oblivion use one database transaction.
-     * The reset removes all old skill/buff rows and inserts exactly tier one;
-     * the normal path keeps learned skills and replaces the buff set. */
     private boolean saveRetirement(boolean reset) {
         try (Connection connection = DatabaseFactory.getInstance().getConnection()) {
             CTransaction.requireTransactionalTables(connection, "companion_instance",
@@ -2601,7 +2503,7 @@ public class CPet extends CNPC{
                         int[] result = skills.executeBatch();
                         checkBatch(result, learned.size());
                         if (reset) for (int count : result)
-                            if (count != 1 && count != java.sql.Statement.SUCCESS_NO_INFO)
+                            if (count != 1 && count != Statement.SUCCESS_NO_INFO)
                                 throw new SQLException("Incomplete initial skill insert");
                     }
                 }
@@ -2613,9 +2515,6 @@ public class CPet extends CNPC{
             } catch (SQLException | RuntimeException | Error failure) {
                 try { connection.rollback(); }
                 catch (SQLException | RuntimeException rollbackFailure) { failure.addSuppressed(rollbackFailure); }
-                // Even a successful rollback after COMMIT response loss does
-                // not prove rollback of the original transaction. Discard the
-                // connection; reconciliation performs a new locking read.
                 try { DatabaseFactory.discardConnection(connection); }
                 catch (SQLException | RuntimeException discardFailure) { failure.addSuppressed(discardFailure); }
                 throw failure;
@@ -2630,7 +2529,7 @@ public class CPet extends CNPC{
     private static void checkBatch(int[] result, int expected) throws SQLException {
         if (result.length != expected) throw new SQLException("Incomplete companion batch");
         for (int count : result) {
-            if (count < 0 && count != java.sql.Statement.SUCCESS_NO_INFO)
+            if (count < 0 && count != Statement.SUCCESS_NO_INFO)
                 throw new SQLException("Companion batch failed");
         }
     }

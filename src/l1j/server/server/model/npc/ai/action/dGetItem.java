@@ -1,3 +1,4 @@
+// NPC의 아이템 획득 요청과 획득 완료 처리를 연결한다.
 package l1j.server.server.model.npc.ai.action;
 
 import l1j.server.server.model.Instance.CItem;
@@ -10,7 +11,6 @@ public final class dGetItem {
     private dGetItem() {
     }
 
-    /** One native GET_ITEM desire execution on the existing CIO owner. */
     public static byte dGetItem(
             final CNPC creature,
             final CItem capturedItem) {
@@ -30,11 +30,8 @@ public final class dGetItem {
             return CNpcController.RESULT_DONE;
         }
 
-        // Retains the original L1 virtual hook and path/occupancy checks.
-        // A successful transfer invokes GetItemFinished inside pickup().
         creature.onTargetItem();
 
-        // A replaced target is a different desire; do not keep running A.
         return CNpcGetItemAction.targetItem(creature) == capturedItem
                 ? CNpcController.RESULT_RUNNING
                 : CNpcController.RESULT_DONE;

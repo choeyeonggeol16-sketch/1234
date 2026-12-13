@@ -1,3 +1,4 @@
+// 서버 오류 발생 시 진단 정보를 수집한다.
 package l1j.server.diagnostics;
 
 import java.io.IOException;
@@ -9,12 +10,12 @@ import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.concurrent.SynchronousQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 
-/** Bounded incident records. No Throwable, Thread, actor or Swing object enters the worker. */
 @SuppressWarnings("removal")
 public final class CCrashReport {
     private CCrashReport() {}
@@ -81,11 +82,10 @@ public final class CCrashReport {
         out.append("관측 시각   ").append(Instant.now()).append("\n\n").append(CReport.ReportInstance())
            .append("\n\n").append(CReport.ReportPacketBufferUsage())
            .append("\n\n").append(CQueryStat.QsReport()).append("\n\n").append(CProfile.ReportProfile());
-        // No thread names, SQL, exception messages, locals or user data.
         var threads = ManagementFactory.getThreadMXBean();
         if (threads.getThreadCount() <= 256) {
             long[] ids = threads.getAllThreadIds();
-            if (ids.length > 24) ids = java.util.Arrays.copyOf(ids, 24);
+            if (ids.length > 24) ids = Arrays.copyOf(ids, 24);
             out.append("\nJVM 스레드 표본 (최대 24개, 상위 3프레임)\n");
             for (ThreadInfo info : threads.getThreadInfo(ids, 3)) {
                 if (info == null) continue;

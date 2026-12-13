@@ -1,6 +1,8 @@
+// 집중 공격 대상으로 지정한 표식을 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
@@ -44,7 +46,7 @@ public static boolean send(CUserSocket client, int targetId, boolean active) {
     public static boolean send(User pc, int targetId, boolean active) {
         return pc != null && send(pc.getNetConnection(), targetId, active);
     }
-    public static void broadcastFast(l1j.server.server.model.CCreature anchor, int targetId, boolean active) {
+    public static void broadcastFast(CCreature anchor, int targetId, boolean active) {
         if (anchor == null) return;
         CSharedBroadcast.sendFormatted(anchor, CSharedBroadcast.FORMAT_TRUETARGETNEW, Opcodes.S_EVENT, targetId, (active ? 1 : 0), 0, 0, true, -1, null);
     }

@@ -1,18 +1,19 @@
+// 패시브 스킬 정보를 불러와 스킬과 기술서 번호로 조회한다.
 package l1j.server.server.model.character.skill.passive;
 
-import l1j.server.server.model.item.CDefinitionScript;
 import static l1j.server.server.model.character.skill.CSkillId.STATUS_FRUIT;
 
+import gnu.trove.map.hash.TIntObjectHashMap;
 import java.util.ArrayList;
 import java.util.HashMap;
 
-import gnu.trove.map.hash.TIntObjectHashMap;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
-import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.inventory.CUserInventory;
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import l1j.server.server.model.network.core.sc.packet.SC_InventoryIcon;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
@@ -41,7 +42,6 @@ public class PassiveLoader{
 	}
 
 	public static void reload(){
-		// A login already using the previous loader can finish with the same definitions.
 		_instance = new PassiveLoader();
 	}
 
@@ -54,7 +54,7 @@ public class PassiveLoader{
         for (PassiveInfo passive : m_passives.values())
             passivesByBook.putIfAbsent(passive.getSpellBookId(), passive);
 	}
-	
+
 	private HashMap<Integer, PassiveInfo> load(){
 		HashMap<Integer, PassiveInfo> passives = new HashMap<Integer, PassiveInfo>();
 		try (var rs = CDefinitionScript.open("passive_book_mapped")) {
@@ -75,7 +75,7 @@ public class PassiveLoader{
 	public PassiveInfo fromPassiveId(int passiveId){
 		return m_passives.get(passiveId);
 	}
-	
+
 	public PassiveInfo fromBookId(int bookId){
 		return passivesByBook.get(bookId);
 	}
@@ -84,12 +84,12 @@ public class PassiveLoader{
         final PassiveLoader loaded = _instance;
         return loaded == null ? null : loaded.fromBookId(bookId);
     }
-	
+
 	public ArrayList<PassiveInfo> fromClassType(int type){
 		ArrayList<PassiveInfo> passives = values();
 		if(passives == null)
 			return null;
-		
+
 		ArrayList<PassiveInfo> result = new ArrayList<PassiveInfo>();
 		for(PassiveInfo pInfo : passives){
 			if(pInfo.getClassType() == type)
@@ -97,11 +97,11 @@ public class PassiveLoader{
 		}
 		return result;
 	}
-	
+
 	public ArrayList<PassiveInfo> values(){
 		return new ArrayList<PassiveInfo>(m_passives.values());
 	}
-	
+
     private static final String[] CLASS_NAMES = {
         "군주", "기사", "요정", "마법사", "다크엘프", "용기사", "환술사", "전사"
     };

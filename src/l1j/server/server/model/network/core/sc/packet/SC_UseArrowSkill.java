@@ -1,12 +1,13 @@
+// 화살을 발사하는 기술의 연출 정보를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import java.util.ArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.config.CIOConfig;
@@ -113,7 +114,6 @@ public final class SC_UseArrowSkill {
 				resolveActIdBySprite(pc.getCurrentSpriteId()), targetObj, spellGfx, x, y, isHit);
 	}
 
-	/** Send one projectile using the caller's captured attack geometry. */
 	public static boolean sendAndBroadcast(User pc,
 			int ox, int oy, int oh, int actId, int targetObj, int spellGfx,
 			int x, int y, boolean isHit) {
@@ -249,7 +249,7 @@ public final class SC_UseArrowSkill {
 			}
 		}
 	}
-	
+
 	public static void sendToReceivers(
 			ArrayList<CWorldObject> receivers,
 			int attackerId,
@@ -298,7 +298,5 @@ public final class SC_UseArrowSkill {
 			return 1;
 		}
 	}
-
-
 
 }

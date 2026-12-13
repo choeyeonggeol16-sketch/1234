@@ -1,3 +1,4 @@
+// 제작 재료 한 종류의 수량과 속성을 정의한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto.Craft;
 
 import java.io.IOException;
@@ -5,12 +6,6 @@ import java.io.IOException;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Stream.ProtoInputStream;
 
-/**
- * 제작 재료 아이템
- * 1 name_id / 2 count / 3 slot / 4 enchant / 5 bless / 6 desc(string)
- * 7 iconId / 8 elemental_enchant_type / 9 elemental_enchant_value
- * 10 increase_prob / 11 all_enchants_allowed(bool)
- */
 public class CraftInputItem {
 
     private int _nameId;
@@ -25,7 +20,6 @@ public class CraftInputItem {
     private int _increaseProb;
     private boolean _allEnchantsAllowed;
 
-    // getter/setter
     public int get_nameId(){ return _nameId; }
     public void set_nameId(int v){ _nameId = v; }
     public int get_count(){ return _count; }
@@ -70,7 +64,6 @@ public class CraftInputItem {
         }
         return i;
     }
-    
 
     public void writeTo(ProtoWriter w){
         w.int32(1, _nameId);

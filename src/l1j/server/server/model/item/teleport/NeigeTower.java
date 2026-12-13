@@ -1,34 +1,29 @@
+// 필요한 부적과 아데나를 확인하고 탑 이동 부적을 제작한다.
 package l1j.server.server.model.item.teleport;
-
 
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
-
-//환부 만들기
 public class NeigeTower{
 
-	boolean spawnTF = false;  
+	boolean spawnTF = false;
 
+	private static NeigeTower _instance;
 
-	private static NeigeTower _instance; 
-	
 	private NeigeTower() {
 	}
 
 	public static NeigeTower getInstance() {
 		if (_instance == null) {
-			_instance = new NeigeTower(); 
+			_instance = new NeigeTower();
 		}
 		return _instance;
 	}
-	
-
 
 	public static void Create(User pc) {
-	
+
 		int num = 830022;
 		int cnt = 0;
 		int cnt2 = 0;
@@ -59,10 +54,9 @@ public class NeigeTower{
 			SC_SkillSound.broadcast(pc, pc.getId(), 7976);
 			pc.getInventory().CreateOrAddItem(560028, 1);
 			SC_ChatPacket.sendDirect(pc, pc, "환상의 오만의 탑 지배 부적을 획득하였습니다.", 1);
-			
+
 		}
 
 }
-	
-	
+
 }

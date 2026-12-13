@@ -1,41 +1,15 @@
+// PC방 이용권을 소모하고 이용 혜택을 저장한다.
 package l1j.server.server.model.item.function;
-
-
-import static l1j.server.server.model.character.skill.CSkillId.EARTH_BIND;
-import static l1j.server.server.model.character.skill.CSkillId.ICE_LANCE;
-import static l1j.server.server.model.character.skill.CSkillId.SHOCK_STUN;
-import static l1j.server.server.model.item.function.BossSummonWandItems.*;
-import static l1j.server.server.model.item.function.ChargedRewardBoxItems.*;
-import static l1j.server.server.model.item.function.CombatAbilityItems.*;
-import static l1j.server.server.model.item.function.CreatureItemActions.*;
-import static l1j.server.server.model.item.function.DollEffectItems.*;
-import static l1j.server.server.model.item.function.DurabilityRepairItems.*;
-import static l1j.server.server.model.item.function.ElixirStatTransactions.*;
-import static l1j.server.server.model.item.function.EnchantedBagTransactions.*;
-import static l1j.server.server.model.item.function.EnchantmentItems.*;
-import static l1j.server.server.model.item.function.EquipmentItemActions.*;
-import static l1j.server.server.model.item.function.FurniturePlacementItems.*;
-import static l1j.server.server.model.item.function.ImmuneBladeSkillItems.*;
-import static l1j.server.server.model.item.function.InventorySlotExpansionItems.*;
-import static l1j.server.server.model.item.function.ItemReceiptOperations.*;
-import static l1j.server.server.model.item.function.LawfulPotionTransactions.*;
-import static l1j.server.server.model.item.function.PetVoucherTransactions.*;
-import static l1j.server.server.model.item.function.PotionEffects.*;
-import static l1j.server.server.model.item.function.ReceiptCraftingItems.*;
-import static l1j.server.server.model.item.function.RevivalScrollCraftingItems.*;
-import static l1j.server.server.model.item.function.SpecialEnchantScrolls.*;
-import static l1j.server.server.model.item.function.SpellBookItems.*;
-import static l1j.server.server.model.item.function.TowerCharmCraftingItems.*;
-import static l1j.server.server.model.item.function.TowerTeleportAmulets.*;
-import static l1j.server.server.model.item.function.TransformationItems.*;
 
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.network.core.cs.packet.CDB;
 import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import l1j.server.server.model.network.core.sc.packet.SC_ActionUI;
@@ -53,7 +27,7 @@ public final class PcRoomPassTransactions {
         final long now = System.currentTimeMillis();
         final Timestamp expiration = new Timestamp(now + 86400000L * day + 10000L);
         final String accountName = pc.getAccount().getName();
-        try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+        try (CInventoryTransaction tx =
                 CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
                         CacheD.accountOrderKey("pcroom:", pc.getId()))) {
             if (!tx.debit(useItem, 1)) return;
@@ -80,7 +54,7 @@ public final class PcRoomPassTransactions {
                         "PC방 이용 시간: " + day + "일 동안 PC방 혜택이 적용 됩니다.");
             });
         } catch (RuntimeException failure) {
-            ITEM_USE2_LOG.log(java.util.logging.Level.WARNING,
+            ITEM_USE2_LOG.log(Level.WARNING,
                     "PC-room ticket prepare failed: " + pc.getId(), failure);
             SC_SystemMessage.send(pc, "PC방 이용권 처리를 시작하지 못했습니다.");
         }

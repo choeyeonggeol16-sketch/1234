@@ -1,12 +1,13 @@
+// NPC 행동 설정에 사용할 매개변수를 읽고 값을 조회한다.
 package l1j.server.server.model.npc.ai;
 
+import gnu.trove.map.hash.TIntObjectHashMap;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import gnu.trove.map.hash.TIntObjectHashMap;
+
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.item.ItemScript;
 
-/** Immutable tuning shared by queues of the same NPC class. A reload affects new queues only. */
 record CAIParameter(float attackDecay, float attackBoost, float skillDecay,
         float sightAttack, float attackedScale, float clanAttackedScale) {
     static final CAIParameter DEFAULT = new CAIParameter(6.6f, 300f, 66000f, 200f, 2000f, 600f);
@@ -15,13 +16,11 @@ record CAIParameter(float attackDecay, float attackBoost, float skillDecay,
     private static final String HEADER = "npcid\tattack_decay\tattack_boost\tskill_decay\tsight_attack\tattacked_scale\tclan_attacked_scale";
 
     CAIParameter {
-        // The blocked-target floor must still beat the ordinary walk priority.
         if (!(sightAttack > CDesirePQ.MOVE_AROUND_VALUE))
             throw new IllegalArgumentException("sight_attack must exceed move-around priority");
     }
 
     static void loadInto(TIntObjectHashMap<CAIParameter> profiles, CObjectDB.NpcData templates) {
-        // Installations predating this optional script retain the stock profile.
         if (System.getProperty(PROPERTY) == null && Files.notExists(Path.of("script", FILE))
                 && Files.notExists(Path.of("src", "script", FILE))
                 && Files.notExists(Path.of("rkern", "src", "script", FILE))

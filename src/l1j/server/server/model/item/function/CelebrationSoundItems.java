@@ -1,11 +1,14 @@
+// 폭죽과 알파벳 아이템을 소모하고 축하 효과음을 재생한다.
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableConsume;
 
-/** Shared committed sound path; preserve the original effect ids and notification order. */
+import java.util.logging.Level;
+
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
+
 final class CelebrationSoundItems {
     private CelebrationSoundItems() {}
 
@@ -53,14 +56,14 @@ final class CelebrationSoundItems {
                 try {
                     SC_SkillSound.sendPacked(pc, sound);
                 } catch (RuntimeException outputFailure) {
-                    CreatureItemActions.ITEM_USE2_LOG.log(java.util.logging.Level.WARNING,
+                    CreatureItemActions.ITEM_USE2_LOG.log(Level.WARNING,
                             (firework ? "Committed fireworkSound send failed: " : "Committed alphabetSound send failed: ")
                             + pc.getId(), outputFailure);
                 }
                 try {
                     SC_SkillSound.broadcastPacked(pc, sound);
                 } catch (RuntimeException outputFailure) {
-                    CreatureItemActions.ITEM_USE2_LOG.log(java.util.logging.Level.WARNING,
+                    CreatureItemActions.ITEM_USE2_LOG.log(Level.WARNING,
                             (firework ? "Committed fireworkSound broadcast failed: " : "Committed alphabetSound broadcast failed: ")
                             + pc.getId(), outputFailure);
                 }

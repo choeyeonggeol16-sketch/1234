@@ -1,3 +1,4 @@
+// 착용 장비의 스킬 발동 조건을 확인하고 적중 효과를 처리한다.
 package l1j.server.server.model.character.combat;
 
 import java.util.ArrayList;
@@ -6,9 +7,9 @@ import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CCreature;
 import l1j.server.server.model.character.skill.CItemTriggerRecovery;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
@@ -23,7 +24,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.utils.GameUtils;
 
-/** Equipment publishes the worn trigger slots. Combat reads them without reading inventory rows. */
 public final class CItemTriggerSkills {
     private static final Logger LOG = Logger.getLogger(CItemTriggerSkills.class.getName());
     private static final Comparator<Worn> SLOT_ORDER =
@@ -85,7 +85,6 @@ public final class CItemTriggerSkills {
             for (int index = 0; index < definitions.size(); index++) {
                 final Definition definition = definitions.get(index);
                 if (definition.kind() == Kind.HALPHAS_BLESSING) {
-                    // Keep the same slot when a live reload changes availability.
                     itemBlessingIndex = index;
                     continue;
                 }
@@ -201,7 +200,6 @@ public final class CItemTriggerSkills {
         return 0;
     }
 
-    /** Each distinct worn earring can contribute its own flat damage. */
     public static long bonusPhysicalHit(User owner) {
         final CItemTriggerSkills active = CCreatureSkillMod.GetItemTriggerSkills(owner);
         if (active == null || (active.mask & bit(Kind.BONUS_PHYSICAL_DAMAGE)) == 0) return 0L;
@@ -219,10 +217,6 @@ public final class CItemTriggerSkills {
         return packAttackSounds(sound, amount);
     }
 
-    /**
-     * Evaluate each worn candidate once. Shield, helmet, earrings and rings
-     * use a single strongest reduction, with the first worn slot winning ties.
-     */
     public long damageReduction(Snapshot catalog) {
         if ((mask & DEFENSE_MASK) == 0) return 0L;
         int strongest = 0;
@@ -240,7 +234,6 @@ public final class CItemTriggerSkills {
         return packAttackSounds(sound, strongest);
     }
 
-    /** The legacy Pumpkin heal precedes the incoming HP delta. */
     public int triggerLegacyPumpkin(Snapshot catalog, User owner, CCreature attacker) {
         if ((mask & PUMPKIN_MASK) == 0 || GameUtils.isBlessed(owner)) return 0;
         for (Worn entry : worn) {
@@ -255,7 +248,6 @@ public final class CItemTriggerSkills {
         return 0;
     }
 
-    /** Fafurion recovers before the accepted hit reduces HP, clipped at max HP. */
     public int recoverFafurionBeforeDamage(Snapshot catalog, User owner, CCreature attacker) {
         if (!hasFafurionArmor() || owner.getEquipment().getItemTriggerSkills() != this) return 0;
         for (Worn entry : worn) {
@@ -269,7 +261,6 @@ public final class CItemTriggerSkills {
         return 0;
     }
 
-    /** Low word holds the changed vitals; high word holds the configured recovery effect. */
     public long recoverHalphasBlessing(Snapshot catalog, User owner, CCreature attacker) {
         if (blessingIndex < 0 || owner.getEquipment().getItemTriggerSkills() != this
                 || (owner.getCurrentHp() >= owner.getMaxHp() && owner.getCurrentMp() >= owner.getMaxMp())) {
@@ -297,7 +288,6 @@ public final class CItemTriggerSkills {
         return min == max ? min : GameRandom.nextInt(min, max + 1);
     }
 
-    /** Called by the victim's controller after a committed hit leaves it alive. */
     public void recover(Snapshot catalog, User owner, CCreature attacker) {
         if ((mask & RECOVERY_MASK) == 0) return;
         for (Worn entry : worn) {
@@ -348,7 +338,6 @@ public final class CItemTriggerSkills {
         return ((long) criticalSound << 32) | Integer.toUnsignedLong(accessorySound);
     }
 
-    // Three packet sounds fit in the existing damage event word.
     private static final int COMPACT_SOUND_BITS = 19;
     private static final int COMPACT_SOUND_MASK = (1 << COMPACT_SOUND_BITS) - 1;
     private static final long THREE_SOUNDS = 1L << 60;

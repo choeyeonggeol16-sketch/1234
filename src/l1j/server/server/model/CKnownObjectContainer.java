@@ -1,6 +1,6 @@
+// 캐릭터가 인식한 주변 객체와 플레이어 목록을 관리한다.
 package l1j.server.server.model;
 
-import l1j.server.server.shared.CObjectHash;
 import java.util.AbstractSet;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -8,7 +8,10 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Set;
+
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.shared.CObjectHash;
+
 public final class CKnownObjectContainer {
     private static final CWorldObject[] NO_OBJECTS = new CWorldObject[0];
     private static final User[] NO_PLAYERS = new User[0];
@@ -16,8 +19,6 @@ public final class CKnownObjectContainer {
     private static final int PLAYER_INDEX_BUILD_COUNT = 16;
     private static final int MIN_RETAINED_PLAYER_CAPACITY = 16;
     public static final CKnownObjectContainer CLOSED = new CKnownObjectContainer(true);
-    // References themselves are the identity keys. Only re-read a stored
-    // object's stable identity hash when moving it to another slot.
     private CWorldObject[] table;
     private int[] playerPositions;
     private User[] players;
@@ -31,7 +32,6 @@ public final class CKnownObjectContainer {
     private Set<CWorldObject> objectsView;
     private Set<User> playersView;
 
-    // Shared by all characters: one scratch chain per thread, not per PC.
     private static final int MAX_RETAINED_SCAN = 2048;
     private static final class ScanScratch {
         @SuppressWarnings("unchecked")
@@ -43,11 +43,6 @@ public final class CKnownObjectContainer {
     }
     private static final ThreadLocal<ScanScratch> SCAN = ThreadLocal.withInitial(ScanScratch::new);
 
-    /**
-     * Stable reentrant snapshot without per-movement array allocation.
-     * Release in finally, on the same thread, before returning from the scan.
-     * Callbacks are never executed while holding this index's monitor.
-     */
     public List<CWorldObject> borrowObjects() {
         final ScanScratch scratch = SCAN.get();
         final int depth = scratch.objectDepth;
@@ -77,7 +72,7 @@ public final class CKnownObjectContainer {
             throw new IllegalStateException("Known-object scan released out of order");
         scratch.objectDepth = depth;
         if (result.size() > MAX_RETAINED_SCAN) scratch.objects[depth] = null;
-        result.clear(); // No object references retained by a reused buffer.
+        result.clear();
     }
 
     public List<User> borrowPlayers() {
@@ -122,7 +117,6 @@ private void init() {
         table = new CWorldObject[INITIAL_CAPACITY];
     }
 }
-// For an initialized table, encode the first empty slot as its complement.
 private int locate(CWorldObject obj, int hash) {
     if (table == null) return -1;
     final int mask = table.length - 1;
@@ -176,7 +170,6 @@ public synchronized boolean add(CWorldObject obj) {
 }
 
 private void indexPlayers() {
-    // The table may be large mostly because of NPCs or items.
     final int[] positions = new int[table.length];
     for (int i = 0; i < playerCount; i++) {
         final User pc = players[i];
@@ -218,7 +211,6 @@ public synchronized boolean remove(CWorldObject obj) {
         players[index] = swapped;
         players[last] = null;
         if (playerPositions != null) {
-            // Once built, keep the index until all players leave.
             if (playerCount == 0) {
                 playerPositions = null;
             } else if (index != last) {
@@ -247,8 +239,6 @@ if (count == 0) {
 return true;
 }
 private void removeSlot(int hole) {
-    // Linear probing has one hole in this cluster. Move only entries whose
-    // probe path crosses it. Circular distances also work across slot zero.
     final int mask = table.length - 1;
     for (int scan = (hole + 1) & mask; table[scan] != null; scan = (scan + 1) & mask) {
         final CWorldObject obj = table[scan];

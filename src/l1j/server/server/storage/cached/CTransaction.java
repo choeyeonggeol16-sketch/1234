@@ -1,12 +1,14 @@
+// 여러 저장 작업을 하나의 트랜잭션으로 처리한다.
 package l1j.server.server.storage.cached;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
+import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.util.Arrays;
-import java.sql.SQLException;
+import java.util.Objects;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
@@ -14,23 +16,14 @@ import java.util.regex.Pattern;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.model.item.ItemTime;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.storage.cached.CCachedItem;
 import l1j.server.server.storage.cached.CCachedItem.ItemSnapshot;
 
-/**
- * SQL settlement half of a transaction. Game state remains owned by the game
- * executor, and CacheD schedules this on its existing ordered DB workers.
- */
 public final class CTransaction {
     private static final Logger LOG = Logger.getLogger(CTransaction.class.getName());
     private static final Pattern TABLE_NAME = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*");
 
     private CTransaction() {}
 
-    /**
-     * The driver cannot prove whether COMMIT took effect (or ROLLBACK succeeded).
-     * CacheD must fence the owners and must never replay an uncertain transaction.
-     */
     public static final class OutcomeUnknownException extends SQLException {
         private static final long serialVersionUID = 1L;
         public OutcomeUnknownException(String message, Throwable cause) {
@@ -38,7 +31,6 @@ public final class CTransaction {
         }
     }
 
-    /** An economy precondition failed. CacheD still rolls back and releases owner lanes. */
     public static final class ReceiptRejectedException extends SQLException {
         private static final long serialVersionUID = 1L;
 
@@ -49,7 +41,7 @@ public final class CTransaction {
 
     private static void logTransaction(Level level, String message, Throwable failure) {
         try { LOG.log(level, message, failure); }
-        catch (RuntimeException ignored) { /* A logging handler cannot change the transaction outcome. */ }
+        catch (RuntimeException ignored) { }
     }
 
     @FunctionalInterface
@@ -64,23 +56,15 @@ public final class CTransaction {
             "characters", "character_quests", "character_level_gifts", "account_transform_card"
     };
 
-    /** Verify on a DB worker, never on a game/CIO owner thread. A missing table
-     * or a nontransactional storage engine would silently defeat atomic COMMIT.
-     */
     public static void verifySchema() throws SQLException {
         try (Connection con = DatabaseFactory.getInstance().getConnection()) {
             requireTransactionalTables(con, TRANSACTION_TABLES);
-            // These unique domain keys prevent duplicate quest and level gift awards.
             requireUniqueIndex(con, "character_quests", "char_id", "quest_id");
             requireUniqueIndex(con, "character_level_gifts", "char_id", "gift_level");
             requireUniqueIndex(con, "account_transform_card", "login", "card_id");
         }
     }
 
-    /** Require a complete, non-prefix UNIQUE index, not merely a leading
-     * column of a larger composite key. Called once during CacheD startup.
-     * No game-thread SQL or hot-path schema queries are introduced.
-     */
     private static void requireUniqueIndex(Connection con, String table,
                                            String firstColumn, String secondColumn) throws SQLException {
         final boolean pair = secondColumn != null;
@@ -116,7 +100,6 @@ public final class CTransaction {
         persistAtomic(txId, firstOwner, secondOwner, operations);
     }
 
-    /** Atomic inventory settlement including its authoritative auxiliary rows. */
     public static void persistEconomy(String txId, int firstOwner, int secondOwner,
                                       Mutation[] operations) throws SQLException {
         if (operations == null || operations.length == 0)
@@ -131,8 +114,6 @@ public final class CTransaction {
                 throw new SQLException("Invalid transaction table name");
         }
 
-        // Check the current engines on this connection. Keep the check live
-        // so a schema change cannot stay hidden behind a cached result.
         final String query = "SELECT TABLE_NAME, ENGINE FROM information_schema.TABLES "
                 + "WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN ("
                 + "?,".repeat(tables.length - 1) + "?)";
@@ -155,7 +136,6 @@ public final class CTransaction {
         }
     }
 
-    /** One exact primary-key read for each sorted existing row. Prepare once for a multi-item receipt. */
     public static PreparedStatement prepareItemPreimageCheck(Connection con) throws SQLException {
         return con.prepareStatement("SELECT char_id,item_id,count,is_equipped,enchantlvl,is_id,durability,"
                 + "charge_count,remaining_time,bless,attr_enchantlvl,special_enchant,package,bless_level,"
@@ -166,12 +146,9 @@ public final class CTransaction {
         try (PreparedStatement ps = prepareItemPreimageCheck(con)) { verifyItemPreimage(ps, v); }
     }
 
-    /** Rebind the statement from prepareItemPreimageCheck only after the previous row verified. */
     public static void verifyItemPreimage(PreparedStatement ps, ItemSnapshot v) throws SQLException {
         ps.setInt(1, v.id);
         try (ResultSet r = ps.executeQuery()) {
-            // Keep the strict owner/type/count check: a mismatch here is
-            // never an invitation to replay a debit or overwrite SQL.
             if (!r.next()) throw preimageFailure(v.id, "missing row", "absent", "present");
             requirePreimageInt(v.id, "char_id", r.getInt(1), v.ownerId);
             requirePreimageInt(v.id, "item_id", r.getInt(2), v.itemId);
@@ -194,8 +171,6 @@ public final class CTransaction {
         }
     }
 
-    /** Final check on a selected row. Releases its result set before a native conversion.
-     * A zero endIndex means that the table does not store an end time. */
     public static void verifyItemTimeValues(PreparedStatement select, ResultSet rows, int id,
             int lastIndex, ItemTime lastUsed, int endIndex, ItemTime endTime) throws SQLException {
         Timestamp storedLast = rows.getTimestamp(lastIndex);
@@ -203,8 +178,6 @@ public final class CTransaction {
         int lastScale = timestampScale(rows, lastIndex, id, "last_used", storedLast, lastUsed);
         int endScale = endIndex == 0 ? -1 : timestampScale(rows, endIndex, id, "end_time", storedEnd, endTime);
         if (lastScale < 0 && endScale < 0) return;
-        // Servers can round or truncate, including across a second boundary.
-        // Reuse the original JDBC session and binding. Never accept a tolerance window.
         rows.close();
         String sql = "SELECT CAST(? AS DATETIME(" + Math.max(0, lastScale)
                 + ")), CAST(? AS DATETIME(" + Math.max(0, endScale) + "))";
@@ -244,7 +217,7 @@ public final class CTransaction {
 
     private static void requirePreimageObject(int id, String field, Object persisted, Object expected)
             throws SQLException {
-        if (!java.util.Objects.equals(persisted, expected))
+        if (!Objects.equals(persisted, expected))
             throw preimageFailure(id, field, persisted, expected);
     }
 
@@ -274,13 +247,10 @@ public final class CTransaction {
                 throw failure;
             }
             try {
-                // JDBC commits when auto-commit changes from false to true.
                 if (restoreAutoCommit) con.setAutoCommit(true);
                 else con.commit();
                 committed = true;
             } catch (SQLException | RuntimeException | Error failure) {
-                // The absence of a COMMIT reply cannot prove a rollback. Drop
-                // the JDBC session and let CacheD fence both owners on ambiguity.
                 throw abandonTransaction(con, txId, "COMMIT response", failure);
             }
         } catch (OutcomeUnknownException uncertain) {
@@ -296,9 +266,6 @@ public final class CTransaction {
     public static void writeCharacterMoveRow(Connection con, ItemSnapshot snapshot,
                                              boolean insert, int previousCount) throws SQLException {
         if (insert) {
-            // A plain INSERT verifies absence through the primary key. A
-            // locking read of the missing row would take a gap lock and can
-            // deadlock with an unrelated move inserting in the same gap.
             CCachedItem.insertTradeSnapshot(con, snapshot);
             return;
         }
@@ -319,9 +286,6 @@ public final class CTransaction {
         }
     }
 
-    // A trade is allowed to modify rows owned by its TWO participants only.
-    // Lock every existing item row before any UPSERT/DELETE: an upsert must
-    // never silently steal a row belonging to a third character.
     private static int[] lockAndVerify(Connection con, ItemSnapshot[] writes,
                                       int[] deletes, int firstOwner, int secondOwner) throws SQLException {
         if (firstOwner <= 0 || secondOwner <= 0 || firstOwner == secondOwner)
@@ -374,9 +338,6 @@ public final class CTransaction {
                 }
             }
         }
-        // A split-stack escrow item can be created and merged entirely in
-        // memory before the first SQL INSERT. Such an item has no persisted
-        // row to delete; only delete rows observed under FOR UPDATE.
         return previous;
     }
 
@@ -387,7 +348,6 @@ public final class CTransaction {
 
     public static void persist(String txId, ItemSnapshot[] writes, int[] deletes,
                                int firstOwner, int secondOwner) throws SQLException {
-        // Lock/verify the complete trade batch on the same JDBC transaction.
         persistAtomic(txId, firstOwner, secondOwner, new Mutation[] { con -> {
             final int[] priorOwners = lockAndVerify(con, writes, deletes, firstOwner, secondOwner);
             for (int i = 0; i < writes.length; i++) {

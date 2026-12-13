@@ -1,13 +1,14 @@
+// 지정한 대상에게 아이템을 건넨다.
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.server.model.Instance.CMagicDoll;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CMagicDoll;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.inventory.CInventory;
-import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.companion.instance.CPetDB;
+import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
@@ -44,7 +45,6 @@ public final class CS_GiveItem {
         final CInventory targetInv = target.getInventory();
         final CInventory inv = pc.getInventory();
 
-        // 서버 좌표 기준: 같은 맵 + 인접 1칸 이내만 아이템 주기 허용.
         if (target.isDead()
                 || target.getMapId() != pc.getMapId()
                 || pc.getTileLineDistance(target) > 2) {
@@ -110,7 +110,6 @@ public final class CS_GiveItem {
             return;
         }
 
-        // 패킷 값이 서버 상태와 다르면 접속을 끊지 않고 해당 요청만 폐기한다.
         if (itemObjectId != item.getId()) {
             return;
         }
@@ -125,7 +124,6 @@ public final class CS_GiveItem {
             return;
         }
 
-        // 실제 보유량보다 큰 요청을 서버가 임의로 보정하지 않는다.
         if (count > item.getCount()) {
             return;
         }
@@ -164,7 +162,6 @@ public final class CS_GiveItem {
             return;
         }
 
-        // 실제 소유권 이전이 성공한 뒤에만 NPC 후처리를 실행한다.
         final CItem moved = inv.tradeItem(item, count, targetInv);
         if (moved == null) {
             return;
@@ -180,11 +177,9 @@ public final class CS_GiveItem {
         target.refreshLight();
         pc.refreshLight();
 
-
     }
 
     private static boolean isNpcItemReceivable(CNPCClassConst npc) {
-        // Creation fallback alone does not grant an NPC permission to receive items.
         return switch (npc.getImpl()) {
             case "CNPC", "L1Npc", "CMonster", "L1Monster", "CGuardian", "L1Guardian",
                  "CTeleporter", "L1Teleporter", "L1TeleporterInstance", "CGuard", "L1Guard" -> true;

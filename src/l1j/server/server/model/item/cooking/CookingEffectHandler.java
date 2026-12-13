@@ -1,10 +1,8 @@
+// 요리 효과가 시작되거나 끝날 때 캐릭터 상태를 갱신한다.
 package l1j.server.server.model.item.cooking;
 
 import l1j.server.server.model.Instance.User;
 
-/**
- * 실제 효과 정의/적용은 CookingRegistry가 담당한다.
- */
 public final class CookingEffectHandler {
 
     private CookingEffectHandler() {}

@@ -1,3 +1,4 @@
+// 확장 메시지의 필드별 값을 전송 형식으로 기록한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import java.nio.charset.Charset;
@@ -27,7 +28,6 @@ public final class ProtoWriter implements AutoCloseable {
 	private int[] _patch;
 	private int _patchN;
 
-	/* direct Assemble mode */
 	private Assemble _out;
 	private int _base;
     private ProtoWriter _nestedDirect;
@@ -39,23 +39,14 @@ public final class ProtoWriter implements AutoCloseable {
 		_patch = new int[INITIAL_PATCH_DEPTH];
 	}
 
-	// ------------------------------------------------------------------
-	// Writer 생성 / 재사용
-	// ------------------------------------------------------------------
-
 	public static ProtoWriter tl() {
 		return TL.get().reset();
 	}
 
-    /** Independently owned writer for callers whose work spans encoding scopes. */
 	public static ProtoWriter newInstance() {
 		return new ProtoWriter();
 	}
 
-    /**
-     * Exclusive array writer for a synchronous encode. Nested encoders cannot
-     * reset their caller. Only finished byte arrays may escape this scope.
-     */
     public static ProtoWriter borrow() {
         ProtoWriter writer = SCRATCH.get();
         for (int depth = 1; writer.scratchOwner != null; depth++) {
@@ -83,7 +74,6 @@ public final class ProtoWriter implements AutoCloseable {
 		if (out == null) throw new NullPointerException("out");
 
         ProtoWriter w = DIRECT_TL.get();
-        // Keep a bounded per-thread reentry chain. No message object is pooled.
         for (int depth = 0; w._out != null; depth++) {
             if (depth >= 7) return new ProtoWriter().bind(out);
             if (w._nestedDirect == null) w._nestedDirect = new ProtoWriter();
@@ -121,10 +111,6 @@ public final class ProtoWriter implements AutoCloseable {
         directFrame = null;
         directConnection = null;
 	}
-
-	// ------------------------------------------------------------------
-	// 내부 IO
-	// ------------------------------------------------------------------
 
 	private boolean directMode() {
 		return _out != null;
@@ -186,10 +172,6 @@ public final class ProtoWriter implements AutoCloseable {
 			return;
 		}
 
-		/*
-		 * dst < src 이므로 앞에서부터 복사하면 overlap 안전.
-		 * 별도 byte[] 할당 없음.
-		 */
 		for (int i = 0; i < len; i++)
 			_out.writeByte(_base + dst + i, getByte(src + i));
 	}
@@ -198,10 +180,6 @@ public final class ProtoWriter implements AutoCloseable {
 		if (directMode())
 			_out.position(_base + _p);
 	}
-
-	// ------------------------------------------------------------------
-	// 저수준
-	// ------------------------------------------------------------------
 
 	public ProtoWriter rawByte(int v) {
 		putByte(v);
@@ -235,10 +213,6 @@ public final class ProtoWriter implements AutoCloseable {
 	private void tag(int field, int wire) {
 		varint32((field << 3) | wire);
 	}
-
-	// ------------------------------------------------------------------
-	// Scalar
-	// ------------------------------------------------------------------
 
 	public ProtoWriter int32(int field, int v) {
 		tag(field, 0);
@@ -279,10 +253,6 @@ public final class ProtoWriter implements AutoCloseable {
 	public ProtoWriter floatV(int field, float v)   { return fixed32(field, Float.floatToRawIntBits(v)); }
 	public ProtoWriter doubleV(int field, double v) { return fixed64(field, Double.doubleToRawLongBits(v)); }
 
-	// ------------------------------------------------------------------
-	// LEN
-	// ------------------------------------------------------------------
-
 	public ProtoWriter string(int field, String s) {
 		tag(field, 2);
 
@@ -315,7 +285,6 @@ public final class ProtoWriter implements AutoCloseable {
 		return this;
 	}
 
-    /** Copy a valid span immediately, including a present field for an empty span. */
     public ProtoWriter bytes(int field, byte[] source, int offset, int length) {
         Objects.checkFromIndexSize(offset, length, source.length);
         tag(field, 2);
@@ -338,10 +307,6 @@ public final class ProtoWriter implements AutoCloseable {
 		return this;
 	}
 
-	// ------------------------------------------------------------------
-	// Embedded message
-	// ------------------------------------------------------------------
-
 	public ProtoWriter msg(int field) {
 		tag(field, 2);
 
@@ -350,10 +315,6 @@ public final class ProtoWriter implements AutoCloseable {
 
 		_patch[_patchN++] = _p;
 
-		/*
-		 * 최대 5byte length 공간 예약.
-		 * direct mode에서도 최종 Assemble 안에 바로 예약한다.
-		 */
 		for (int i = 0; i < 5; i++) putByte(0);
 		return this;
 	}
@@ -392,10 +353,6 @@ public final class ProtoWriter implements AutoCloseable {
 		return 5;
 	}
 
-	// ------------------------------------------------------------------
-	// 완성
-	// ------------------------------------------------------------------
-
 	public int length() {
 		return _p;
 	}
@@ -428,7 +385,6 @@ public final class ProtoWriter implements AutoCloseable {
         writeArray(body, 0, body.length);
     }
 
-    /** Copy a completed body, without a packet header or a temporary array. */
     public void appendBody(ProtoWriter source) {
         if (source == this) throw new IllegalArgumentException("Cannot append writer to itself");
         source.requireArrayMode();
@@ -436,7 +392,6 @@ public final class ProtoWriter implements AutoCloseable {
         writeArray(source._a, 0, source._p);
     }
 
-    /** Discard a partial row back to a previously saved top-level body length. */
     public void rewindBody(int length) {
         requireArrayMode();
         if (length < 0 || length > _p || (_patchN != 0 && length >= _patch[0]))

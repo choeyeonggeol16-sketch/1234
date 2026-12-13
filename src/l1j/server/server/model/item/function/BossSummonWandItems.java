@@ -1,7 +1,5 @@
+// 이벤트 소환 막대에 지정한 몬스터를 출현시킨다.
 package l1j.server.server.model.item.function;
-
-
-import static l1j.server.server.model.item.function.CreatureItemActions.*;
 
 import java.util.Random;
 import java.util.logging.Logger;
@@ -13,7 +11,6 @@ import l1j.server.server.utils.CSpawnUtil;
 public final class BossSummonWandItems {
     private static final Logger ITEM_USE2_LOG = CreatureItemActions.ITEM_USE2_LOG;
 
-    // Immutable reward IDs: boss summon uses this table on every activation.
     private static final int[][] BOSS_SUMMON_TABLE = {
 					{ 45573, 81201, 45609, 7320217, 7310015, 7310021, 7310028, 7310034, 7310041, 7310046, 7310051,
 						7310056, 7310061, 7310066 },
@@ -25,7 +22,6 @@ public final class BossSummonWandItems {
 
 	public static void UseMobEventSpawnWand(User pc, CItem item, Random random) {
 		try {
-
 
 			int category = 0;
 			int rnd = random.nextInt(BOSS_SUMMON_TABLE[category].length);

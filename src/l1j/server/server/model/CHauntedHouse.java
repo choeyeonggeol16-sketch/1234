@@ -1,32 +1,35 @@
+// 유령의 집 참가자를 관리하고 경기 준비와 진행을 맡는다.
 package l1j.server.server.model;
 
-import l1j.server.server.datatables.CObjectDB;
-import l1j.server.server.model.network.core.sc.packet.SC_CharVisualUpdate;
 import java.util.ArrayList;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
-import l1j.server.server.model.world.instance.CInstantZoneWork;
-import l1j.server.server.utils.GameUtils;
 import l1j.server.server.IdFactory;
-import l1j.server.server.model.world.door.CDoor;
-import l1j.server.server.model.world.door.CDoorDB;
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.Instance.CFieldObject;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.CSkillUse;
+import l1j.server.server.model.inventory.CInventory;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
+import l1j.server.server.model.network.core.sc.packet.SC_CharVisualUpdate;
 import l1j.server.server.model.network.core.sc.packet.SC_MessageYN;
 import l1j.server.server.model.network.core.sc.packet.SC_NpcChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.world.door.CDoor;
+import l1j.server.server.model.world.door.CDoorDB;
+import l1j.server.server.model.world.instance.CInstantZoneWork;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.templates.CNPCClassConst;
-import l1j.server.server.model.inventory.CInventory;
+import l1j.server.server.utils.GameUtils;
 
 public class CHauntedHouse implements Runnable {
-    /** Optional game notices must not terminate the timed game-state transition. */
-    private static final java.util.logging.Logger GAME_NOTICE_LOG =
-            java.util.logging.Logger.getLogger(CHauntedHouse.class.getName());
+    private static final Logger GAME_NOTICE_LOG =
+            Logger.getLogger(CHauntedHouse.class.getName());
 
 	public static final int STATUS_NONE = 0;
 	public static final int STATUS_READY = 1;
@@ -108,7 +111,7 @@ public class CHauntedHouse implements Runnable {
 					}
 				} else {
 					if (--_count == 0) {
-						if (_count % 10 == 0) // 얜 10초마다 한번씩
+						if (_count % 10 == 0)
 						{
 							removeRetiredMembers();
 						}
@@ -134,8 +137,6 @@ public class CHauntedHouse implements Runnable {
 	}
 
 	public void addMember(User pc) {
-		// Logout checks membership before removing this exact session.
-		// Serialize admission with that check, keeping packet sends outside.
 		final int position;
 		synchronized (_members) {
 			if (pc.isLogoutStarted()) return;
@@ -146,10 +147,8 @@ public class CHauntedHouse implements Runnable {
 			}
 		}
 		if (position != 0) {
-			// %d번째 순번으로 입장 예약되었습니다.
 			SC_ServerMessage.send(pc, 1253, Integer.toString(position));
 
-			// if(getMembersCount() > 0){
 			if (getMembersCount() > 1) {
 				if (getHauntedHouseStatus() == STATUS_NONE) {
 					setHauntedHouseStatus(STATUS_READY);
@@ -158,25 +157,20 @@ public class CHauntedHouse implements Runnable {
 				final var shared = GameUtils.openGameBroadcast(GAME_NOTICE_LOG, SC_MessageYN.nativeWriter(1256,""));
 				try {
 for (User player : getMembersArray()) {
-					// 입장하시겠습니까? (Y/N)
 					if (player.getMap().getId() != 5140)
 						GameUtils.sendGameNotice(GAME_NOTICE_LOG, shared,player);
 				}
 } finally { GameUtils.closeGameBroadcast(GAME_NOTICE_LOG, shared); }
 			}
-			// 이미 있다면..
 		} else {
-			// 이미 입장 예약이 되어있습니다.
 			SC_ServerMessage.send(pc, 1254);
 		}
 
 	}
 
 	public void clearBuff(User pc) {
-		
-		
-		CSkillUse.cast(pc, CSkillId.CANCELLATION, pc.getId(), pc.getX(), pc.getY(), null, 0, CSkillUse.TYPE_LOGIN);
 
+		CSkillUse.cast(pc, CSkillId.CANCELLATION, pc.getId(), pc.getX(), pc.getY(), null, 0, CSkillUse.TYPE_LOGIN);
 
 		int classId = pc.getClassId();
 		pc.setCurrentSprite(classId);
@@ -190,15 +184,13 @@ for (User player : getMembersArray()) {
 	}
 
 	private boolean readyHauntedHouse() {
-		// if( getMembersCount() < 1 )
 		if (getMembersCount() < 2) {
 			final var shared = GameUtils.openGameBroadcast(GAME_NOTICE_LOG, SC_ServerMessage.nativeWriter(1264));
 			try {
             for (User pc : getMembersArray()) {
 				if (pc.getMapId() == 5140) {
-					// 경기 최소 인원이 2명이 만족하지 않아 경기를 강제 종료 합니다. 1000 아데나를 돌려 드렸습니다.
 					GameUtils.sendGameNotice(GAME_NOTICE_LOG, shared,pc);
-					pc.getInventory().CreateOrAddItem(40308, 1000); // 1000 아데나 지급
+					pc.getInventory().CreateOrAddItem(40308, 1000);
 
 					pc.TeleportToLocation(32624, 32813, 4, pc.getHeading(), 169, true, false);
 				}
@@ -207,7 +199,6 @@ for (User player : getMembersArray()) {
 				setHauntedHouseStatus(STATUS_NONE);
 			}
         } finally { GameUtils.closeGameBroadcast(GAME_NOTICE_LOG, shared); }
-            // Also reset when the booking list was already empty.
             setHauntedHouseStatus(STATUS_NONE);
 			return false;
 		}
@@ -215,9 +206,9 @@ for (User player : getMembersArray()) {
 		setHauntedHouseStatus(STATUS_PLAYING);
 
 		try {
-            l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendWrittenArrayBestEffort(getMembersArray(),SC_ServerMessage.nativeWriter(1257));
+            CSharedBroadcast.sendWrittenArrayBestEffort(getMembersArray(),SC_ServerMessage.nativeWriter(1257));
         } catch (RuntimeException failure) {
-            GAME_NOTICE_LOG.log(java.util.logging.Level.WARNING,
+            GAME_NOTICE_LOG.log(Level.WARNING,
                     "Haunted House start notice failed", failure);
         }
 
@@ -262,10 +253,10 @@ for (User player : getMembersArray()) {
 			return;
 		}
 
-		final l1j.server.server.model.network.core.broadcast.CSharedBroadcast.NativeWireWriter wire;
+		final CSharedBroadcast.NativeWireWriter wire;
         try { wire = SC_NpcChatPacket.nativeNpcWriter(_guide,msg,2); }
         catch (RuntimeException failure) {
-            GAME_NOTICE_LOG.log(java.util.logging.Level.WARNING,
+            GAME_NOTICE_LOG.log(Level.WARNING,
                     "Haunted House NPC notice encoding failed", failure);
             return;
         }
@@ -355,7 +346,6 @@ for (User player : getMembersArray()) {
 					_fire.refreshLight();
 					_fire.startChat(CNPC.CHAT_TIMING_APPEARANCE);
 				} catch (Exception e) {
-					// e.printStackTrace();
 				}
 			}
 		} catch (Exception exception) {
@@ -401,7 +391,6 @@ for (User player : getMembersArray()) {
 						SC_ServerMessage.send(pc, 403, item.getLogName());
 
 						if (GameRandom.isWinning(100, 33)) {
-							// Reuse the actual grant for the one-item notice.
 							CItem bonus = pc.getInventory().CreateOrAddItem(3000023, 1);
 							if (bonus != null) {
 								SC_ServerMessage.send(pc, 403, bonus.getNumberedName(1));
@@ -410,8 +399,6 @@ for (User player : getMembersArray()) {
 					}
 				}
 			} finally {
-				// ItemTable pre-registers this object. Stack merge/rejection/exception
-				// must not retain a world index entry for the unowned image.
 				if (pc.getInventory().GetByServerID(item.getId()) != item) {
 					CWorld.getInstance().removeObject(item);
 				}

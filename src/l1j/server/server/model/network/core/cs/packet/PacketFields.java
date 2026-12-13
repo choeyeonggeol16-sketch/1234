@@ -1,6 +1,6 @@
+// 수신 패킷에 담긴 항목을 읽고 검증한다.
 package l1j.server.server.model.network.core.cs.packet;
 
-/** Fixed-width fields in already sized entries, in client byte order. */
 final class PacketFields {
     private PacketFields() {}
 

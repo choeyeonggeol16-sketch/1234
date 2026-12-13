@@ -1,3 +1,4 @@
+// 주시 중인 혈맹 목록과 안내 문구를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import java.util.List;
@@ -14,7 +15,6 @@ import l1j.server.server.model.network.core.connection.CUserSocket;
 
 public final class SC_ClanAttention {
     private SC_ClanAttention() {}
-
 
     public static NativeWireWriter nativeMentWriter(boolean on, String name) {
         final byte[] text = ProtoBroadcastFields.encode(name);
@@ -52,7 +52,6 @@ public final class SC_ClanAttention {
         return (int) reserve;
     }
 
-    
     public static boolean sendMent(User pc, boolean on, String name) {
         final CUserSocket connection = pc == null ? null : pc.getNetConnection();
         if (connection == null || !connection.isConnected() || !connection.isClientConnected()) return false;

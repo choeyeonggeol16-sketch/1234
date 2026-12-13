@@ -1,6 +1,6 @@
+// 강화 상자에서 나올 강화 단계별 추첨표를 정의한다.
 package l1j.server.server.model.item.function;
 
-/** Immutable legacy item result tables; initialized on first relevant item action. */
 final class EnchantBoxRollTables {
     private EnchantBoxRollTables() {}
 

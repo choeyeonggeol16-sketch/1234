@@ -1,3 +1,4 @@
+// 주간 도감 보상 신청을 확인하고 경험치 등 보상을 지급한다.
 package l1j.server.server.model.monsterbook;
 
 import java.sql.PreparedStatement;
@@ -8,10 +9,6 @@ import java.util.logging.Logger;
 
 import l1j.server.Config;
 import l1j.server.server.datatables.ExpTable;
-import l1j.server.server.model.monsterbook.UserMonsterBookDB;
-import l1j.server.server.model.monsterbook.MonsterBookManager;
-import l1j.server.server.model.monsterbook.WeeklyMonsterBookRewardDB;
-import l1j.server.server.model.monsterbook.UserMonsterBook;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.packets.Protocol.MainServer.Proto.MonsterBook.MonsterBookV2Info.DeckT;
@@ -24,7 +21,6 @@ import l1j.server.server.packets.Protocol.MainServer.Proto.SC_MONSTER_BOOK_V2_UP
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.storage.cached.CUser.CharacterSnapshot;
 
-/** One claim for a completed character, week and deck, irrespective of reward grade. */
 public final class WeeklyMonsterBookRewards {
     private static final Logger LOG = Logger.getLogger(WeeklyMonsterBookRewards.class.getName());
     private record ExperienceCredit(int level, int before, int after) {
@@ -91,8 +87,6 @@ public final class WeeklyMonsterBookRewards {
             return eResultCode.REWARD_FAIL;
         boolean submitted = false;
         try {
-            // CacheD suppresses ordinary character saves while a receipt owns
-            // this character. Put the current EXP preimage ahead of that receipt.
             final ExperienceCredit experience = captureExperience(pc, rewardExp);
             try (var tx = CInventoryTransaction.begin(pc, CacheD.accountOrderKey("monster-book:", characterId))) {
                 if (fee > 0 && !tx.debit(fee, 1)) return eResultCode.REWARD_FAIL_NOT_ENOUGH_ITEM;
@@ -164,7 +158,6 @@ public final class WeeklyMonsterBookRewards {
             final int current = pc.getExp();
             final int allowed = (int) Math.min(credit, (long) ExpTable.MAX_EXP - current);
             if (allowed > 0) pc.addExp(allowed);
-            // Preserve additional live EXP gained while the receipt was pending.
             CacheD.getInstance().saveCharacter(new CharacterSnapshot(pc));
         } finally {
             pc.unlockUserState();

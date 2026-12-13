@@ -1,3 +1,4 @@
+// 앱센터 화면에 필요한 정적 파일을 제공한다.
 package l1j.server.server.appcenter;
 
 import java.io.ByteArrayInputStream;
@@ -9,7 +10,6 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicReferenceArray;
 import java.util.zip.GZIPInputStream;
 
-/** Bundled app center assets; inventory image indices correspond to character_shop.invgfx. */
 final class AppCenterAssets {
     static final class Asset {
         final byte[] bytes; final String contentType;
@@ -39,11 +39,6 @@ final class AppCenterAssets {
         }
         return n<=20?n:-1;
     }
-    /**
-     * Atlas PNGs were previously inflated and decoded for every HTTP GET,
-     * including concurrent GETs for the same image. Cache immutable bytes
-     * once per atlas; synchronized miss path prevents decode stampedes.
-     */
     private static Asset cachedAtlas(int n) {
         Asset asset = ATLAS_CACHE.get(n);
         if (asset != null) return asset;

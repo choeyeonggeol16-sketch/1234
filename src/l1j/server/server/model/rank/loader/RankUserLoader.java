@@ -1,20 +1,21 @@
+// 캐릭터 순위 자료를 불러오고 접속과 퇴장에 따라 순위 대상자를 관리한다.
 package l1j.server.server.model.rank.loader;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
-import java.util.ArrayList;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import java.util.stream.Stream;
 
 import l1j.server.Config;
 import l1j.server.DatabaseFactory;
-import l1j.server.server.model.world.CWorldWork;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.world.CWorldWork;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_TOP_RANKER_NOTI;
-import java.util.logging.Logger;
-import java.util.logging.Level;
 
 public class RankUserLoader {
     private static volatile RankUserLoader _instance;
@@ -27,20 +28,18 @@ public class RankUserLoader {
         }
         return current;
     }
-    
+
     public void release() {
         if(_instance != null){
             _instance.dispose();
             _instance = null;
         }
     }
-    
+
     public static synchronized void reload(){
-        // A JDBC failure must not replace the live table with a partial result.
         final RankUserLoader next = new RankUserLoader();
         if (!next.loaded) return;
         _instance = next;
-        // A player may have left through the previous table while the query was running.
         for (SC_TOP_RANKER_NOTI record : next._ranks.values()) {
             User pc = record.get_characterInstance();
             if (pc != null && pc.isLogoutStarted()) record.OnLogout(pc);
@@ -57,8 +56,6 @@ public class RankUserLoader {
         loaded = RequestLoadRanking();
     }
 
-    // The account login key is unique. Preserve characters with no account row
-    // as the former per-login ban lookup did. Never fetch unrelated account data.
     private boolean RequestLoadRanking() {
         final String sql = "SELECT c.objid, c.Exp, c.char_name, c.Class, c.level FROM characters c "
                 + "WHERE c.level>=? AND c.Banned=0 AND COALESCE(c.AccessLevel,0)<>? "
@@ -85,22 +82,20 @@ public class RankUserLoader {
             existing.set_characterInstance(pc);
             return existing;
         }
-        // Logout may have looked up the ID before the first insertion.
         if (pc.isLogoutStarted()) noti.OnLogout(pc);
         return noti;
     }
-    
+
     public void onUser(User pc){
         if(pc == null || pc.isGm() || pc.isLogoutStarted()){
             return;
         }
-        
+
         SC_TOP_RANKER_NOTI noti = get(pc.getId());
-    //    System.out.println("[Rank] onUser " + pc.getName());
         if(noti == null){
             if(pc.getLevel() < RankLoadManager.MRK_SYS_MINLEVEL)
                 return;
-            
+
             noti = create_user_information(pc);
 
         }else{
@@ -117,7 +112,7 @@ public class RankUserLoader {
         if(!noti.get_total_ranker().get_name().equalsIgnoreCase(pc.getName()))
             noti.get_total_ranker().set_name(pc.getName());
     }
-    
+
     public void offUser(User pc){
         if (pc == null) return;
         try {
@@ -127,24 +122,24 @@ public class RankUserLoader {
             if (noti != null) noti.OnLogout(pc);
         }
     }
-    
+
     public void banUser(User pc){
         if(pc == null || pc.isGm())
             return;
         pc.getInventory().DeleteAllItemsByClassID(RankLoadManager.MRK_TOPPROTECTION_ID);
         SC_TOP_RANKER_NOTI noti = remove(pc.getId());
-        
+
         if(noti != null)
             noti.set_characterInstance(null);
     }
-    
+
     public void removeUser(User pc){
         if(pc == null || pc.isGm())
             return;
-        
+
         pc.getInventory().DeleteAllItemsByClassID(RankLoadManager.MRK_TOPPROTECTION_ID);
         remove(pc.getId());
-    
+
     }
 
     public void offBuff(){
@@ -167,65 +162,64 @@ public class RankUserLoader {
             }
         });
     }
-    
+
     public Stream<SC_TOP_RANKER_NOTI> createStream(){
         return _ranks.values().size() >= 1024 ? _ranks.values().parallelStream() : _ranks.values().stream();
     }
-    
+
     public SC_TOP_RANKER_NOTI get(int id){
         return _ranks.get(id);
     }
-    
+
     public void put(SC_TOP_RANKER_NOTI rnk){
         _ranks.put(rnk.get_objectId(), rnk);
     }
-    
+
     public SC_TOP_RANKER_NOTI remove(int id){
         return _ranks.remove(id);
     }
-    
+
     public SC_TOP_RANKER_NOTI remove(User pc){
         return _ranks.remove(pc.getId());
     }
-    
+
     public SC_TOP_RANKER_NOTI remove(SC_TOP_RANKER_NOTI rnk){
         return _ranks.remove(rnk.get_objectId());
     }
-    
+
     public ArrayList<SC_TOP_RANKER_NOTI> createSortSnapshot(){
         ArrayList<SC_TOP_RANKER_NOTI> rankers = createSnapshot();
         if(rankers != null){
             rankers.addAll(_dummys);
-            // Comparing live EXP while a player earns it violates TimSort's contract.
             for (SC_TOP_RANKER_NOTI entry : rankers) entry.CaptureRankExp();
             rankers.sort(SC_TOP_RANKER_NOTI::CompareRankExp);
         }
         return rankers;
     }
-    
+
     public ArrayList<SC_TOP_RANKER_NOTI> createSnapshot(){
-        return _ranks.size() <= 0 ? null : new ArrayList<SC_TOP_RANKER_NOTI>(_ranks.values());		
+        return _ranks.size() <= 0 ? null : new ArrayList<SC_TOP_RANKER_NOTI>(_ranks.values());
     }
-    
+
     public boolean isRankPoly(User pc){
         SC_TOP_RANKER_NOTI noti = get(pc.getId());
         if(noti == null)
             return false;
-        
+
         return noti.isInRank() && (noti.get_total_ranker().get_rating() > 0
                 || noti.get_class_ranker().get_rank() <= Math.min(3, RankLoadManager.MRK_SYS_CLASS_RANGE));
     }
-    
+
     public int getRankLevel(User pc){
         SC_TOP_RANKER_NOTI noti = get(pc.getId());
         return noti == null ? 0 :noti.get_total_ranker().get_rating();
     }
-    
+
     public SC_TOP_RANKER_NOTI getRankNoti(User pc){
         SC_TOP_RANKER_NOTI noti = get(pc.getId());
         return noti;
     }
-    
+
     public void dispose(){
         _ranks.clear();
     }

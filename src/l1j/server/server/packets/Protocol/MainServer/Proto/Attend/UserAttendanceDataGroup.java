@@ -1,3 +1,4 @@
+// 출석 그룹에 속한 사용자의 진행 정보를 읽고 쓴다.
 package l1j.server.server.packets.Protocol.MainServer.Proto.Attend;
 
 import java.io.IOException;
@@ -8,20 +9,7 @@ import l1j.server.server.model.Instance.User;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Stream.ProtoInputStream;
 
-/**
- * 출석 데이터 그룹 (SC_ATTENDANCE_USER_DATA_EXTEND의 반복 요소)
- *  1 group_type enum [required]
- *  2 group_data repeated UserAttendanceDataExtend
- *  3 result_code enum [required]
- *  4 recved_reward_count int32 [required]
- *  5 total_reward_count int32 [required]
- *  6 attendance_time int32 [required]
- *  7 total_attendance_time int32 [required]
- *
- * DB blob(attendance_data)이 server 바이너리 형식 → fromBinary 역직렬화 유지.
- * 직렬화는 신규 엔진만. 게임로직(onUpdateDay/onUpdateTime) 1:1 유지.
- */
-public class UserAttendanceDataGroup {	
+public class UserAttendanceDataGroup {
     public static UserAttendanceDataGroup newInstance(User pc, AttendanceGroupType gType){
         UserAttendanceDataGroup dGroup = new UserAttendanceDataGroup();
         dGroup._groupType = gType;
@@ -33,13 +21,13 @@ public class UserAttendanceDataGroup {
         int totalBonusCount = gType.getBonusSize();
         for(int i=0; i<totalBonusCount; ++i)
             dGroup.add_groupData(UserAttendanceDataExtend.newInstance(i+1, UserAttendanceState.INIT, 0));
-        
-        dGroup._resultCode = !gType.equals(AttendanceGroupType.PC_CAFE) 
-                ? UserAttendanceTimeStatus.ATTENDANCE_NORMAL 
+
+        dGroup._resultCode = !gType.equals(AttendanceGroupType.PC_CAFE)
+                ? UserAttendanceTimeStatus.ATTENDANCE_NORMAL
                 : UserAttendanceTimeStatus.ATTENDANCE_CANT_BE_ACHIEVE_TIME;
         return dGroup;
     }
-    
+
     private int	_currentAttendanceIndex;
     private AttendanceGroupType _groupType;
     private ArrayList<UserAttendanceDataExtend> _groupData = new ArrayList<UserAttendanceDataExtend>(48);
@@ -48,8 +36,6 @@ public class UserAttendanceDataGroup {
     private int _totalRewardCount;
     private int _attendanceTime;
     private int _totalAttendanceTime;
-    
-    // ────────────── 게임로직 (server 1:1) ──────────────
 
     public boolean onUpdateDay(boolean isPcCafe) {
         if (_resultCode == UserAttendanceTimeStatus.ATTENDANCE_ALL_CLEAR
@@ -96,7 +82,6 @@ public class UserAttendanceDataGroup {
 
     public boolean creditEligibleTime(int seconds) {
         if (seconds <= 0) return false;
-        // Time captured before a PC cafe flag change still belongs to its original group.
         final boolean paused = _groupType == AttendanceGroupType.PC_CAFE
                 && _resultCode == UserAttendanceTimeStatus.ATTENDANCE_CANT_BE_ACHIEVE_TIME;
         if (paused) _resultCode = UserAttendanceTimeStatus.ATTENDANCE_NORMAL;
@@ -156,12 +141,10 @@ public class UserAttendanceDataGroup {
         return true;
     }
 
-    // ────────────── getter/setter (호출부 유지) ──────────────
-
     public void set_currentAttendanceIndex(int index){
         _currentAttendanceIndex = index;
     }
-    
+
     public int get_currentAttendanceIndex(){
         return _currentAttendanceIndex;
     }
@@ -214,8 +197,6 @@ public class UserAttendanceDataGroup {
     public void set_totalAttendanceTime(int val){
         _totalAttendanceTime = val;
     }
-    
-    // ────────────── DB blob 역직렬화 ──────────────
 
     public static UserAttendanceDataGroup fromBinary(ProtoInputStream input) throws IOException {
         UserAttendanceDataGroup group = new UserAttendanceDataGroup();
@@ -238,7 +219,7 @@ public class UserAttendanceDataGroup {
         }
         return group;
     }
-    
+
     public static UserAttendanceDataGroup parse(byte[] bytes){
         if(bytes == null || bytes.length == 0)
             return new UserAttendanceDataGroup();
@@ -249,8 +230,6 @@ public class UserAttendanceDataGroup {
             return new UserAttendanceDataGroup();
         }
     }
-    
-    // ────────────── 신규 직렬화 — 전 필드 required, 항상 방출 ──────────────
 
     public void writeTo(ProtoWriter w){
         w.int32(1, _groupType.toInt());

@@ -1,8 +1,11 @@
+// 레이드 안내 문구를 찾아 지정된 형식으로 참가자에게 전송한다.
 package l1j.server.server.model.world.instance.raid;
 
 import java.util.ArrayList;
 
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
@@ -17,18 +20,16 @@ public enum RaidMessage {
 	RAID_INPUT_FAIL_OVERUSER("입장 가능 인원수를 초과하여 입장할 수 없습니다.", false),
 	RAID_INPUT_FAIL_STILLBUFF("드래곤 레이드 마법으로 인해 레이드에 참가할 수 없습니다.", false),
 	RAID_CLEAR_SUCCESS_MESSAGE("난쟁이의 외침 : 드래곤의 검은 숨결을 멈추게 한 용사들이 탄생 하였습니다.!!", true);
-	
+
 	private String 			_msg;
 	private boolean 		_isSystemMessage;
-	
-	
+
 	RaidMessage(String msg, boolean isSystemMessage){
 		_msg 				= msg;
 		_isSystemMessage 	= isSystemMessage;
-		
-		
+
 	}
-	
+
 	public String get(){
 		return _msg;
 	}
@@ -44,7 +45,7 @@ public enum RaidMessage {
 	public void sendGreenMessage(User pc){
 		SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, _msg);
 	}
-	
+
 	public void sendMessage(User pc, String[] arrs){
 		if(_isSystemMessage)
 			sendSystemMessage(pc, arrs);
@@ -65,7 +66,7 @@ public enum RaidMessage {
 			sb.append(arrs[i]);
 		SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, sb.toString());
 	}
-	
+
 	public void sendMessage(ArrayList<User> pcs){
 		if(_isSystemMessage)
 			sendSystemMessage(pcs);
@@ -74,21 +75,21 @@ public enum RaidMessage {
 	}
 	public void sendSystemMessage(ArrayList<User> pcs){
         int size=pcs.size();
-        try(var shared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
+        try(var shared=new CAsyncSendConstBuffer(
                 SC_SystemMessage.nativeWriter(_msg),Integer.MIN_VALUE,Integer.MAX_VALUE)){
             for(int i=0;i<size;i++){
                 User pc=pcs.get(i);
-                if(pc!=null)l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(shared,pc);
+                if(pc!=null)CSharedBroadcast.sendRecipient(shared,pc);
             }
         }
     }
 	public void sendGreenMessage(ArrayList<User> pcs){
         int size=pcs.size();
-        try(var shared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
+        try(var shared=new CAsyncSendConstBuffer(
                 SC_PacketBox.nativeGreenWriter(_msg),Integer.MIN_VALUE,Integer.MAX_VALUE)){
             for(int i=0;i<size;i++){
                 User pc=pcs.get(i);
-                if(pc!=null)l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(shared,pc);
+                if(pc!=null)CSharedBroadcast.sendRecipient(shared,pc);
             }
         }
     }

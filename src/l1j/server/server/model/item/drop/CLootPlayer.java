@@ -1,8 +1,8 @@
+// 전리품 분배 대상과 연결된 캐릭터 정보를 관리하고 정리한다.
 package l1j.server.server.model.item.drop;
 
 import l1j.server.server.model.Instance.User;
 
-/** A stable drop ledger key for one player session. */
 public final class CLootPlayer {
     public record Retired(int id, int mapId, int x, int y) {}
 
@@ -22,7 +22,6 @@ public final class CLootPlayer {
         return actor;
     }
 
-    /** The logout path has already finished moving the player and leaving the party. */
     public void retire(User player) {
         if (actor == player) {
             actor = new Retired(player.getId(), player.getMapId(), player.getX(), player.getY());

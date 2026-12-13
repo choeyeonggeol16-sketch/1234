@@ -1,3 +1,4 @@
+// 순위표에 표시할 캐릭터 정보를 구성한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto.Ranker;
 
 import java.sql.ResultSet;
@@ -13,15 +14,15 @@ public class Ranker {
         rnk.set_class(type.toInt());
         return rnk;
     }
-    
+
     public static Ranker newInstance(ResultSet rs) throws SQLException{
         return newInstance(rs.getString("char_name"), EClassesType.fromGfx(rs.getInt("class")));
     }
-    
+
     public static Ranker newInstance(){
         return new Ranker();
     }
-    
+
     private int _rating;
     private int _rank;
     private int _previous_rank;
@@ -33,7 +34,7 @@ public class Ranker {
     private int _bit;
     private Ranker(){
     }
-    
+
     public Ranker deepCopy(){
         Ranker rnk = newInstance();
         rnk.set_rating(_rating);
@@ -41,10 +42,9 @@ public class Ranker {
         rnk.set_previous_rank(_previous_rank);
         rnk.set_class(_class);
         rnk.set_name(_name);
-        //rnk.set_class_rating(_class_rating);
         return rnk;
     }
-    
+
     public int get_rating(){
         return _rating;
     }
@@ -126,8 +126,7 @@ public class Ranker {
     public boolean has_class_rating(){
         return (_bit & 0x00000080) == 0x00000080;
     }
-    
-    /** has-bit 세팅된 필드만 방출 */
+
     public void writeTo(ProtoWriter w) {
         if (has_rating())        w.int32(1, _rating);
         if (has_rank())          w.int32(2, _rank);
@@ -138,7 +137,6 @@ public class Ranker {
         if (has_score())         w.int32(7, _score);
         if (has_class_rating())  w.int32(8, _class_rating);
     }
-    
-    /** dispose() 호출부 호환용 no-op — 기존 코드에서 호출하던 곳 있으면 그대로 동작 */
+
     public void dispose() {}
 }

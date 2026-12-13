@@ -1,3 +1,4 @@
+// 게시글 목록과 본문을 조회하고 글 번호 발급과 등록, 삭제를 처리한다.
 package l1j.server.server.model.world.community;
 
 import java.sql.Connection;
@@ -11,7 +12,6 @@ import l1j.server.DatabaseFactory;
 import l1j.server.server.model.world.community.CCommunity.Article;
 import l1j.server.server.model.world.community.CCommunity.ArticleHeader;
 
-/** SQL used by the existing CacheD workers and receipt transactions. */
 final class BoardStorage {
     private static final int PAGE_SIZE = 8;
     static final String POSTS = "board_posts";
@@ -82,8 +82,6 @@ final class BoardStorage {
             }
         }
         final int imported;
-        // Keep this a standalone consistent read. A locking subquery in an UPDATE
-        // can lock adjacent board ranges and deadlock their INSERTs on empty boards.
         try (PreparedStatement highest = con.prepareStatement(
                 "SELECT COALESCE(MAX(id),0) FROM board_posts WHERE board_id=?")) {
             highest.setInt(1, board);

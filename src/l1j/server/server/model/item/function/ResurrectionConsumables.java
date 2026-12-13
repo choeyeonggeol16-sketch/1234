@@ -1,26 +1,24 @@
+// 부활 아이템의 사용 지역과 대상 조건을 확인한다.
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.character.combat.arena.stadium.StadiumManager;
-import l1j.server.server.ActionCodes;
-import l1j.server.server.model.Instance.CPet;
-import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.model.Instance.CNPC;
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.Instance.CControlTower;
+import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableConsume;
+
+import java.util.logging.Level;
+
 import l1j.server.server.model.CCastleLocation;
 import l1j.server.server.model.CCreature;
-import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.network.core.sc.packet.SC_AttackStatus;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.Instance.CControlTower;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.CPet;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.combat.arena.stadium.StadiumManager;
 import l1j.server.server.model.network.core.sc.packet.SC_MessageYN;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import static l1j.server.server.model.item.function.CreatureItemActions.cancelAbsoluteBarrier;
-import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableConsume;
-import static l1j.server.server.model.item.function.TransformationItems.polyAction;
 
-/** Item-specific action effects dispatched by item ID. */
 final class ResurrectionConsumables {
     private ResurrectionConsumables() {}
 
@@ -57,8 +55,6 @@ final class ResurrectionConsumables {
                         if (pc.getMap().isUseResurrection()) {
                             UseDurableConsume(pc, item, () -> {
                                 try {
-                                    // Do not publish a consent request to a disconnected or
-                                    // replaced target after the durable receipt commits.
                                     if (CWorld.getInstance().findObject(target.getId()) != target
                                             || !target.isDead() || target.getCurrentHp() != 0) return;
                                     target.setTempID(pc.getId());
@@ -68,7 +64,7 @@ final class ResurrectionConsumables {
                                         else if (itemId == 140089)
                                             SC_MessageYN.send(target, 322, "");
                                     } catch (RuntimeException ex) {
-                                        CreatureItemActions.ITEM_USE2_LOG.log(java.util.logging.Level.WARNING,
+                                        CreatureItemActions.ITEM_USE2_LOG.log(Level.WARNING,
                                                 "Resurrection consent packet failed after commit: " + pc.getId(), ex);
                                     }
                                 } finally {
@@ -102,7 +98,6 @@ final class ResurrectionConsumables {
                         if (npc.getCurrentHp() == 0 && npc.isDead()) {
                             UseDurableConsume(pc, item, () -> {
                                 try {
-                                    // Do not resurrect a re-used / already-alive NPC twice.
                                     if (CWorld.getInstance().findObject(npc.getId()) == npc
                                             && npc.getCurrentHp() == 0 && npc.isDead()) {
                                         npc.resurrect(npc.getMaxHp() / 4);
@@ -118,7 +113,6 @@ final class ResurrectionConsumables {
                     }
                 }
             }
-            // Legacy unsuccessful targets still consumed a scroll.
             UseDurableConsume(pc, item,
                     () -> ItemActionCompletion.finishCommittedConsumable(pc, item));
             return ItemActionResult.STOP;

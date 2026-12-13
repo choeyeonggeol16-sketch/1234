@@ -1,18 +1,20 @@
+// 제작 요청의 재료와 수량을 확인하고 결과물을 지급한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
-
-import java.util.ArrayList;
-import java.util.List;
 
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import java.util.ArrayList;
+import java.util.List;
+
 import l1j.server.server.IdFactory;
 import l1j.server.server.datatables.CObjectDB;
-import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.inventory.CUserInventory;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.inventory.CUserInventory;
+import l1j.server.server.model.item.enchant.AccessoryEnchantCap;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
@@ -25,7 +27,6 @@ import l1j.server.server.packets.Protocol.MainServer.Proto.Craft.CraftInputList;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Craft.CraftOutputItem;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Craft.CraftOutputItemResult;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Craft.CraftOutputSFList;
-import l1j.server.server.model.item.enchant.AccessoryEnchantCap;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Craft.eCraftMakeReqResultType;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.templates.CItemConstInfo;
@@ -154,9 +155,6 @@ public final class CS_CRAFT_MAKE_REQ {
         }
     }
 
-    /** A multi-count request is one durable input/output batch, never a series
-     * of half-committed material removals. Only pre-existing inputs are used.
-     */
     private static void makeBatch(CUserSocket session, User pc, CNPC npc, Craft craft,
             List<CraftInputItemSlotInfo> slots, int craftId, int count, int probability) {
         final int stamp = pc.getSessionStamp();
@@ -224,9 +222,6 @@ public final class CS_CRAFT_MAKE_REQ {
         }
     }
 
-    /** Count exact matching instances across all slots/attempts. No selected
-     * row can be spent twice, even when two recipe slots match the same item.
-     */
     private static boolean prepareInputs(CInventoryTransaction tx,
             List<CraftInputItemSlotInfo> slots,
             Int2ObjectOpenHashMap<CItem[]> candidates, Int2IntOpenHashMap available) {

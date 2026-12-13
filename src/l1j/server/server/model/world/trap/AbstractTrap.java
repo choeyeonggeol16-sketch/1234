@@ -1,16 +1,16 @@
+// 함정의 종류와 설정을 읽고 대상에게 효과를 적용하는 절차를 정의한다.
 package l1j.server.server.model.world.trap;
-
-import l1j.server.server.model.item.CDefinitionScript;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Collection;
 
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.item.CDefinitionScript;
 
 public abstract class AbstractTrap {
 	public static final int TRAP_TYPE_DISPLAY_EFFECT = 0;
-	
+
 	public static int parse_trap_type(String s){
 		switch(s){
 		case "DISPLAY_EFFECT":
@@ -19,7 +19,7 @@ public abstract class AbstractTrap {
 			throw new IllegalArgumentException(String.format("invalid trap type. %s", s));
 		}
 	}
-	
+
 	public static AbstractTrap newInstance(ResultSet rs) throws SQLException {
 	    return readDefinition(CDefinitionScript.Row.jdbc(rs));
 	}
@@ -38,7 +38,7 @@ public abstract class AbstractTrap {
 		default:
 			break;
 		}
-		
+
 		if(trap != null){
 			trap
 			.set_trap_id(rs.getInt("trap_id"))
@@ -46,29 +46,29 @@ public abstract class AbstractTrap {
 		}
 		return trap;
 	}
-	
+
 	private int _trap_id;
 	private int _asset_id;
 	public AbstractTrap set_trap_id(int trap_id){
 		_trap_id = trap_id;
 		return this;
 	}
-	
+
 	public int get_trap_id(){
 		return _trap_id;
 	}
-	
+
 	public AbstractTrap set_asset_id(int asset_id){
 		_asset_id = asset_id;
 		return this;
 	}
-	
+
 	public int get_asset_id(){
 		return _asset_id;
 	}
-	
+
 	public abstract void do_trap(User pc);
 	public abstract void do_traps(User[] pc_array);
 	public abstract void do_traps(Collection<User> pc_collections);
-	
+
 }

@@ -1,21 +1,4 @@
-/*
- * This program is free software; you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation; either version 2, or (at your option)
- * any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA
- * 02111-1307, USA.
- *
- * http://www.gnu.org/copyleft/gpl.html
- */
+// 접속 중인 캐릭터의 장비 타이머를 등록하고 만료 시 처리를 실행한다. (GPL 2 이상, 무보증. src/NOTICE.txt 참조)
 package l1j.server.server.model.inventory;
 
 import java.util.Arrays;
@@ -27,7 +10,6 @@ import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 
-/** One registration list and one valid wheel reservation for a character session. */
 public final class CEquipmentTimer {
     private static final Logger LOG = Logger.getLogger(CEquipmentTimer.class.getName());
     private static final long TICK_MILLIS = 1_000L;
@@ -76,8 +58,6 @@ public final class CEquipmentTimer {
 
         final long now = nowMillis();
         final long deadline = now + TICK_MILLIS;
-        // An existing earlier wake covers this item. Keep it if admission of
-        // a replacement wake fails, so an unsuccessful equip can't stop peers.
         if (pendingGeneration == 0 || deadline < pendingDeadline) {
             if (!arm(deadline, now)) {
                 if (size == 0) cancel();
@@ -108,7 +88,6 @@ public final class CEquipmentTimer {
         pc.clearEquipmentTimer(this);
     }
 
-    /** The wheel passes the token saved at admission, even after cancel/re-arm. */
     public void timerExpired(long generation) {
         final int limit;
         final long registrationCutoff;
@@ -161,8 +140,6 @@ public final class CEquipmentTimer {
                 registration = registrations[i];
                 if (item == null || deadlines[i] > dueAt || registration > registrationCutoff) continue;
             }
-            // The transfer/equipment gate protects the owned item. No timer
-            // monitor is held during inventory operations that can reenter us.
             if (!isWorn(inventory, item)) {
                 removeRegistered(i, registration);
                 continue;
@@ -178,8 +155,6 @@ public final class CEquipmentTimer {
             } catch (RuntimeException failure) {
                 LOG.log(Level.WARNING, "Timed equipment update failed: item=" + item.getId(), failure);
             } finally {
-                // A successful deletion or reentrant re-equip may already
-                // have replaced this registration, even at the same index.
                 synchronized (this) {
                     if (isRegistered(i, registration)) deadlines[i] = nowMillis() + TICK_MILLIS;
                 }
@@ -210,7 +185,6 @@ public final class CEquipmentTimer {
         if (!arm(next, nowMillis()) && pendingGeneration == 0) admissionFailed = true;
     }
 
-    // Caller owns the registration monitor. The wheel dispatches outside its lock.
     private boolean arm(long deadline, long now) {
         final long generation = ++reservationSequence;
         if (!CIOThreadCallback.getInstance().scheduleEquipmentTick(pc, sessionStamp,
@@ -220,11 +194,6 @@ public final class CEquipmentTimer {
         return true;
     }
 
-    /**
-     * The normal tick already owns the equipment gate. If admission failed
-     * while a transfer was busy, the existing transfer completion retries
-     * retirement under that same gate once the inventory becomes available.
-     */
     public void retireAfterAdmissionFailure() {
         if (!admissionFailed) return;
         synchronized (this) {

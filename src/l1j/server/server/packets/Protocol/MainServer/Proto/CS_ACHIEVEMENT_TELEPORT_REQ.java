@@ -1,35 +1,30 @@
+// 업적에 연결된 몬스터 도감 지역으로 이동하는 요청을 처리한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.monsterbook.MonsterBookCard;
-import l1j.server.server.model.monsterbook.MonsterBookScript;
-import l1j.server.server.model.monsterbook.MonsterBookManager;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.monsterbook.MonsterBookCard;
+import l1j.server.server.model.monsterbook.MonsterBookManager;
+import l1j.server.server.model.monsterbook.MonsterBookScript;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoReader;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_ACHIEVEMENT_TELEPORT_ACk.eResultCode;
 
-/**
- * CS_ACHIEVEMENT_TELEPORT_REQ — 도감(업적) 텔레포트 요청
- * wire: [1]=achievement_id uint32 (required)
- */
 public final class CS_ACHIEVEMENT_TELEPORT_REQ {
 
     private CS_ACHIEVEMENT_TELEPORT_REQ() {}
 
     public static void handleRequest(CUserSocket client, ProtoReader r) {
-        // ── 파싱 ──
         int achievementId = 0;
         boolean hasAchievementId = false;
         try {
             while (!r.isAtEnd()) {
                 int tag = r.tag();
                 switch (tag) {
-                case (1 << 3) | 0:              // field 1, varint
+                case (1 << 3) | 0:
                     achievementId = r.varint32();
                     hasAchievementId = true;
                     break;
                 default:
-                    r.skip(tag & 7);          
+                    r.skip(tag & 7);
                 }
             }
         } catch (Exception e) {

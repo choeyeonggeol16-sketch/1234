@@ -1,33 +1,34 @@
+// 캐릭터 유형에 맞는 보정 규칙으로 동작 간격을 조정한다.
 package l1j.server.server.model.character.animation.intervaldecorator;
 
 import java.util.logging.Logger;
 
 import l1j.server.Config;
-import l1j.server.server.model.character.combat.arena.dogfight.instance.CDogFightFighter;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CCreature;
+import l1j.server.server.model.character.combat.arena.dogfight.instance.CDogFightFighter;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.helper.SkillUseHelper;
 import l1j.server.server.model.character.skill.passive.PassiveID;
 
 public class ActionIntervalDecoratorFactory {
-	
+
 	private static final Logger _log = Logger.getLogger(ActionIntervalDecoratorFactory.class.getName());
-	
+
 	public static final double HASTE_WALK_RETERADATION = 1.33D;
 	public static final double BRAVE_WALK_RETERADATION = 1.33D;
-	public static final double THIRD_WALK_RETERADATION = 1.1D;  //9프로
-	
+	public static final double THIRD_WALK_RETERADATION = 1.1D;
+
 	public static final double HASTE_WALK_ACCELERATION = 1D / HASTE_WALK_RETERADATION;
 	public static final double BRAVE_WALK_ACCELERATION = 1D / BRAVE_WALK_RETERADATION;
 	public static final double THIRD_WALK_ACCELERATION = 1D / THIRD_WALK_RETERADATION;
-	
+
 	public static final double HASTE_RETARDATION = 1.33D;
 	public static final double BRAVE_RETARDATION = 1.33D;
 	public static final double THIRD_RETARDATION = 1.1D;
-	public static final double ELF_RETARDATION = 1.12D;   
-	
+	public static final double ELF_RETARDATION = 1.12D;
+
 	public static final double ELF_ACCELERATION = 1D / ELF_RETARDATION;
 	public static final double HASTE_ACCELERATION = 1D / HASTE_RETARDATION;
 	public static final double BRAVE_ACCELERATION = 1D / BRAVE_RETARDATION;
@@ -36,9 +37,7 @@ public class ActionIntervalDecoratorFactory {
 	private static final double FOCUS_WAVE_STAGE_1_ACCELERATION = 1D / 1.12D;
 	private static final double FOCUS_WAVE_STAGE_2_ACCELERATION = 1D / (1.12D * 1.22D);
 	private static final double FOCUS_WAVE_STAGE_3_ACCELERATION = 1D / (1.12D * 1.32D);
-	
-	
-	
+
 	public static final ActionIntervalDecorator<User> PC_WALK_DECORATOR = new ActionIntervalDecorator<User>(){
 		@Override
 		public double decoration(User owner, double interval) {
@@ -48,8 +47,7 @@ public class ActionIntervalDecoratorFactory {
 			else if(owner.hasSkillEffect(CSkillId.SLOW)) {
 				interval *= HASTE_WALK_RETERADATION;
 			}
-			// 2단가속, 블러드러스트, 허리케인, 댄싱, 와퍼, 홀리, 
-			if(owner.isBrave() || owner.isBlood_lust() || owner.isElfBraveMagicShort() || owner.isElfBraveMagicLong() || 
+			if(owner.isBrave() || owner.isBlood_lust() || owner.isElfBraveMagicShort() || owner.isElfBraveMagicLong() ||
 					owner.isElfBrave() || owner.isFastMovable() || owner.isFruit() || owner.getFocusWaveLevel() != 0) {
 				interval *= BRAVE_WALK_ACCELERATION;
 			}
@@ -60,11 +58,11 @@ public class ActionIntervalDecoratorFactory {
 			    final double d = interval;
 			    _log.fine(() -> String.format("이동속도 : %.2fms", d));
 			}
-			
+
 			return interval;
 		}
 	};
-	
+
 	public static final ActionIntervalDecorator<User> PC_ATT_DECORATOR =
 			(owner, interval) -> decoratePcAction(owner, interval, true);
 	public static final ActionIntervalDecorator<User> PC_NON_ATTACK_DECORATOR =
@@ -85,7 +83,6 @@ public class ActionIntervalDecoratorFactory {
 			default -> { }
 			}
 		} else if (focusLevel != 0) {
-			// Spell, damage and other animations retain their existing Focus multiplier.
 			interval *= THIRD_ACCELERATION;
 		}
 		if (weaponAttack && owner.isFruit() && owner.isPassive(PassiveID.DARK_HORSE.toInt())
@@ -110,7 +107,7 @@ public class ActionIntervalDecoratorFactory {
 		}
 		return interval;
 	}
-	
+
 	public static final ActionIntervalDecorator<CCreature> CHA_WALK_DECORATOR = new ActionIntervalDecorator<CCreature>(){
 		@Override
 		public double decoration(CCreature owner, double interval) {
@@ -135,7 +132,7 @@ public class ActionIntervalDecoratorFactory {
 			return interval;
 		}
 	};
-	
+
 	public static final ActionIntervalDecorator<CCreature> CHA_ATT_DECORATOR = new ActionIntervalDecorator<CCreature>(){
 		@Override
 		public double decoration(CCreature owner, double interval) {
@@ -157,14 +154,14 @@ public class ActionIntervalDecoratorFactory {
 					interval *= HASTE_WALK_RETERADATION;
 				}
 			}
-			return interval;	
+			return interval;
 		}
 	};
-	
+
 	public static final ActionIntervalDecorator<CCreature> NULL_DECORATOR = new ActionIntervalDecorator<CCreature>(){
 		@Override
 		public double decoration(CCreature owner, double interval) {
-			return interval;	
+			return interval;
 		}
 	};
 }

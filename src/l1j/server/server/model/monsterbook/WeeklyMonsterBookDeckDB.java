@@ -1,15 +1,17 @@
+// 주간 도감에 선정된 카드 목록을 불러오고 새 주차에 맞춰 교체한다.
 package l1j.server.server.model.monsterbook;
 
-import java.util.ArrayList;
-import java.util.Calendar;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.Calendar;
 
 import l1j.server.DatabaseFactory;
-import l1j.server.server.model.monsterbook.UserMonsterBook;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.packets.Protocol.MainServer.Proto.MonsterBook.MonsterBookV2Info;
 
@@ -36,7 +38,7 @@ public class WeeklyMonsterBookDeckDB {
 	private WeeklyMonsterBookDeckDB(){
 		_decks = loadDecks();
 	}
-	
+
     public record WeekGeneration(long version, ArrayList<MonsterBookV2Info.DeckT> decks) {}
 
     public static synchronized WeekGeneration GetWeekGeneration() {
@@ -54,9 +56,7 @@ public class WeeklyMonsterBookDeckDB {
     public int notifyUpdated(boolean force) {
         final String message = "주간퀘스트가 갱신되었습니다.";
         int amount = 0;
-        // The global date/deck pair is committed and published before any
-        // user book is entered. One failing session must not skip later users.
-        try (var shared = new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
+        try (var shared = new CAsyncSendConstBuffer(
                 SC_SystemMessage.nativeWriter(message), Integer.MIN_VALUE, Integer.MAX_VALUE)) {
             for (User pc : CWorld.getInstance().getAllPlayers()) {
                 if (pc == null) continue;
@@ -64,7 +64,7 @@ public class WeeklyMonsterBookDeckDB {
                     final UserMonsterBook book = pc.GetMonsterBook();
                     if (book == null || !book.RefreshWeeklyDecks(pc, force)) continue;
                     amount++;
-                    l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(shared, pc);
+                    CSharedBroadcast.sendRecipient(shared, pc);
                 } catch (RuntimeException failure) {
                     DatabaseFactory.logOperationFailure(WeeklyMonsterBookDeckDB.class, "notifyUpdated", failure);
                 }
@@ -81,12 +81,11 @@ public class WeeklyMonsterBookDeckDB {
 			decks.add(MonsterBookV2Info.DeckT.newInstance(i));
 		return decks;
 	}
-	
+
 	private ArrayList<MonsterBookV2Info.DeckT> createEmptyDecks(){
 		return new ArrayList<MonsterBookV2Info.DeckT>(MonsterBookManager.BQS_WQ_HEIGHT);
 	}
-	
-    /** Use the caller's date transaction. No separate connection/COMMIT. */
+
     static void StoreDecks(Connection con, ArrayList<MonsterBookV2Info.DeckT> decks) throws SQLException {
         try (var ps = con.prepareStatement("insert into mbook_wq_decks set difficulty=?, col1=?, col2=?, col3=? on duplicate key update col1=?, col2=?, col3=?")) {
             for (int i = 0, n = decks.size(); i < n; i++) {
@@ -129,15 +128,15 @@ public class WeeklyMonsterBookDeckDB {
 		}
 		return decks;
 	}
-	
+
 	public ArrayList<MonsterBookV2Info.DeckT> getDecks(){
 		return _decks;
 	}
-	
+
 	public MonsterBookV2Info.DeckT.CardT findDeck(int deck_index, int card_index){
 		return _decks.get(deck_index).get_card(card_index);
 	}
-	
+
 	public void dispose(){
 		if(_decks != null){
 			for(MonsterBookV2Info.DeckT deck : _decks)

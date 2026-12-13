@@ -1,3 +1,4 @@
+// 마력의 돌과 시전 조건을 확인하고 매스 이뮨 투 함을 적용한다.
 package l1j.server.server.model.item.function;
 
 import l1j.server.Config;
@@ -12,7 +13,6 @@ import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
-/** Consumable active skill for item ID 70733. */
 final class MassImmuneSkillConsumable {
     private MassImmuneSkillConsumable() {}
 

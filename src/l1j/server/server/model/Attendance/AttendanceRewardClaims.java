@@ -1,3 +1,4 @@
+// 출석 보상 수령 자격을 확인하고 수령 내역을 반영한다.
 package l1j.server.server.model.Attendance;
 
 import java.sql.SQLException;
@@ -32,7 +33,6 @@ public final class AttendanceRewardClaims {
         final var reward = type.getBonus(index);
         if (data == null || !AttendanceLoadManager.accepts(data.generation()) || account == null || account.isEmpty() || reward == null) return;
 
-        // Read the mutable state while holding the same monitor as the timer.
         final boolean complete;
         synchronized (data) {
             final var slot = findSlot(findGroup(data, type), index);

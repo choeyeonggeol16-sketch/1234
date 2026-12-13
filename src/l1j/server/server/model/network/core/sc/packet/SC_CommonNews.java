@@ -1,16 +1,18 @@
+// 게임 내 공지사항 본문을 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
-
-import l1j.server.server.model.item.CDefinitionScript;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.StringTokenizer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.DatabaseFactory;
 import l1j.server.server.Opcodes;
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import l1j.server.server.model.network.core.connection.CUserSocket;
@@ -24,13 +26,13 @@ public final class SC_CommonNews {
     private static volatile NoticeEntry[] definitions;
 
     public static synchronized boolean reloadNotices() {
-        var loaded = new java.util.ArrayList<NoticeEntry>();
+        var loaded = new ArrayList<NoticeEntry>();
         try (var rows = CDefinitionScript.open("notice")) {
             while (rows.next()) {
                 int id = rows.getInt("id");
                 loaded.add(new NoticeEntry(id, new NoticeData(formatNotice(rows.getString("message")), Integer.toString(id))));
             }
-            loaded.sort(java.util.Comparator.comparingInt(NoticeEntry::id));
+            loaded.sort(Comparator.comparingInt(NoticeEntry::id));
             definitions = loaded.toArray(NoticeEntry[]::new);
             return true;
         } catch (Exception e) {
@@ -85,12 +87,10 @@ public final class SC_CommonNews {
         }
     }
 
-    /** Login suppresses notices when the account or its read date is missing. */
     public static NoticeData loadUnreadNotice(String account) {
         return loadNotice(account, null);
     }
 
-    /** Preserve the direct lookup's empty-date default. */
     public static NoticeData loadNotice(String account) {
         return loadNotice(account, "");
     }

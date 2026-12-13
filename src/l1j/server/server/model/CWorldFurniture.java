@@ -1,3 +1,4 @@
+// 설치된 가구를 원본 아이템 번호로 찾아볼 수 있도록 관리한다.
 package l1j.server.server.model;
 
 import java.util.ArrayList;
@@ -7,7 +8,6 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import l1j.server.server.model.Instance.CFurniture;
 
-/** Published furniture by backing item, in the same unsigned ID order as the object factory. */
 final class CWorldFurniture {
     private final ConcurrentHashMap<Integer, List<CFurniture>> byItem = new ConcurrentHashMap<>();
     private final IdentityHashMap<CFurniture, Integer> installedKeys = new IdentityHashMap<>();

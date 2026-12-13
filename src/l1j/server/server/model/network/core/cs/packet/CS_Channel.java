@@ -1,43 +1,43 @@
+// 채널 명령에 따라 캐릭터 보안과 검색 기능을 실행한다.
 package l1j.server.server.model.network.core.cs.packet;
-
-import l1j.server.server.shared.GameRandom;
-import l1j.server.server.model.network.core.sc.packet.SC_CharPass;
-import l1j.server.server.appcenter.AppCenterService;
-
-import l1j.server.server.model.network.core.sc.packet.SC_CharCraft;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
-import java.util.ArrayList;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import l1j.server.Config;
 import l1j.server.DatabaseFactory;
-import l1j.server.server.storage.CacheD;
-import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.Account;
+import l1j.server.server.appcenter.AppCenterService;
 import l1j.server.server.datatables.ClanTable;
 import l1j.server.server.datatables.ReportTable;
 import l1j.server.server.logd.CLogD;
 import l1j.server.server.model.CPledge;
-import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.CMerchant;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.network.packet.CServerPacket;
+import l1j.server.server.model.character.TileOccupancy.TileOccupancy;
+import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ChangeCharName;
-
+import l1j.server.server.model.network.core.sc.packet.SC_CharCraft;
+import l1j.server.server.model.network.core.sc.packet.SC_CharPass;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.templates.BookmarkSlot;
+import l1j.server.server.model.network.thread.CIOThreadCallback;
+import l1j.server.server.shared.GameRandom;
+import l1j.server.server.storage.CacheD;
 import l1j.server.server.templates.CItemBookmark;
 
-import l1j.server.server.model.network.core.sc.packet.SC_CharAmount;
 public final class CS_Channel {
 
     public static final int DragonMenu = 0x06;
@@ -216,10 +216,6 @@ public final class CS_Channel {
         persistCharPassword(client, account, current, modPassword, false);
     }
 
-    /** Account-order DB worker: commit BEFORE updating session memory/ACK.
-     * Compare the previous database value so overlapping requests cannot
-     * silently overwrite a password already committed by another session.
-     */
     private static void persistCharPassword(CUserSocket client, Account account,
                                             String expected, String replacement, boolean create) {
         final String login = account.getName();
@@ -236,15 +232,12 @@ public final class CS_Channel {
                     if (!create) ps.setString(3, expected);
                     committed = ps.executeUpdate() == 1;
                 } catch (SQLException e) {
-                    java.util.logging.Logger.getLogger(CS_Channel.class.getName())
-                            .log(java.util.logging.Level.SEVERE, "Character password DB update failed: " + login, e);
+                    Logger.getLogger(CS_Channel.class.getName())
+                            .log(Level.SEVERE, "Character password DB update failed: " + login, e);
                 }
                 final boolean success = committed;
                 CIOThreadCallback.getInstance().completeSession(client, () -> {
                     if (client.getAccount() != account) return;
-                    // A session changed while the DB worker was running.
-                    // The successful DB write is authoritative, but an obsolete
-                    // completion must not replace a newer in-memory password.
                     final String observed = account.getCPW();
                     final boolean stillExpected = create
                             ? observed == null || observed.isEmpty()
@@ -260,17 +253,14 @@ public final class CS_Channel {
                     }
                 }, failure -> {
                     if (failure == null) return;
-                    java.util.logging.Logger.getLogger(CS_Channel.class.getName())
-                            .log(java.util.logging.Level.WARNING,
+                    Logger.getLogger(CS_Channel.class.getName())
+                            .log(Level.WARNING,
                                     "Character password completion unavailable: " + login, failure);
-                    // The DB may already be committed. A session whose owner
-                    // callback was lost must not keep authenticating against
-                    // an obsolete in-memory password until reconnect.
                     if (success && client.isConnected() && client.getAccount() == account
                             && client == connection) client.close();
                 });
             });
-        } catch (java.util.concurrent.RejectedExecutionException rejected) {
+        } catch (RejectedExecutionException rejected) {
             if (create) client.close();
             else SC_CharPass.send(client, SC_CharPass._비번변경답변, false);
         }
@@ -295,7 +285,7 @@ public final class CS_Channel {
             if (failureCount >= Config.CHAR_PASSWORD_MAXIMUM_FAILCOUNT) {
                 client.close();
             } else {
-                SC_CharPass.sendFailedPassword(client, 
+                SC_CharPass.sendFailedPassword(client,
                         failureCount,
                         Config.CHAR_PASSWORD_MAXIMUM_FAILCOUNT);
             }
@@ -346,17 +336,17 @@ public final class CS_Channel {
                 CIOThreadCallback.getInstance().completeSession(socket, () -> {
                     if (socket.getActiveChar() != pc) return;
                     if (notifyNew) SC_ServerMessage.send(pc, 1019);
-                    try(var shared0=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
+                    try(var shared0=new CAsyncSendConstBuffer(
        SC_SystemMessage.nativeWriter("\\fY 신 고 자 : " + reporterName),Integer.MIN_VALUE,Integer.MAX_VALUE);
- var shared1=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
+ var shared1=new CAsyncSendConstBuffer(
        SC_SystemMessage.nativeWriter("\\fY 피신고자 : " + targetName),Integer.MIN_VALUE,Integer.MAX_VALUE);
- var shared2=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
+ var shared2=new CAsyncSendConstBuffer(
        SC_SystemMessage.nativeWriter("\\fY해당 유저를 소환하여 취조하길 바랍니다."),Integer.MIN_VALUE,Integer.MAX_VALUE)) {
 for (User gm : CWorld.getInstance().getGameMasters()) {
                         if (gm.isGm()) {
-                            l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(shared0,gm);
-                            l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(shared1,gm);
-                            l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(shared2,gm);
+                            CSharedBroadcast.sendRecipient(shared0,gm);
+                            CSharedBroadcast.sendRecipient(shared1,gm);
+                            CSharedBroadcast.sendRecipient(shared2,gm);
                         }
                     }
 }
@@ -370,7 +360,6 @@ for (User gm : CWorld.getInstance().getGameMasters()) {
 
     private static void handleMarketSearch(User pc, String itemname) {
         if (pc == null || itemname == null) return;
-        // /시세 searches substrings across actual open shops, not item templates.
         AppCenterService.registerMarketSearch(pc,itemname);
     }
 
@@ -388,7 +377,6 @@ for (User gm : CWorld.getInstance().getGameMasters()) {
                 && merchant.isPrivateShop()) {
             target=merchant;
         } else {
-            // Preserve the existing NPC merchant-search behavior as well.
             CMerchant npc=CWorld.getInstance().getShopNpc(seller);
             if (npc==null || npc.getMapId()!=800 || npc.getState()!=1) {
                 SC_SystemMessage.send(pc,"상인찾기 : 현재 판매 중인 상인이 없습니다.");
@@ -396,12 +384,10 @@ for (User gm : CWorld.getInstance().getGameMasters()) {
             }
             target=npc;
         }
-        // Do not use a random +/-1 tile: that can hit a blocked wall,
-        // an occupied merchant tile, or a monster reservation.
         final int x=target.getX(), y=target.getY();
-        final l1j.server.server.model.map.CMap map=target.getMap();
-        final l1j.server.server.model.character.TileOccupancy.TileOccupancy occ=
-                l1j.server.server.model.character.TileOccupancy.TileOccupancy.getInstance();
+        final CMap map=target.getMap();
+        final TileOccupancy occ=
+                TileOccupancy.getInstance();
         for(int n=0;n<8;n++){
             int nx=x+MERCHANT_DX[n],ny=y+MERCHANT_DY[n];
             if(!map.isInMap(nx,ny) || !map.isPassable(nx,ny))continue;
@@ -421,7 +407,7 @@ for (User gm : CWorld.getInstance().getGameMasters()) {
             return;
         }
 
-        SC_PacketBox.send(pc, 
+        SC_PacketBox.send(pc,
                         SC_PacketBox.상점개설횟수,
                         pc.getNetConnection().getAccount().Shop_open_count);
     }
@@ -474,11 +460,11 @@ for (User gm : CWorld.getInstance().getGameMasters()) {
             clan.setEmblemStatus(emblemStatus);
             ClanTable.getInstance().updateClan(clan);
 
-            try(var emblemShared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
+            try(var emblemShared=new CAsyncSendConstBuffer(
 SC_PacketBox.nativeEmblemStatusWriter(emblemStatus),Integer.MIN_VALUE,Integer.MAX_VALUE)) {
 for (User member : clan.getOnlineClanMember()) {
                 if (member != null) {
-                    l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(emblemShared,member);
+                    CSharedBroadcast.sendRecipient(emblemShared,member);
                 }
             }
 }
@@ -496,7 +482,6 @@ for (User member : clan.getOnlineClanMember()) {
 
         int locx = pc.getX();
         int locy = pc.getY();
-
 
         if (mapIndex == 1) {
             if (point == 0) {
@@ -574,7 +559,7 @@ for (User member : clan.getOnlineClanMember()) {
 
         } else {
             SC_ServerMessage.send(target, 1784, pc.getName());
-            SC_PacketBox.send(target, 
+            SC_PacketBox.send(target,
                     SC_PacketBox.MINI_MAP_SEND,
                     pc.getName(),
                     mapid,

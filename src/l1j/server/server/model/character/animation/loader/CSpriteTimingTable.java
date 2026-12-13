@@ -1,7 +1,10 @@
+// 스프라이트와 레벨별 동작 시간 및 주문 지연 정보를 불러온다.
 package l1j.server.server.model.character.animation.loader;
 
-import l1j.server.server.model.item.CDefinitionScript;
-
+import gnu.trove.map.TIntLongMap;
+import gnu.trove.map.TIntObjectMap;
+import gnu.trove.map.hash.TIntLongHashMap;
+import gnu.trove.map.hash.TIntObjectHashMap;
 import java.io.File;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -9,24 +12,20 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import javax.xml.parsers.DocumentBuilderFactory;
 
-import gnu.trove.map.TIntLongMap;
-import gnu.trove.map.TIntObjectMap;
-import gnu.trove.map.hash.TIntLongHashMap;
-import gnu.trove.map.hash.TIntObjectHashMap;
+import javax.xml.parsers.DocumentBuilderFactory;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.animation.CActionTiming;
+import l1j.server.server.model.character.animation.CSpriteTiming;
+import l1j.server.server.model.character.animation.EActionCodes;
+import l1j.server.server.model.character.animation.intervaldecorator.ActionIntervalDecoratorFactory;
+import l1j.server.server.model.item.CDefinitionScript;
+import l1j.server.server.shared.arrangement.ArrangeParseeFactory;
+import l1j.server.server.shared.arrangement.ArrangeParser;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
-
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.character.animation.CActionTiming;
-import l1j.server.server.model.character.animation.EActionCodes;
-import l1j.server.server.model.character.animation.CSpriteTiming;
-import l1j.server.server.model.character.animation.intervaldecorator.ActionIntervalDecoratorFactory;
-import l1j.server.server.shared.arrangement.ArrangeParseeFactory;
-import l1j.server.server.shared.arrangement.ArrangeParser;
 
 public final class CSpriteTimingTable {
     public static final int DEFAULT_SPRITE_ID = 1120;
@@ -35,7 +34,6 @@ public final class CSpriteTimingTable {
     private static final SpriteData EMPTY = new SpriteData(new CSpriteTiming[0], null, new int[LEVEL_LIMIT]);
     private static final CSpriteTimingTable INSTANCE = new CSpriteTimingTable();
 
-    /** Each published generation retains one index. Dense IDs need no hash keys or bucket states. */
     private record SpriteData(CSpriteTiming[] byId, TIntObjectMap<CSpriteTiming> sparse, int[] levelIndices) {
         static SpriteData freeze(TIntObjectMap<CSpriteTiming> sprites, int[] levels) {
             var interner = new CActionTiming.LoadInterner();
@@ -44,7 +42,6 @@ public final class CSpriteTimingTable {
             for (CSpriteTiming sprite : sprites.valueCollection()) {
                 sprite.shareLoadedTimings(interner);
                 int id = sprite.getSpriteId();
-                // External scripts can use arbitrary signed IDs. Bound space by row count.
                 if (id < 0 || id >= 2L * sprites.size() || id == Integer.MAX_VALUE) dense = false;
                 else limit = Math.max(limit, id + 1);
             }
@@ -121,7 +118,6 @@ public final class CSpriteTimingTable {
             loadActionRates(document, sprites);
             loadExceptionActionRates(document, sprites);
         }
-        // Intern only after all XML rates and exception overrides have been applied.
         return SpriteData.freeze(sprites, levelIndices);
     }
 

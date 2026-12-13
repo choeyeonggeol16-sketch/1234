@@ -1,6 +1,6 @@
+// 객체를 고르게 분산하기 위해 정수 키의 비트를 섞어 해시값을 계산한다.
 package l1j.server.server.shared;
 
-/** Keep the same 32-bit distribution for object indices and staggered timer phases. */
 public final class CObjectHash {
     private CObjectHash() {}
 

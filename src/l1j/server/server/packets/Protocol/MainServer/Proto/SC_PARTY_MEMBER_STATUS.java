@@ -1,12 +1,9 @@
+// 개별 파티원의 상태를 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 
-/**
- * SC_PARTY_MEMBER_STATUS (0x0339) — 단건 상태 갱신
- *  1 name, 2 objectId, 3 hpRatio, 4 mpRatio, 5 status(0=dead), 6 world, 7 location, 8 mark
- */
 public final class SC_PARTY_MEMBER_STATUS extends ProtoPacket {
 
     private final String _name;
@@ -41,8 +38,6 @@ public final class SC_PARTY_MEMBER_STATUS extends ProtoPacket {
         writeFields(w, _name, _objectId, _hpRatio, _mpRatio, _status, _world, _location, _mark);
     }
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, String _name, int _objectId, int _hpRatio, int _mpRatio, int _status, int _world, int _location, int _mark) {
         w.string(1, _name).uint32(2, _objectId).int32(3, _hpRatio).int32(4, _mpRatio).int32(5, _status).int32(6, _world).int32(7, _location).int32(8, _mark);
     }

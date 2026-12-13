@@ -1,20 +1,21 @@
+// 혈맹 문장과 혈맹 상세 정보를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import java.util.ArrayList;
 import java.util.List;
+
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
+import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import l1j.server.server.model.network.core.connection.CIOBufferPool;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 
 public final class SC_MarkSee {
     private SC_MarkSee() {}
 
-    /** The client replaces the watch list in one frame before the mode changes. */
     public static boolean OnPledgeCrest(User pc, boolean on) {
         final CUserSocket conn = pc == null ? null : pc.getNetConnection();
         return SendPledgeInfo(pc, conn, 2, on) && SendPledgeInfo(pc, conn, on ? 0 : 1, on);

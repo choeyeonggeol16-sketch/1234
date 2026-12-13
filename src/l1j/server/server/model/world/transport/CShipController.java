@@ -1,3 +1,4 @@
+// 해적섬행 선박의 정박을 알리고 운항 일정에 따라 승객을 이동시킨다.
 package l1j.server.server.model.world.transport;
 
 import l1j.server.Config;
@@ -12,7 +13,6 @@ import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.world.event.CEvent;
 import l1j.server.server.model.world.event.CEventManager;
 
-/** Dispatches the dock and arrival phases at their existing game-time boundaries. */
 public final class CShipController extends CEvent {
     private static final String ID = "pirate-ship";
     private static final CShipAction[] DOCK = {
@@ -46,7 +46,6 @@ public final class CShipController extends CEvent {
         }
         if (arrival) {
             returnPassengers();
-            // Passengers can still board while the historical arrival window is active.
             next = Math.min(next, 30);
         }
         return now + Math.max(1L, CGameTime.millisForGameSeconds(next));

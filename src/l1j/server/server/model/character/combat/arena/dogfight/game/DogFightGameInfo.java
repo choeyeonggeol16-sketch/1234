@@ -1,6 +1,5 @@
+// 투견 경기 번호별 선수와 경기 설정을 조회한다.
 package l1j.server.server.model.character.combat.arena.dogfight.game;
-
-import l1j.server.server.model.item.CDefinitionScript;
 
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -9,6 +8,7 @@ import java.util.Set;
 
 import l1j.server.server.model.character.combat.arena.dogfight.instance.CDogFightFighter;
 import l1j.server.server.model.character.companion.basic.classinfo.CompanionClassInfo;
+import l1j.server.server.model.item.CDefinitionScript;
 
 public class DogFightGameInfo {
 	private volatile static HashMap<Integer, DogFightGameInfo> m_games_info;
@@ -24,11 +24,11 @@ public class DogFightGameInfo {
 		}
 		m_games_info = games_info;
 	}
-	
+
 	public static DogFightGameInfo get_game_info(int game_id){
 		return m_games_info.get(game_id);
 	}
-	
+
 	private static DogFightGameInfo newInstance(CDefinitionScript.Rows rs) throws SQLException{
 		return newInstance()
 				.set_game_id(rs.getInt("game_id"))
@@ -101,4 +101,3 @@ public class DogFightGameInfo {
 		return fighters;
 	}
 }
-

@@ -1,33 +1,15 @@
-/*
- * This program is free software; you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation; either version 2, or (at your option)
- * any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA
- * 02111-1307, USA.
- *
- * http://www.gnu.org/copyleft/gpl.html
- */
+// 대화 설정에 지정된 NPC와 직업, 동작 이름의 일치 여부를 확인한다. (GPL 2 이상, 무보증. src/NOTICE.txt 참조)
 package l1j.server.server.model.npc.action;
 
 import java.util.Arrays;
 import java.util.StringTokenizer;
 
-import org.w3c.dom.Element;
-
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.npc.dialog.CNpcHtml;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.npc.dialog.CNpcHtml;
+import org.w3c.dom.Element;
 
 public abstract class CNpcXmlAction implements CNpcAction {
 	private static final int[] ANY_NPC = new int[0];
@@ -113,7 +95,6 @@ public abstract class CNpcXmlAction implements CNpcAction {
 		return _npcIds[index];
 	}
 
-    /** These actions have no XML predicate other than the common level bounds. */
     final boolean hasDefaultConditions() {
         return _name == null && _npcIds.length == 0 && _classMask == 0
                 && _questId == -1 && _questStep == -1

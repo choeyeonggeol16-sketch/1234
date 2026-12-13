@@ -1,3 +1,4 @@
+// 친구 목록에서 캐릭터를 삭제한다.
 package l1j.server.server.model.network.core.cs.packet;
 
 import l1j.server.server.datatables.CFriendsDb;

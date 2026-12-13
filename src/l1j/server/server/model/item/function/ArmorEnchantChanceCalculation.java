@@ -1,3 +1,4 @@
+// 방어구와 장신구의 종류별 강화 성공 확률을 계산한다.
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.Instance.CItem;

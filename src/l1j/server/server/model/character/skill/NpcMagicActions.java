@@ -1,9 +1,9 @@
+// NPC 마법과 시전 동작의 연결 정보를 불러온다.
 package l1j.server.server.model.character.skill;
 
 import gnu.trove.map.hash.TLongLongHashMap;
 import l1j.server.server.model.item.ItemScript;
 
-/** Script-owned leverage and admission for NPC magic action slots. */
 final class NpcMagicActions {
     private static final int DEDICATED = 1 << 16;
     private static final int INVALID = -1;

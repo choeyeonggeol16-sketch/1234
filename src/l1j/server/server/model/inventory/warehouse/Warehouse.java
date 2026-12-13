@@ -1,5 +1,7 @@
+// 각 창고의 이용 상태와 보관 품목, 입출고에 필요한 공통 기능을 관리한다.
 package l1j.server.server.model.inventory.warehouse;
 
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -10,39 +12,40 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
-import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.IdFactory;
 import l1j.server.server.datatables.CObjectDB;
-import l1j.server.server.model.Instance.CItemList;
-import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CWorldObject;
+import l1j.server.server.logd.CLogD;
+import l1j.server.server.logd.CLogD.WarehouseType;
+import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CItemList;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.companion.instance.CPetDB;
 import l1j.server.server.model.inventory.CInventory;
+import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.item.ItemTime;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
-import l1j.server.server.logd.CLogD.WarehouseType;
-import l1j.server.server.logd.CLogD;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.storage.cached.CTransaction;
 import l1j.server.server.templates.CItemConstInfo;
 
 public abstract class Warehouse extends CWorldObject {
 	private static final long serialVersionUID = 1L;
-	
+
 	protected final CItemList _items = new CItemList();
     private final List<CItem> readOnlyItems = Collections.unmodifiableList(_items);
 	private final String name;
-    // An evicted warehouse must never accept writes from a caller retaining
-    // an old reference. No extra registry, worker, or per-operation allocation.
     private volatile boolean retired;
-    // Protected by this warehouse's mutation monitor. Negative means release requested.
     volatile long cacheSessionLease;
     private volatile boolean itemsLoaded;
-    // Nonzero until the original request has completed on its CIO owner.
     private volatile long pendingLoad;
 
     protected final void assertWarehouseActive() {
@@ -51,7 +54,6 @@ public abstract class Warehouse extends CWorldObject {
 
     final boolean isRetired() { return retired; }
 
-    // Caller already owns this warehouse's mutation monitor.
     final void retireWarehouse() {
         assert Thread.holdsLock(this);
         assertWarehouseActive();
@@ -64,14 +66,12 @@ public abstract class Warehouse extends CWorldObject {
 	public Warehouse(String n) {
 		super();
 		name = n;
-        // All warehouse inventories start cold, including shared pledge vaults.
 	}
-	
+
 	public String getName() {
 		return name;
 	}
 
-    /** An empty, successfully loaded warehouse is distinct from an unloaded one. */
     public final boolean ItemsLoaded() {
         return !retired && itemsLoaded && pendingLoad == 0L;
     }
@@ -85,7 +85,6 @@ public abstract class Warehouse extends CWorldObject {
         if (!ItemsLoaded()) throw new IllegalStateException("Warehouse items not loaded: " + getName());
     }
 
-    /** Preserve the existing session lease and reconnect refresh policy, without SELECT. */
     public final synchronized void prepareLazySession(long lease) {
         assertWarehouseActive();
         if (lease <= 0L || (cacheSessionLease != 0L && cacheSessionLease != lease))
@@ -98,7 +97,6 @@ public abstract class Warehouse extends CWorldObject {
         clearItemsLocked();
     }
 
-    // Shared pledge loads use lease 0; personal loads remain session-bound.
     private boolean lazyOwnerMatches(long lease) {
         return this instanceof ClanWarehouse ? lease == 0L
                 : lease > 0L && cacheSessionLease == lease;
@@ -106,14 +104,13 @@ public abstract class Warehouse extends CWorldObject {
 
     final boolean hasPendingLazyLoad() { return pendingLoad != 0L; }
 
-    public final synchronized void cancelClanLazyLoadAfterRemoval(l1j.server.server.model.CPledge clan) {
+    public final synchronized void cancelClanLazyLoadAfterRemoval(CPledge clan) {
         if (!(this instanceof ClanWarehouse) || clan == null || !getName().equals(clan.getClanName())
                 || CWorld.getInstance().getClan(clan.getClanId()) == clan)
             throw new IllegalStateException("Cannot cancel a live pledge warehouse: " + getName());
         pendingLoad = 0L;
     }
 
-    // Caller holds the pledge warehouse monitor and the CacheD idle fence.
     final void unloadClanSnapshot() {
         assert Thread.holdsLock(this);
         if (!(this instanceof ClanWarehouse) || retired || pendingLoad != 0L)
@@ -122,9 +119,6 @@ public abstract class Warehouse extends CWorldObject {
         clearItemsLocked();
     }
 
-    // Existing warehouse monitor protects the cold admission, never JDBC.
-    // -1 = ready, 0 = stale, positive = the actual in-flight ticket.
-    // Equality with the candidate means this caller admitted the single SELECT.
     final long beginLazyLoad(long lease, long ticket) {
         final long pending = pendingLoad;
         if (pending != 0L && isLazyLoadCurrent(lease, pending)) return pending;
@@ -148,7 +142,6 @@ public abstract class Warehouse extends CWorldObject {
         return true;
     }
 
-    /** Runs inside the existing ordered CacheD job before releasing its lane. */
     final synchronized boolean installLazySnapshot(long lease, long ticket,
             User pc, CUserSocket session, int stamp, List<CItem> loaded) throws SQLException {
         if (!isLazyLoadCurrent(lease, ticket)
@@ -157,7 +150,6 @@ public abstract class Warehouse extends CWorldObject {
         return true;
     }
 
-    /** Detached SQL; no warehouse/session monitor is held across the SELECT. */
     final List<CItem> readLazySnapshot() throws SQLException {
         final int type;
         if (this instanceof PrivateWarehouse) type = PRIVATE_ROWS;
@@ -167,7 +159,7 @@ public abstract class Warehouse extends CWorldObject {
         else if (this instanceof SupplementaryService) type = SUPPLEMENT_ROWS;
         else if (this instanceof CPackageWareHouse) type = PACKAGE_ROWS;
         else throw new IllegalStateException("Unsupported lazy warehouse: " + getClass().getName());
-        final String sql = l1j.server.server.model.character.companion.instance.CPetDB.itemCardSelect(ROW_TABLE[type], OWNER_COLUMN[type]);
+        final String sql = CPetDB.itemCardSelect(ROW_TABLE[type], OWNER_COLUMN[type]);
         try (Connection con = DatabaseFactory.getInstance().getConnection();
                 PreparedStatement query = con.prepareStatement(sql)) {
             query.setString(1, getName());
@@ -185,8 +177,6 @@ public abstract class Warehouse extends CWorldObject {
         }
     }
 
-    // Keep the four existing CacheD SQL workers; no warehouse JDBC work runs
-    // on the game/IO completion thread. All table names below are constants.
     protected static final int PRIVATE_ROWS = 0;
     protected static final int CLAN_ROWS = 1;
     protected static final int ELF_ROWS = 2;
@@ -241,8 +231,6 @@ public abstract class Warehouse extends CWorldObject {
     }
 
     private int persistenceKey(int type) {
-        // Account warehouses share the account FIFO with private warehouse.
-        // Clan and special-owner namespaces are independent of account names.
         return CacheD.accountOrderKey(type == CLAN_ROWS ? "clan:" + getName()
                 : type == SPECIAL_ROWS ? "special:" + getName() : getName());
     }
@@ -257,7 +245,6 @@ public abstract class Warehouse extends CWorldObject {
         throw new IllegalStateException("Unsupported warehouse type: " + getClass().getName());
     }
 
-    /** Read detached rows only. The kind selects the existing schema and construction policy. */
     static List<CItem> readWarehouseRows(ResultSet rows, int type) throws SQLException {
         final WarehouseOptionColumns optionColumns = WarehouseOptionColumns.read(rows);
         final boolean clan = type == CLAN_ROWS;
@@ -314,8 +301,7 @@ public abstract class Warehouse extends CWorldObject {
             if (!packaged && !shortCountCheck && item.getCount() <= 0)
                 throw new SQLException(legacyRowError
                         ? "Invalid warehouse row id=" + objectId : "Invalid warehouse amount: " + objectId);
-            // Keep every persisted row, including duplicate ADENA stacks, until normal withdrawal.
-            l1j.server.server.model.character.companion.instance.CPetDB.readItemCard(rows, item);
+            CPetDB.readItemCard(rows, item);
             loaded.add(item);
         }
         return loaded;
@@ -347,8 +333,6 @@ public abstract class Warehouse extends CWorldObject {
 
     protected final void assertWarehouseReadsCurrent(int type) {
         assertWarehouseActive();
-        // Never reload an older DB snapshot while asynchronous writes are pending.
-        // This is a non-waiting boundary: callers must retry after persistence.
         if (!CacheD.getInstance().flushDbOwner(persistenceKey(type), 0L)) {
             throw new IllegalStateException("Warehouse writes pending: " + getName());
         }
@@ -444,8 +428,6 @@ public abstract class Warehouse extends CWorldObject {
         });
     }
 
-    // Transfer-only operations never obtain their own connection. Source and
-    // destination run under CTransaction.persistWarehouseMove() on ONE MySQL tx.
     private static void insertWarehouseRow(Connection con, int type, WarehouseRow row)
             throws SQLException {
         try (PreparedStatement ps = con.prepareStatement(INSERT_SQL[type])) {
@@ -512,8 +494,6 @@ public abstract class Warehouse extends CWorldObject {
         try (Connection con = DatabaseFactory.getInstance().getConnection()) {
             insertWarehouseRow(con, type, row);
         } catch (SQLException ex) {
-            // An uncertain INSERT completion can leave the row committed.
-            // Only acknowledge a retry when all stored columns match exactly.
             try (Connection con = DatabaseFactory.getInstance().getConnection();
                  PreparedStatement ps = con.prepareStatement("SELECT * FROM " + ROW_TABLE[type] + " WHERE id=?")) {
                 ps.setInt(1, row.id);
@@ -553,14 +533,10 @@ public abstract class Warehouse extends CWorldObject {
         return source.CopyDetachedImage(id, count, charge);
     }
 
-    // A split transfer needs a reserved ID, not a visible world object. The
-    // world registration happens only after durable SQL and successful replay.
     public static CItem allocateDetachedTransfer(CItem source, int count) {
         return transferCopy(source, IdFactory.getInstance().nextId(), count, source.getChargeCount());
     }
 
-    /** Keep the original actor until the owner has applied and acknowledged
-     * this receipt. A failed replay retains its gate for reconciliation. */
     public static void replayCommittedMove(User pc, int stamp, int token,
             CacheD.WarehouseMove move, Runnable replay) {
         CIOThreadCallback.getInstance().completeWarehouseMove(pc, stamp, replay, failure -> {
@@ -569,7 +545,7 @@ public abstract class Warehouse extends CWorldObject {
         });
     }
 
-    public static void recordCommittedMove(l1j.server.server.model.Instance.User pc,
+    public static void recordCommittedMove(User pc,
                                            Warehouse target, boolean deposit,
                                            CItem source, int count) {
         final WarehouseType type = target instanceof PrivateWarehouse ? WarehouseType.Private
@@ -579,8 +555,8 @@ public abstract class Warehouse extends CWorldObject {
         if (type != null) {
             try { CLogD.getInstance().addWarehouse(type, deposit, pc, source, count); }
             catch (RuntimeException loggingFailure) {
-                java.util.logging.Logger.getLogger(Warehouse.class.getName())
-                        .log(java.util.logging.Level.WARNING, "Warehouse committed audit log failed", loggingFailure);
+                Logger.getLogger(Warehouse.class.getName())
+                        .log(Level.WARNING, "Warehouse committed audit log failed", loggingFailure);
             }
         }
     }
@@ -616,11 +592,8 @@ public abstract class Warehouse extends CWorldObject {
             move.stageWarehouseSql(con -> CTransaction.requireTransactionalTables(con, ROW_TABLE[PACKAGE_ROWS]));
     }
 
-    /** Publish a validated snapshot once; reconnect must not append duplicate IDs. */
     public final synchronized void installLoadedSnapshot(List<CItem> loaded) throws SQLException {
         assertWarehouseActive();
-        // Validate detached IDs before touching the current membership or world.
-        // Empty snapshots need no set. Size the primitive table once for a full load.
         IntOpenHashSet ids = null;
         for (CItem item : loaded) {
             if (ids == null) ids = new IntOpenHashSet(loaded.size());
@@ -628,8 +601,6 @@ public abstract class Warehouse extends CWorldObject {
                     || !ids.add(item.getId()))
                 throw new SQLException("Invalid or duplicate warehouse snapshot: " + getName());
         }
-        // A login SELECT itself owns a DB lane. Reject only atomic transfers
-        // awaiting game replay, without treating the current read as a write.
         if (CacheD.getInstance().hasPendingOwnerApply(transferOrderKey()))
             throw new SQLException("Warehouse snapshot has pending writes: " + getName());
         final List<CItem> previousItems;
@@ -645,12 +616,12 @@ public abstract class Warehouse extends CWorldObject {
         itemsLoaded = true;
     }
 
-	public abstract void loadItems(); 
+	public abstract void loadItems();
 	public abstract void deleteItem(CItem item);
 	public abstract void insertItem(CItem item);
 	public abstract void updateItem(CItem findItem);
 	protected abstract int getMax();
-	
+
 	public CItem GetFirstItemByClassID(int id) {
         assertWarehouseLoaded();
 		return _items.GetFirstItemByClassID(id);
@@ -697,7 +668,6 @@ public abstract class Warehouse extends CWorldObject {
             item.setItemLocation(oldX, oldY, oldMap);
             throw e;
         }
-        // The object now belongs to the warehouse, not its former PC.
         item._cha = null;
 		return item;
 	}
@@ -713,9 +683,9 @@ public abstract class Warehouse extends CWorldObject {
     private CItem prepareWarehouseWithdrawal(CItem item, int count,
             CInventory inventory, int feeItemId, int feeAmount, ItemTime withdrawalEndTime,
             Runnable onCommitted) {
-        final l1j.server.server.model.inventory.CUserInventory pcInventory =
-                (l1j.server.server.model.inventory.CUserInventory) inventory;
-        final l1j.server.server.model.Instance.User pc = pcInventory.getOwner();
+        final CUserInventory pcInventory =
+                (CUserInventory) inventory;
+        final User pc = pcInventory.getOwner();
         final CUserSocket session = pc.getNetConnection();
         final int stamp = pc.getSessionStamp();
         final int token = pc.tryReserveItemTransfer(session, stamp);
@@ -742,7 +712,7 @@ public abstract class Warehouse extends CWorldObject {
 
         final CacheD.WarehouseMove reserved;
         try { reserved = CacheD.beginWarehouseMove(pc.getId(), transferOrderKey()); }
-        catch (java.util.concurrent.RejectedExecutionException busy) { return null; }
+        catch (RejectedExecutionException busy) { return null; }
         try (CacheD.WarehouseMove move = reserved) {
             requireWithdrawalTable(move);
             move.onFailure(() -> pc.quarantineItemTransferSession(session, stamp));
@@ -808,8 +778,6 @@ public abstract class Warehouse extends CWorldObject {
                         }
                     }
                     recordCommittedMove(pc, Warehouse.this, false, item, count);
-                    // Defer the next selected item until CacheD releases this
-                    // item's durable owner lanes; never recursively submit it here.
                     if (onCommitted != null) onCommitted.run();
                 }
             }));
@@ -840,7 +808,6 @@ public abstract class Warehouse extends CWorldObject {
         }
     }
 
-    /** Supplementary timed items acquire their deadline in the committed character row. */
     public CItem tradeSupplementaryItem(CItem item, int count,
             CInventory inventory, Timestamp endTime) {
         return tradeSupplementaryItem(item, count, inventory, endTime, null);
@@ -856,7 +823,6 @@ public abstract class Warehouse extends CWorldObject {
         if (!(this instanceof SupplementaryService) || inventory == null) return null;
         synchronized (inventory) {
             synchronized (this) {
-                // Per-instance deadlines cannot be represented by a merged stack.
                 if (endTime != null && item != null
                         && (item.isStackable() || chargeMergeItem(item.getItemId()))
                         && inventory.GetFirstItemByClassID(item.getItemId()) != null) return null;
@@ -865,7 +831,6 @@ public abstract class Warehouse extends CWorldObject {
         }
     }
 
-    // All transfers use inventory -> warehouse. Callers must hold both monitors.
     private CItem tradePreparedItemLocked(CItem item, int count,
             CInventory inventory, int feeItemId, int feeAmount, ItemTime withdrawalEndTime,
             Runnable onCommitted) {
@@ -875,7 +840,7 @@ public abstract class Warehouse extends CWorldObject {
         if (feeAmount != 0 && feeItemId != 40308 && feeItemId != 40494) return null;
 		if (item == null || inventory == null || GetByServerID(item.getId()) != item) return null;
         if (!item.IsTransferableAmount(count)) return null;
-        if (!(inventory instanceof l1j.server.server.model.inventory.CUserInventory ownerInventory)
+        if (!(inventory instanceof CUserInventory ownerInventory)
                 || ownerInventory.CheckAddableTransfer(item, count) != CInventory.OK) return null;
         final int characterId = ownerInventory.getOwner().getId();
         if (!CacheD.isWarehouseApplying())
@@ -883,9 +848,9 @@ public abstract class Warehouse extends CWorldObject {
                     withdrawalEndTime, onCommitted);
         final CacheD.WarehouseMove reservation;
         try { reservation = CacheD.beginWarehouseMove(characterId, transferOrderKey()); }
-        catch (java.util.concurrent.RejectedExecutionException busy) { return null; }
+        catch (RejectedExecutionException busy) { return null; }
         try (CacheD.WarehouseMove move = reservation) {
-        final CUserSocket session = ((l1j.server.server.model.inventory.CUserInventory) inventory)
+        final CUserSocket session = ((CUserInventory) inventory)
                 .getOwner().getNetConnection();
         if (session != null) move.onFailure(() ->
                 CIOThreadCallback.getInstance().completeSession(session, session::kick));
@@ -903,16 +868,15 @@ public abstract class Warehouse extends CWorldObject {
         boolean feeDebited = false;
         CItem carryItem = null;
         try {
-		
+
 		if (item.getCount() == count) {
 			deleteItem(item);
 			carryItem = item;
-		} 
+		}
 		else {
 			carryItem = move.replayCarry(item.getId());
             if (carryItem == null)
                 throw new IllegalStateException("Warehouse withdrawal missing committed item ID");
-            // Withdrawal replay copies package and expiry without cloning timestamps.
             carryItem.CopyItemAttributesFrom(item, count, item.getChargeCount(), true, true);
 			item.setCount(item.getCount() - count);
 			updateItem(item);
@@ -926,11 +890,7 @@ public abstract class Warehouse extends CWorldObject {
             transferFailure = e;
         }
         if (stored != null) {
-            // Defer billing until the destination accepted the item, then
-            // capture its SQL mutation alongside both item mutations.
             if (fee != null) {
-                // Debit may throw after changing memory but before staging SQL.
-                // Treat the fee as needing restoration until move.commit succeeds.
                 feeCountBeforeDebit = fee.getCount();
                 feeDebited = true;
                 if (!inventory.debitWarehouseFee(fee, feeAmount))
@@ -941,8 +901,6 @@ public abstract class Warehouse extends CWorldObject {
             return stored;
         }
 
-		// Destination refused the item. Restore the source's in-memory
-		// ownership/count rather than silently consuming it.
 		if (carryItem == item) {
 			_items.Push(item);
 			insertItem(item);
@@ -953,8 +911,6 @@ public abstract class Warehouse extends CWorldObject {
         if (transferFailure != null) throw transferFailure;
 		return null;
         } catch (RuntimeException failure) {
-            // Each recovery step is independent: failure to restore billing
-            // must not skip restoration of the destination and source items.
             if (feeDebited) {
                 try { inventory.restoreWarehouseFee(fee, feeCountBeforeDebit); }
                 catch (RuntimeException recovery) { failure.addSuppressed(recovery); }
@@ -985,10 +941,10 @@ public abstract class Warehouse extends CWorldObject {
             } catch (RuntimeException recovery) { failure.addSuppressed(recovery); }
             throw failure;
         }
-        } // warehouse move scope
+        }
 
 	}
-	
+
     public static void present(String account, int itemId, int enchant, int count) throws Exception {
         if (CObjectDB.GetItem(itemId) == null) return;
         present(giftRecipients(account), itemId, enchant, count);
@@ -999,7 +955,6 @@ public abstract class Warehouse extends CWorldObject {
         present(giftRecipients(minLevel, maxLevel), itemId, enchant, count);
     }
 
-    // Resolve both gift destinations before acquiring the connection for the write transaction.
     static List<String> giftRecipients(String account) throws SQLException {
         final boolean all = account.equals("*");
         final String sql = all ? "SELECT login FROM accounts" : "SELECT login FROM accounts WHERE login=?";
@@ -1033,8 +988,6 @@ public abstract class Warehouse extends CWorldObject {
         if (template == null || count <= 0 || count > CInventory.MAX_AMOUNT)
             throw new IllegalArgumentException("Invalid supplementary gift item or count");
 
-        // Gifts only exist as rows until the warehouse loads them. Preserve the
-        // identified flag and zero durability, charges and remaining time of a new item.
         final int rowsPerAccount = template.isStackable() ? 1 : count;
         final int quantity = template.isStackable() ? count : 1;
         final int rows = Math.multiplyExact(accounts.size(), rowsPerAccount);
@@ -1055,11 +1008,10 @@ public abstract class Warehouse extends CWorldObject {
         assertWarehouseLoaded();
 		return _items.GetByServerID(objectId);
 	}
-	
+
 	public synchronized void removeItem(CItem item) {
         assertWarehouseLoaded();
         if (item == null || !_items.Have(item)) return;
-        // Preserve in-memory ownership if admission to CacheD is rejected.
         deleteItem(item);
         _items.Pop(item);
 	}
@@ -1069,7 +1021,6 @@ public abstract class Warehouse extends CWorldObject {
 		return readOnlyItems;
 	}
 
-    /** Reuse CItemList's immutable membership snapshot for warehouse list packets. */
     public final List<CItem> GetItemsSnapshot() {
         assertWarehouseLoaded();
         return _items.snapshot();
@@ -1118,7 +1069,7 @@ public abstract class Warehouse extends CWorldObject {
 		final int maxSize = getMax(), SIZE = getSize();
 		if (SIZE > maxSize || (SIZE == maxSize && (!item.isStackable() || findCompatibleStack(item) == null)))
 			return SIZE_OVER;
-	
+
 		return OK;
 	}
 }

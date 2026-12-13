@@ -1,17 +1,10 @@
+// 변경된 업적 달성 조건의 진행도를 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.MonsterBook.CriteriaProgress;
 
-/**
- * SC_CRITERIA_UPDATE_NOTI — 업적 진행도(기준치) 갱신 알림
- * wire: [1]=criteria_id uint32, [2]=quantity uint64
- */
 public final class SC_CRITERIA_UPDATE_NOTI extends ProtoPacket {
 
     private final int _criteriaId;
@@ -22,7 +15,6 @@ public final class SC_CRITERIA_UPDATE_NOTI extends ProtoPacket {
         _quantity = quantity;
     }
 
-    /** 구 newInstance(CriteriaProgress) 대응 편의 팩토리 */
     public static SC_CRITERIA_UPDATE_NOTI of(CriteriaProgress p) {
         return new SC_CRITERIA_UPDATE_NOTI(p.get_criteria_id(), p.get_quantity());
     }
@@ -34,12 +26,10 @@ public final class SC_CRITERIA_UPDATE_NOTI extends ProtoPacket {
 
     @Override
     protected void body(ProtoWriter w) {
-        w.uint32(1, _criteriaId);  
-        w.uint64(2, _quantity);    
+        w.uint32(1, _criteriaId);
+        w.uint64(2, _quantity);
     }
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, int _criteriaId, long _quantity) {
         w.uint32(1, _criteriaId);
             w.uint64(2, _quantity);

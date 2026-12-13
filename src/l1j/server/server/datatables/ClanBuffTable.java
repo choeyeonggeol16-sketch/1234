@@ -1,16 +1,15 @@
+// 혈맹별 버프 정보를 관리한다.
 package l1j.server.server.datatables;
-
-import l1j.server.server.model.item.CDefinitionScript;
-
-import java.sql.SQLException;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 
 import gnu.trove.map.TIntObjectMap;
 import gnu.trove.map.hash.TIntObjectHashMap;
 import gnu.trove.set.hash.TIntHashSet;
+import java.sql.SQLException;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import l1j.server.server.model.CPledge;
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.utils.CommonUtil;
 
 public final class ClanBuffTable {
@@ -50,9 +49,6 @@ public final class ClanBuffTable {
         return true;
     }
 
-	/**
-	 * MAP 정보를 받아와서 트로브 맵에 정보 저장한다.
-	 */
 	private void loadMapsFromDatabase() {
 		try (var rs = CDefinitionScript.open("clan_bless_buff")) {
 
@@ -109,7 +105,6 @@ public final class ClanBuffTable {
 			return 0;
 		}
 
-		// 최대 50번 시도하여 중복되지 않는 버프 추출
 		for (int attempt = 0; attempt < 50; attempt++) {
 			ClanBuff temp = values[CommonUtil.random(0, values.length - 1)];
 			if (temp != null) {
@@ -119,7 +114,6 @@ public final class ClanBuffTable {
 				}
 			}
 		}
-		// 만약 조건을 만족하는 버프를 못 찾았다면 첫 번째 유효한 버프 반환
 		return values[0].buffnumber;
 	}
 

@@ -1,3 +1,4 @@
+// 아이템과 스킬을 통한 순간이동 요청을 처리한다.
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.AreaBasedRule;
@@ -14,17 +15,12 @@ public final class TeleportUseService {
 
     private TeleportUseService() {}
 
-    /** Ordinary GM teleport; keeps the original client/PSS checks. */
     public static boolean canBypassMapRestrictions(User pc) {
         return AreaBasedRule.canBypassTeleportMapRestrictions(pc);
     }
 
-    // --- allocations 제거용 상수 ---
     private static final int EQUIP_PRECISE_TELEPORT[] = { 20288, 900111 };
 
-    // =========================================================
-    // Public API (아이템용)
-    // =========================================================
     public static void clickItem(User pc, int itemId,
                                  int bookmarkX, int bookmarkY, short bookmarkMapId,
                                  CItem consumeItem) {
@@ -81,16 +77,13 @@ public final class TeleportUseService {
         }
     }
 
-    // =========================================================
-    // Public API (스킬 TELEPORT/MASS_TELEPORT용)
-    // =========================================================
     public static void handleSkillTeleport(User pc,
                                            int skillId,
                                            int bookmarkX, int bookmarkY, short bookmarkMapId) {
         if (pc == null) return;
 
         try {
-            if (!TeleportItemRules.preCheckTeleportState(pc)) 
+            if (!TeleportItemRules.preCheckTeleportState(pc))
             	return;
 
             final boolean hasBookmark = (bookmarkX != 0);
@@ -134,38 +127,5 @@ public final class TeleportUseService {
         	pc.cancelMoebius();
         }
     }
-
-    // =========================================================
-    // pre-check
-    // =========================================================
-
-
-    // =========================================================
-    // Bookmark validate
-    // =========================================================
-
-
-    // =========================================================
-    // Map restrictions for RANDOM teleport
-    // =========================================================
-
-
-    // =========================================================
-    // Random teleport execution
-    // =========================================================
-
-
-
-
-  
-    // =========================================================
-    // 스킬 북마크 MASS: 주변 분산
-    // =========================================================
-
-
-    // =========================================================
-    // Packets / consume
-    // =========================================================
-
 
 }

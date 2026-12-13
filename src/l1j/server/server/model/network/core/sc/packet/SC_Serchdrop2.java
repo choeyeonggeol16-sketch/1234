@@ -1,21 +1,20 @@
+// 검색한 몬스터가 떨어뜨리는 아이템 목록을 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
-import l1j.server.server.datatables.CObjectDB;
-import l1j.server.server.templates.CNPCClassConst.DropDefinition;
+import java.nio.charset.Charset;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.server.model.Instance.User;
+import l1j.server.server.Account;
 import l1j.server.server.Opcodes;
+import l1j.server.server.datatables.CObjectDB;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.templates.CItemConstInfo;
 import l1j.server.server.templates.CNPCClassConst;
-
-import l1j.server.server.Account;
-
-
+import l1j.server.server.templates.CNPCClassConst.DropDefinition;
 
 public final class SC_Serchdrop2 {
 
@@ -61,7 +60,7 @@ public final class SC_Serchdrop2 {
     }
 
     private static int bytesOf(String s) {
-        return (s == null ? 0 : s.getBytes(java.nio.charset.Charset.forName("MS949")).length) + 1;
+        return (s == null ? 0 : s.getBytes(Charset.forName("MS949")).length) + 1;
     }
 
     private static boolean sendPrepared(CUserSocket client, CUserSocket conn, String description) {

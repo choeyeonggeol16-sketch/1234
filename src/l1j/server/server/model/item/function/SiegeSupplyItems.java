@@ -1,8 +1,8 @@
+// 공성전에서 투석기에 필요한 소모품의 용도를 안내한다.
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
-/** Siege ammunition information; no consumption on click. */
 final class SiegeSupplyItems {
     private SiegeSupplyItems() {}
 

@@ -1,18 +1,19 @@
+// 펫을 순간이동시키고 주변 캐릭터의 화면을 갱신한다.
 package l1j.server.server.model.character.companion.instance;
 
 import java.util.ArrayList;
 import java.util.List;
 
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.teleport.CCharacterTeleport;
 import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.world.instance.shared.CEffectTrigger;
 import l1j.server.server.shared.geometry.GamePoint;
 
 public final class CompanionTeleportHandler {
-	
+
     public static boolean TeleportCompanion(User owner, CPet companion,
             int x, int y, CMap map) {
         if (owner.get_companion() != companion || owner.getMap() != map) return false;
@@ -30,7 +31,6 @@ public final class CompanionTeleportHandler {
 
             final int landingX = companion.getX(), landingY = companion.getY();
             if (triggers != null) {
-                // The trigger list is a snapshot. Detached triggers stay hidden.
                 triggers.removeIf(trigger -> trigger == null
                         || !world.relocateVisibleObject(trigger, landingX, landingY, map));
             }

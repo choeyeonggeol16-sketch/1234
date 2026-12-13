@@ -1,13 +1,11 @@
+// 캐릭터의 능력치를 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import java.util.Arrays;
 
-import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.inventory.CUserEquipment;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
 import l1j.server.server.utils.CPCParamDB;
 import l1j.server.server.utils.StatContext;
 
@@ -37,7 +35,6 @@ public final class SC_CHAR_STAT extends ProtoPacket {
 
 	private final int _v1, _v2, _v3, _v4, _v5, _v6;
 	private final int _baseMaximum;
-
 
     private static final ThreadLocal<int[]> DETAIL_VALUES = ThreadLocal.withInitial(() -> new int[6]);
 
@@ -152,7 +149,6 @@ public final class SC_CHAR_STAT extends ProtoPacket {
 		);
 	}
 
-
 	public static SC_CHAR_STAT create(int code, int levelThreshold) {
 		return new SC_CHAR_STAT(
 				MODE_STAT_VIEW,
@@ -161,7 +157,6 @@ public final class SC_CHAR_STAT extends ProtoPacket {
 				0, 0, 0, 0, 0, 0
 		);
 	}
-
 
 	private SC_CHAR_STAT(int mode, int type, int value,
 			int v1, int v2, int v3, int v4, int v5, int v6) {
@@ -182,7 +177,6 @@ public final class SC_CHAR_STAT extends ProtoPacket {
 		_v6 = v6;
 		_baseMaximum = baseMaximum;
 	}
-
 
 	@Override
 	public int msgId() {
@@ -271,7 +265,6 @@ public final class SC_CHAR_STAT extends ProtoPacket {
 		}
 	}
 
-
 	private static void writeStatRefresh(ProtoWriter w, int _type,
 			int _v1, int _v2, int _v3, int _v4, int _v5, int _v6) {
 		if (_type != STAT_REFRESH)
@@ -284,7 +277,6 @@ public final class SC_CHAR_STAT extends ProtoPacket {
 		w.int32(5, _v5);
 		w.int32(6, _v6);
 	}
-
 
 	private static void writeStatView(ProtoWriter w, int _type, int _value) {
 		if (_type != STAT_VIEW)
@@ -341,7 +333,6 @@ public final class SC_CHAR_STAT extends ProtoPacket {
 		w.end();
 	}
 
-
 	private static void writeView3(
 			ProtoWriter w,
 			int field,
@@ -353,7 +344,6 @@ public final class SC_CHAR_STAT extends ProtoPacket {
 		w.int32(3, v3);
 		w.end();
 	}
-
 
 	private static void writeView4(
 			ProtoWriter w,
@@ -368,7 +358,6 @@ public final class SC_CHAR_STAT extends ProtoPacket {
 		w.end();
 	}
 
-
 	private static int getHpMpValue(User pc, boolean hp) {
 		if (pc == null || pc.getReturnStat() == 0 || pc.rst == null)
 			return 0;
@@ -376,7 +365,6 @@ public final class SC_CHAR_STAT extends ProtoPacket {
 		return hp ? pc.rst.upHp : pc.rst.upMp;
 	}
 
-	/** Character-sheet baseline, including permanent CON/WIS threshold gains. */
 	private static int baseMaximum(User pc, int statType) {
 		if (pc == null || (statType != Stat_Con && statType != Stat_Wis) || pc.getReturnStat() != 0)
 			return NO_BASE_MAXIMUM;
@@ -385,8 +373,6 @@ public final class SC_CHAR_STAT extends ProtoPacket {
 				: Math.min(32767, pc.getBaseMaxMp() + CPCParamDB.pureHpMpBonus(pc.GetStatWis()));
 	}
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, int _mode, int _type, int _value, int _v1, int _v2, int _v3, int _v4, int _v5, int _v6) {
         writeFields(w, _mode, _type, _value, _v1, _v2, _v3, _v4, _v5, _v6, NO_BASE_MAXIMUM);
     }

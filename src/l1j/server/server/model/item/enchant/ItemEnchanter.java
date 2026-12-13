@@ -1,3 +1,4 @@
+// 강화 재료를 확인하고 성공 여부에 따라 보상을 지급한다.
 package l1j.server.server.model.item.enchant;
 
 import java.util.logging.Level;
@@ -60,7 +61,6 @@ public record ItemEnchanter(int enchanterId, int itemId, int itemAmount,
             if (success && tx.grant(recipe.rewardItemId(), recipe.rewardItemAmount()) == null) return;
             tx.commit(() -> {
                 if (success) {
-                    // Effects and guarantee consumption describe the durable outcome.
                     pc._Blessleaf = false;
                     ItemEnchantAnnouncer.conversion(pc, recipe, successFormatString, targetName);
                     pc.send_effect(recipe.successEffectId());

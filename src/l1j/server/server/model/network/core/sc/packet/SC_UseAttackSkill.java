@@ -1,12 +1,13 @@
+// 공격 마법의 시전자와 대상 정보를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import java.util.concurrent.atomic.AtomicInteger;
 
 import l1j.server.server.ActionCodes;
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CCreature;
 import l1j.server.server.model.Instance.CMagicDoll;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
@@ -390,12 +391,6 @@ public final class SC_UseAttackSkill {
         return selfSent;
 }
 
-
-	/**
-	 * Source character snapshot and broadcast anchor are intentionally separate.
-	 * This preserves legacy sites that built S_UseAttackSkill from one character
-	 * and broadcast it around another character.
-	 */
 	public static void broadcast(
 			CCreature anchor,
 			CCreature source,
@@ -515,10 +510,6 @@ public final class SC_UseAttackSkill {
 				y);
 	}
 
-	/**
-	 * One legacy packet instance sent to one explicit client and then broadcast
-	 * around an arbitrary anchor. One sequence value is shared by all recipients.
-	 */
 	public static boolean sendAndBroadcast(
 			CUserSocket selfClient,
 			CCreature source,
@@ -687,11 +678,6 @@ public final class SC_UseAttackSkill {
 		return selfSent;
 	}
 
-	/**
-	 * Preserves legacy reuse of one packet instance across two independent
-	 * broadcast anchors. Overlapping viewers intentionally receive both sends,
-	 * exactly as two legacy broadcast calls would.
-	 */
 	public static void broadcastPair(
 			CCreature source,
 			CCreature firstAnchor,
@@ -831,7 +817,6 @@ public final class SC_UseAttackSkill {
 			return false;
 		}
 
-
 		final CIOFrame frame =
 				connection.beginDirectFrame(
 						WIRE_SIZE);
@@ -967,6 +952,5 @@ public final class SC_UseAttackSkill {
 
 		return 0;
 	}
-
 
 }

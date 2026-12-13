@@ -1,3 +1,4 @@
+// 혈맹 창고의 입출고 기록을 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
@@ -6,7 +7,6 @@ import l1j.server.server.model.Instance.User;
 public final class SC_ClanWareHouseHistory {
     private SC_ClanWareHouseHistory() {}
 
-    /** Keep the history window protocol while returning zero rows. */
     public static void send(User pc) {
         if (pc == null || pc.getClanid() <= 0) return;
         final var client = pc.getNetConnection();

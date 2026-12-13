@@ -1,17 +1,15 @@
+// 드래곤의 다이아몬드나 에메랄드를 토파즈로 교환한다.
 package l1j.server.server.model.item.function;
+
+import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableTwoInput;
+
+import java.util.logging.Level;
 
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.item.Card.CCardAdd;
-import l1j.server.server.model.item.Card.CCardCollection;
-import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableConsume;
-import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableTwoInput;
 
-/** Item-specific action effects dispatched by item ID. */
 final class GemConversionItems {
     private GemConversionItems() {}
 
@@ -33,7 +31,7 @@ final class GemConversionItems {
                             SC_SystemMessage.send(pc,
                                     "드래곤의 다이아몬드/에메랄드를 드래곤의 토파즈 2개로 변환.");
                         } catch (RuntimeException packetFailure) {
-                            CreatureItemActions.ITEM_USE2_LOG.log(java.util.logging.Level.WARNING,
+                            CreatureItemActions.ITEM_USE2_LOG.log(Level.WARNING,
                                     "Committed GemConversionItems notice failed", packetFailure);
                         } finally {
                             ItemActionCompletion.finishCommittedConsumable(pc, item);

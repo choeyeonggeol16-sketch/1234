@@ -1,13 +1,11 @@
+// 상품 한 종류의 주문 수량과 목록 위치, 중첩 가능 여부를 기록한다.
 package l1j.server.server.model.shop;
 
 import l1j.server.server.templates.CShopItem;
 
-/** One validated catalog row and its requested item count. */
 final class ItemAmountData {
     private final CShopItem item;
     private final int count;
-    // Catalog rows are nonnegative. The sign bit preserves the offer's original
-    // stackability without adding a field or consulting a converted template.
     private final int rowAndStackability;
 
     ItemAmountData(CShopItem item, int count, int row, boolean stackable) {

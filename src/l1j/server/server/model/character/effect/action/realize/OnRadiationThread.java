@@ -1,3 +1,4 @@
+// 중심점에서 바깥으로 퍼지는 시각 효과를 처리한다.
 package l1j.server.server.model.character.effect.action.realize;
 
 import l1j.server.server.model.Instance.CNPC;

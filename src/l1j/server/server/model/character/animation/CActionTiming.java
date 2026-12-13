@@ -1,6 +1,5 @@
+// 캐릭터 동작별 재생 속도를 시간 간격으로 환산한다.
 package l1j.server.server.model.character.animation;
-
-import l1j.server.server.model.item.CDefinitionScript;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -8,9 +7,9 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.shared.frame.FrameElement;
 
-/** Precomputed, unmodified SPR timing in milliseconds for one action. */
 public final class CActionTiming {
     private static final CActionTiming[] DEFAULTS = defaultTimings();
 
@@ -63,11 +62,6 @@ public final class CActionTiming {
         return new CActionTiming(actionId, frameCount, baseMillis, times);
     }
 
-    /**
-     * A loader-local interner, discarded before the generation is published.
-     * Action ID, raw frame count, base time and every level time must match.
-     * No equality override or shared mutable state on the runtime timing object.
-     */
     public static final class LoadInterner {
         private final HashMap<TimingKey, CActionTiming> timings = new HashMap<>();
         private final HashMap<LevelKey, double[]> levels = new HashMap<>();
@@ -76,8 +70,6 @@ public final class CActionTiming {
 
         CActionTiming[] shareTable(CActionTiming[] actions) {
             if (actions.length == 0) return actions;
-            // Canonical entries use identity equality. The list view includes null slots and
-            // their positions. Published tables are never edited, even on a later override.
             CActionTiming[] previous = tables.putIfAbsent(Arrays.asList(actions), actions);
             return previous == null ? actions : previous;
         }
@@ -88,7 +80,6 @@ public final class CActionTiming {
                 double[] previous = levels.putIfAbsent(new LevelKey(sharedLevels), sharedLevels);
                 if (previous != null) sharedLevels = previous;
             }
-            // Array identity in the record key is sufficient after exact level interning.
             TimingKey key = new TimingKey(timing.actionId, Double.doubleToRawLongBits(timing.frameCount),
                     Double.doubleToRawLongBits(timing.baseMillis), sharedLevels);
             CActionTiming previous = timings.get(key);

@@ -1,3 +1,4 @@
+// 현재 지역의 날씨를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
@@ -36,6 +37,5 @@ public final class SC_Weather {
         CSharedBroadcast.sendWrittenAll(b -> b.put((byte)Opcodes.S_WEATHER)
                 .put((byte)weather));
     }
-
 
 }

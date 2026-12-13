@@ -1,17 +1,16 @@
+// 직업별 키링크 피해 보정 계수를 불러온다.
 package l1j.server.server.model.character.combat.attack;
 
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+
 import l1j.server.server.model.item.ItemScript;
 
 public final class KeylinkBalanceConfig {
     private static final Logger LOG = Logger.getLogger(KeylinkBalanceConfig.class.getName());
 
-    // Defender factors: PC class type (0..7), NPC (8).
-    // Reload publishes all nine primitive values together; combat only reads
-    // this volatile reference, with no file IO or allocations per attack.
     public static final int NPC_TYPE = 8;
     private static volatile double[] keylinkClassFactors = {
             2.30, 2.40, 2.20, 2.00, 2.20, 2.40, 2.20, 2.40, 2.05
@@ -26,7 +25,6 @@ public final class KeylinkBalanceConfig {
         }
     }
 
-    /** Reload only defender class factors, retaining the last valid snapshot on failure. */
     public static synchronized void reload() throws IOException {
         final double[] next = new double[NPC_TYPE + 1];
         final boolean[] seen = new boolean[NPC_TYPE + 1];

@@ -1,14 +1,15 @@
+// 룬 패키지별 지급할 보상 목록을 준비한다.
 package l1j.server.server.model.item.function;
 
-import java.util.ArrayList;
-import l1j.server.server.model.inventory.CInventoryTransaction;
-import l1j.server.server.model.Instance.User;
 import static l1j.server.server.model.item.function.PackageRewardStaging.stageSealedReward;
 
-/** Sealed rune packages. The caller retains inventory transaction ownership. */
+import java.util.ArrayList;
+
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+
 final class RuneRewardPackages {
     private static final int[] BOOK_IDS = {60033, 68093, 68094, 68095, 68096};
-    // In package ID order, grouped by 55 / 70 / 80 / 85 / 90 level.
     private static final int[] RUNE_IDS = {
         222299, 222295, 222296, 222297, 222298,
         222316, 222312, 222313, 222314, 222315,
@@ -28,7 +29,6 @@ final class RuneRewardPackages {
 
         stageSealedReward(tx, messages, BOOK_IDS[index / 5], 1, 0, 1, 0, true);
         final int rune = RUNE_IDS[index];
-        // Preserve the independent legacy class checks and reward order.
         if (pc.isWarrior()) stageSealedReward(tx, messages, rune, 1, 0, 1, 0, true);
         if (pc.isKnight()) stageSealedReward(tx, messages, rune, 1, 0, 1, 0, true);
         if (pc.isDragonknight()) stageSealedReward(tx, messages, rune, 1, 0, 1, 0, true);

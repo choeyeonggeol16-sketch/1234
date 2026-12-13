@@ -1,27 +1,15 @@
+// 완료한 업적 목록을 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import java.util.ArrayList;
 import java.util.List;
 
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.MonsterBook.CompletedAchievement;
 
-/**
- * SC_ADD_COMPLETED_ACHIEVEMENT_BATCH — 완료 도감(업적) 일괄 전송 (페이지네이션)
- * wire: [1]=total_pages uint32, [2]=current_page uint32, [3]=completed_achievement repeated message
- * 서브메시지 CompletedAchievement: [1]=achievement_id uint32, [2]=completed_time uint64, [3]=get_reward bool
- */
 public final class SC_ADD_COMPLETED_ACHIEVEMENT_BATCH extends ProtoPacket {
 
-    /**
-     * 서브메시지 CompletedAchievement — required: 세 값 모두 필수
-     * (구 CompletedAchievement generated의 와이어 역할 대체)
-     */
     public static final class Achievement {
         private final int _achievementId;
         private final long _completedTime;
@@ -33,7 +21,6 @@ public final class SC_ADD_COMPLETED_ACHIEVEMENT_BATCH extends ProtoPacket {
             _getReward = getReward;
         }
 
-        /** 과도기 브릿지 — 구 도메인 객체에서 값 추출 (구 generated 정리 시 이 메서드도 삭제) */
         public static Achievement of(CompletedAchievement a) {
             return new Achievement(a.get_achievement_id(), a.get_completed_time(), a.get_get_reward());
         }
@@ -50,8 +37,8 @@ public final class SC_ADD_COMPLETED_ACHIEVEMENT_BATCH extends ProtoPacket {
     private final List<Achievement> _achievements = new ArrayList<>();
 
     public SC_ADD_COMPLETED_ACHIEVEMENT_BATCH(int totalPages, int currentPage) {
-        _totalPages = totalPages;      // required
-        _currentPage = currentPage;    // required
+        _totalPages = totalPages;
+        _currentPage = currentPage;
     }
 
     public SC_ADD_COMPLETED_ACHIEVEMENT_BATCH addAchievement(int achievementId, long completedTime, boolean getReward) {
@@ -59,7 +46,6 @@ public final class SC_ADD_COMPLETED_ACHIEVEMENT_BATCH extends ProtoPacket {
         return this;
     }
 
-    /** 브릿지로 만든 Achievement 직접 추가용 */
     public SC_ADD_COMPLETED_ACHIEVEMENT_BATCH addAchievement(Achievement a) {
         _achievements.add(a);
         return this;
@@ -73,13 +59,11 @@ public final class SC_ADD_COMPLETED_ACHIEVEMENT_BATCH extends ProtoPacket {
         writeFields(w, _totalPages, _currentPage, _achievements);
     }
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, int _totalPages, int _currentPage, List<Achievement> _achievements) {
         w.uint32(1, _totalPages);
         w.uint32(2, _currentPage);
         for (Achievement a : _achievements) {
-            w.msg(3);          // 구: writeMessage(3, val)
+            w.msg(3);
             a.body(w);
             w.end();
         }

@@ -1,13 +1,10 @@
+// 마법인형 합성법 조회 요청을 처리한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.utils.HexHelper;
 
-/**
- * CS_ALCHEMY_DESIGN_REQ (0x007A) — 인형합성 설계 요청
- *  1 hash_value bytes [required]
- */
 public final class CS_ALCHEMY_DESIGN_REQ {
     private CS_ALCHEMY_DESIGN_REQ() {}
 
@@ -19,7 +16,7 @@ public final class CS_ALCHEMY_DESIGN_REQ {
             while (!r.isAtEnd()) {
                 int tag = r.tag();
                 switch (tag) {
-                case 0x0A:                       // field 1, LEN
+                case 0x0A:
                     hashValue = r.readBytes();
                     hasHash = true;
                     break;
@@ -33,7 +30,7 @@ public final class CS_ALCHEMY_DESIGN_REQ {
             return;
         }
 
-        if (!hasHash) return;   // required
+        if (!hasHash) return;
 
         User pc = client.getActiveChar();
         if (pc == null) return;

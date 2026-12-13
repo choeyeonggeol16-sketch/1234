@@ -1,7 +1,8 @@
+// 랭킹 설정을 불러오고 운영자의 순위 집계 중지와 재개 요청을 처리한다.
 package l1j.server.server.model.rank.loader;
 
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.rank.business.RankBusiness;
 import l1j.server.server.shared.PropertyReader;
 import l1j.server.server.shared.command.Command;
@@ -14,7 +15,7 @@ public class RankLoadManager implements Command{
 			_instance = new RankLoadManager();
 		return _instance;
 	}
-	
+
 	public static int MRK_SYS_UPDATE_CLOCK;
 	public static boolean MRK_SYS_ISON;
 	public static int MRK_SYS_MINLEVEL;
@@ -26,18 +27,18 @@ public class RankLoadManager implements Command{
 	private static int MRK_LOADING_COUNT;
 	private RankLoadManager(){
 	}
-	
+
 	public void load(){
 		loadConfig();
 		RankUserLoader.getInstance();
 		if(MRK_SYS_ISON)
 			RankBusiness.getInstance().run();
 	}
-	
+
 	public void loadConfig(){
 		PropertyReader reader = null;
 		try{
-			reader 					= new PropertyReader("./config/mj_rank.properties");		
+			reader 					= new PropertyReader("./config/mj_rank.properties");
 			MRK_SYS_UPDATE_CLOCK	= reader.readInt("UpdateClock", "60");
 			if(MRK_LOADING_COUNT++ == 0)
 				MRK_SYS_ISON		= reader.readBoolean("isStartupRankSystem", "true");
@@ -71,7 +72,7 @@ public class RankLoadManager implements Command{
 			default:
 				throw new Exception();
 			}
-			
+
 		}catch(Exception e){
 			args.notify(".랭킹시스템");
 			args.notify("[1.토글][2.리로드][3.세팅]");
@@ -79,7 +80,7 @@ public class RankLoadManager implements Command{
 			args.dispose();
 		}
 	}
-	
+
 	private void toggleCommand(CommandArgs args){
 		try{
 			switch(args.nextInt()){
@@ -100,7 +101,7 @@ public class RankLoadManager implements Command{
 					args.notify("시스템을 활성화합니다.");
 				}
 				break;
-				
+
 			case 2:
 				if(!MRK_SYS_ISON)
 					args.notify("이미 비활성화 중입니다.");
@@ -111,7 +112,7 @@ public class RankLoadManager implements Command{
 					args.notify("시스템을 비활성화 합니다.");
 				}
 				break;
-				
+
 			case 3:
 				args.notify(String.format("활성화 상태 : %s", MRK_SYS_ISON));
 				break;
@@ -122,7 +123,7 @@ public class RankLoadManager implements Command{
 			args.notify(".랭킹시스템 1 [1.켬][2.끔][3.상태]");
 		}
 	}
-	
+
 	private void reloadCommand(CommandArgs args){
 		try{
 			switch(args.nextInt()){
@@ -130,7 +131,7 @@ public class RankLoadManager implements Command{
 				loadConfig();
 				args.notify("랭킹 컨픽이 리로드되었습니다.");
 				break;
-				
+
 			case 2:
 				if(!MRK_SYS_ISON){
 					MRK_SYS_ISON = true;
@@ -156,12 +157,12 @@ public class RankLoadManager implements Command{
 			default:
 				throw new Exception();
 			}
-			
+
 		}catch(Exception e){
 			args.notify(".랭킹시스템 2 [1.컨픽][2.시스템재가동]");
 		}
 	}
-	
+
 	private void settingCommand(CommandArgs args){
 		try{
 			switch(args.nextInt()){
@@ -198,7 +199,7 @@ public class RankLoadManager implements Command{
 			default:
 				throw new Exception();
 			}
-			
+
 		}catch(Exception e){
 			args.notify(".랭킹시스템 3 [옵션] [값]");
 			args.notify("옵션 : [1.클럭][2.최소레벨][3.랭킹포션][4.전체범위][5.클래스범위]");

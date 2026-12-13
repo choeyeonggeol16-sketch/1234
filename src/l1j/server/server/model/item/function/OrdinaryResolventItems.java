@@ -1,19 +1,15 @@
+// 일반 용해제와 드래곤 용해제의 사용을 처리한다.
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.datatables.ResolventTable;
-import l1j.server.server.model.inventory.CInventoryTransaction;
-import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-import l1j.server.server.shared.GameRandom;
-import l1j.server.server.templates.CEtcItem;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
+import l1j.server.server.shared.GameRandom;
 
-/** Domain-specific item handler; original transaction ordering preserved. */
 final class OrdinaryResolventItems {
     private OrdinaryResolventItems() {}
 
-    /** Dragon-ball dissolution uses the existing shared settlement path. */
     static void useDragonResolvent(
             User pc, CItem target, CItem solvent) {
         if (!ResolventPairRules.validResolventPair(pc, target, solvent, 442455)) return;
@@ -62,9 +58,6 @@ final class OrdinaryResolventItems {
             mainCount = base;
             bonusCount = 0;
         } else {
-            // Keep the original L1 91-100 reward formula, including the
-            // independent extra reward before the normal crystal reward.
-            // Compute in long so invalid configuration cannot wrap negative.
             final long raised = (long) (base * 1.5d);
             final long extra = (long) (raised * 1.5d);
             if (raised > Integer.MAX_VALUE || extra > Integer.MAX_VALUE) {

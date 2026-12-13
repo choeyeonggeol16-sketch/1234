@@ -1,14 +1,15 @@
+// 발라카스 전투를 시작하고 보스 등장 조건과 참가자 상태를 확인한다.
 package l1j.server.server.model.world.instance.dungeon.valakasroom;
 
 import java.util.ArrayList;
 
 import l1j.server.server.ActionCodes;
-import l1j.server.server.model.world.instance.CInstantZoneEvents;
-import l1j.server.server.model.world.instance.CInstantZone;
-import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_NpcChatPacket;
+import l1j.server.server.model.world.door.CDoor;
+import l1j.server.server.model.world.instance.CInstantZone;
+import l1j.server.server.model.world.instance.CInstantZoneEvents;
 
 public class ValakasStart {
 	private final CInstantZone<ValakasStart> zone;
@@ -56,7 +57,7 @@ public class ValakasStart {
 					NpcList.removeIf(npc -> npc == null || npc.isDead());
 				}
 
-				if(leo1 != null && leo1.isDead() 
+				if(leo1 != null && leo1.isDead()
 						&& ((briddge1.getOpenStatus() == ActionCodes.ACTION_Close))) {
 					NpcList.remove(leo1);
 					briddge1.Open();
@@ -71,7 +72,7 @@ public class ValakasStart {
 					NpcList.remove(leo3);
 					briddge3.Open();
 				}
-				
+
 				if (BossList != null && valakas != null && hasBossTrigger()) {
 					stage = VALAKAS;
 				}
@@ -79,57 +80,49 @@ public class ValakasStart {
 				if(ifrit != null && ifrit.isDead()) {
 					BossList.remove(ifrit);
 					stage = END;
-				} 
+				}
 				if(phoenix != null && phoenix.isDead()) {
 					BossList.remove(phoenix);
 					stage = END;
-				} 
+				}
 				if(valakas != null && valakas.isDead()) {
 					BossList.remove(valakas);
 					stage = END;
 				}
 				switch(stage){
 				case FIRST_STEP:
-					Thread.sleep(2000); 
-					//그 검의 힘을 이용하여 어서 이 곳을 빠져나가게.
+					Thread.sleep(2000);
 					SC_NpcChatPacket.broadcastCharacter(death, death, "$18645");
-					Thread.sleep(3000); 
-					//사용하면 저주의 영향 때문인지 과거 나와 발라카스의 전투가 자꾸 떠오르더군...
+					Thread.sleep(3000);
 					SC_NpcChatPacket.broadcastCharacter(death, death, "$18646");
 					Thread.sleep(3000);
-					
-					//어쩌면 자네도 그 전투를 볼 수 있겠군. 가게나..더 이상 버틸 수 없을 것 같네.
+
 					SC_NpcChatPacket.broadcastCharacter(death, death, "$18647");
 					stage = WAIT_RAID;
 					break;
 				case WAIT_RAID:
 					break;
 				case VALAKAS:
-					//발라카스:누가 나를 깨우는가?
 					SC_NpcChatPacket.broadcastCharacter(valakas, valakas, "$18869");
 					Thread.sleep(2000);
-					if(pc.getMapId() == _map){ 
-						//데스나이트:발라카스! 드디어 너를 만나게 되는구나..
+					if(pc.getMapId() == _map){
 						SC_NpcChatPacket.sendCharacter(pc, pc, "$18870");
 					}
 
 					Thread.sleep(2000);
-					//발라카스:나의 잠을 깨운 댓가는..나의 노예가 되어 평생 갚게 되리라..
 					SC_NpcChatPacket.broadcastCharacter(valakas, valakas, "$18871");
 					Thread.sleep(2000);
-					if(pc.getMapId() == _map){ 
-						//데스나이트:그런 말은 내가 패배했을 때 해도 늦지 않는다.
+					if(pc.getMapId() == _map){
 						SC_NpcChatPacket.sendCharacter(pc, pc, "$18872");
 					}
 					Thread.sleep(2000);
-					//발라카스:크크..자신감이 넘치는구나..
 					SC_NpcChatPacket.broadcastCharacter(valakas, valakas, "$18873");
 					clearBossTrigger();
 					stage = WAIT_RAID;
 					break;
 				case END:
 					ValakasReady.exitCountdown(pc, _map);
-					if(pc.getMapId() == _map){ 
+					if(pc.getMapId() == _map){
 						pc.TeleportToLocation(33705, 32504, 4, 5, 169, true, false);
 						pc.getInventory().DeleteItemInInventory(203003);
 					}
@@ -165,7 +158,6 @@ public class ValakasStart {
         });
     }
 
-
 	private void setting(){
 		for(CNPC npc : BasicNpcList){
 			if(npc != null){
@@ -195,7 +187,7 @@ public class ValakasStart {
 				}
 			}
 		}
-		
+
 		for(CNPC npc : BossList){
 			if(npc != null){
 				if(npc.getName().equalsIgnoreCase("이프리트")){
@@ -218,7 +210,6 @@ public class ValakasStart {
 	}
 
 	private void clearBossTrigger() {
-		// World relocation uses the same monitor as this post-dialogue update.
 		synchronized (pc) {
 			if (pc.getMap() == zone.map()) pc.isInValakasBoss = false;
 		}

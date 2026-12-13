@@ -1,10 +1,8 @@
+// 주간 도감의 과제 설정을 불러오고 조회한다.
 package l1j.server.server.model.monsterbook;
 
-import l1j.server.server.model.item.CDefinitionScript;
-
-
 import l1j.server.DatabaseFactory;
-import l1j.server.server.model.monsterbook.WeeklyMonsterBookInfo;
+import l1j.server.server.model.item.CDefinitionScript;
 
 public class WeeklyMonsterBookInfoDB {
 	private static volatile WeeklyMonsterBookInfoDB _instance;
@@ -13,13 +11,12 @@ public class WeeklyMonsterBookInfoDB {
 			_instance = new WeeklyMonsterBookInfoDB();
 		return _instance;
 	}
-	
+
     public static synchronized void reload(){
         _instance = new WeeklyMonsterBookInfoDB();
     }
 
     public static synchronized void release(){
-        // A reader may still own the old generation. Do not clear its data.
         _instance = null;
     }
 
@@ -27,7 +24,7 @@ public class WeeklyMonsterBookInfoDB {
 	private WeeklyMonsterBookInfoDB(){
 		_wq_informations = loadWqInformations();
 	}
-	
+
 	private WeeklyMonsterBookInfo[] loadWqInformations(){
 		WeeklyMonsterBookInfo[] wq_informations = new WeeklyMonsterBookInfo[128];
 		try (var rs = CDefinitionScript.open("mbook_wq_information")) {
@@ -46,11 +43,11 @@ public class WeeklyMonsterBookInfoDB {
 		}
 		return wq_informations;
 	}
-	
+
 	public WeeklyMonsterBookInfo get(int level){
 		return level >= 0 && level < _wq_informations.length ? _wq_informations[level] : null;
 	}
-	
+
 	public void dispose(){
 		if(_wq_informations != null){
 			int len = _wq_informations.length;

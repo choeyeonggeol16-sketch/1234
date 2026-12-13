@@ -1,6 +1,5 @@
+// 예약 공지를 지정된 기간에 방송하고 만료된 공지를 정리한다.
 package l1j.server.server.model.world.announcement;
-
-import l1j.server.server.model.item.CDefinitionScript;
 
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -14,6 +13,7 @@ import java.util.logging.Logger;
 
 import l1j.server.Config;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatMessageNoti;
 import l1j.server.server.model.network.core.sc.packet.SC_IconMessage;
@@ -22,7 +22,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.world.event.CEvent;
 import l1j.server.server.model.world.event.CEventManager;
 
-/** Sends the due groups from servermacro in deadline/id order. */
 public final class CReservationAnnounceTimer extends CEvent {
     private static final Logger LOG = Logger.getLogger(CReservationAnnounceTimer.class.getName());
     private static final String ID = "reservation-announcements";
@@ -32,12 +31,8 @@ public final class CReservationAnnounceTimer extends CEvent {
 
     private record Message(String text, String type) {}
 
-    // Optional Unix seconds in the table, milliseconds in the wall-clock event.
-    // The interval is anchored to the start, even after missed ticks or restart.
     private record Window(long start, long end) {
         private static long seconds(String value) {
-            // The generic numeric reader truncates fractions. Two fractions
-            // below one must never turn a dated row into a permanent notice.
             return value == null || value.isEmpty() ? 0L : Long.parseLong(value.trim());
         }
 
@@ -54,7 +49,6 @@ public final class CReservationAnnounceTimer extends CEvent {
             if (now < start) return start;
             long remainder = (now - start) % interval;
             if (initial && remainder == 0) return now;
-            // Waking at the exclusive end releases the last message references.
             return now + Math.min(end - now, interval - remainder);
         }
     }
@@ -101,8 +95,6 @@ public final class CReservationAnnounceTimer extends CEvent {
                     throw new SQLException("Inconsistent scheduled announcement for id " + id);
                 group.messages.add(new Message(rows.getString("message"), rows.getString("type")));
             }
-            // One atomic reload, separate clocks. Existing interval-only rows
-            // continue to use monotonic time and ignore wall-clock corrections.
             final var regular = new ArrayList<Group>();
             final var dated = new ArrayList<Group>();
             for (Group group : groups.values())

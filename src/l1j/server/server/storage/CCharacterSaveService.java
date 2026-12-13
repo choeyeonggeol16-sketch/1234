@@ -1,10 +1,10 @@
+// 캐릭터 저장 요청을 모아 처리한다.
 package l1j.server.server.storage;
 
 import java.util.concurrent.TimeUnit;
 
 import l1j.server.server.task.COwnedWork;
 
-/** Captures periodic character and inventory snapshots for the CacheD write queue. */
 public final class CCharacterSaveService {
     private static final COwnedWork CAPTURE = new COwnedWork("RKern-CharacterSave-",
             Math.clamp(Runtime.getRuntime().availableProcessors(), 2, 8), 8_192, 0);

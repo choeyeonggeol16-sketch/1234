@@ -1,8 +1,9 @@
+// 새 채팅 메시지 알림을 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast.NativeWireWriter;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -31,8 +32,6 @@ public static final int CHAT_NORMAL 			= 0x00;
 
     private SC_ChatMessageNoti() {}
 
-
-    /** Only the fixed macro form (flag30=0, no RGB/object/rank) is shared. */
     public static NativeWireWriter nativeMacroWriter(int type, String message, String sender) {
         final byte[] text = ProtoBroadcastFields.encode(message);
         final byte[] from = sender == null ? null : ProtoBroadcastFields.encode(sender);
@@ -48,7 +47,6 @@ public static final int CHAT_NORMAL 			= 0x00;
             out.put((byte) 0x30).put((byte) 0).putShort((short) 0);
         };
     }
-
 
     public static boolean sendWhisper(User receiver, String msg, String sender) {
         return sendPrepared(receiver, CHAT_WHISPER, msg, null, sender, 0, false, 0, 0, 0, 0);

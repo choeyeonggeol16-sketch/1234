@@ -1,18 +1,8 @@
+// 경로 그래프를 생성하거나 미리 불러올 지도 목록을 관리한다.
 package l1j.server.server.model.ai.core;
 
 import java.io.File;
 
-/**
- * PathNodeWorld 대상 맵 목록.
- *
- * - 서버에 실제 존재하는 맵은 마을/던전/필드 구분 없이 전부 macro PathNode routing 사용
- * - .pnode가 있으면 preload
- * - .pnode가 없으면 서버 맵 로딩 완료 후 한 번 build/save
- * - hot path membership은 primitive long[] bitset O(1)
- *
- * 명시적으로 "맵이없음 / 삭제 / 미사용 / 사용하지 않음 / 안씀" 표기된 ID는 제외.
- * HashSet / boxing / runtime allocation 없음.
- */
 public final class PathNodeMaps {
 
     private static final File CACHE_DIR =
@@ -94,12 +84,6 @@ public final class PathNodeMaps {
     };
     private static final int MAX_MAP_ID = 25088;
 
-    /*
-     * 0..MAX_MAP_ID membership bitset.
-     *
-     * PathFinder hot path에서 mapId 대상 여부를
-     * HashSet/boxing 없이 O(1)로 확인한다.
-     */
     private static final long[] MAP_BITS =
             new long[(MAX_MAP_ID >>> 6) + 1];
 
@@ -128,27 +112,10 @@ public final class PathNodeMaps {
         return MAP_IDS.length;
     }
 
-    /**
-     * 서버 맵 로딩이 모두 끝난 뒤 딱 한 번 호출.
-     *
-     * 이미 구워진 .pnode:
-     *   -> 메모리 preload
-     *
-     * 아직 없는 .pnode:
-     *   -> PathMaker build
-     *   -> disk save
-     *   -> 메모리 등록
-     *
-     * 이후 재부팅부터는 rebuild 없이 preload만 탄다.
-     */
     public static void prepare() {
 
         final PathNodeWorld world =
                 PathNodeWorld.getInstance();
-
-//        int loaded = 0;
-//        int built = 0;
-//        int skipped = 0;
 
         for (int i = 0; i < MAP_IDS.length; i++) {
 
@@ -163,22 +130,11 @@ public final class PathNodeMaps {
             try {
                 if (file.isFile()) {
                     world.preload(mapId);
-             //       loaded++;
                 } else {
                     world.rebuild(mapId);
 
-//                    if (file.isFile()) {
-//                   //     built++;
-//                    } else {
-//                        /*
-//                         * 실제 L1Map이 없는 ID 등.
-//                         * rebuild()가 fail-closed 하면 파일이 생기지 않는다.
-//                         */
-//                   //     skipped++;
-//                    }
                 }
             } catch (Throwable t) {
-           //     skipped++;
 
                 System.err.println(
                         "[PathNodeMaps] map="
@@ -188,18 +144,8 @@ public final class PathNodeMaps {
             }
         }
 
-//        System.out.println(
-//                "[PathNodeMaps] ready"
-//                        + " maps=" + MAP_IDS.length
-//                        + " loaded=" + loaded
-//                        + " built=" + built
-//                        + " skipped=" + skipped);
     }
 
-    /**
-     * 맵/GEO가 바뀌었을 때 관리용 강제 재생성.
-     * 평소 서버 시작에서는 prepare()만 사용.
-     */
     public static void rebuildAll() {
 
         final PathNodeWorld world =
@@ -210,10 +156,6 @@ public final class PathNodeMaps {
         }
     }
 
-    /**
-     * 이미 생성된 .pnode만 메모리에 올린다.
-     * 파일이 없는 맵은 건드리지 않는다.
-     */
     public static void preloadAll() {
 
         final PathNodeWorld world =

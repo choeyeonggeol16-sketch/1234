@@ -1,3 +1,4 @@
+// 레이드 보스의 공격 대상에게 치유량 감소 효과를 적용한다.
 package l1j.server.server.model.world.instance.raid.boss.skill;
 
 import l1j.server.server.model.Instance.CNPC;
@@ -13,12 +14,6 @@ public class ReduceHeal extends TargetedRaidBossSkill{
 
     @Override
     public void processAction(CNPC own, User pc){
-        // [TEST] S_OnlyEffect 임시 주석 처리 - 3.8 미지원 effectId 크래시 원인 확인용
-        /*if(_effectId > 0){
-            S_OnlyEffect oe = new S_OnlyEffect(pc.getId(), _effectId);
-            pc.sendPackets(oe, false);
-            Broadcaster.broadcastPacket(pc, oe);
-        }*/
 
         if(pc.hasSkillEffect(RaidLoadManager.MRS_BS_REDUCEHEAL_ID))
             pc.removeSkillEffect(RaidLoadManager.MRS_BS_REDUCEHEAL_ID);

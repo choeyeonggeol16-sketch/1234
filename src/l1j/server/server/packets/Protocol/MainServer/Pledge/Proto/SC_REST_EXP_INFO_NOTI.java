@@ -1,18 +1,16 @@
+// 아인하사드의 축복 수치와 감소 효율을 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Pledge.Proto;
 
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.datatables.IncreaseEinhasadMap;
 import l1j.server.server.model.CPledge;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
 
-/**
- * 아인하사드 게이지/감소효율 와이어
- */
 public final class SC_REST_EXP_INFO_NOTI extends ProtoPacket {
 
     private static final int[] LEVEL_TO_BONUS_EFFECT = {
@@ -72,8 +70,6 @@ public final class SC_REST_EXP_INFO_NOTI extends ProtoPacket {
         return internalUnits <= 0 ? 0 : (int) (((long) internalUnits + 9999L) / 10000L);
     }
 
-    // ── 패킷 본체 ──
-
     private final int _restGauge;
     private final int _defaultRation;
     private final int _extraExpRatio;
@@ -125,8 +121,6 @@ public final class SC_REST_EXP_INFO_NOTI extends ProtoPacket {
         SC_REST_EXP_INFO_NOTI.sendConstructed(pc, hasad, ration * 100, extra, calcEinhasadEffect(pc), bless);
     }
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, int _restGauge, int _defaultRation, int _extraExpRatio, int _reduceEfficiency, boolean _blessOfBloodPledge) {
         w.int32(1, _restGauge)
          .int32(2, _defaultRation)

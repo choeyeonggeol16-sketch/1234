@@ -1,5 +1,7 @@
+// 기타 아이템의 간략 설명과 상세 효과 정보를 구성한다.
 package l1j.server.server.model.item.assembly;
 
+import gnu.trove.map.hash.TIntObjectHashMap;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -7,9 +9,7 @@ import java.util.function.ObjIntConsumer;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
-import gnu.trove.map.hash.TIntObjectHashMap;
 import l1j.server.Config;
-import l1j.server.server.model.item.enchant.CEnchantOptionDB;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.combat.attack.CWeaponAttrEnchantHelper;
@@ -17,12 +17,12 @@ import l1j.server.server.model.character.effect.PcClanBuffEffects;
 import l1j.server.server.model.character.skill.CSkillDB;
 import l1j.server.server.model.item.ItemScript;
 import l1j.server.server.model.item.cooking.CookingRegistry;
+import l1j.server.server.model.item.enchant.CEnchantOptionDB;
 import l1j.server.server.model.item.function.CashScrollPotionEffects;
 import l1j.server.server.model.item.function.SpellBookItems;
 import l1j.server.server.templates.CItemConstInfo;
 import l1j.server.server.utils.ItemPresentOutStream;
 
-/** Renders ETC item metadata and the effects shared with consumable handlers. */
 final class EtcItemPresentation {
     private enum Phase { BEFORE_DOLL, BEFORE_POTENTIAL, DETAIL, BRIEF }
 
@@ -85,7 +85,6 @@ final class EtcItemPresentation {
     private EtcItemPresentation() {}
 
     static void initialize() {
-        // Class initialization validates and compiles the tooltip file before game startup.
     }
 
     static boolean hasBrief(int itemId) {

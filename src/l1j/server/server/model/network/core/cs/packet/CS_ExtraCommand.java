@@ -1,14 +1,19 @@
+// 캐릭터의 추가 동작과 던전 명령을 실행한다.
 package l1j.server.server.model.network.core.cs.packet;
 
 import static l1j.server.server.model.character.skill.CSkillId.SHAPE_CHANGE;
-import l1j.server.server.model.network.core.sc.packet.SC_EffectLocation;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
+
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import l1j.server.Config;
-import l1j.server.server.model.world.instance.dungeon.orim.OrimController;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
+import l1j.server.server.model.network.core.sc.packet.SC_EffectLocation;
+import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
+import l1j.server.server.model.world.instance.dungeon.orim.OrimController;
 
 public final class CS_ExtraCommand {
 
@@ -114,11 +119,11 @@ public final class CS_ExtraCommand {
         }
 
         try {
-            l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendWrittenArrayBestEffort(
+            CSharedBroadcast.sendWrittenArrayBestEffort(
                     members, SC_EffectLocation.nativeWriter(effectX, 32817, 8233));
         } catch (RuntimeException noticeFailure) {
-            java.util.logging.Logger.getLogger(CS_ExtraCommand.class.getName()).log(
-                    java.util.logging.Level.WARNING, "Orim trap effect broadcast failed", noticeFailure);
+            Logger.getLogger(CS_ExtraCommand.class.getName()).log(
+                    Level.WARNING, "Orim trap effect broadcast failed", noticeFailure);
         }
 
         orim.addScore(50);

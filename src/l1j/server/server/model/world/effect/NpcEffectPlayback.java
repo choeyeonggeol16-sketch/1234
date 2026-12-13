@@ -1,3 +1,4 @@
+// 주변 캐릭터에게 지정한 횟수와 간격으로 몬스터의 동작이나 효과음을 전송한다.
 package l1j.server.server.model.world.effect;
 
 import java.util.function.ObjIntConsumer;

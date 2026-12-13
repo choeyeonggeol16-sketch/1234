@@ -1,3 +1,4 @@
+// 피해가 발생했을 때 호출할 동작을 정의한다.
 package l1j.server.server.shared.listener;
 
 import l1j.server.server.model.CCreature;

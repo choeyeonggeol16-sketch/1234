@@ -1,14 +1,10 @@
+// NPC 행동 설정을 다시 불러올 때 이벤트 처리기 목록을 한 번에 교체한다.
 package l1j.server.server.model.npc.ai;
 
-import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CSummon;
 
-/**
- * The whole set of class bindings changes together. A single volatile read pins
- * the definition for one callback, even when the GM reloads halfway through it.
- * No script code runs under the loader lock.
- */
 final class CReloadableNPCEventHandler {
     private volatile CNPCAIManager m_pRealHandler;
 
@@ -28,8 +24,6 @@ final class CReloadableNPCEventHandler {
         final var template = npc.getNpcTemplate();
         if (template == null) return false;
         final CNpcSpecialAction handler = InterlockedGetEventHandler().FindClass(template.get_npcId());
-        // Tamed creatures can reuse a monster template. They retain their
-        // companion/summon controller, as in the deferred constructor path.
         return handler != null && !(npc instanceof CSummon) && !(npc instanceof CPet)
                 && npc.getNpcTemplate() == template && handler.HandleEvent(npc, event);
     }

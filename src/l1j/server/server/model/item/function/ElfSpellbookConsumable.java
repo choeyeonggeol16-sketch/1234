@@ -1,17 +1,18 @@
+// 요정용 마법서의 사용과 스킬 습득을 처리한다.
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import static l1j.server.server.model.item.function.SpellBookItems.SpellBook2;
 
-/** Phase 12: original SpellBookItems.java useElfSpellBook body, unchanged. */
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
+
 final class ElfSpellbookConsumable {
     private ElfSpellbookConsumable() {}
 
 	static void useElfSpellBook(User pc, CItem item, int itemId) {
 		int level = pc.getLevel();
-		if ((pc.isElf() || pc.isGm())/* && isLearnElfMagic(pc) */) {
+		if ((pc.isElf() || pc.isGm()) ) {
 			if (itemId >= 40232 && itemId <= 40234 && level >= 1) {
 				SpellBook2(pc, item);
 			} else if (itemId >= 40235 && itemId <= 40236 && level >= 1) {

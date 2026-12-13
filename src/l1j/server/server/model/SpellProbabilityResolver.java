@@ -1,10 +1,64 @@
+// 대상의 회피와 지역별 제한, 마법 성공 확률을 종합해 명중을 판정한다.
 package l1j.server.server.model;
 
-import static l1j.server.server.model.character.skill.CSkillId.*;
+import static l1j.server.server.model.character.skill.CSkillId.ABSOLUTE_BARRIER;
+import static l1j.server.server.model.character.skill.CSkillId.AREA_OF_SILENCE;
+import static l1j.server.server.model.character.skill.CSkillId.ARMOR_BRAKE;
+import static l1j.server.server.model.character.skill.CSkillId.BONE_BREAK;
+import static l1j.server.server.model.character.skill.CSkillId.CANCELLATION;
+import static l1j.server.server.model.character.skill.CSkillId.CONFUSION;
+import static l1j.server.server.model.character.skill.CSkillId.CURSE_BLIND;
+import static l1j.server.server.model.character.skill.CSkillId.CURSE_PARALYZE;
+import static l1j.server.server.model.character.skill.CSkillId.CURSE_POISON;
+import static l1j.server.server.model.character.skill.CSkillId.DARKNESS;
+import static l1j.server.server.model.character.skill.CSkillId.DEATH_HEAL;
+import static l1j.server.server.model.character.skill.CSkillId.DECAY_POTION;
+import static l1j.server.server.model.character.skill.CSkillId.DESPERADO;
+import static l1j.server.server.model.character.skill.CSkillId.DISEASE;
+import static l1j.server.server.model.character.skill.CSkillId.EARTH_BIND;
+import static l1j.server.server.model.character.skill.CSkillId.ELEMENTAL_FALL_DOWN;
+import static l1j.server.server.model.character.skill.CSkillId.EMPIRE;
+import static l1j.server.server.model.character.skill.CSkillId.ERASE_MAGIC;
+import static l1j.server.server.model.character.skill.CSkillId.EXTRA_HEAL;
+import static l1j.server.server.model.character.skill.CSkillId.FEAR;
+import static l1j.server.server.model.character.skill.CSkillId.FOG_OF_SLEEPING;
+import static l1j.server.server.model.character.skill.CSkillId.FULL_HEAL;
+import static l1j.server.server.model.character.skill.CSkillId.GREATER_HEAL;
+import static l1j.server.server.model.character.skill.CSkillId.GUARD_BREAK;
+import static l1j.server.server.model.character.skill.CSkillId.HEAL;
+import static l1j.server.server.model.character.skill.CSkillId.HEAL_ALL;
+import static l1j.server.server.model.character.skill.CSkillId.HORROR_OF_DEATH;
+import static l1j.server.server.model.character.skill.CSkillId.ICE_LANCE;
+import static l1j.server.server.model.character.skill.CSkillId.IllUSION_AVATAR;
+import static l1j.server.server.model.character.skill.CSkillId.MANA_DRAIN;
+import static l1j.server.server.model.character.skill.CSkillId.MIND_BREAK;
+import static l1j.server.server.model.character.skill.CSkillId.NATURES_BLESSING;
+import static l1j.server.server.model.character.skill.CSkillId.PAP_FIVEPEARLBUFF;
+import static l1j.server.server.model.character.skill.CSkillId.PAP_MAGICALPEARLBUFF;
+import static l1j.server.server.model.character.skill.CSkillId.PHANTASM;
+import static l1j.server.server.model.character.skill.CSkillId.POLLUTE_WATER;
+import static l1j.server.server.model.character.skill.CSkillId.POWERRIP;
+import static l1j.server.server.model.character.skill.CSkillId.QUAKE;
+import static l1j.server.server.model.character.skill.CSkillId.RETURN_TO_NATURE;
+import static l1j.server.server.model.character.skill.CSkillId.SHAPE_CHANGE;
+import static l1j.server.server.model.character.skill.CSkillId.SHOCK_STUN;
+import static l1j.server.server.model.character.skill.CSkillId.SILENCE;
+import static l1j.server.server.model.character.skill.CSkillId.SLOW;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_HOLY_MITHRIL_POWDER;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_HOLY_WATER;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_HOLY_WATER_OF_EVA;
+import static l1j.server.server.model.character.skill.CSkillId.STRIKER_GALE;
+import static l1j.server.server.model.character.skill.CSkillId.TAMING_MONSTER;
+import static l1j.server.server.model.character.skill.CSkillId.THUNDER_GRAB;
+import static l1j.server.server.model.character.skill.CSkillId.TURN_UNDEAD;
+import static l1j.server.server.model.character.skill.CSkillId.WEAKNESS;
+import static l1j.server.server.model.character.skill.CSkillId.WEAPON_BREAK;
+import static l1j.server.server.model.character.skill.CSkillId.WIND_SHACKLE;
+import static l1j.server.server.model.character.skill.CSkillId.매직실드1;
+import static l1j.server.server.model.character.skill.CSkillId.매직실드2;
 
 import l1j.server.Config;
 import l1j.server.server.datatables.UserProtectMonsterTable;
-import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
@@ -18,7 +72,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.shared.GameRandom;
 
-/** Resolves a curse or probability spell before its effect handler runs. */
 final class SpellProbabilityResolver {
     private static final int LEGACY = -1;
     private static final int FORBIDDEN = -2;
@@ -60,7 +113,6 @@ final class SpellProbabilityResolver {
             landed = draw < configured;
         } else {
             int legacyChance = LegacySpellProbability.calculate(definitions, caster, target, skillId, leverage, true);
-            // Wind Shackle uses an exact percent roll (1..100); keep other legacy rolls unchanged.
             int legacyDraw = GameRandom.nextInt(100) + (skillId == WIND_SHACKLE ? 1 : 0);
             legacyChance = Math.min(legacyChance, 90);
             if (player != null && skillId >= 1 && skillId <= 80) legacyChance += player.getMagicHit();

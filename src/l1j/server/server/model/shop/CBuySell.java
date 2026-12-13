@@ -1,11 +1,5 @@
+// 상인이 판매하거나 매입할 상품을 조회하고 거래 조건을 확인한다.
 package l1j.server.server.model.shop;
-
-import java.time.Instant;
-import java.time.ZoneId;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.concurrent.atomic.AtomicLong;
-import java.util.logging.Logger;
 
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMaps;
@@ -13,19 +7,25 @@ import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMaps;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.logging.Logger;
+
 import l1j.server.Config;
-import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.model.Instance.CNPCCashShop;
-import l1j.server.server.model.Instance.CNPC;
-import l1j.server.server.model.Instance.CMerchant;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CTaxCalculator;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CMerchant;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.CNPCCashShop;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.item.NpcReissuedItemPolicy;
 import l1j.server.server.templates.CShopItem;
 
-/** Ordered NPC catalog. Client row numbers are scoped to this catalog revision. */
 public final class CBuySell {
     private static final Logger LOG = Logger.getLogger(CBuySell.class.getName());
     private static final AtomicLong REVISIONS = new AtomicLong();
@@ -50,7 +50,6 @@ public final class CBuySell {
             firstPurchaseById = firstOffersById(this.purchasing);
             otherPurchaseEnchants = Long2ObjectMaps.emptyMap();
         } else {
-            // The first offer for an ID already identifies its enchant. Index only additional variants.
             var first = new Int2ObjectOpenHashMap<CShopItem>(purchasing.size());
             Long2ObjectOpenHashMap<CShopItem> variants = null;
             var ordered = new ArrayList<CShopItem>(purchasing.size());
@@ -177,7 +176,6 @@ public final class CBuySell {
         if (item == null || item.getPrice() <= 0 || item.getPackCount() <= 0) return -1;
         double price = item.getPrice() * Config.RATE_SHOP_PURCHASING_PRICE / item.getPackCount();
         if (!Double.isFinite(price) || price <= 0) return -1;
-        // Exhausted stock still sets the price ceiling for the same item and enchantment.
         List<CShopItem> ceilings = buybackCeilings.get(key(item.getItemId(), item.getEnchant()));
         for (int i = 0; ceilings != null && i < ceilings.size(); i++) {
             CShopItem offer = ceilings.get(i);

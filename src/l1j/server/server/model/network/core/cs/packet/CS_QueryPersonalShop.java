@@ -1,9 +1,10 @@
+// 다른 사용자의 개인 상점 매물을 조회한다.
 package l1j.server.server.model.network.core.cs.packet;
 
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CMerchant;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.packets.Protocol.MainServer.Inventory.Proto.SC_PERSONAL_SHOP_ITEM_LIST_NOTI;
 import l1j.server.server.shared.CObjectType;
@@ -38,9 +39,6 @@ public final class CS_QueryPersonalShop {
                         .getInstance()
                         .findObject(objectId);
 
-        /*
-         * PC 개인상점
-         */
         if (shopObject instanceof User) {
 
             final User shopPc =
@@ -67,9 +65,6 @@ public final class CS_QueryPersonalShop {
             return;
         }
 
-        /*
-         * NPC 개인상점
-         */
         if (shopObject instanceof CMerchant) {
             if (pc.isDead() || pc.getMapId() != shopObject.getMapId()
                     || Math.abs((long) pc.getX() - shopObject.getX()) > 12
@@ -86,9 +81,6 @@ public final class CS_QueryPersonalShop {
             return;
         }
 
-        /*
-         * 혈맹 가입 오브젝트
-         */
         if (shopObject != null
                 && shopObject.instanceOf(
                         CObjectType.CLANJOIN)) {

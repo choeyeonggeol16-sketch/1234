@@ -1,21 +1,20 @@
+// 대화로 선택한 목적지로 캐릭터를 이동시킨다.
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.server.model.AreaBasedRule;
-import l1j.server.server.model.item.function.TeleportItemPayment;
-
-import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
-import l1j.server.server.model.inventory.CInventoryTransaction;
 import java.util.Random;
+
 import l1j.server.server.Controller.잊섬Controller;
-import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
-import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
-
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-
+import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.item.function.TeleportItemPayment;
+import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
+import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
+import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
+import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.shared.GameRandom;
 
 final class NpcTravelCommands {
@@ -41,7 +40,6 @@ final class NpcTravelCommands {
         }
         return htmlid;
     }
-
 
 	static String waterDragonDungeon(User pc, String s, String htmlid) {
 				if (s.equalsIgnoreCase("1")) {
@@ -72,8 +70,7 @@ final class NpcTravelCommands {
 	}
 
 	static String jeep(User pc, String s, String htmlid, Random _random) {
-																						// 리뉴얼
-				if (s.equals("teleportURL")) {// 액션코드
+				if (s.equals("teleportURL")) {
                     int rx = _random.nextInt(7);
                     TeleportItemPayment.chargePortal(pc, 40308, 7777, 33435 + rx, 32812 + rx, 4);
 				} else {
@@ -92,7 +89,7 @@ final class NpcTravelCommands {
 					if (AreaBasedRule.canEscapeOrGm(pc)) {
 						int rx = _random.nextInt(7);
 						int ux = 32768 + rx;
-						int uy = 32834 + rx; // 상아탑
+						int uy = 32834 + rx;
 						pc.TeleportToLocation(ux, uy, 622, pc.getHeading(), 169, true, false);
 					}
 				}
@@ -101,27 +98,27 @@ final class NpcTravelCommands {
 
 	static String antCave(User pc, String s, String htmlid) {
 				int locx = 0, locy = 0, map = 0;
-				if (s.equalsIgnoreCase("b")) {// 1번동굴
+				if (s.equalsIgnoreCase("b")) {
 					locx = 32783;
 					locy = 32751;
 					map = 43;
-				} else if (s.equalsIgnoreCase("c")) {// 2번동굴
+				} else if (s.equalsIgnoreCase("c")) {
 					locx = 32798;
 					locy = 32754;
 					map = 44;
-				} else if (s.equalsIgnoreCase("d")) {// 3번동굴
+				} else if (s.equalsIgnoreCase("d")) {
 					locx = 32776;
 					locy = 32731;
 					map = 45;
-				} else if (s.equalsIgnoreCase("e")) {// 4번동굴
+				} else if (s.equalsIgnoreCase("e")) {
 					locx = 32787;
 					locy = 32795;
 					map = 46;
-				} else if (s.equalsIgnoreCase("f")) {// 5번동굴
+				} else if (s.equalsIgnoreCase("f")) {
 					locx = 32796;
 					locy = 32745;
 					map = 47;
-				} else if (s.equalsIgnoreCase("g")) {// 6번동굴
+				} else if (s.equalsIgnoreCase("g")) {
 					locx = 32768;
 					locy = 32805;
 					map = 50;
@@ -142,7 +139,6 @@ final class NpcTravelCommands {
 						htmlid = "dvdgate2";
 					}
 				}
-				/** 클라우디아 라라 **/
 		return htmlid;
 	}
 
@@ -151,7 +147,6 @@ final class NpcTravelCommands {
 					htmlid = "tel_lala1";
 					pc.TeleportToLocation(32646, 32865, 7783, pc.getHeading(), 169, true, false);
 				}
-				/** 전사단의 영혼 신규영입 이벤트 **/
 		return htmlid;
 	}
 
@@ -159,19 +154,18 @@ final class NpcTravelCommands {
 				if (s.equalsIgnoreCase("a")) {
 					if (pc.getInventory().HaveItemByClassId(447011, 1)) {
 					} else {
-						if (pc.getLevel() <= 90) {// 해당레벨이하일경우
+						if (pc.getLevel() <= 90) {
 							SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, "군터: 퀘스트를 먼저 진행 하시오..");
 							htmlid = "archgunter2";
 							return htmlid;
 						}
-						if (pc.getLevel() >= 90) {// 해당레벨이상일경우
+						if (pc.getLevel() >= 90) {
 							htmlid = "archgunter1";
 							SC_SystemMessage.send(pc, "군터: 퀘스트를 먼저 진행 하시오..");
 							pc.TeleportToLocation(32646, 32865, 7783, pc.getHeading(), 169, true, false);
 						}
 					}
 				}
-				/** 클라우디아 훈련교관 테온 **/
 		return htmlid;
 	}
 
@@ -184,55 +178,55 @@ final class NpcTravelCommands {
 
 	static String townTravel(User pc, String s, String htmlid) {
 				int locx = 0, locy = 0, mapid = 0;
-				if (s.equalsIgnoreCase("b")) {//
+				if (s.equalsIgnoreCase("b")) {
 					locx = 33442;
 					locy = 32797;
 					mapid = 4;
-				} else if (s.equalsIgnoreCase("C")) {//
+				} else if (s.equalsIgnoreCase("C")) {
 					locx = 34056;
 					locy = 32279;
 					mapid = 4;
-				} else if (s.equalsIgnoreCase("D")) {// 발라 둥지
+				} else if (s.equalsIgnoreCase("D")) {
 					locx = 33705;
 					locy = 32504;
 					mapid = 4;
-				} else if (s.equalsIgnoreCase("E")) {//
+				} else if (s.equalsIgnoreCase("E")) {
 					locx = 33614;
 					locy = 33253;
 					mapid = 4;
-				} else if (s.equalsIgnoreCase("F")) {//
+				} else if (s.equalsIgnoreCase("F")) {
 					locx = 33050;
 					locy = 32780;
 					mapid = 4;
-				} else if (s.equalsIgnoreCase("G")) {//
+				} else if (s.equalsIgnoreCase("G")) {
 					locx = 32631;
 					locy = 32770;
 					mapid = 4;
-				} else if (s.equalsIgnoreCase("H")) {//
+				} else if (s.equalsIgnoreCase("H")) {
 					locx = 33080;
 					locy = 33392;
 					mapid = 4;
-				} else if (s.equalsIgnoreCase("I")) {//
+				} else if (s.equalsIgnoreCase("I")) {
 					locx = 32617;
 					locy = 33201;
 					mapid = 4;
-				} else if (s.equalsIgnoreCase("J")) {// 오크 숲
+				} else if (s.equalsIgnoreCase("J")) {
 					locx = 32741;
 					locy = 32450;
 					mapid = 4;
-				} else if (s.equalsIgnoreCase("K")) {//
+				} else if (s.equalsIgnoreCase("K")) {
 					locx = 32581;
 					locy = 32940;
 					mapid = 0;
-				} else if (s.equalsIgnoreCase("L")) {//
+				} else if (s.equalsIgnoreCase("L")) {
 					locx = 33958;
 					locy = 33364;
 					mapid = 4;
-				} else if (s.equalsIgnoreCase("N")) {//
+				} else if (s.equalsIgnoreCase("N")) {
 					locx = 32800;
 					locy = 32927;
 					mapid = 800;
-				} else if (s.equalsIgnoreCase("V")) {// 데포류즈앞
+				} else if (s.equalsIgnoreCase("V")) {
 					locx = 32595;
 					locy = 33163;
 					mapid = 4;
@@ -243,50 +237,44 @@ final class NpcTravelCommands {
 				} else {
 					htmlid = "pctel2";
 				}
-				// 리키 수련의텔레포트
 		return htmlid;
 	}
 
 	static String ricky(User pc, String s, String htmlid) {
-				if (s.equalsIgnoreCase("a")) {// 숨겨진계곡
+				if (s.equalsIgnoreCase("a")) {
 					if (pc.getLevel() >= 1 & pc.getLevel() <= 45) {
 						pc.TeleportToLocation(32684, 32851, 2005, pc.getHeading(), 169, true, false);
 					} else {
 						SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, "\\fQ리키: \\f3[Lv.45]\\fQ이하만 입장 허용 레벨입니다.");
 					}
-				} else if (s.equalsIgnoreCase("b")) {// 기란마을
+				} else if (s.equalsIgnoreCase("b")) {
 					pc.TeleportToLocation(33436, 32799, 4, pc.getHeading(), 169, true, false);
-				} else if (s.equalsIgnoreCase("c")) {// 라우풀신전
+				} else if (s.equalsIgnoreCase("c")) {
 					if (pc.getLevel() >= 10 & pc.getLevel() <= 29) {
 						pc.TeleportToLocation(33184, 33449, 4, pc.getHeading(), 169, true, false);
 					} else {
 						SC_ChatPacket.sendDirect(pc, pc, "은기사 필드 이동 가능레벨 10 ~ 29");
 					}
-				} else if (s.equalsIgnoreCase("d")) {// 카오틱신전
+				} else if (s.equalsIgnoreCase("d")) {
 					if (pc.getLevel() >= 10 & pc.getLevel() <= 29) {
 						pc.TeleportToLocation(33066, 33218, 4, pc.getHeading(), 169, true, false);
 					} else {
 						SC_ChatPacket.sendDirect(pc, pc, "은기사 필드 이동 가능레벨 10 ~ 29");
 					}
-				} else if (s.equalsIgnoreCase("f")) {// 수련던전
+				} else if (s.equalsIgnoreCase("f")) {
 					if (pc.getLevel() >= 10 & pc.getLevel() < 20) {
-						// pc.getHeading(), true);
 						pc.TeleportToLocation(32801, 32806, 25, pc.getHeading(), 169, true, false);
 					} else if (pc.getLevel() >= 20 & pc.getLevel() < 30) {
-						// pc.getHeading(), true);
 						pc.TeleportToLocation(32806, 32746, 26, pc.getHeading(), 169, true, false);
 					} else if (pc.getLevel() >= 30 & pc.getLevel() < 40) {
-						// pc.getHeading(), true);
 						pc.TeleportToLocation(32808, 32766, 27, pc.getHeading(), 169, true, false);
 					} else if (pc.getLevel() >= 40 & pc.getLevel() < 44) {
-						// pc.getHeading(), true);
 						pc.TeleportToLocation(32796, 32799, 28, pc.getHeading(), 169, true, false);
 					} else {
 						SC_ChatPacket.sendDirect(pc, pc, "수련 던전 이동 가능레벨 10 ~ 44");
 					}
-				} else if (s.equalsIgnoreCase("e")) {// 폭풍던전 불신 Lv 45~51
+				} else if (s.equalsIgnoreCase("e")) {
 					if (pc.getLevel() >= 45 & pc.getLevel() <= 51) {
-						// pc.getHeading(), true);
 						pc.TeleportToLocation(32807, 32789, 2010, pc.getHeading(), 169, true, false);
 					} else {
 						SC_ChatPacket.sendDirect(pc, pc, "폭풍 수련 던전 이동 가능레벨 45 ~ 51");
@@ -300,12 +288,6 @@ final class NpcTravelCommands {
 					SC_SystemMessage.send(pc, "수상한 하늘정원(PC) 에서 정령의 오브를 통해 이동하세요.");
 					return htmlid;
 				}
-				/*
-				 * if (s.equalsIgnoreCase("D_abyss")) { int rx = _random.nextInt(3); int ry =
-				 * _random.nextInt(3); int ux = 32855 + rx; int uy = 32859 + ry;
-				 * pc.TeleportToLocation(ux, uy, 623, pc.getHeading(), 169, true, false); }
-				 */
-				/** 지구르 천상 업데이트 **/
 		return htmlid;
 	}
 
@@ -323,19 +305,18 @@ final class NpcTravelCommands {
 					SC_SystemMessage.send(pc, "레벨 74 까지 입장 가능합니다.");
 					SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, "레벨 74 까지 입장 가능합니다. 그후 기란 감옥 으로 입장하세요.");
 				}
-				/** 스타크 공성장 이동 **/
 		return htmlid;
 	}
 
 	static String siegeTravel(User pc, String s, String htmlid, Random _random) {
-				if (s.equalsIgnoreCase("a")) { // 입장
+				if (s.equalsIgnoreCase("a")) {
 					int rx = _random.nextInt(5);
 					int ry = _random.nextInt(5);
 					int ux = 33630 + rx;
 					int uy = 32763 + ry;
 					pc.TeleportToLocation(ux, uy, 4, pc.getHeading(), 169, true, false);
 					SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, "기란 공성장으로 이동 됩니다.");
-				} else if (s.equalsIgnoreCase("b")) {// 기란마을
+				} else if (s.equalsIgnoreCase("b")) {
 					int rx = _random.nextInt(5);
 					int ry = _random.nextInt(5);
 					int ux = 33093 + rx;
@@ -347,23 +328,17 @@ final class NpcTravelCommands {
 	}
 
 	static String unicornTemple(User pc, String s, String htmlid) {
-				if (s.equalsIgnoreCase("a")) { // 입장
+				if (s.equalsIgnoreCase("a")) {
 					if (!TeleportItemPayment.chargePortal(pc, 810000, 1, 32800, 32798, 1935)) {
 						SC_SystemMessage.send(pc, "입장을 위해 유니콘의 사원 열쇠가 필요합니다.");
 					}
-				} else if (s.equalsIgnoreCase("b")) {// 기란마을
+				} else if (s.equalsIgnoreCase("b")) {
 					pc.TeleportToLocation(33436, 32799, 4, pc.getHeading(), 169, true, false);
 				}
 		return htmlid;
 	}
 
 	static String forgottenIsland(User pc, String s, String htmlid, Random _random) {
-				/*
-				 * if (pc.getLevel() <= Config.잊섬입장레벨) { pc.sendPackets(new
-				 * SC_SystemMessage("레벨(80) 이상만 입장이 가능 합니다.")); pc.sendPackets(new
-				 * RPacketBox(84,"레벨(80) 이상만 입장이 가능 합니다.")); htmlid = "fg_isval_fl1"; return
-				 * htmlid; }
-				 */
 				if (s.equalsIgnoreCase("a")) {
 					if (잊섬Controller.getInstance().get잊섬Start() == true) {
 						int i13 = 32786 + _random.nextInt(2);
@@ -382,7 +357,6 @@ final class NpcTravelCommands {
 	static String aldran(User pc, String s, String htmlid) {
 				if (s.equals("a")) {
 					if (pc.getInventory().HaveItemByClassId(41207, 1)) {
-						// true);
 						pc.TeleportToLocation(32674, 32871, 550, pc.getHeading(), 169, true, false);
 						htmlid = "";
 					} else {
@@ -390,7 +364,6 @@ final class NpcTravelCommands {
 					}
 				} else if (s.equals("b")) {
 					if (pc.getInventory().HaveItemByClassId(41207, 1)) {
-						// true);
 						pc.TeleportToLocation(32778, 33009, 550, pc.getHeading(), 169, true, false);
 						htmlid = "";
 					} else {
@@ -398,7 +371,6 @@ final class NpcTravelCommands {
 					}
 				} else if (s.equals("c")) {
 					if (pc.getInventory().HaveItemByClassId(41207, 1)) {
-						// true);
 						pc.TeleportToLocation(32471, 32766, 550, pc.getHeading(), 169, true, false);
 						htmlid = "";
 					} else {
@@ -406,7 +378,6 @@ final class NpcTravelCommands {
 					}
 				} else if (s.equals("d")) {
 					if (pc.getInventory().HaveItemByClassId(41207, 1)) {
-						// true);
 						pc.TeleportToLocation(32511, 32998, 550, pc.getHeading(), 169, true, false);
 						htmlid = "";
 					} else {
@@ -414,7 +385,6 @@ final class NpcTravelCommands {
 					}
 				} else if (s.equals("e")) {
 					if (pc.getInventory().HaveItemByClassId(41207, 1)) {
-						// true);
 						pc.TeleportToLocation(32998, 33028, 558, pc.getHeading(), 169, true, false);
 
 						htmlid = "";
@@ -423,10 +393,8 @@ final class NpcTravelCommands {
 					}
 				}
 
-				/** 투석기 **/
 		return htmlid;
 	}
-
 
     static String pcRoom50015(User pc, String s, String htmlid) {
 		if (s.equalsIgnoreCase("T_pcbang")) {
@@ -457,14 +425,13 @@ final class NpcTravelCommands {
         }
     }
 
-
     static String 카너스(User pc, String s) {
 		String htmlid = "";
-		if (s.equals("a")) { // 기르타스 전방으로 이동
+		if (s.equals("a")) {
 			pc.TeleportToLocation(32855, 32862, 537, pc.getHeading(), 169, true, false);
-		} else if (s.equals("b")) { // 전초기지로 이동
+		} else if (s.equals("b")) {
 			pc.TeleportToLocation(32804, 32864, 537, pc.getHeading(), 169, true, false);
-		} else if (s.equals("d")) { // 전투 지역을 확인(5000아데나)
+		} else if (s.equals("d")) {
 			if (pc.getInventory().HaveItemByClassId(40308, 5000)) {
 				pc.getInventory().DeleteItemInInventory(40308, 5000);
 				SC_SystemMessage.send(pc, "아데나는 감사하지만, 지금은 사용 할 수 없습니다.");
@@ -547,7 +514,6 @@ final class NpcTravelCommands {
         pc.TeleportToLocation(32789, 33186, 4, 5, 169, true, false);
         return "";
     }
-    // Fixed destination data, never exposed or mutated by a request.
     private static final int[][] GHOST_LOC = {
 						{ 32642, 34249, 32878, 33114, 32734, 32736, 32737, 32769, 33931, 33051, 32870, 33972, 33427, 33594, 33446, 32741 },
 						{ 32956, 33453, 32653, 32939, 32831, 32814, 32684, 32800, 33347, 32340, 33254, 33363, 32814, 33244, 32757, 32284, },

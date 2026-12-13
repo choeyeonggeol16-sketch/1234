@@ -1,9 +1,9 @@
+// 스킬 사용 요청을 검증하고 시전부터 효과 적용까지 조율한다.
 package l1j.server.server.model.character.skill;
 
 import java.util.Random;
 
 import l1j.server.diagnostics.CProfile;
-import l1j.server.server.model.character.skill.CSkillDB;
 import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CNPC;
@@ -81,9 +81,6 @@ public class CSkillUse {
 	private int _bookmark_x;
 	private int _bookmark_y;
 
-	// =====================================================
-	// Handler override values
-	// =====================================================
 	private int _hdDamage = Integer.MIN_VALUE;
 	private int _hdDrainMana = Integer.MIN_VALUE;
 	private boolean _hdDamageCalculated;
@@ -91,9 +88,6 @@ public class CSkillUse {
 	private int _spellHitEvents;
 	private int _spellCriticalSound;
 
-	// =====================================================
-	// Fail reason
-	// =====================================================
 	public enum FailReason {
 		NONE,
 		INVALID_TARGET,
@@ -105,9 +99,6 @@ public class CSkillUse {
 
 	public CSkillUse() {}
 
-	// =====================================================
-	// Thread-local reuse pool
-	// =====================================================
 	private static final int REUSE_POOL_SLOTS = 8;
 
 	private static final ThreadLocal<ReusePool> REUSE_POOL =
@@ -120,7 +111,6 @@ public class CSkillUse {
 		CSkillUse acquire() {
 			final int index = depth++;
 
-			// 정상적인 중첩 시전은 슬롯 재사용.
 			if (index < slots.length) {
 				CSkillUse su = slots[index];
 				if (su == null) {
@@ -130,7 +120,6 @@ public class CSkillUse {
 				return su;
 			}
 
-			// 비정상적으로 깊은 중첩은 안전하게 임시 객체로 처리한다.
 			return new CSkillUse();
 		}
 
@@ -147,18 +136,12 @@ public class CSkillUse {
 		}
 	}
 
-	// =====================================================
-	// Basic
-	// =====================================================
 	public void setLeverage(int i) { _leverage = i; }
 	public int getLeverage() { return _leverage; }
 
 	private boolean isCheckedUseSkill() { return _checkedUseSkill; }
 	public void setCheckedUseSkill(boolean flg) { _checkedUseSkill = flg; }
 
-	// =====================================================
-	// checkUseSkill
-	// =====================================================
 	public boolean checkUseSkill(
 	        User player,
 	        int skillid,
@@ -183,13 +166,9 @@ public class CSkillUse {
 	                    type,
 	                    attacker);
 
-
 	    return result;
 	}
 
-	// =====================================================
-	// Check state
-	// =====================================================
 	public void resetStateForCheck() {
 		clearTargets();
 
@@ -222,10 +201,6 @@ public class CSkillUse {
 		hdResetTargetCommit();
 	}
 
-	/**
-	 * ThreadLocal pool 반환용 완전 초기화.
-	 * _targets 배열 자체는 유지해서 확장된 capacity를 다음 시전에 재사용한다.
-	 */
 	private void resetForReuse() {
 		resetStateForCheck();
 
@@ -336,11 +311,6 @@ public class CSkillUse {
 		}
 	}
 
-	// =====================================================
-	// Commands
-	// =====================================================
-
-	/** 단발 시전용. 호출부에서 new CSkillUse()를 만들 필요가 없다. */
 	public static void cast(
 			User player,
 			int skillId,
@@ -354,7 +324,6 @@ public class CSkillUse {
 		cast(player, skillId, targetId, x, y, message, timeSecs, type, null);
 	}
 
-	/** 단발 시전용 - NPC attacker 지정 버전. */
 	public static void cast(
 			User player,
 			int skillId,
@@ -385,15 +354,6 @@ public class CSkillUse {
 		}
 	}
 
-	/**
-	 * NPC가 스킬을 시전할 때 사용하는 ThreadLocal 재사용 진입점.
-	 *
-	 * 기존 L1MobSkillUse의 순서:
-	 * setLeverage -> checkUseSkill -> handleCommands
-	 * 를 같은 CSkillUse 인스턴스에서 그대로 보존한다.
-	 *
-	 * @return checkUseSkill을 통과해 시전 단계에 들어갔으면 true
-	 */
 	public static boolean castNpc(
 			CCreature attacker,
 			int skillId,
@@ -436,17 +396,11 @@ public class CSkillUse {
 				return false;
 			}
 
-			// NPC-specific synchronous path: handleCommands() swallows
-			// Throwable and returns void, so reporting true after calling it
-			// incorrectly marks a failed cast as UseSkillFinished(well=true).
-			// Execute the same checked path, but preserve the actual outcome.
 			try {
 				if (!su.ensureChecked(null, skillId, targetId, x, y,
 						message, timeSecs, type, attacker)) {
 					return false;
 				}
-				// executeNormal() silently returns when LOS/target rules
-				// disallow the cast. That is not a successful NPC action.
 				if (type == TYPE_NORMAL && !su.canRunNormal()) {
 					return false;
 				}
@@ -464,10 +418,6 @@ public class CSkillUse {
 		}
 	}
 
-	/**
-	 * 같은 대상/좌표에 여러 스킬을 순차 시전한다.
-	 * CSkillUse 하나를 전체 루프 동안 재사용한다.
-	 */
 	public static void castAll(
 			User player,
 			int[] skillIds,
@@ -481,7 +431,6 @@ public class CSkillUse {
 		castAll(player, skillIds, targetId, x, y, message, timeSecs, type, null);
 	}
 
-	/** 같은 대상/좌표 다중 시전 - NPC attacker 지정 버전. */
 	public static void castAll(
 			User player,
 			int[] skillIds,
@@ -518,10 +467,6 @@ public class CSkillUse {
 		}
 	}
 
-	/**
-	 * 자기 자신에게 여러 스킬을 거는 버프 묶음용.
-	 * 기존 루프처럼 매 스킬마다 현재 x/y를 다시 읽는다.
-	 */
 	public static void castAllSelf(
 			User player,
 			int[] skillIds,
@@ -627,8 +572,6 @@ public class CSkillUse {
 		}
 		final boolean resurrection = _user instanceof User && CSkillEffect_i_resurrection.IsResurrection(skillId);
 		if (resurrection && !CSkillEffect_i_resurrection.CheckTarget(this)) return;
-		// Reserve the script delay only for the PC actually casting a normal
-		// spell. NPCs can have a PC in _player as their intended target.
 		if (_user instanceof User caster && !caster.getSkillReuseDelay().tryStart(_skill)) {
 			caster.teleportunLock(skillId);
 			return;
@@ -642,7 +585,6 @@ public class CSkillUse {
 		}
 
 		runSkill();
-		// A corpse can disappear or another caster can revive it after the initial check.
 		if (resurrection && !_resurrectionAccepted) return;
 		useConsume();
 		if (!preGfx) {
@@ -695,9 +637,6 @@ public class CSkillUse {
 		}
 	}
 
-	// =====================================================
-	// Messages
-	// =====================================================
 	private void sendFailMessage() {
 		if (!(_user instanceof User)) {
 			return;
@@ -775,9 +714,6 @@ public class CSkillUse {
 		return reason;
 	}
 
-	// =====================================================
-	// Target storage
-	// =====================================================
 	private void clearTargets() {
 		for (int i = 0; i < _targetCount; i++) {
 			_targets[i] = null;
@@ -894,17 +830,11 @@ public class CSkillUse {
 		_targetNoCalcMask = newNoCalcMask;
 	}
 
-	// =====================================================
-	// Consume API
-	// =====================================================
 	public int getMpConsume() { return _mpConsume; }
 	public int getHpConsume() { return _hpConsume; }
 	public void setMpConsume(int value) { _mpConsume = value; }
 	public void setHpConsume(int value) { _hpConsume = value; }
 
-	// =====================================================
-	// Handler/Core API
-	// =====================================================
 	public int hdSkillId() { return _skillId; }
 	public User hdPlayer() { return _player; }
 	public CCreature hdUser() { return _user; }
@@ -939,9 +869,6 @@ public class CSkillUse {
 	public int hdSkillUseType() { return _type; }
 	public int hdStatusFloatingEye() { return CSkillId.STATUS_FLOATING_EYE; }
 
-	// =====================================================
-	// Handler commit override
-	// =====================================================
 	public void hdResetTargetCommit() {
 		hdClearOverrides();
 		hdSetSpellHit(false, false, 0, 0);
@@ -968,7 +895,6 @@ public class CSkillUse {
 		_hdDamage = value;
 		_hdDamageCalculated = false;
 	}
-	/** Forwards the spell damage just calculated for this target. */
 	public void hdSetCalculatedDamage(int value) {
 		_hdDamage = value;
 		_hdDamageCalculated = true;
@@ -978,9 +904,6 @@ public class CSkillUse {
 	public void hdSetDrainMana(int value) { _hdDrainMana = value; }
 	public int hdGetDrainMana() { return _hdDrainMana; }
 
-	// =====================================================
-	// Core aliases
-	// =====================================================
 	public int exGetMpConsume() { return _mpConsume; }
 	public int exGetHpConsume() { return _hpConsume; }
 	public void exSetMpConsume(int value) { _mpConsume = value; }
@@ -1000,7 +923,7 @@ public class CSkillUse {
 		}
 		return _skill != null ? _skill.getBuffDuration() : 0;
 	}
-	
+
 	public CCreature[] exTargetBackingArray() {
 	    return _targets;
 	}
@@ -1021,9 +944,6 @@ public class CSkillUse {
 		_calcType = _user instanceof User ? PC_NPC : NPC_PC;
 	}
 
-	// =====================================================
-	// TargetListBuilder API
-	// =====================================================
 	public int tlType() { return _type; }
 	public CSkillData tlSkill() { return _skill; }
 	public int tlSkillId() { return _skillId; }
@@ -1036,9 +956,6 @@ public class CSkillUse {
 	public void tlAddTarget(CCreature cha, boolean calcOk) { addTargetStatus(cha, calcOk); }
 	public boolean tlAlreadyInList(CCreature cha) { return cha != null && containsTargetId(cha.getId()); }
 
-	// =====================================================
-	// TargetFilter API
-	// =====================================================
 	public CSkillData tfSkill() { return _skill; }
 	public int tfSkillId() { return _skillId; }
 	public int tfCalcType() { return _calcType; }
@@ -1062,16 +979,11 @@ public class CSkillUse {
 	public boolean tfIsPcOrControllable(CWorldObject obj) { return SkillTargetingHelper.isPcOrControllable(obj); }
 	public int tfGetMasterIdOrZero(CWorldObject obj) { return SkillTargetingHelper.getMasterIdOrZero(obj); }
 
-	// =====================================================
-	// Skill execution
-	// =====================================================
 	private void runSkill() { SkillExecutor.INSTANCE.execute(this); }
 	private void useConsume() { SkillConsumeService.INSTANCE.commitConsume(this); }
 	public void makeTargetList() { SkillTargetListBuilder.INSTANCE.build(this); }
 	private void sendGrfx(boolean isSkillAction) { SkillGfxFacade.INSTANCE.send(this, isSkillAction); }
     private void setDelay(boolean revealingSelf) {
-        // A successful reveal already set the hostile-action window. A cast
-        // gate here would also delay beneficial spells.
         if (!revealingSelf || _player.isInvisble() || !_player.isInvisDelay())
             SkillDelayPolicy.INSTANCE.applyAfterCast(this);
     }

@@ -1,16 +1,16 @@
+// 오라 시전 조건을 확인하고 범위 내 대상의 효과를 관리한다.
 package l1j.server.server.model.character.skill.aura;
 
 import java.util.List;
 
 import l1j.server.server.model.CParty;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.character.skill.CSkillInfo;
 import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.character.skill.CSkillInfo;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.network.thread.CIOThreadCallback.WheelTask;
 
-/** A caster's current aura generation. Its identity is also the existing CIO wheel task. */
 public final class CSkillEffect_p_aura implements WheelTask {
     private static final int RANGE = 18;
     private static final long PULSE_MS = 2000;
@@ -31,7 +31,6 @@ public final class CSkillEffect_p_aura implements WheelTask {
         this.membership = membership;
     }
 
-    /** Existing user heartbeat discovers eligibility and reconciles effects on this player only. */
     public static void AuraSkillBySkill(User pc) {
         final CParty party = pc.getParty();
         CSkillEffect_p_aura active = pc.getActiveAura();
@@ -74,8 +73,6 @@ public final class CSkillEffect_p_aura implements WheelTask {
 
     private static void postToOwner(User pc, CUserSocket session, WheelTask task) {
         final var cio = CIOThreadCallback.getInstance();
-        // A controller FIFO may drain on the producer. Enter through the target's
-        // existing wheel first for cross-shard delivery.
         if (isOnOwner(session)) cio.postCharacterEffectOnOwner(pc, task);
         else cio.schedulePartyAura(pc, task, 1);
     }
@@ -102,7 +99,6 @@ public final class CSkillEffect_p_aura implements WheelTask {
         aura.arm(1);
     }
 
-    /** One roster pass per active caster. Already affected players need no owner message. */
     private void Pump() {
         final List<User> members = party.getList();
         for (int i = 0, count = members.size(); i < count; i++) {
@@ -125,7 +121,6 @@ public final class CSkillEffect_p_aura implements WheelTask {
             CSkillInfo.ActivateAuraSkill(target, this);
     }
 
-    /** The roster remains the source of truth when the previous caster leaves range or the party. */
     private static CSkillEffect_p_aura findSource(User target, CParty party) {
         if (party == null || target.isDead() || party.GetAuraMembership(target) == null) return null;
         final List<User> members = party.getList();

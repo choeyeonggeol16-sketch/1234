@@ -1,3 +1,4 @@
+// 교전 중인 혈맹과 공수 진영을 관리하고 전쟁의 종료를 처리한다.
 package l1j.server.server.model.world.siege;
 
 import java.util.HashMap;
@@ -5,9 +6,9 @@ import java.util.List;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
 
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_War;
 import l1j.server.server.model.world.siege.WarFactory.WAR_TYPE;
 
@@ -16,44 +17,44 @@ public class War {
 		War war = new War(defense, warType, warId);
 		return war;
 	}
-	
+
 	public static boolean isSameWar(CPledge c1, CPledge c2){
 		if(c1 == null || c2 == null)
 			return false;
-		
+
 		War w1 = c1.getCurrentWar();
 		War w2 = c2.getCurrentWar();
 		if(w1 == null || w2 == null)
 			return false;
-		
+
 		return w1.equals(w2);
 	}
-	
+
 	public static boolean isNowWar(CPledge clan){
 		return clan != null && clan.getCurrentWar() != null;
 	}
-	
+
 	public static boolean isOffenseClan(CPledge clan){
 		if(clan == null)
 			return false;
-		
+
 		War war = clan.getCurrentWar();
 		if(war == null)
 			return false;
 		return war.getOffenseClan(clan.getClanId()) != null;
 	}
-	
+
 	public static boolean isCastleOffenseClan(CPledge clan){
 		if(clan == null)
 			return false;
-		
+
 		War war = clan.getCurrentWar();
 		if(war == null || !war.getWarType().equals(WAR_TYPE.CASTLE))
 			return false;
-		
+
 		return war.getOffenseClan(clan.getClanId()) != null;
 	}
-	
+
 	protected final int					_warId;
 	protected final HashMap<Integer, CPledge> _offenses;
 	protected volatile CPledge _defense;
@@ -77,15 +78,15 @@ public class War {
 		setDefenseClan(defense);
 		CWorld.getInstance().addWar(this);
 	}
-	
+
 	public int getId(){
 		return _warId;
 	}
-	
+
 	public WAR_TYPE getWarType(){
 		return _warType;
 	}
-	
+
 	public void updateDefense(CPledge nextDefense){
 		try{
 			_warLock.lock();
@@ -106,7 +107,7 @@ public class War {
 			_warLock.unlock();
 		}
 	}
-	
+
 	public boolean register(CPledge offense) {
 		return register(offense, offense == null ? null : offense.getCurrentWar());
 	}
@@ -132,7 +133,7 @@ public class War {
 		}
 		return true;
 	}
-	
+
 	public void dispose(){
 		try{
 			_warLock.lock();
@@ -146,48 +147,48 @@ public class War {
 			_warLock.unlock();
 		}
 	}
-	
+
 	public void broadcastDeclaration(CPledge defense, CPledge offense){
 		broadcast(1, offense, defense);
 	}
-	
+
 	public void broadcastSurrender(CPledge winner, CPledge loser){
 		broadcast(2, loser, winner);
 	}
-	
+
 	public void broadcastEndWar(CPledge defense, CPledge offense){
 		broadcast(3, defense, offense);
 	}
-	
+
 	public void broadcastWinner(CPledge winner, CPledge loser){
 		broadcast(4, winner, loser);
 	}
-	
+
 	public void broadcast(int type, CPledge c1, CPledge c2){
 		SC_War.broadcastAll(type, c1.getClanName(), c2.getClanName());
 	}
-	
+
 	public void notifyDeclaration(CPledge defense, CPledge offense){
 		notify(1, offense, defense);
 	}
-	
+
 	public void notifySurrender(CPledge winner, CPledge loser){
 		notify(2, loser, winner);
 	}
-	
+
 	public void notifyEndWar(CPledge defense, CPledge offense){
 		notify(3, defense, offense);
 	}
-	
+
 	public void notifyWinner(CPledge winner, CPledge loser){
 		notify(4, winner, loser);
 	}
-	
+
 	public void notify(int type, CPledge c1, CPledge c2){
 		SC_War.broadcastClan(c1, 1, c1.getClanName(), c2.getClanName());
 		SC_War.broadcastClan(c2, 1, c1.getClanName(), c2.getClanName());
 	}
-	
+
 	public void notifyEnemies(User pc){
 		int clanId = pc.getClanid();
 		if (clanId <= 0) return;
@@ -208,14 +209,13 @@ public class War {
 		}
 	}
 
-	/** Caller holds the war lock. */
 	protected List<CPledge> clearOffenses() {
 		List<CPledge> offenses = List.copyOf(_offenses.values());
 		for (CPledge clan : offenses) clan.clearCurrentWar(this);
 		_offenses.clear();
 		return offenses;
 	}
-	
+
 	public CPledge getOffenseClan(int id){
 		CPledge c = null;
 		try{
@@ -226,7 +226,7 @@ public class War {
 		}
 		return c;
 	}
-	
+
 	public void removeOffenseClan(int id){
 		try{
 			_warLock.lock();
@@ -237,25 +237,25 @@ public class War {
 			_warLock.unlock();
 		}
 	}
-	
+
 	public void removeOffenseClan(CPledge c){
 		removeOffenseClan(c.getClanId());
 	}
-	
+
 	public CPledge getDefenseClan(){
 		return _defense;
 	}
-	
+
 	protected final void setDefenseClan(CPledge clan) {
 		_defense = clan;
 		if (clan != null) {
 			_defenseId = clan.getClanId();
 			clan.setCurrentWar(this);
 		} else {
-			_defenseId = 0; 
+			_defenseId = 0;
 		}
 	}
-	
+
 	@Override
 	public String toString(){
 		StringBuilder sb = new StringBuilder(256);
@@ -269,7 +269,7 @@ public class War {
 		}
 		return sb.toString();
 	}
-	
+
 	public boolean equals(War war){
 		return getId() == war.getId();
 	}

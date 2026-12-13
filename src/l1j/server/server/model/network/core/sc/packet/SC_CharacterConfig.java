@@ -1,3 +1,4 @@
+// 저장한 캐릭터별 화면 설정을 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import java.sql.Connection;
@@ -6,12 +7,13 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+
 import l1j.server.DatabaseFactory;
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 
 public final class SC_CharacterConfig {
     private static final Logger LOG = Logger.getLogger(SC_CharacterConfig.class.getName());

@@ -1,3 +1,4 @@
+// 잊혀진 섬의 개방 시간과 입장 인원을 관리한다.
 package l1j.server.server.Controller;
 
 import java.time.Instant;
@@ -15,7 +16,6 @@ import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.world.event.CEvent;
 import l1j.server.server.model.world.event.CEventManager;
 
-/** The Giran manager has its own admission hours. Other island routes keep their rules. */
 public class 잊섬Controller extends Thread {
     private static final Logger LOG = Logger.getLogger(잊섬Controller.class.getName());
     private static final String ID = "forgotten-island-manager";
@@ -33,7 +33,6 @@ public class 잊섬Controller extends Thread {
 
     public static 잊섬Controller getInstance() { return _instance; }
 
-    /** Run on the world clock even before the first conversation with the manager. */
     public static void Init() {
         CEventManager.getInstance().Reload(new CEvent(ID, CEvent.Type.ET_WORLD, true) {
             @Override protected long DoTickAction(long now) {
@@ -51,7 +50,6 @@ public class 잊섬Controller extends Thread {
         return zone == null ? ZoneId.of("Asia/Seoul") : TimeZone.getTimeZone(zone).toZoneId();
     }
 
-    // Startup in the middle of a window resumes only the time left in that window.
     private static long openingAt(long now) {
         var time = Instant.ofEpochMilli(now).atZone(zone());
         int minute = time.getHour() * 60 + time.getMinute();
@@ -138,11 +136,9 @@ public class 잊섬Controller extends Thread {
             return closesAt;
         }
         end_pc_map();
-        // Keep supporting the public GM flag while closed, without a dedicated thread.
         return now + 1_000L - Math.floorMod(now, 1_000L);
     }
 
-    /** Legacy entry point. The server uses Init() and its existing event worker. */
     @Override public void run() { TimerExpired(System.currentTimeMillis()); }
 
     public String OpenTime() { return DISPLAY.format(Instant.ofEpochMilli(openTime).atZone(zone())); }

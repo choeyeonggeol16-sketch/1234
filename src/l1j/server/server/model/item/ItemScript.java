@@ -1,3 +1,4 @@
+// 아이템 설정 파일의 행을 읽고 필수 항목을 검사한다.
 package l1j.server.server.model.item;
 
 import java.io.BufferedReader;
@@ -9,7 +10,6 @@ import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 
-/** Finds editable UTF-8 item definitions at server startup. */
 public final class ItemScript {
     private ItemScript() {}
 

@@ -1,11 +1,13 @@
+// 구슬에 담긴 캐릭터의 이름과 레벨, 직업을 표시한다.
 package l1j.server.server.model.item.collection;
 
 import java.sql.Timestamp;
 import java.text.SimpleDateFormat;
 import java.util.Locale;
+
 public class CollectionCharInfo {
 	private static final SimpleDateFormat _dateFormat = new SimpleDateFormat("MM-dd HH:mm", Locale.KOREA);
-	
+
 	public String 		name;
 	public int			level;
 	public int			type;
@@ -23,7 +25,7 @@ public class CollectionCharInfo {
 	public int			hp;
 	public int			mp;
 	public int			ac;
-	
+
 	@Override
 	public String toString(){
 		StringBuilder sb = new StringBuilder(256);
@@ -37,7 +39,7 @@ public class CollectionCharInfo {
                 sb.append("탐 종료 : ").append(_dateFormat.format(tamEndTime.getTime()));
             }
         }
-		
+
 		sb.append("STR : ").append(str).append("\n");
 		sb.append("DEX : ").append(dex).append("\n");
 		sb.append("CON : ").append(con).append("\n");
@@ -50,11 +52,11 @@ public class CollectionCharInfo {
 		sb.append("AC : ").append(String.valueOf(ac)).append("\n");
 		return sb.toString();
 	}
-	
+
 	private String toMoreClass(){
 		return String.format("%s(%s)", toClass(), sex == 0 ? "남" : "여");
 	}
-	
+
 	private String toClass(){
 		switch(type){
 		case 0:

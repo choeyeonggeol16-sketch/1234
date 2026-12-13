@@ -1,3 +1,4 @@
+// 근접 피격 시 인페르노의 발동 여부와 피해 배율을 추첨한다.
 package l1j.server.server.model.character.combat.inferno;
 
 import l1j.server.server.model.Instance.CItem;
@@ -6,11 +7,9 @@ import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.shared.GameRandom;
 
-/** Inferno activation and multiplier only; the attack result owns final HP commit. */
 public final class InfernoProcEngine {
     private InfernoProcEngine() {}
 
-    /** Zero means not activated; otherwise returns the original 1..4 damage step. */
     public static int rollStep(User defender, boolean eligibleMelee, int chance) {
         if (!eligibleMelee || defender == null || defender.isDead()
                 || !defender.hasSkillEffect(CSkillId.INFERNO)

@@ -1,3 +1,4 @@
+// 클라이언트에 시스템 안내 문구를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
@@ -18,7 +19,6 @@ public final class SC_SystemMessage {
         return send(pc, text, nameId, false);
     }
 
-    /** Optional notice. A busy socket must not close just to deliver this text. */
     public static boolean SafeSend(User pc, String text) {
         return send(pc, text, false, true);
     }
@@ -53,10 +53,6 @@ public final class SC_SystemMessage {
         });
     }
 
-
-    /** Map/party recipients: serialize one frame and send to exactly the
-     * specified players, with no per-client legacy serialization.
-     */
     public static void broadcastRecipients(
             Iterable<? extends User> recipients,String message) {
         CSharedBroadcast.sendWrittenRecipientsBestEffort(recipients,b -> {
@@ -79,9 +75,6 @@ public final class SC_SystemMessage {
         }
     }
 
-    
-
-
     public static CSharedBroadcast.NativeWireWriter nativeWriter(String message) {
         final String text=message==null?"":message;
         return b -> {
@@ -90,6 +83,5 @@ public final class SC_SystemMessage {
             b.put((byte)0);
         };
     }
-
 
 }

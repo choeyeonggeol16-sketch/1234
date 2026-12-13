@@ -1,8 +1,8 @@
+// 드래곤볼 사용 전 캐릭터에게 확인을 요청한다.
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.network.core.sc.packet.SC_MessageYN;
 
-/** Legacy Dragon Ball confirmation; the reply handler still owns any effects. */
 final class DragonBallConfirmationItems {
     private DragonBallConfirmationItems() {}
 

@@ -1,29 +1,32 @@
+// 하딘 던전에서 파티의 입장과 방별 진행, 문 개방을 처리한다.
 package l1j.server.server.model.world.instance.dungeon.hadin;
-import l1j.server.server.model.world.instance.CInstantZoneEvents;
-import l1j.server.server.model.world.instance.CInstantZone;
-import l1j.server.server.model.world.instance.CInstantZoneManager;
-import l1j.server.server.model.network.core.sc.packet.SC_Door;
 
 import java.util.ArrayList;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.ActionCodes;
-import l1j.server.server.model.world.door.CDoorDB;
-import l1j.server.server.model.inventory.CInventory;
-import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CParty;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.map.CMap;
-import l1j.server.server.model.world.door.CDoor;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventory;
+import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
+import l1j.server.server.model.network.core.sc.packet.SC_Door;
 import l1j.server.server.model.network.core.sc.packet.SC_NpcChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
+import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
+import l1j.server.server.model.world.door.CDoor;
+import l1j.server.server.model.world.door.CDoorDB;
+import l1j.server.server.model.world.instance.CInstantZone;
+import l1j.server.server.model.world.instance.CInstantZoneEvents;
+import l1j.server.server.model.world.instance.CInstantZoneManager;
 
 public final class Hadin implements Runnable {
     private static final Logger LOG = Logger.getLogger(Hadin.class.getName());
@@ -119,39 +122,28 @@ public final class Hadin implements Runnable {
                 if (_pARTy.getNumOfMembers() < 5 || list2.isEmpty()) return;
                 if (NpcList != null) NpcList.removeIf(npc -> npc == null || npc.isDead());
 				switch(stage){
-				/** 하딘 로비 **/
 				case SECRET_HADIN:
 						Sleep(3000);
-						//오, 왔는가? 잠시 기다리게나, 준비할 것이 있네.
 						SC_NpcChatPacket.broadcastNpc(Npc_Hadin, Npc_Hadin, "$7598", 0);
 						Sleep(3000);
-						//최종 점검을 시작해볼까? 
 						SC_NpcChatPacket.broadcastNpc(Npc_Hadin, Npc_Hadin, "$8693", 0);
 						BonginSendPacekt(8693);
 						Sleep(3000);
-						//던전에 들어서면, 자네들의 최소한의 자격을 시험받게 될것이네
 						SC_NpcChatPacket.broadcastNpc(Npc_Hadin, Npc_Hadin, "$8695", 0);
 						Sleep(3000);
-						//어렵지 않은 상대들일테니, 쉽게 통과할것이라고 믿고있네
 						SC_NpcChatPacket.broadcastNpc(Npc_Hadin, Npc_Hadin, "$8696", 0);
 						Sleep(3000);
-						//그리고, 자네들이 트랩을 해제하거나, 설치하기 위한 발판이 준비되어 있네
 						SC_NpcChatPacket.broadcastNpc(Npc_Hadin, Npc_Hadin, "$8697", 0);
 						Sleep(3000);
-						//발판은 최대한 알기쉽게 표현해 놓았지만..
 						SC_NpcChatPacket.broadcastNpc(Npc_Hadin, Npc_Hadin, "$8698", 0);
 						Sleep(3000);
-						//내 미적 감각에 태클은 사양하네
 						SC_NpcChatPacket.broadcastNpc(Npc_Hadin, Npc_Hadin, "$8699", 0);
 						Sleep(3000);
-						//그 밖에도, 무언가 기대할만한 것이 보이기도 하겠지만, 시간에 늦지않게 서둘러주게
 						SC_NpcChatPacket.broadcastNpc(Npc_Hadin, Npc_Hadin, "$8700", 0);
 						Sleep(3000);
-						//조심하게! 안전은 책임질 수 없네
 						SC_NpcChatPacket.broadcastNpc(Npc_Hadin, Npc_Hadin, "$8701", 0);
 						Sleep(3000);
-						//그럼 시작해볼까?
-						SC_NpcChatPacket.broadcastNpc(Npc_Hadin, Npc_Hadin, "$8702", 0);                           
+						SC_NpcChatPacket.broadcastNpc(Npc_Hadin, Npc_Hadin, "$8702", 0);
 					Sleep(3000);
 					for(User pc : list2){
 						if(pc.getMap() != zone.map() || pc.getParty() != _pARTy)
@@ -162,15 +154,12 @@ public final class Hadin implements Runnable {
 					Sleep(5000);
 					stage = 2;
 					break;
-					/** 첫방 -> 문 오픈 -> 2번째방 몬스터 2번 스폰**/
 				case TALK_ISLAND_DUNGEON_1:
 					if(NpcList != null && NpcList.size() > 0)
 						break;
 					if (SubStep == 0){
 						Sleep(2000);
 						Sleep(2000);
-//						Teleportation.teleport(Npc_Hadin, 32716, 32846, _map, 6);
-//						Teleportation.teleport(Hadin_Effect, 32716, 32846, _map, 6);
 						DoorOpen("해골문 1");
 					}
 					if(SubStep <= 0){
@@ -181,7 +170,6 @@ public final class Hadin implements Runnable {
 						SubStep = 0;
 					}
 					break;
-					/** 몬스터 다 잡았을시 -> 발판 체크 4개**/
 				case TALK_ISLAND_DUNGEON_2:
 					if(HT.LEVEL_1_TRAP_CK){
 						DoorOpen("해골문 2");
@@ -190,7 +178,6 @@ public final class Hadin implements Runnable {
 						stage = 4;
 					}
 					break;
-					/** 3번째방 몬스터 스폰 **/
 				case TALK_ISLAND_DUNGEON_3:
 					if(NpcList != null && NpcList.size() > 0)
 						break;
@@ -202,7 +189,6 @@ public final class Hadin implements Runnable {
 						SubStep = 0;
 					}
 					break;
-					/** 트랩 1개 4개 문 오픈 **/
 				case TALK_ISLAND_DUNGEON_4:
 					if (HT.LEVEL_2_TRAP_CK){
 						DoorOpen("해골문 4");
@@ -213,7 +199,6 @@ public final class Hadin implements Runnable {
 						stage = 6;
 					}
 					break;
-					/** 몬스터 스폰  **/
 				case TALK_ISLAND_DUNGEON_5:
 					if(NpcList != null && NpcList.size() > 0)
 						break;
@@ -225,7 +210,6 @@ public final class Hadin implements Runnable {
 						SubStep = 0;
 					}
 					break;
-					/** 발판 5개 체크 -> 문 2개 오픈**/
 				case TALK_ISLAND_DUNGEON_6:
 					if (HT.LEVEL_3_TRAP_CK){
 						DoorOpen("해골문 7");
@@ -272,11 +256,11 @@ public final class Hadin implements Runnable {
 						DoorOpen("해골문 11");
 						DoorOpen("철창문 8");
 						DoorOpen("철창문 9");
-						Effect();						
+						Effect();
 						SubStep = 0;
 						stage = 11;
 						Sleep(3000);
-					}						
+					}
 					break;
 				case TALK_ISLAND_DUNGEON_10:
 					if (HT.LEVEL_4_TRAP_CK){
@@ -326,21 +310,18 @@ public final class Hadin implements Runnable {
 						stage = 15;
 					}
 					break;
-				case TALK_ISLAND_DUNGEON_14://15
+				case TALK_ISLAND_DUNGEON_14:
 					Sleep(30000);
-					//모두들 긴장하게! 거대한 어둠이 다가오네!
 					SC_NpcChatPacket.broadcastNpc(Npc_Hadin, Npc_Hadin, "$7654", 0);
 					BonginSendPacekt(7654);
 					Sleep(3000);
-					//악한것들이 또 몰려오고 있네! 준비하게!
 					SC_NpcChatPacket.broadcastNpc(Npc_Hadin, Npc_Hadin, "$7653", 0);
 					BonginSendPacekt(7653);
 					Sleep(3000);
-					//예상보다 빠르게 다가오고 있네! 조심하게!
 					SC_NpcChatPacket.broadcastNpc(Npc_Hadin, Npc_Hadin, "$7652", 0);
 					BonginSendPacekt(7652);
 					Sleep(3000);
-					stage = 16;					
+					stage = 16;
 					break;
 				case TALK_ISLAND_DUNGEON_15:
 					if(NpcList != null && NpcList.size() > 0)
@@ -364,7 +345,7 @@ public final class Hadin implements Runnable {
 						SubStep++;
 					} else {
 						SubStep = 0;
-						stage = 18;						
+						stage = 18;
 						BonginSendPacekt(8709);
 						Effect();
 						Sleep(3000);
@@ -504,11 +485,11 @@ public final class Hadin implements Runnable {
 						Sleep(3000);
 						BonginSendPacekt(7825);
 						Sleep(3000);
-						BonginSendPacekt(7826);					
+						BonginSendPacekt(7826);
 						Sleep(10000);
 					}
 					break;
-				case TALK_ISLAND_DUNGEON_26://여기서 케레 스폰
+				case TALK_ISLAND_DUNGEON_26:
 					if(NpcList != null && NpcList.size() > 0)
 						break;
 					if(SubStep <= 0){
@@ -532,39 +513,33 @@ public final class Hadin implements Runnable {
 					door = BossRoomDoor.get("보스방 후문 문 8");
 					door.PASS = 0;
 					SC_Door.broadcast(door, door.getX(), door.getY(), 0, door.PASS);
-					//케레니스가 쓰러지다니..
 					SC_NpcChatPacket.broadcastNpc(door, Npc_Hadin, "$7833", 0);
 					Sleep(3000);
 					door = BossRoomDoor.get("보스방 후문 문 7");
 					door.PASS = 0;
-					//이건 무슨 현상이지!
 					SC_NpcChatPacket.broadcastNpc(Npc_Hadin, Npc_Hadin, "$7835", 0);
 					SC_Door.broadcast(door, door.getX(), door.getY(), 0, door.PASS);
 					Sleep(3000);
-					SC_NpcChatPacket.broadcastNpc(Npc_Hadin, Npc_Hadin, "$7836", 0);					
+					SC_NpcChatPacket.broadcastNpc(Npc_Hadin, Npc_Hadin, "$7836", 0);
 					Sleep(3000);
 					door = BossRoomDoor.get("보스방 후문 문 6");
 					door.PASS = 0;
 					SC_Door.broadcast(door, door.getX(), door.getY(), 0, door.PASS);
-					//모두들 대피해라! 이곳을 봉인하겠다!
 					SC_NpcChatPacket.broadcastNpc(Npc_Hadin, Npc_Hadin, "$7837", 0);
 					Sleep(3000);
 					door = BossRoomDoor.get("보스방 후문 문 5");
 					door.PASS = 0;
 					SC_Door.broadcast(door, door.getX(), door.getY(), 0, door.PASS);
-					//남쪽 출구를 곧 막을테니, 어서 빠져나가게!
 					SC_NpcChatPacket.broadcastNpc(Npc_Hadin, Npc_Hadin, "$7838", 0);
 					Sleep(3000);
 					door = BossRoomDoor.get("보스방 후문 문 16");
 					door.PASS = 0;
 					SC_Door.broadcast(door, door.getX(), door.getY(), 0, door.PASS);
-					//동쪽으로 빠져나가면, 탈출구가 보일 것이다!
 					SC_NpcChatPacket.broadcastNpc(Npc_Hadin, Npc_Hadin, "$7839", 0);
 					Sleep(3000);
 					door = BossRoomDoor.get("보스방 후문 문 15");
 					door.PASS = 0;
 					SC_Door.broadcast(door, door.getX(), door.getY(), 0, door.PASS);
-					//살아있다면 다음을 노릴 수 있다! 어서들 탈출해라!
 					SC_NpcChatPacket.broadcastNpc(Npc_Hadin, Npc_Hadin, "$7840", 0);
 					Sleep(3000);
 					door = BossRoomDoor.get("보스방 후문 문 14");
@@ -575,8 +550,6 @@ public final class Hadin implements Runnable {
 					door.PASS = 0;
 					SC_Door.broadcast(door, door.getX(), door.getY(), 0, door.PASS);
 					SC_SkillSound.broadcast(Npc_Hadin, Npc_Hadin.getId(), 169);
-//					Teleportation.teleport(Npc_Hadin, 32747, 32930, _map, 5);
-//					Teleportation.teleport(Hadin_Effect, 32747, 32930, _map, 5);
 					Sleep(10000);
 					BonginSendPacekt(8718);
 					stage = 29;
@@ -598,7 +571,6 @@ public final class Hadin implements Runnable {
 					}
 					Sleep(15000);
 					break;
-					/** 보상방 이벤트 이후 **/
 				case TALK_ISLAND_DUNGEON_END:
 					if(!HT.Running){
 						RETURN_TEL();
@@ -634,8 +606,7 @@ public final class Hadin implements Runnable {
                 }
             }
         } finally {
-            // The live roster now owns the admitted players. Drop the entry snapshot.
-            java.util.Arrays.fill(participants, null);
+            Arrays.fill(participants, null);
         }
     }
 
@@ -662,8 +633,7 @@ public final class Hadin implements Runnable {
 	}
 
     void cleanup() {
-        // Startup can be cancelled before the entry callback runs.
-        java.util.Arrays.fill(participants, null);
+        Arrays.fill(participants, null);
         if (!began) return;
         Thread.interrupted();
         Running = false;
@@ -714,14 +684,14 @@ public final class Hadin implements Runnable {
 		}
 	}
 
-	private void Effect() { // 화면 떨림 이펙트.
+	private void Effect() {
 		for(User c : getParty().getMembers()) {
 			SC_SkillSound.send(c, c.getId(), 1249);
 		}
 	}
 
 	private void BonginSendPacekt(int count){
-        l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendWrittenArrayBestEffort(
+        CSharedBroadcast.sendWrittenArrayBestEffort(
                 getParty().getMembers(), SC_PacketBox.nativeGreenWriter("$"+count));
     }
 

@@ -1,3 +1,4 @@
+// 변경된 캐릭터 속성을 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
@@ -33,12 +34,9 @@ public final class SC_ChangeAttr {
         }
     }
 
-
-    /** Same nine wire bytes as the individual direct SC_ChangeAttr sender. */
     public static CSharedBroadcast.NativeWireWriter nativeWriter(int x,int y,boolean width,boolean close) {
         return b -> b.put((byte)Opcodes.S_CHANGE_ATTR).putShort((short)x).putShort((short)y)
             .put((byte)(width?1:0)).put((byte)(close?1:0));
     }
-
 
 }

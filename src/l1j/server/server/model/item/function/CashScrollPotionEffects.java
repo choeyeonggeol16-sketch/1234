@@ -1,3 +1,4 @@
+// 유료 주문서의 효과를 적용하고 설명창에 표시한다.
 package l1j.server.server.model.item.function;
 
 import static l1j.server.server.model.character.skill.CSkillId.STATUS_CASHSCROLL;
@@ -8,12 +9,11 @@ import static l1j.server.server.model.character.skill.CSkillId.STATUS_CASHSCROLL
 import static l1j.server.server.model.character.skill.CSkillId.STATUS_CASHSCROLL6;
 
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.character.skill.CSkillInfo;
 import l1j.server.server.model.character.skill.CSkillEffectActivation;
+import l1j.server.server.model.character.skill.CSkillInfo;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.utils.ItemPresentOutStream;
 
-/** Shared item-to-buff mapping for cash scroll use and presentation. */
 public final class CashScrollPotionEffects {
     private static final int DURATION_MINUTES = 30;
 

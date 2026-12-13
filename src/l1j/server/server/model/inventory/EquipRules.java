@@ -1,10 +1,11 @@
+// 직업과 장비 종류, 현재 착용 상태에 따라 장착 가능 여부를 판정한다.
 package l1j.server.server.model.inventory;
 
-import l1j.server.server.model.character.transform.CTransform;
 import java.util.List;
 
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.transform.CTransform;
 import l1j.server.server.model.item.ItemCondition;
 import l1j.server.server.model.quest.CQuestSystem;
 import l1j.server.server.templates.CItemConstInfo;
@@ -13,15 +14,10 @@ public final class EquipRules {
 
     private EquipRules() {}
 
-
-    /** Shared class eligibility gate for item use and preset equipment. */
     public static boolean canUseByClass(User pc, CItemConstInfo item) {
         return ItemCondition.canEquipByClass(pc, item);
     }
 
-    // =========================
-    // ARMOR RULES
-    // =========================
     public static EquipResult canEquipArmor(User pc, CUserInventory inv, CItem armor) {
         if (pc == null || inv == null || armor == null || armor.getItem() == null)
             return EquipResult.fail(null);
@@ -30,9 +26,6 @@ public final class EquipRules {
                 slot.getWeaponCount(), slot.getWeapon());
     }
 
-    /** Preflight against the full future equipment set, not the current set.
-     * Called before a preset unequips a single piece of gear.
-     */
     public static boolean canEquipPreset(User pc, CUserInventory inv,
             CItem[] planned, int count) {
         if (pc == null || inv == null || planned == null || count < 0 || count > planned.length)
@@ -46,7 +39,6 @@ public final class EquipRules {
             if (item == null) return false;
             final CItemConstInfo template = item.getItem();
             if (!canUseByClass(pc, template)) return false;
-            // The preset preflight has always ignored nonpositive bounds.
             if (ItemCondition.levelRejection(pc.getLevel(), Math.max(0, template.getMinLevel()),
                     Math.max(0, template.getMaxLevel())) != ItemCondition.LEVEL_ALLOWED) return false;
             if (!CTransform.CanUseItem(sprite, template)) return false;
@@ -148,9 +140,6 @@ public final class EquipRules {
         return EquipResult.OK;
     }
 
-    // =========================
-    // WEAPON RULES
-    // =========================
     public static EquipResult canEquipWeaponBasic(User pc, CUserInventory inv, CItem weapon) {
         if (pc == null || inv == null || weapon == null || weapon.getItem() == null) return EquipResult.fail(null);
 
@@ -158,7 +147,6 @@ public final class EquipRules {
             return EquipResult.fail(null);
         }
 
-        // 양손 + 방패 장착중 불가
         if (weapon.getItem().isTwohandedWeapon() && pc.getEquipment().hasAppliedArmor(7)) {
             return EquipResult.fail(EquipFail.MSG_SHIELD_BLOCK_128);
         }
@@ -166,7 +154,6 @@ public final class EquipRules {
         return EquipResult.OK;
     }
 
-    // 슬레이어 + 한손도끼 조건일 때 “2번째 무기” 가능 여부
     public static EquipResult canEquipAsSecondWeaponSlayer(User pc, CUserInventory inv, CItem current, CItem next) {
         if (pc == null || inv == null || current == null || next == null) return EquipResult.fail(null);
 
@@ -175,6 +162,6 @@ public final class EquipRules {
         if (slot.hasAppliedArmor(7) || slot.hasAppliedArmor(13)) return EquipResult.fail(EquipFail.MSG_SHIELD_BLOCK_128);
         if (slot.getWeaponCount() >= 2) return EquipResult.fail(EquipFail.MSG_ALREADY_EQUIPPED_124);
 
-        return EquipResult.OK; // 두번째 무기로 OK
+        return EquipResult.OK;
     }
 }

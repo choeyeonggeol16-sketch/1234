@@ -1,69 +1,21 @@
+// 펫 경주에서 함정을 밟은 참가자에게 무작위 변신 등의 효과를 적용한다.
 package l1j.server.server.model.world.trap;
 
-import l1j.server.server.model.character.transform.TransformType;
-import l1j.server.server.shared.GameRandom;
-import l1j.server.server.model.network.core.sc.packet.SC_GameList;
-
-import l1j.server.server.model.network.core.sc.packet.SC_GameRanking;
-
-import l1j.server.server.model.network.core.sc.packet.SC_GameRap;
-
-
-import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CRacing;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CBuffUtil;
+import l1j.server.server.model.character.transform.TransformType;
+import l1j.server.server.model.network.core.sc.packet.SC_GameList;
+import l1j.server.server.model.network.core.sc.packet.SC_GameRanking;
+import l1j.server.server.model.network.core.sc.packet.SC_GameRap;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.shared.GameRandom;
 import l1j.server.server.utils.Dice;
 
-/** 기본 펫
- *  4038:라쿤
- *	1540:여우
- *	 929:세인트버나드
- *	 934:콜리
- *	 979:멧돼지
- *	3134:고양이
- *	3211:하이콜리
- *	3918:호랑이
- *	 938:비글
- *	2145:허스키
- *	1022:고블린
- *	3182:하이세인트버나드
- */
-
-/** 빠른  펫
- *  4133:하이라쿤
- *  3199:하이울프
- *  1052:코카트리스
- *  3107:하이허스키
- *  3132:하이도베르만
- *  3178:하이캣
- *  3184:하이세퍼트
- *  3156:하이폭스
- */
-
-/** 느  린  펫 
- *   945:젓소
- *  1649:터틀드래곤
- *    55:개구리
- *  2541:젤라틴큐브
- *  1642:곰
- *  4168:맘보토끼
- *    29:괴물눈
- *  3188:하이베어
- *  3198:호랑이
- */
-
-/** 이벤트 변신
- *  1245:안타라스
- *  2001:발라카스
- *  1590:파프리온
- */
-
 public class CPetRaceTrap extends CTrap {
-    // Preserve both occurrences of 3918; each original slot is equally likely.
     private static final int[] TRANSFORM_GFX = {
         4038, 1540, 929, 934, 979, 3134, 3211, 3918,
         938, 2145, 1022, 4133, 3199, 1052, 3107, 3132,
@@ -88,7 +40,7 @@ public class CPetRaceTrap extends CTrap {
 		ListUpdate();
 		return true;
 	}
-	
+
 	public CPetRaceTrap(CWorldTrapInfo info) {
 		super(info);
 
@@ -126,7 +78,7 @@ public class CPetRaceTrap extends CTrap {
 			}else if(refreshList(c, racing.순위22, racing.순위23)){
 			}else if(refreshList(c, racing.순위32, racing.순위33)){
 			}
-		}else if(_type.equals("f")) { //결승점
+		}else if(_type.equals("f")) {
 			CRacing racing = CRacing.getInstance();
 			if(refreshList(c, racing.순위03, racing.순위10)){
 				SC_GameRap.send(c, 2);
@@ -143,12 +95,9 @@ public class CPetRaceTrap extends CTrap {
 				}
 				c.getInventory().CreateOrAddItem(41308, 1);
 
-
 				if(GameRandom.isWinning(100, 33))
 				{
 					CItem item = c.getInventory().CreateOrAddItem(3000024, 1);
-					// Preserve the one-item notification even when storeItem merged a stack.
-					// Do not create a second, world-registered dummy item for the message.
 					if (item != null) SC_ServerMessage.send(c, 403, item.getNumberedName(1));
 				}
 

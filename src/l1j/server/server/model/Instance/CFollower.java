@@ -1,16 +1,17 @@
+// 주인을 따라가는 NPC의 이동과 인계, 퇴장을 처리한다.
 package l1j.server.server.model.Instance;
 
-import l1j.server.server.datatables.CObjectDB;
-import l1j.server.server.model.character.action.CAttackAction;
-
 import l1j.server.server.IdFactory;
-import l1j.server.server.model.inventory.CInventoryTransaction;
-import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.quest.CQuestSystem;
-import l1j.server.server.model.network.thread.CIOThreadCallback;
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.character.action.CAttackAction;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.network.core.sc.packet.SC_FollowerPack;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
+import l1j.server.server.model.network.thread.CIOThreadCallback;
+import l1j.server.server.model.quest.CQuestSystem;
 import l1j.server.server.templates.CNPCClassConst;
 
 public class CFollower extends CNPC {
@@ -18,7 +19,6 @@ public class CFollower extends CNPC {
 
     private static final int HANDOFF_IDLE = 0, HANDOFF_PENDING = 1,
             HANDOFF_COMMITTED = 2, HANDOFF_UNCERTAIN = 3, HANDOFF_DURABLE = 4;
-    // NPC owner admits; CIO owner/receipt publishes only the terminal state.
     private volatile int questHandoff;
     private long nextHandoffAt;
 
@@ -80,7 +80,7 @@ public class CFollower extends CNPC {
             setSleepTime(setDirectionMove(moveDirection(owner.getX(), owner.getY())));
 		return false;
 	}
-	
+
 	@Override
 	public boolean noTargetMaster() {
 		return noTarget();
@@ -179,14 +179,12 @@ public class CFollower extends CNPC {
 	@Override
 	public void onPerceive(User perceivedFrom) {
 		if (perceivedFrom == null) return;
-		
-		if (l1j.server.server.model.network.core.sc.packet.SC_FollowerPack.send(perceivedFrom, this)) {
+
+		if (SC_FollowerPack.send(perceivedFrom, this)) {
 			perceivedFrom.addKnownObject(this);
 		}
 	}
 
-    /** Arrival is detected on the NPC owner. Submit on the player's CIO
-     * owner; only the NPC owner consumes success and deletes this actor. */
     private void requestHandoff(User pc, CNPC recipient, int itemId, int questId,
             int requiredStep, int nextStep, boolean once) {
         final long now = System.currentTimeMillis();
@@ -236,8 +234,6 @@ public class CFollower extends CNPC {
                 }
                 if (questId != 0)
                     CQuestSystem.StageQuestStep(tx, pc.getId(), questId, expected, nextStep, 0);
-                // Unknown or committed-but-not-replayed outcomes must not retry.
-                // A confirmed rollback invokes onFailure and may retry next tick.
                 tx.onDurableCommit(() -> questHandoff = HANDOFF_DURABLE);
                 tx.onTerminalFailure(() -> {
                     if (questHandoff == HANDOFF_PENDING)
@@ -264,8 +260,6 @@ public class CFollower extends CNPC {
                 && getTileLineDistance(pc) <= 10;
     }
 
-    /** Keep the original recipient IDs, but bind them to the correct escort.
-     * A different player's follower is never a valid delivery NPC. */
     private static boolean matchesHandoffNpc(int followerId, int recipientId) {
         return switch (followerId) {
             case 71093 -> recipientId == 70740 || recipientId == 71093;
@@ -285,7 +279,6 @@ public class CFollower extends CNPC {
                 && isInScreen(recipient);
     }
 
-    /** Recheck the existing arrival coordinates on the receiving PC owner. */
     private boolean handoffPositionStillValid(User pc, int questId) {
         if (questId == 0) return true;
         if (getMapId() != pc.getMapId()
@@ -299,7 +292,6 @@ public class CFollower extends CNPC {
         };
     }
 
-    /** Preserve logout respawn except for a confirmed handoff. */
     public synchronized void onOwnerLogout() {
         if (isDestroyed()) return;
         setParalyzed(true);
@@ -325,13 +317,13 @@ public class CFollower extends CNPC {
 				mob.setHomeY(Y);
 				mob.setMap(Map);
 				mob.setHeading(H);
-				
+
 				CWorld.getInstance().storeAndEnterWorld(mob);
-				
+
 				if (mob instanceof CQuest newnpc) {
 					newnpc.onNpcAI();
 					newnpc.refreshLight();
-					newnpc.startChat(CNPC.CHAT_TIMING_APPEARANCE); // 채팅 개시
+					newnpc.startChat(CNPC.CHAT_TIMING_APPEARANCE);
 				}
 			} catch (Exception e) {
 				e.printStackTrace();

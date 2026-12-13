@@ -1,8 +1,9 @@
+// 수리 가능한 장비 목록을 조회한다.
 package l1j.server.server.model.network.core.cs.packet;
-import l1j.server.server.model.network.core.sc.packet.SC_FixWeaponList;
 
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.model.network.core.sc.packet.SC_FixWeaponList;
 
 public final class CS_FixableItem {
 
@@ -19,9 +20,6 @@ public final class CS_FixableItem {
         final User pc =
                 client.getActiveChar();
 
-        /*
-         * 원본에는 ghost 검사가 없음.
-         */
         if (pc == null) {
             return;
         }

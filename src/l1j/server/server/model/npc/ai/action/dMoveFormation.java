@@ -1,15 +1,15 @@
+// 무리 내 순번에 따라 대형을 정하고 알맞은 위치에서 선두를 따라간다.
 package l1j.server.server.model.npc.ai.action;
 
-import l1j.server.server.model.npc.spawn.group.CMobGroupInfo;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.ai.core.WorldCollisionHash;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.npc.spawn.group.CMobGroupInfo;
 
 public final class dMoveFormation {
     private static final int[] DX = {0, 1, 1, 1, 0, -1, -1, -1};
     private static final int[] DY = {-1, -1, 0, 1, 1, 1, 0, -1};
-    // Rear, rear-left/right, flanks, front diagonals, front.
     private static final int[] ORDER = {4, 3, 5, 2, 6, 1, 7, 0};
     private static final byte WAIT_FALLBACK = 64;
     private static final long RETRY_PRIMARY_MS = 1_000L;
@@ -17,7 +17,6 @@ public final class dMoveFormation {
 
     private dMoveFormation() {}
 
-    /** The leader consumes no position; each other member has a unique slot. */
     static int relativeIndex(final int member, final int leader) {
         if (member < 0 || leader < 0 || member == leader) return -1;
         return member < leader ? member : member - 1;
@@ -45,7 +44,6 @@ public final class dMoveFormation {
             final long primary, final long rejected) {
         final int x = SetMoving.unpackX(primary), y = SetMoving.unpackY(primary);
         long best = SetMoving.NO_POS, distance = Long.MAX_VALUE;
-        // A one-tile sidestep normally avoids taking another assigned slot.
         for (int i = 0; i < 8; i++) {
             final int dir = (i + npc.getFormationIndex()) & 7;
             final long pos = SetMoving.pack(x + DX[dir], y + DY[dir]);
@@ -55,8 +53,6 @@ public final class dMoveFormation {
             final long dx = (long) SetMoving.unpackX(pos) - npc.getX();
             final long dy = (long) SetMoving.unpackY(pos) - npc.getY();
             final long d = dx * dx + dy * dy;
-            // Earlier slots win ties. Only a strictly closer candidate needs
-            // terrain and occupancy probes once we have a valid choice.
             if (d < distance && valid(npc, pos)) {
                 best = pos;
                 distance = d;
@@ -88,7 +84,6 @@ public final class dMoveFormation {
                 && leader.getCurrentHp() > 0 && npc.getMapId() == leader.getMapId();
     }
 
-    /** One owner step, never stops AI merely because a slot/route is blocked. */
     static boolean follow(final CNPC npc, final CMobGroupInfo group,
             final CNPC leader) {
         if (!sameGroup(npc, group, leader) || !npc.isMovable() || npc.isRest()) {
@@ -124,7 +119,6 @@ public final class dMoveFormation {
             }
             remember(npc, leader, primary, goal, now);
         }
-        // Validate the membership/leader again before committing a movement step.
         if (!sameGroup(npc, group, leader) || !npc.isMovable() || npc.isRest()
                 || !CCreatureSkillMod.CanMoveNpc(npc)) {
             clear(npc);
@@ -138,8 +132,6 @@ public final class dMoveFormation {
             if (alternate != SetMoving.NO_POS) {
                 remember(npc, leader, primary, alternate, now);
             } else {
-                // stepFollowGoal may already have cleared KIND_FORMATION.
-                // Retire its remaining wait/progress and path on this owner.
                 SetMoving.clearActionMoveState(npc);
                 SetMoving.clear(npc);
             }

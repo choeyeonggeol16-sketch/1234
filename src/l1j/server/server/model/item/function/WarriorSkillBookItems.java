@@ -1,38 +1,10 @@
+// 전사 기술서에 맞는 스킬과 습득 레벨을 확인한다.
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.character.skill.acquire.CSkillBook;
-
-import static l1j.server.server.model.character.skill.CSkillId.EARTH_BIND;
-import static l1j.server.server.model.character.skill.CSkillId.ICE_LANCE;
-import static l1j.server.server.model.character.skill.CSkillId.SHOCK_STUN;
-import static l1j.server.server.model.item.function.BossSummonWandItems.*;
-import static l1j.server.server.model.item.function.ChargedRewardBoxItems.*;
-import static l1j.server.server.model.item.function.CombatAbilityItems.*;
-import static l1j.server.server.model.item.function.CreatureItemActions.*;
-import static l1j.server.server.model.item.function.DollEffectItems.*;
-import static l1j.server.server.model.item.function.DurabilityRepairItems.*;
-import static l1j.server.server.model.item.function.ElixirStatTransactions.*;
-import static l1j.server.server.model.item.function.EnchantedBagTransactions.*;
-import static l1j.server.server.model.item.function.EnchantmentItems.*;
-import static l1j.server.server.model.item.function.EquipmentItemActions.*;
-import static l1j.server.server.model.item.function.FurniturePlacementItems.*;
-import static l1j.server.server.model.item.function.ImmuneBladeSkillItems.*;
-import static l1j.server.server.model.item.function.InventorySlotExpansionItems.*;
-import static l1j.server.server.model.item.function.ItemReceiptOperations.*;
-import static l1j.server.server.model.item.function.LawfulPotionTransactions.*;
-import static l1j.server.server.model.item.function.PetVoucherTransactions.*;
-import static l1j.server.server.model.item.function.PotionEffects.*;
-import static l1j.server.server.model.item.function.ReceiptCraftingItems.*;
-import static l1j.server.server.model.item.function.RevivalScrollCraftingItems.*;
-import static l1j.server.server.model.item.function.SpecialEnchantScrolls.*;
-import static l1j.server.server.model.item.function.SpellBookItems.*;
-import static l1j.server.server.model.item.function.TowerCharmCraftingItems.*;
-import static l1j.server.server.model.item.function.TowerTeleportAmulets.*;
-import static l1j.server.server.model.item.function.TransformationItems.*;
-
-import l1j.server.server.model.character.skill.CSkillDB;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillDB;
+import l1j.server.server.model.character.skill.acquire.CSkillBook;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.templates.CSkillData;
 
@@ -41,7 +13,6 @@ public final class WarriorSkillBookItems {
 	public static void 전사스킬(User pc, CItem item, boolean ispassibe) {
 		final CSkillDB table = CSkillDB.getInstance();
 		CSkillData skill = table.acquireDB().findWarriorBook(item.getItemId());
-		// Missing skill definitions must not destroy the corresponding book.
 		if (skill == null) {
 			SC_SystemMessage.send(pc, "습득할 수 있는 스킬을 찾지 못했습니다.");
 			return;

@@ -1,9 +1,9 @@
+// 무한대전과 투견 경기를 일정에 따라 시작하도록 등록한다.
 package l1j.server.server.model.world.event;
 
 import l1j.server.server.datatables.UBTable;
 import l1j.server.server.model.character.combat.arena.dogfight.DogFightLoader;
 
-/** Server lifecycle for events whose rounds and rewards stay with the match owner. */
 public final class CEventMatchMgr {
     private CEventMatchMgr() {}
 
@@ -12,7 +12,6 @@ public final class CEventMatchMgr {
         DogFightLoader.getInstance().startAutomaticReservation();
     }
 
-    /** Resolve the current schedules and arm their rounds under the same catalog generation. */
     private static void CreateEventMatch(long now) {
         synchronized (UBTable.class) {
             for (var arena : UBTable.getInstance().getAllUb()) {
@@ -37,7 +36,6 @@ public final class CEventMatchMgr {
         }
 
         @Override protected long DoTickAction(long now) {
-            // The clock may be adjusted, reloaded or re-enabled during the same opening minute.
             long minute = now - Math.floorMod(now, 60_000L);
             if (minute > checkedThrough) {
                 CreateEventMatch(now);

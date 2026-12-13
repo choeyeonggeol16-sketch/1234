@@ -1,3 +1,4 @@
+// 정해진 시간에 전투 경기를 시작하고 진행 상태를 추적한다.
 package l1j.server.server.model.world.event;
 
 import java.util.List;
@@ -9,7 +10,6 @@ import l1j.server.server.model.character.combat.arena.loader.CombatLoadManager;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
-/** Starts a scheduled match. CombatObserver owns the game, participants and rewards. */
 public final class CEventMatch extends CEvent_World {
     private final CombatEGameType gameType;
     private AtomicReference<CombatObserver> active = new AtomicReference<>();

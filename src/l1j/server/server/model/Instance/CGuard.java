@@ -1,31 +1,17 @@
-
+// 경비병이 경계할 대상을 판별하고 대화와 전투를 처리한다.
 package l1j.server.server.model.Instance;
-
-import l1j.server.server.model.character.action.CAttackAction;
 
 import l1j.server.server.ActionCodes;
 import l1j.server.server.model.CCreature;
+import l1j.server.server.model.character.action.CAttackAction;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.npc.ai.NpcEventFactory;
 import l1j.server.server.templates.CNPCClassConst;
 
 public class CGuard extends CGuardNPC {
-	/**
-	 * 
-	 */
 	private static final long serialVersionUID = 1L;
 
-	/**
-	 * Guard SeeCreature 단일 후보 판정.
-	 *
-	 * 기존 searchTarget()의 현재 실제 동작만 보존한다:
-	 * - map 1708
-	 * - CMonster
-	 * - 살아있는 대상
-	 *
-	 * 주변 검색은 하지 않는다.
-	 */
 	public boolean isSightTargetCandidate(CCreature target) {
 		if (getMapId() != 1708
 				|| !(target instanceof CMonster)
@@ -36,10 +22,6 @@ public class CGuard extends CGuardNPC {
 		final CMonster mon =
 				(CMonster) target;
 
-		/*
-		 * 기존 코드의 조건을 그대로 보존한다.
-		 * (mon.getCurrentHp() > 0 || !mon.isDead())
-		 */
 		return mon.getCurrentHp() > 0 && !mon.isDead();
 	}
 
@@ -142,8 +124,5 @@ public class CGuard extends CGuardNPC {
             }
         }
     }
-
-
-
 
 }

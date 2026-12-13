@@ -1,4 +1,10 @@
+// 고대와 영웅 등 주문서별 무기 강화 결과를 적용한다.
 package l1j.server.server.model.item.function;
+
+import static l1j.server.server.model.item.function.EnchantmentItems.AttrEnchant;
+import static l1j.server.server.model.item.function.RandomEnchantLevelEffects.RandomELevel;
+
+import java.util.logging.Level;
 
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
@@ -8,9 +14,6 @@ import l1j.server.server.model.item.enchant.CEnchantOptionDB.Kind;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.shared.GameRandom;
-
-import static l1j.server.server.model.item.function.EnchantmentItems.AttrEnchant;
-import static l1j.server.server.model.item.function.RandomEnchantLevelEffects.RandomELevel;
 
 final class WeaponEnchantScrollResolution {
     private WeaponEnchantScrollResolution() {}
@@ -215,14 +218,14 @@ final class WeaponEnchantScrollResolution {
     private static void resultNotice(User pc, String message) {
         try { SC_SystemMessage.send(pc, message); }
         catch (RuntimeException e) {
-            CreatureItemActions.ITEM_USE2_LOG.log(java.util.logging.Level.WARNING, "Weapon enchant result notification failed", e);
+            CreatureItemActions.ITEM_USE2_LOG.log(Level.WARNING, "Weapon enchant result notification failed", e);
         }
     }
 
     private static void resultNotice(User pc, int messageId) {
         try { SC_ServerMessage.send(pc, messageId); }
         catch (RuntimeException e) {
-            CreatureItemActions.ITEM_USE2_LOG.log(java.util.logging.Level.WARNING, "Weapon enchant result notification failed", e);
+            CreatureItemActions.ITEM_USE2_LOG.log(Level.WARNING, "Weapon enchant result notification failed", e);
         }
     }
 }

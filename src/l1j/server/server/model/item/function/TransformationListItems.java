@@ -1,19 +1,11 @@
+// 픽시와 탐 등 아이템별로 선택 가능한 변신 목록을 표시한다.
 package l1j.server.server.model.item.function;
 
-import l1j.server.Config;
-import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-import l1j.server.server.model.network.core.sc.packet.SC_ShowPolyList;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
+import l1j.server.server.model.network.core.sc.packet.SC_ShowPolyList;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableConsume;
-import static l1j.server.server.model.item.function.TransformationItems.useLevelPolyScroll;
-import static l1j.server.server.model.item.function.TransformationItems.usePolyPotion;
-import static l1j.server.server.model.item.function.TransformationItems.usePolyScroll;
 
-/** Item-specific action effects dispatched by item ID. */
 final class TransformationListItems {
     private TransformationListItems() {}
 
@@ -45,7 +37,6 @@ final class TransformationListItems {
         return ItemActionResult.COMPLETE;
     }
 
-    /** Card transformation list, intentionally invoked before normal admission. */
     static boolean showNeigeSelection(User pc) {
         SC_SkillSound.send(pc,pc.getId(),21174);
         if(pc.isInvisble()) {

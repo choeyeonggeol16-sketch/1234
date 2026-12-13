@@ -1,28 +1,21 @@
+// 비취 물약과 엔트의 줄기 등 치료 및 강화 아이템을 처리한다.
 package l1j.server.server.model.item.function;
-import l1j.server.server.model.network.core.cs.packet.CS_Attr;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import l1j.server.server.model.CNeigeItemBox;
-import l1j.server.server.model.CWorld;
+
 import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.model.Instance.CMonster;
-import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.CSkillUse;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.utils.CSpawnUtil;
-import l1j.server.server.model.network.core.sc.packet.SC_Sound;
+import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 
 final class WorldBuffAndCureItems {
     private WorldBuffAndCureItems() {}
     static void use(CUserSocket client, User pc, CItem itemInstance, int itemId, CItem otherItemInstance) {
         switch (itemId) {
-case 40017:// 비취 물약
-		case 40507:// 엔트의 줄기
-			if (pc.hasSkillEffect(71)) { // 디케이포션 상태
+case 40017:
+		case 40507:
+			if (pc.hasSkillEffect(71)) {
 				SC_ServerMessage.send(pc, 698);
 			} else {
 				ItemReceiptOperations.UseDurableConsume(pc, itemInstance, () -> {
@@ -33,8 +26,8 @@ case 40017:// 비취 물약
 				});
 			}
 			break;
-		
-case 510012:// 미소피아의 성장 축복
+
+case 510012:
 		case 510013:
 		case 510014: {
 			final int blessingSkill = itemId == 510012 ? CSkillId.miso1
@@ -44,9 +37,9 @@ case 510012:// 미소피아의 성장 축복
 							null, 0, CSkillUse.TYPE_GMBUFF));
 			break;
 		}
-		
-case 30084:// 상아탑의 비취 물약
-			if (pc.hasSkillEffect(71)) { // 디케이포션 상태
+
+case 30084:
+			if (pc.hasSkillEffect(71)) {
 				SC_ServerMessage.send(pc, 698);
 			} else {
 				ItemReceiptOperations.UseDurableConsume(pc, itemInstance, () -> {
@@ -57,13 +50,13 @@ case 30084:// 상아탑의 비취 물약
 				});
 			}
 			break;
-		
-case 3000209: // Retired legacy server auto-hunt tickets.
+
+case 3000209:
         case 3000213:
         case 3000214:
             pc.sendPackets("기존 서버 자동사냥은 제거되었습니다. 플레이서포터를 사용하세요.");
             break;
-		
+
         }
     }
 }

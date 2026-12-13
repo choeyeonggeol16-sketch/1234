@@ -1,13 +1,15 @@
+// 서버 진단 결과를 모아 보고서를 만든다.
 package l1j.server.diagnostics;
 
+import com.sun.management.OperatingSystemMXBean;
 import java.lang.management.BufferPoolMXBean;
 import java.lang.management.GarbageCollectorMXBean;
 import java.lang.management.ManagementFactory;
 import java.lang.management.MemoryUsage;
 import java.util.List;
+
 import l1j.server.Server;
 
-/** Only called from a status or report worker. No heap walks, forced GC or thread dumps. */
 public final class CReport {
     private CReport() {}
     private static final List<GarbageCollectorMXBean> GC = ManagementFactory.getGarbageCollectorMXBeans();
@@ -52,7 +54,7 @@ public final class CReport {
         out.append("JVM 스레드 ").append(threads.getThreadCount()).append("개   최고 ")
            .append(threads.getPeakThreadCount()).append("개   로드된 클래스 ")
            .append(ManagementFactory.getClassLoadingMXBean().getLoadedClassCount()).append("개\n");
-        if (ManagementFactory.getOperatingSystemMXBean() instanceof com.sun.management.OperatingSystemMXBean os) {
+        if (ManagementFactory.getOperatingSystemMXBean() instanceof OperatingSystemMXBean os) {
             long cpu = os.getProcessCpuTime();
             if (cpu >= 0) out.append("JVM 누적 CPU ").append(cpu / 1_000_000).append(" ms\n");
         }

@@ -1,7 +1,9 @@
+// 개인 상점에 등록된 거래 정보를 모아 제공한다.
 package l1j.server.server.appcenter;
 
 import static l1j.server.server.appcenter.AppCenterMarketIndex.MAX_ROWS;
 
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -9,15 +11,10 @@ import java.util.NavigableSet;
 import java.util.TreeMap;
 import java.util.TreeSet;
 
-import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import l1j.server.server.appcenter.AppCenterService.Market;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.User;
 
-/**
- * Merchant and product indexes for a single published market. AppCenterMarketIndex
- * guards both with its publication lock. Rows contain values only, never live players.
- */
 final class CPrivateStoreMarket {
     record Shop(int objectId, long identity, boolean sanitizedSeller, List<Market> rows) {}
 
@@ -31,8 +28,6 @@ final class CPrivateStoreMarket {
             .thenComparingInt(row -> row.order);
 
     private final Int2ObjectOpenHashMap<Shop> shops = new Int2ObjectOpenHashMap<>();
-    // RKern searches by visible name. Owner and row number in QUERY_ORDER retain
-    // distinct offers, including duplicate slots and different IDs with the same name.
     private final TreeMap<String, NavigableSet<Market>> byName = new TreeMap<>();
     private int playerRows;
     private int sanitizedSellers;
@@ -73,7 +68,6 @@ final class CPrivateStoreMarket {
         if (offers.isEmpty()) byName.remove(row.name);
     }
 
-    /** Each label is checked once. A later label cannot displace an earlier result. */
     List<Market> query(String term, String compact, String type, int limit) {
         List<Market> result = new ArrayList<>(Math.min(limit, playerRows));
         for (NavigableSet<Market> offers : byName.values()) {
@@ -87,7 +81,6 @@ final class CPrivateStoreMarket {
         return result;
     }
 
-    /** Preserve the existing online-directory order for cap selection and sanitized name ties. */
     List<Market> playersInLegacyOrder(CWorld world) {
         List<Market> rows = new ArrayList<>(Math.min(playerRows, MAX_ROWS));
         for (User player : world.getAllPlayers()) {

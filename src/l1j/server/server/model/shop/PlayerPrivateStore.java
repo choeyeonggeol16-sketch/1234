@@ -1,10 +1,10 @@
+// 개인 상점을 열고 닫으며 거래 준비 상태를 관리한다.
 package l1j.server.server.model.shop;
 
 import java.util.ArrayList;
 
 import l1j.server.server.model.shop.dynamic.DynamicShopItem;
 
-/** One character-owned lifecycle for open and closed private stores. */
 public final class PlayerPrivateStore {
     public static final int MAX_ITEMS_PER_SIDE = 7;
 
@@ -18,8 +18,6 @@ public final class PlayerPrivateStore {
     public static State initialState() { return INITIAL; }
     public State snapshot() { return state; }
 
-    /** The caller hands off fresh validated lists; their identity also fences settlement.
-     * Admission only enqueues the durable work. It executes before publication. */
     public synchronized void open(ArrayList<DynamicShopItem> sells, ArrayList<DynamicShopItem> buys,
             byte[] chat, boolean displayOnly, Runnable beforePublish) {
         final State next = new State(true, displayOnly, state.generation() + 1, sells, buys, chat);

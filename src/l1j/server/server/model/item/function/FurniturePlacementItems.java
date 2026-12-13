@@ -1,72 +1,22 @@
+// 설치 장소를 확인하고 가구 아이템을 배치한다.
 package l1j.server.server.model.item.function;
 
-
-
-import l1j.server.server.datatables.CObjectDB;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-
-import java.util.ArrayList;
-import java.util.Collection;
-import l1j.server.Config;
 import l1j.server.server.IdFactory;
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.datatables.FurnitureSpawnTable;
-import l1j.server.server.model.world.residence.CHouseLocation;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.CFurniture;
-import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.Instance.CSupport;
-
-
-
-import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus;
-import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.world.residence.CHouseLocation;
 import l1j.server.server.templates.CNPCClassConst;
-import l1j.server.server.types.Point;
-
-
-
-
-import static l1j.server.server.model.item.function.EnchantmentItems.*;
-import static l1j.server.server.model.item.function.PotionEffects.*;
-import static l1j.server.server.model.item.function.TransformationItems.*;
-import static l1j.server.server.model.item.function.SpellBookItems.*;
-import static l1j.server.server.model.item.function.SpecialEnchantScrolls.*;
-import static l1j.server.server.model.item.function.WandInspectionItems.*;
-import static l1j.server.server.model.item.function.CombatSkillItemEffects.*;
-import static l1j.server.server.model.item.function.DogFightEnhancementItems.*;
-import static l1j.server.server.model.item.function.NpcWandAndSpawnItems.*;
-import static l1j.server.server.model.item.function.WarriorSkillBookItems.*;
-import static l1j.server.server.model.item.function.PcRoomPassTransactions.*;
-import static l1j.server.server.model.item.function.CashBuffTransactions.*;
-import static l1j.server.server.model.item.function.EquipmentItemActions.*;
-import static l1j.server.server.model.item.function.ChargedRewardBoxItems.*;
-import static l1j.server.server.model.item.function.DurabilityRepairItems.*;
-import static l1j.server.server.model.item.function.ItemReceiptOperations.*;
-import static l1j.server.server.model.item.function.EnchantedBagTransactions.*;
-import static l1j.server.server.model.item.function.LawfulPotionTransactions.*;
-import static l1j.server.server.model.item.function.InventorySlotExpansionItems.*;
-import static l1j.server.server.model.item.function.ReceiptCraftingItems.*;
-import static l1j.server.server.model.item.function.RevivalScrollCraftingItems.*;
-import static l1j.server.server.model.item.function.TowerCharmCraftingItems.*;
-import static l1j.server.server.model.item.function.ImmuneBladeSkillItems.*;
-import static l1j.server.server.model.item.function.BossSummonWandItems.*;
-import static l1j.server.server.model.item.function.PetVoucherTransactions.*;
-import static l1j.server.server.model.item.function.ElixirStatTransactions.*;
-import static l1j.server.server.model.item.function.CombatAbilityItems.*;
-import static l1j.server.server.model.item.function.DollEffectItems.*;
-
-import static l1j.server.server.model.item.function.CreatureItemActions.*;
 
 public final class FurniturePlacementItems {
     private FurniturePlacementItems() {}
 
 	public static void useFurnitureItem(User pc, int itemId, int itemObjectId) {
 		if (!CHouseLocation.isInHouse(pc.getX(), pc.getY(), pc.getMapId())) {
-			SC_ServerMessage.send(pc, 563); // \f1 여기에서는 사용할 수 없습니다.
+			SC_ServerMessage.send(pc, 563);
 			return;
 		}
 

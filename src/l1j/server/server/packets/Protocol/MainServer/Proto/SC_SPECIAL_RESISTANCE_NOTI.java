@@ -1,16 +1,10 @@
+// 캐릭터의 특수 저항 수치를 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.utils.eKind;
 
-/**
- * 특수 저항/관통 통지
- */
 public final class SC_SPECIAL_RESISTANCE_NOTI extends ProtoPacket {
 
     private static final eKind[] KINDS = eKind.values();
@@ -29,7 +23,7 @@ public final class SC_SPECIAL_RESISTANCE_NOTI extends ProtoPacket {
     @Override
     protected void body(ProtoWriter w) {
         for (eKind e : eKind.values()) {
-            final int v = _pc.GetSpecialResistance(e); 
+            final int v = _pc.GetSpecialResistance(e);
             final eKind k = e;
             w.msg(1).enumV(1, k.value()).int32(2, v).end();
         }
@@ -40,8 +34,6 @@ public final class SC_SPECIAL_RESISTANCE_NOTI extends ProtoPacket {
         }
     }
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, User _pc) {
         for (eKind e : KINDS) {
                 final int v = _pc.GetSpecialResistance(e);

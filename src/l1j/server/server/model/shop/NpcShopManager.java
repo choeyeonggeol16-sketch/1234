@@ -1,8 +1,6 @@
+// 운영자 상점의 가격표와 상인 배치, 재고 보충을 관리한다.
 package l1j.server.server.model.shop;
 
-import l1j.server.server.model.item.CDefinitionScript;
-
-import l1j.server.server.datatables.CObjectDB;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -10,27 +8,26 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import l1j.server.server.model.inventory.CInventory;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.ActionCodes;
 import l1j.server.server.IdFactory;
-import l1j.server.server.model.world.event.CEvent;
-import l1j.server.server.model.world.event.CEventManager;
-import l1j.server.server.model.world.event.CEventTimer;
-import l1j.server.server.model.Instance.CNPC;
-import l1j.server.server.model.Instance.CMerchant;
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.CMerchant;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.inventory.CInventory;
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.model.network.core.sc.packet.SC_NpcShopAction;
 import l1j.server.server.model.shop.dynamic.DynamicShopItem;
 import l1j.server.server.model.shop.dynamic.DynamicShopStorage;
+import l1j.server.server.model.world.event.CEvent;
+import l1j.server.server.model.world.event.CEventManager;
+import l1j.server.server.model.world.event.CEventTimer;
 import l1j.server.server.templates.CShopEntry;
 import l1j.server.server.templates.CShopItem;
 
-/**
- * 운영자 상점 통합 매니저.
- */
 public class NpcShopManager {
 
     private static final Logger _log = Logger.getLogger(NpcShopManager.class.getName());
@@ -39,7 +36,6 @@ public class NpcShopManager {
 
     private NpcShopManager() {}
 
-    /** 불변 가격표 엔트리 */
     public static final class ShopEntry {
         public final int itemId;
         public final long count;
@@ -54,16 +50,11 @@ public class NpcShopManager {
 
     private record Catalog(Map<Integer, List<ShopEntry>> entries, Map<Integer, CBuySell> shops) {}
     private volatile Catalog catalog = new Catalog(Map.of(), Map.of());
-    // 스폰된 상점 NPC — 스폰(부팅 1회)과 리필
     private final ArrayList<CNPC> _spawned = new ArrayList<>();
-    // 가시성: 스케줄 스레드(read)와 GM 커맨드 스레드(write)가 공유
     private volatile boolean _power = false;
     private static final String REFILL_EVENT = "npc-shop-refill";
     private final Object lifecycleLock = new Object();
-    // 템플릿 없는 아이템 경고 스팸 방지 (reload 시 초기화)
     private final Set<Integer> _warnedItems = ConcurrentHashMap.newKeySet();
-
-    // ═══════════════════ 상태 조회 ═══════════════════
 
     public boolean isPower() {
         return _power;
@@ -77,9 +68,6 @@ public class NpcShopManager {
         return catalog.shops();
     }
 
-    // ═══════════════════ 가격표 로드/리로드 ═══════════════════
-
-    /** 가격표 재로딩 + NPC 상품 즉시 반영 (스폰 유지) — GM 리로드 커맨드용 */
     public void reloadAndApply() {
         reload();
         refillAll();
@@ -99,7 +87,6 @@ public class NpcShopManager {
         _warnedItems.clear();
     }
 
-    /** ShopEntry 목록 → 기존 CBuySell 구조 변환 */
     private CBuySell buildNpcShop(int npcId, List<ShopEntry> entries) {
         List<CShopItem> sells = new ArrayList<>();
         List<CShopItem> buys = new ArrayList<>();
@@ -143,8 +130,6 @@ public class NpcShopManager {
         return true;
     }
 
-    // ═══════════════════ 가동/중지 ═══════════════════
-
     public void start() {
         synchronized (lifecycleLock) {
             synchronized (this) {
@@ -181,12 +166,9 @@ public class NpcShopManager {
         }
     }
 
-    // ═══════════════════ 스폰  ═══════════════════
-
     private void spawnAll() {
         List<CShopEntry> all = new ArrayList<>();
         loadSpawns(all, "spawnlist_npc_shop");
-    //    _log.info("[NpcShop] 스폰 로드 완료: " + all.size() + "개");
 
         for (int i = 0; i < all.size(); i++) {
             spawnOne(all.get(i));
@@ -244,8 +226,6 @@ public class NpcShopManager {
         }
     }
 
-    // ═══════════════════ 리필 ═══════════════════
-
     private synchronized void refillAll() {
         if (!_power) return;
 
@@ -262,7 +242,6 @@ public class NpcShopManager {
             _log.log(Level.WARNING, "[NpcShop] 리필 주기 오류 — 다음 주기에 재시도됨", e);
         }
     }
-    /** 새 리스트 만들어 통째 교체 — add 누적 소멸 */
     private void refillOne(CNPC npcInstance) {
         if (!(npcInstance instanceof CMerchant npc)) return;
 

@@ -1,3 +1,4 @@
+// 파티원에게 채팅 메시지를 전달한다.
 package l1j.server.server.model.network.core.cs.packet;
 
 import l1j.server.server.model.CChatParty;

@@ -1,10 +1,10 @@
+// 축복받은 방어구의 추가 능력치를 계산하고 적용한다.
 package l1j.server.server.model.item;
 
 import gnu.trove.map.hash.TIntObjectHashMap;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
 
-/** Blessing and quality values used by equipment effects and item tooltips. */
 public final class EquipmentBlessing {
     private static final int QUALITY_UNITS_PER_WHOLE = 1_000;
 
@@ -29,7 +29,6 @@ public final class EquipmentBlessing {
             });
 
     public static void initialize() {
-        // Compile the blessing options at startup.
     }
 
     private EquipmentBlessing() {}

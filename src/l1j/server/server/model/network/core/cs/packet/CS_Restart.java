@@ -1,16 +1,17 @@
+// 재시작 요청을 처리한다.
 package l1j.server.server.model.network.core.cs.packet;
 
 import l1j.server.Config;
 import l1j.server.server.ActionCodes;
-import l1j.server.server.model.character.skill.CSkillDB;
-import l1j.server.server.model.CSetting;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CParty;
+import l1j.server.server.model.CSetting;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.character.teleport.CCharacterTeleport;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.combat.arena.CombatObserver;
 import l1j.server.server.model.character.combat.arena.loader.CombatLoadManager;
 import l1j.server.server.model.character.experience.amplifier.ExpAmplifierLoader;
+import l1j.server.server.model.character.skill.CSkillDB;
+import l1j.server.server.model.character.teleport.CCharacterTeleport;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_CharVisualUpdate;
 import l1j.server.server.model.network.core.sc.packet.SC_IvenBuffIcon;
@@ -22,6 +23,7 @@ import l1j.server.server.model.world.instance.raid.RaidSpace;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_MAP_ID;
 import l1j.server.server.shared.EPcStatus;
 import l1j.server.server.templates.CSkillData;
+
 public final class CS_Restart {
 
     private static final int[] REMOVE_IDS = {
@@ -91,7 +93,6 @@ public final class CS_Restart {
             try {
                 settings = CSetting.getRestartSettings();
             } catch (RuntimeException firstLoadFailure) {
-                // A failed initial table lookup used the default death destination.
                 settings = null;
             }
             final long point;

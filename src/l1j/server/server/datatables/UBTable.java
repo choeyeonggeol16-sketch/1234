@@ -1,23 +1,7 @@
-/*
- * This program is free software; you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation; either version 2, or (at your option)
- * any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA
- * 02111-1307, USA.
- *
- * http://www.gnu.org/copyleft/gpl.html
- */
+// 무한대전의 일정과 참가 조건을 관리한다. (GPL 2 이상, 무보증. src/NOTICE.txt 참조)
 package l1j.server.server.datatables;
 
+import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -54,7 +38,6 @@ public class UBTable {
         return true;
     }
 
-    /** Serialize scheduled start against replacement of the two UB catalogs. */
     public static synchronized void startBattle(int ubId) {
         final CUltimateBattle ub = _instance.getUb(ubId);
         if (ub != null) ub.start();
@@ -64,12 +47,9 @@ public class UBTable {
         for (CUltimateBattle ub : _instance._ub.values()) ub.stop();
     }
 
-	
 	private UBTable() {
 		loadTable();
 	}
-	
-	
 
 	private void loadTable() {
 
@@ -108,7 +88,6 @@ public class UBTable {
             throw new IllegalStateException("Cannot load ubsettings", e);
 		}
 
-		// ub_managers load
 		try (var rs = CDefinitionScript.open("ub_managers")) {
 			CUltimateBattle ub = null;
 			while (rs.next()) {
@@ -121,7 +100,6 @@ public class UBTable {
             throw new IllegalStateException("Cannot load ub_managers", e);
 		}
 
-		// ub_times load
 		try (var rs = CDefinitionScript.open("ub_times")) {
 			CUltimateBattle ub = null;
 			while (rs.next()) {
@@ -154,26 +132,14 @@ public class UBTable {
 		return null;
 	}
 
-	/**
-	 * 지정된 UBID에 대한 패턴의 최대수를 돌려준다.
-	 * 
-	 * @param ubId
-	 *            조사하는 UBID.
-	 * @return 패턴의 최대수.
-	 */
 	public int getMaxPattern(int ubId) {
 		return UBSpawnTable.queryMaxPattern(ubId);
 	}
 
-	/**
-	 * 디비에 UB의 랭킹등록
-	 */
 	public void writeUbScore(int ubId, User pc) {
         if (pc != null) writeUbScores(ubId, new User[] {pc});
     }
 
-    /** One transaction per completed round, not one connection/commit per member.
-     * Keep the legacy lookup/update semantics; ub_rank has no unique composite key. */
     public void writeUbScores(int ubId, User[] members) {
         if (members == null || members.length == 0) return;
         final int[] deltas = new int[members.length];
@@ -187,7 +153,7 @@ public class UBTable {
             names[i] = pc.getName();
             ids[i] = pc.getId();
         }
-        try (java.sql.Connection con = DatabaseFactory.getInstance().getConnection()) {
+        try (Connection con = DatabaseFactory.getInstance().getConnection()) {
             con.setAutoCommit(false);
             try (PreparedStatement select = con.prepareStatement("SELECT score FROM ub_rank WHERE ub_id=? AND char_name=?");
                  PreparedStatement update = con.prepareStatement("UPDATE ub_rank SET score=? WHERE ub_id=? AND char_name=?");

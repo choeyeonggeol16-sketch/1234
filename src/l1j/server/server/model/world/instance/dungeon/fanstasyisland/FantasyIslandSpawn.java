@@ -1,16 +1,15 @@
+// 몽환의 섬 던전의 몬스터 배치 정보를 불러온다.
 package l1j.server.server.model.world.instance.dungeon.fanstasyisland;
 
-import l1j.server.server.model.item.CDefinitionScript;
-
-import l1j.server.server.datatables.CObjectDB;
 import java.sql.SQLException;
 import java.util.ArrayList;
 
-import l1j.server.server.utils.CSpawnUtil;
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.templates.CNPCClassConst;
-
+import l1j.server.server.utils.CSpawnUtil;
 
 public class FantasyIslandSpawn {
 	private static FantasyIslandSpawn _instance;

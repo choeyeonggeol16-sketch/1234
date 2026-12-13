@@ -1,14 +1,10 @@
+// 본인 순위 조회 요청을 처리한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.rank.business.RankBusiness;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoReader;
 
-/**
- * CS_MY_RANKING_REQ (0x03FD) — 개인 랭킹 갱신 요청
- *  1 version  int64 (varint)  [required] — 클라가 갖고 있는 랭킹 버전
- */
 public final class CS_MY_RANKING_REQ {
     private CS_MY_RANKING_REQ() {}
 
@@ -20,7 +16,7 @@ public final class CS_MY_RANKING_REQ {
             while (!r.isAtEnd()) {
                 int tag = r.tag();
                 switch (tag) {
-                case 0x08:                       // field 1, varint
+                case 0x08:
                     version = r.varint64();
                     hasVersion = true;
                     break;

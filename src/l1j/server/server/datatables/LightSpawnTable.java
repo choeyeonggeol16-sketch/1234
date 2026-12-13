@@ -1,6 +1,5 @@
+// 지도에 조명을 배치할 위치를 불러온다.
 package l1j.server.server.datatables;
-
-import l1j.server.server.model.item.CDefinitionScript;
 
 import java.sql.SQLException;
 import java.util.logging.Level;
@@ -9,6 +8,7 @@ import java.util.logging.Logger;
 import l1j.server.server.IdFactory;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.CFieldObject;
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.templates.CNPCClassConst;
 
 public class LightSpawnTable {
@@ -33,7 +33,7 @@ public class LightSpawnTable {
 
 	private void fillLightSpawnTable() {
 		try (var rs = CDefinitionScript.open("spawnlist_light")) {
-			
+
 			while (rs.next()) {
 				int npcId = rs.getInt(2);
 				CNPCClassConst npcTemplate = CObjectDB.GetNPC(npcId);

@@ -1,3 +1,4 @@
+// 순위표의 상위 캐릭터 목록을 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import java.util.ArrayList;
@@ -7,12 +8,6 @@ import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Ranker.Ranker;
 
-/**
- * SC_TOP_RANKER_ACK (0x0088) — 랭커 목록 응답
- *  1 result_code enum [required]  2 version int64
- *  3 class_id  4 total_page  5 current_page
- *  6 rankers repeated (server Ranker 데이터 홀더)
- */
 public final class SC_TOP_RANKER_ACK extends ProtoPacket {
 
     public enum ResultCode {
@@ -27,8 +22,6 @@ public final class SC_TOP_RANKER_ACK extends ProtoPacket {
     private int _classId, _totalPage, _currentPage;
     private boolean _hasVersion, _hasPageFields;
     private final List<Ranker> _rankers = new ArrayList<>();
-
-    // ── 팩토리 ──
 
     public static SC_TOP_RANKER_ACK noChange(long version) {
         SC_TOP_RANKER_ACK ack = new SC_TOP_RANKER_ACK();
@@ -52,8 +45,6 @@ public final class SC_TOP_RANKER_ACK extends ProtoPacket {
         return new SC_TOP_RANKER_ACK();
     }
 
-    // ── 세터 ──
-
     public SC_TOP_RANKER_ACK set_result_code(int code) { _resultCode = code; return this; }
 
     public SC_TOP_RANKER_ACK set_version(long v)   { _version = v;    _hasVersion = true;    return this; }
@@ -61,10 +52,7 @@ public final class SC_TOP_RANKER_ACK extends ProtoPacket {
     public SC_TOP_RANKER_ACK set_total_page(int v) { _totalPage = v;  _hasPageFields = true; return this; }
     public SC_TOP_RANKER_ACK set_current_page(int v){ _currentPage = v; _hasPageFields = true; return this; }
 
-    /** result_code만 필요한 고정 ACK(NOT_SERVICE 등)용 */
     public SC_TOP_RANKER_ACK resultCodeOnly(int code) { _resultCode = code; return this; }
-
-    // ── rankers ──
 
     public SC_TOP_RANKER_ACK add_rankers(Ranker r) {
         _rankers.add(r); return this;
@@ -77,8 +65,6 @@ public final class SC_TOP_RANKER_ACK extends ProtoPacket {
     public List<Ranker> get_rankers() {
         return _rankers;
     }
-
-    // ── 직렬화 ──
 
     @Override
     public int msgId() { return ProtoMsg.SC_TOP_RANKER_ACK; }
@@ -100,10 +86,8 @@ public final class SC_TOP_RANKER_ACK extends ProtoPacket {
         if (r.has_class_rating())  w.int32(8, r.get_class_rating());
     }
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, int _resultCode, long _version, int _classId, int _totalPage, int _currentPage, boolean _hasVersion, boolean _hasPageFields, List<Ranker> _rankers) {
-        w.int32(1, _resultCode);                    // required — 항상 방출
+        w.int32(1, _resultCode);
         if (_hasVersion) w.int64(2, _version);
         if (_hasPageFields) {
             w.int32(3, _classId)
@@ -165,7 +149,6 @@ public final class SC_TOP_RANKER_ACK extends ProtoPacket {
     public static boolean sendConstructed(CUserSocket protoRecipient) { return sendCtor(protoRecipient); }
 
     public static boolean sendConstructed(User protoRecipient) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection()); }
-
 
     public static boolean sendNoChange(User recipient, long version) {
         return sendNoChange(recipient == null ? null : recipient.getNetConnection(), version);

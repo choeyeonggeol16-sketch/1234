@@ -1,10 +1,11 @@
+// 펫의 버프별 경험치와 친밀도 보너스를 조회한다.
 package l1j.server.server.model.character.companion.basic.buff;
 
 import java.sql.SQLException;
 import java.util.HashMap;
 
-import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.model.Instance.CPet;
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.utils.GameUtils;
 
 public class CompanionBuffInfo {
@@ -21,7 +22,7 @@ public class CompanionBuffInfo {
 		}
 		m_buffs = buffs;
 	}
-	
+
 	public static CompanionBuffInfo from_item_id(int item_id){
 		return m_buffs.get(item_id);
 	}
@@ -32,14 +33,14 @@ public class CompanionBuffInfo {
 		}
 		return null;
 	}
-	
+
 	public static double get_exp_bonus_percent(CPet companion){
 		double total_exp = 0D;
 		for(CompanionBuffInfo bInfo : m_buffs.values()){
 			double exp = bInfo.get_exp_added_percent();
 			if(exp <= 0)
 				continue;
-			
+
 			if(companion.hasSkillEffect(bInfo.get_spell_id()))
 				total_exp += exp;
 		}
@@ -51,7 +52,7 @@ public class CompanionBuffInfo {
 			double friend_ship = bInfo.get_friend_ship_guage_percent();
 			if(friend_ship <= 0)
 				continue;
-			
+
 			if(companion.hasSkillEffect(bInfo.get_spell_id()))
 				total_friend_ship += friend_ship;
 		}
@@ -63,7 +64,7 @@ public class CompanionBuffInfo {
 			double pvp_melee_offense = bInfo.get_pvp_offense();
 			if(pvp_melee_offense <= 0)
 				continue;
-			
+
 			if(companion.hasSkillEffect(bInfo.get_spell_id()))
 				total_pvp_melee_offense += pvp_melee_offense;
 		}
@@ -75,13 +76,13 @@ public class CompanionBuffInfo {
 			int pvp_melee_defense = bInfo.get_pvp_defense();
 			if(pvp_melee_defense == 0)
 				continue;
-			
+
 			if(companion.hasSkillEffect(bInfo.get_spell_id()))
 				total_pvp_melee_defense += pvp_melee_defense;
 		}
 		return total_pvp_melee_defense;
 	}
-	
+
 	private static CompanionBuffInfo newInstance(CDefinitionScript.Rows rs) throws SQLException{
 		return newInstance()
 				.set_item_id(rs.getInt("item_id"))
@@ -95,11 +96,11 @@ public class CompanionBuffInfo {
 				.set_effect_id(rs.getInt("effect_id"))
 				.set_trigger_effect_id(rs.getInt("trigger_effect_id"));
 	}
-	
+
 	private static CompanionBuffInfo newInstance(){
 		return new CompanionBuffInfo();
 	}
-	
+
 	private int m_item_id;
 	private int m_spell_id;
 	private int m_duration;
@@ -110,9 +111,9 @@ public class CompanionBuffInfo {
 	private int m_pvp_defense;
 	private int m_effect_id;
 	private int m_trigger_effect_id;
-	
+
 	private CompanionBuffInfo(){}
-	
+
 	public CompanionBuffInfo set_item_id(int item_id){
 		m_item_id = item_id;
 		return this;

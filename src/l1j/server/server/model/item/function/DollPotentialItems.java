@@ -1,3 +1,4 @@
+// 잠재력 주문서 종류에 맞춰 마법인형 강화를 요청한다.
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.Instance.CItem;
@@ -8,8 +9,6 @@ final class DollPotentialItems {
     private DollPotentialItems() {}
 
     static void apply(User pc, CItem scroll, CItem doll) {
-        // Both objects must still be the same live inventory instances selected
-        // by the client. A missing target must not crash the item handler.
         if (pc == null || scroll == null || doll == null || scroll == doll
                 || scroll.getItem() == null || doll.getItem() == null
                 || pc.getInventory().GetByServerID(scroll.getId()) != scroll

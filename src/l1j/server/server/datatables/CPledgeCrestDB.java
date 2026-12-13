@@ -1,3 +1,4 @@
+// 혈맹 문장을 저장하고 조회한다.
 package l1j.server.server.datatables;
 
 import java.io.IOException;
@@ -27,36 +28,25 @@ import java.util.logging.Logger;
 
 import l1j.server.Config;
 import l1j.server.DatabaseFactory;
-import l1j.server.server.model.CWorld;
 import l1j.server.server.model.CPledge;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.sc.packet.SC_ReturnedStat;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.storage.CacheD;
 
-/** Pledge crest bytes and IDs are independent of world object allocation.
- * All file/SQL mutations run on startup, GM reload, or existing CacheD workers.
- * CACHE_LOCK protects only short in-memory publication/retirement; packet
- * readers never take either lock. The class monitor serializes durable writes
- * with ClanTable reload. No new worker, queue, or DB table is needed.
- */
 public final class CPledgeCrestDB {
     private static final Logger LOG = Logger.getLogger(CPledgeCrestDB.class.getName());
     public static final int EMBLEM_SIZE = 384;
     private static final int MAX_WIRE_BYTES = 65535 - 9;
-    // IdFactory's persistent object range starts at 0x10000000. Legacy crest
-    // IDs in that range remain readable, but no new crest consumes that range.
     private static final int MAX_CREST_ID = 0x0fffffff;
     private static final int RETIRED_LIMIT = 256;
     private static final long CHANGE_INTERVAL_NS = 5_000_000_000L;
     private static final long NOTICE_RETRY_MS = 250L;
     private static final Path DIR = Path.of("emblem");
-    // Keep new managed files separate from the administrator's preexisting
-    // numeric emblem files. The binary file format and packet stay unchanged.
     private static final Path MANAGED_DIR = DIR.resolve("rkern-managed");
     private static final Path SEQUENCE = MANAGED_DIR.resolve(".rkern-crest-sequence");
-    // Independent marker survives loss of the managed directory itself.
     private static final Path INITIALIZED = DIR.resolve(".rkern-crest-initialized");
     private static final String MAGIC = "RKERN_CREST_V1";
     private static final Object CACHE_LOCK = new Object();
@@ -68,8 +58,6 @@ public final class CPledgeCrestDB {
     private static final Set<Integer> uncertain = ConcurrentHashMap.newKeySet();
     private static volatile int tutorialId;
     private static volatile boolean writable;
-    // Class monitor only. firstManaged distinguishes existing legacy files
-    // from this allocator's files; older legacy files are never auto-deleted.
     private static boolean loaded, sequencePersisted;
     private static int firstManaged, lastId, durableLastId;
 
@@ -86,9 +74,6 @@ public final class CPledgeCrestDB {
     public static int GetVisibleId(int id) { return Get(id) == null ? 0 : id; }
     public static int GetTutorialId() { return tutorialId; }
 
-    /** Called with a completely loaded clan table, before world publication.
-     * The caller serializes reload with UploadOnWorker using this class monitor.
-     */
     public static synchronized void LoadClans(Collection<CPledge> clans) {
         final ConcurrentHashMap<Integer, Crest> next = new ConcurrentHashMap<>();
         final HashMap<Integer, Integer> owners = new HashMap<>();
@@ -107,12 +92,8 @@ public final class CPledgeCrestDB {
         boolean cleanup = !loaded;
         try {
             Files.createDirectories(DIR);
-            // Include *all* old numeric files in the low range, even inactive
-            // files. This prevents collisions with pre-migration client IDs.
             highest = Math.max(highest, highestFileId(DIR));
             if (Files.notExists(MANAGED_DIR, LinkOption.NOFOLLOW_LINKS)) {
-                // Only a genuinely new installation may initialize a sequence.
-                // An existing empty directory is NOT evidence that no IDs were issued.
                 if (loaded || sequencePersisted || !Files.notExists(INITIALIZED, LinkOption.NOFOLLOW_LINKS))
                     throw new IOException("Managed crest directory disappeared; restore the original sequence");
                 ensureInitializedMarker();
@@ -134,10 +115,6 @@ public final class CPledgeCrestDB {
             LOG.log(Level.SEVERE, "Pledge crest allocator unavailable; existing crests remain readable", failure);
         }
         synchronized (CACHE_LOCK) {
-            // Keep the bounded old-ID history across GM reload. Previously
-            // active IDs which vanished from the DB are now retired as well.
-            // Active IDs are reloaded from disk, not silently replaced with
-            // historical bytes if their file is missing or invalid.
             final int nextTutorial = next.containsKey(tutorial) ? tutorial : 0;
             preserveRetiredOnReload(next, refs, tutorial);
             activeByClan.clear();
@@ -150,12 +127,9 @@ public final class CPledgeCrestDB {
             uncertain.clear();
         }
         loaded = true;
-        // Only after a complete startup DB load, before runtime services start.
-        // Never delete pre-migration files or any currently referenced ID.
         if (cleanup && writable && sequencePersisted) cleanupStartupOrphans(refs, tutorial);
     }
 
-    // CACHE_LOCK held. Carry only immutable bytes, never clan/player objects.
     private static void preserveRetiredOnReload(Map<Integer, Crest> next,
             Map<Integer, Integer> refs, int tutorial) {
         final Map<Integer, Crest> previous = cache;
@@ -178,7 +152,6 @@ public final class CPledgeCrestDB {
                 ? DIR.resolve(filename) : managedFile;
         if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) return;
         try (InputStream input = Files.newInputStream(file)) {
-            // Bound legacy file reads as well as the client packet length.
             final byte[] bytes = input.readNBytes(MAX_WIRE_BYTES + 1);
             if (bytes.length > 0 && bytes.length <= MAX_WIRE_BYTES) target.put(id, new Crest(bytes));
             else LOG.warning("Invalid pledge crest length: " + id);
@@ -226,14 +199,9 @@ public final class CPledgeCrestDB {
         sequencePersisted = true;
     }
 
-    /** Advance durably *before* creating or announcing any new ID. No wrap or
-     * reuse after deletion, rollback, or process restart. Atomic move is required;
-     * an unsupported filesystem fails only crest registration, not game startup.
-     */
     private static int reserveId() throws IOException {
         if (!writable || lastId >= MAX_CREST_ID) throw new IOException("Pledge crest ID range unavailable");
         try {
-            // Do not recreate a sequence removed during live operation.
             loadSequence(0);
             if (lastId >= MAX_CREST_ID) throw new IOException("Pledge crest ID range exhausted");
             final int id = lastId + 1;
@@ -268,7 +236,6 @@ public final class CPledgeCrestDB {
             durableLastId = id;
             lastId = id;
         } catch (IOException | RuntimeException failure) {
-            // An uncertain rename must never be followed by ID reuse.
             writable = false;
             throw failure;
         } finally { deleteQuietly(tmp); }
@@ -283,7 +250,6 @@ public final class CPledgeCrestDB {
     private static void storeNewFile(int id, byte[] bytes) throws IOException {
         final String filename = Integer.toString(id);
         final Path file = MANAGED_DIR.resolve(filename);
-        // Reject unexpected external additions rather than shadow a legacy ID.
         if (!Files.notExists(DIR.resolve(filename), LinkOption.NOFOLLOW_LINKS))
             throw new IOException("Legacy crest ID collision: " + id);
         boolean created = false;
@@ -296,9 +262,6 @@ public final class CPledgeCrestDB {
         }
     }
 
-    /** At most one pending registration per pledge. Packet buffers are copied
-     * before handoff; no object ID, file access, or JDBC on the packet owner.
-     */
     public static boolean QueueUpload(CPledge clan, int actorId, byte[] bytes) {
         if (clan == null || actorId <= 0 || bytes == null || bytes.length < EMBLEM_SIZE
                 || clan.IsDismissed() || isTutorial(clan)) return false;
@@ -314,8 +277,6 @@ public final class CPledgeCrestDB {
             if (!same && !writable) return false;
             if (!clan.TryAdmitCrestChange(System.nanoTime(), CHANGE_INTERVAL_NS)) return false;
             if (same) {
-                // A previous notification may have been rejected or lost.
-                // Reannounce the committed ID without consuming an ID or SQL.
                 notifyCommitted(clanId, currentId);
                 admitted = true;
                 return true;
@@ -344,8 +305,6 @@ public final class CPledgeCrestDB {
                 id = storeAndPublish(clan, actorId, bytes);
             }
             if (id == 0) return;
-            // The durable ID/bytes are already published. Notification failure
-            // must not roll back the crest or allocate a second crest ID.
             notifyCommitted(clanId, id);
             handedOff = true;
         } catch (IOException | RuntimeException failure) {
@@ -355,15 +314,11 @@ public final class CPledgeCrestDB {
         }
     }
 
-    /** Owns the pending slot until the initial notice or its one bounded
-     * retry resolves. A later same-image request can always reannounce again.
-     */
     private static void notifyCommitted(int clanId, int id) {
         final CWorld world = CWorld.getInstance();
         final CIOThreadCallback cio = CIOThreadCallback.getInstance();
         final Runnable action = () -> {
             if (CWorld.getInstance() != world) return;
-            // GM reload may replace the clan object without changing the ID.
             final CPledge live = world.getClan(clanId);
             if (live == null || live.IsDismissed() || live.getEmblemId() != id) return;
             boolean failed = false;
@@ -377,7 +332,6 @@ public final class CPledgeCrestDB {
         };
         cio.completeWorldMutation(world, action, failure -> {
             if (failure == null) { pending.remove(clanId); return; }
-            // Existing CIO wheel only; never retry disk/SQL or loop indefinitely.
             try {
                 cio.completeOnShard(0, NOTICE_RETRY_MS, action, retryFailure -> {
                     try {
@@ -392,7 +346,6 @@ public final class CPledgeCrestDB {
         });
     }
 
-    // Class monitor held. Keep the old ID/bytes until SQL confirms the new ID.
     private static int storeAndPublish(CPledge clan, int actorId, byte[] bytes) throws IOException {
         final int clanId = clan.getClanId();
         if (!writable || uncertain.contains(clanId) || clan.IsDismissed() || isTutorial(clan)
@@ -407,8 +360,6 @@ public final class CPledgeCrestDB {
         try {
             rows = updateEmblem(clanId, name, oldId, actorId, id);
         } catch (SQLException | RuntimeException failure) {
-            // A lost JDBC acknowledgement can mean the UPDATE committed.
-            // Never delete the candidate or admit another update on ambiguity.
             if (!confirmCommitted(clanId, name, id)) {
                 uncertain.add(clanId);
                 LOG.log(Level.SEVERE, "Uncertain crest commit; reload clan data before retry: " + clanId, failure);
@@ -429,8 +380,6 @@ public final class CPledgeCrestDB {
     }
 
     private static int updateEmblem(int clanId, String name, int oldId, int actorId, int id) throws SQLException {
-        // Persist only the crest column. General metadata writers cannot revert
-        // it, and DB rank/membership protect a queued request after expulsion.
         final String sql = "UPDATE clan_data SET emblem_id=? WHERE clan_id=? AND clan_name=? "
                 + "AND COALESCE(emblem_id,0)=? AND EXISTS (SELECT 1 FROM characters "
                 + "WHERE objid=? AND ClanID=? AND ClanRank IN (4,10))";
@@ -460,13 +409,12 @@ public final class CPledgeCrestDB {
                 final Integer previous = activeByClan.put(clanId, id);
                 activeRefs.merge(id, 1, Integer::sum);
                 retired.remove(id);
-                clan.setEmblemId(id); // visible only AFTER bytes and DB are ready
+                clan.setEmblemId(id);
                 if (previous != null) dropReference(previous);
                 published = true;
             }
         }
         if (!published) {
-            // A committed deletion/merge may have won. Check DB before cleanup.
             deleteManagedIfUnreferenced(id);
             return 0;
         }
@@ -474,8 +422,6 @@ public final class CPledgeCrestDB {
         return id;
     }
 
-    // CACHE_LOCK held. A shared legacy ID remains live until its last user is
-    // gone. Keep only a small, bounded history for in-flight old client requests.
     private static void dropReference(int id) {
         final Integer count = activeRefs.get(id);
         if (count == null) return;
@@ -490,10 +436,6 @@ public final class CPledgeCrestDB {
         }
     }
 
-    /** Only after durable clan deletion/merge and world removal. No disk/SQL
-     * under the game owner's short cache lock. Cleanup is best effort and
-     * startup sweeps leftover managed files after a crash or queue rejection.
-     */
     public static void OnClanRemoved(CPledge clan) {
         final int clanId = clan.getClanId();
         final Integer old;

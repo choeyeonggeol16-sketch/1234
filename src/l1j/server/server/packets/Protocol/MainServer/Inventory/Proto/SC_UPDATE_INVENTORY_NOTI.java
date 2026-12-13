@@ -1,4 +1,6 @@
+// 소지품의 변경된 아이템 정보를 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Inventory.Proto;
+
 import java.util.LinkedList;
 import java.util.List;
 
@@ -10,9 +12,7 @@ import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
-/**
- * 인벤토리 아이템 갱신 통지 (0x024D) — repeated ItemInfo(1)만.
- */
+
 public final class SC_UPDATE_INVENTORY_NOTI extends ProtoPacket {
 
     private final List<ItemInfo> _items = new LinkedList<>();
@@ -69,7 +69,6 @@ public final class SC_UPDATE_INVENTORY_NOTI extends ProtoPacket {
         }
     }
 
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, List<ItemInfo> _items) {
         for (ItemInfo item : _items) {
                 w.msg(1);

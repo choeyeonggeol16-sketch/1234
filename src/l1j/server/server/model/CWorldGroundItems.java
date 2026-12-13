@@ -1,19 +1,20 @@
+// 전리품을 수령자에게 지급하거나 지정된 좌표의 바닥에 놓는다.
 package l1j.server.server.model;
-
-import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.inventory.CInventory;
-import l1j.server.server.model.inventory.CGroundInventory;
-import l1j.server.server.model.map.CMap;
-import l1j.server.server.model.map.CWorldMap;
-import l1j.server.server.model.world.instance.CInstantZone;
-import l1j.server.server.model.world.instance.CInstantZoneManager;
 
 import static l1j.server.server.model.CWorld.PICK_GROUND;
 import static l1j.server.server.model.CWorld.PICK_INVENTORY;
 import static l1j.server.server.model.CWorld.PICK_REJECTED;
 
-/** Settles loot into inventories and owns ground tile lookup for this world. */
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CGroundInventory;
+import l1j.server.server.model.inventory.CInventory;
+import l1j.server.server.model.item.CItemId;
+import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.map.CWorldMap;
+import l1j.server.server.model.world.instance.CInstantZone;
+import l1j.server.server.model.world.instance.CInstantZoneManager;
+
 final class CWorldGroundItems {
     private final CWorld world;
     private final CWorldMapObjects mapObjects;
@@ -23,13 +24,11 @@ final class CWorldGroundItems {
         this.mapObjects = mapObjects;
     }
 
-    /** Validate ownership before a party route; tradeItem revalidates under both inventory monitors. */
     boolean ownsStack(CInventory source, CItem item, int count) {
         return source != null && item != null && count > 0
                 && source.GetByServerID(item.getId()) == item && count <= item.getCount();
     }
 
-    /** Existing ordered inventory monitors remain authoritative for each transfer. */
     int pickItem(CLocation origin, CInventory source, CItem item, int count,
             User recipient) {
         if (origin == null || !ownsStack(source, item, count)) return PICK_REJECTED;
@@ -69,11 +68,10 @@ final class CWorldGroundItems {
                 && session != null && session.isConnected() && session.getActiveChar() == recipient;
     }
 
-    /** Caller holds the recipient's existing logout/save lifecycle monitor. */
     private boolean addToInventory(CInventory source, CItem item, int count,
             User recipient) {
         final CInventory dest = recipient.getInventory();
-        final CItem adena = item.getItemId() == l1j.server.server.model.item.CItemId.ADENA
+        final CItem adena = item.getItemId() == CItemId.ADENA
                 ? dest.GetFirstItemByClassID(item.getItemId()) : null;
         return (adena == null || (long) adena.getCount() + count <= 2_000_000_000L)
                 && source.tradeItem(item, count, dest) != null;
@@ -94,15 +92,12 @@ final class CWorldGroundItems {
         final short map = (short) expected.getId();
         final CGroundInventory ground = tryGroundInventory(x, y, expected);
         if (ground == null) return false;
-        // Pickup may have removed an empty bucket between lookup and transfer.
-        // Preserve the existing ground -> source monitor order.
         synchronized (ground) {
             if (ground.getMap() != expected || findGroundInventory(x, y, map) != ground) return false;
             return source.tradeItem(item, count, ground) != null;
         }
     }
 
-    // Legacy nearest-passable order, precomputed instead of allocating a BFS per item.
     private static final byte[] DROP_OFFSETS = { 0, 0, 0, -1, 1, -1, 1, 0, 1, 1, 0, 1, -1, 1, -1, 0, -1, -1, 0, -2, 1, -2, -1, -2, 2, -2, 2, -1, 2, 0, 2, 1, 2, 2, 1, 2, 0, 2, -1, 2, -2, 2, -2, 1, -2, 0, -2, -1, -2, -2, 0, -3, 1, -3, -1, -3, 2, -3, -2, -3, 3, -3, 3, -2, 3, -1, 3, 0, 3, 1, 3, 2, 3, 3, 2, 3, 1, 3, 0, 3, -1, 3, -2, 3, -3, 3, -3, 2, -3, 1, -3, 0, -3, -1, -3, -2, -3, -3 };
 
     boolean putItem(CLocation origin, CInventory source, CItem item) {
@@ -116,7 +111,6 @@ final class CWorldGroundItems {
         return dropAtTile(source, item, item.getCount(), x, y, origin);
     }
 
-    /** Try the corpse tile and nearby passable tiles, without changing stack caps. */
     boolean recoverRemainder(CLocation origin, CInventory source, CItem item) {
         if (origin == null || source == null || item == null) return false;
         if (source.GetByServerID(item.getId()) != item || item.getCount() <= 0) return true;
@@ -147,12 +141,10 @@ final class CWorldGroundItems {
             if (tile.getMap() != expected || item.getMap() != expected
                     || world.findObject(item.getId()) != item
                     || findGroundInventory(tile.getX(), tile.getY(), mapId) != tile) return false;
-            // Checks exact inventory ownership and both receipt states before deleting any auxiliary rows.
             return tile.DeleteItemAmount(item) > 0;
         }
     }
 
-    /** A numeric map ID can be reused after an instance closes. */
     CGroundInventory findGroundInventory(int x, int y, short mapId) {
         final var map = mapObjects.registry(mapId, false);
         if (map == null || !(map.get(groundKey(x, y)) instanceof CGroundInventory ground)) return null;
@@ -181,7 +173,6 @@ final class CWorldGroundItems {
                 if (terrain.findMap(mapId) != expected) return null;
                 final CWorldObject current = registry.get(key);
                 if (current == null) {
-                    // Only the fresh, unpublished tile's monitor is acquired under this stripe.
                     final var created = new CGroundInventory(key, x, y, expected);
                     synchronized (created) {
                         mapObjects.enter(created, false);
@@ -194,7 +185,6 @@ final class CWorldGroundItems {
                 if (ground.getMap() == expected) return ground;
                 retired = ground;
             }
-            // An outstanding pickup owns the item and its original tile. Never overwrite it.
             synchronized (retired) {
                 if (registry.get(key) != retired) continue;
                 if (retired.getSize() != 0) return null;

@@ -1,3 +1,4 @@
+// 계정 이름으로 정산 기록을 삭제한다.
 package l1j.server.server.datatables;
 
 import java.sql.Connection;
@@ -8,7 +9,6 @@ import java.util.logging.Logger;
 
 import l1j.server.DatabaseFactory;
 
-/** Account settlement operations unrelated to the removed cash-trade board. */
 public final class AccountSettlementTable {
     private static final Logger LOG = Logger.getLogger(AccountSettlementTable.class.getName());
 

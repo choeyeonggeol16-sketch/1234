@@ -1,3 +1,4 @@
+// NPC가 지정된 대상을 따라가도록 하고 추종이 끝나면 상태를 정리한다.
 package l1j.server.server.model.npc.ai.action;
 
 import l1j.server.server.model.CCreature;
@@ -7,10 +8,6 @@ public final class dFollow {
     private dFollow() {
     }
 
-    /**
-     * @return true only when following cannot continue (the previous
-     *         noTarget() contract); false when following/standing normally.
-     */
     public static boolean follow(
             final CNPC follower,
             final CCreature master) {
@@ -29,9 +26,6 @@ public final class dFollow {
             return true;
         }
 
-        // Preserve L1's 2-tile follow distance. A completed follow must
-        // retire the cached goal so old positions cannot survive a teleport,
-        // map switch, target replacement, or combat-to-follow transition.
         if (follower.getTileLineDistance(master)
                 <= CNpcMoveAction.FOLLOW_RADIUS) {
             clear(follower);
@@ -46,9 +40,6 @@ public final class dFollow {
         final boolean hadFollowGoal =
                 CNpcMoveAction.clearGoalAndReport(follower);
         SetMoving.clearProgress(follower);
-        // close-range noTarget() runs repeatedly on every follower.
-        // Once the previous route is retired, do not invalidate A* state
-        // again on every idle tick. Only live movement needs this cleanup.
         if (hadFollowGoal
                 || follower._moveTargetId != 0
                 || follower._moveSide != -1

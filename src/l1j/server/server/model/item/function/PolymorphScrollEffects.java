@@ -1,3 +1,4 @@
+// 주문서에 맞는 변신 외형을 선택하고 적용한다.
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.Instance.User;

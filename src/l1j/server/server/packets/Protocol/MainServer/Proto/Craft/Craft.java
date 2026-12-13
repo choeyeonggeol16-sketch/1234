@@ -1,18 +1,13 @@
+// 아이템 제작에 필요한 조건과 재료 및 결과 정보를 묶는다.
 package l1j.server.server.packets.Protocol.MainServer.Proto.Craft;
 
 import java.io.IOException;
 import java.util.Map;
 
 import l1j.server.server.packets.Protocol.MainServer.Proto.CRecipeDB;
-
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Stream.ProtoInputStream;
 
-/**
- * 제작 항목 본체 — craftinfo.dat 로드, 클라 전송은 ProtoWriter.
- * 와이어: 1 id / 2 craft_attr / 3 required_classes / 4 required_quests
- *        5 required_sprites / 6 required_items / 7 inputs / 8 outputs / 9 batch_delay_sec
- */
 public class Craft {
 
     private int _id;
@@ -27,13 +22,11 @@ public class Craft {
 
     public static Map<Integer, Craft> all() { return CRecipeDB.all(); }
 
-    /** LEN 필드 본문을 바이트로 뽑아서 서브 파서에 넘김 */
     static byte[] readSub(ProtoInputStream in) throws IOException {
         byte[] b = in.readBytes();
         return b == null ? new byte[0] : b;
     }
 
-    // ── getter/setter ──
     public int get_id(){ return _id; }
     public void set_id(int v){ _id = v; }
     public CraftAttr get_attr(){ return _attr; }
@@ -53,7 +46,6 @@ public class Craft {
     public int get_batchDelaySec(){ return _batchDelaySec; }
     public void set_batchDelaySec(int v){ _batchDelaySec = v; }
 
-    // ── 역직렬화 (craftinfo.dat) ──
     public static Craft parse(ProtoInputStream in) throws IOException {
         Craft c = new Craft();
         while(!in.isAtEnd()){
@@ -73,12 +65,11 @@ public class Craft {
         }
         return c;
     }
-    
+
     public static Craft getCraft(int craftId){
         return all().get(craftId);
     }
 
-    // ── 직렬화 ──
     public void writeTo(ProtoWriter w){
         w.int32(1, _id);
         if(_attr != null){ w.msg(2); _attr.writeTo(w); w.end(); }

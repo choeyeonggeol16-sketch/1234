@@ -1,3 +1,4 @@
+// 게시판에 등록된 글 목록을 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import java.nio.charset.Charset;
@@ -14,7 +15,6 @@ import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.world.community.CCommunity.ArticleHeader;
 import l1j.server.server.model.world.event.bugrace.CBugRace.LaneState;
 
-/** Encodes the classic board list and special board layouts. */
 public final class SC_Board {
     public static final int RANKS = 3;
     public static final int ENCHANT = 4;
@@ -54,7 +54,7 @@ public final class SC_Board {
 
 	private void writeImpl(Assemble buffer) {
 		switch (_mode) {
-		case 1: { // 일반 게시판 패킷 구조
+		case 1: {
 			buffer.writeC(Opcodes.S_BOARD_LIST);
 			buffer.writeC(0);
 			buffer.writeD(_boardObjId);
@@ -76,7 +76,7 @@ public final class SC_Board {
 			}
 			break;
 		}
-		case 2: { // 버경 게시판
+		case 2: {
 			buffer.writeC(Opcodes.S_HYPERTEXT);
 			buffer.writeD(_boardObjId);
 			buffer.writeS("maeno4");
@@ -89,7 +89,7 @@ public final class SC_Board {
 			}
 			break;
 		}
-		case 3: { // 전체 랭킹
+		case 3: {
 			buffer.writeC(Opcodes.S_BOARD_LIST);
 			buffer.writeC(0);
 			buffer.writeD(_boardObjId);
@@ -114,7 +114,7 @@ public final class SC_Board {
 			}
 			break;
 		}
-		case 4: { // 인챈트 랭킹
+		case 4: {
 			buffer.writeC(Opcodes.S_BOARD_LIST);
 			buffer.writeC(0);
 			buffer.writeD(_boardObjId);
@@ -132,7 +132,7 @@ public final class SC_Board {
 			}
 			break;
 		}
-		case 5: { // 수표 감시
+		case 5: {
 			buffer.writeC(Opcodes.S_BOARD_LIST);
 			buffer.writeC(0);
 			buffer.writeD(_boardObjId);

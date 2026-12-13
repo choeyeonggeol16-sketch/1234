@@ -1,21 +1,24 @@
+// 투견 경기 한 회의 준비와 진행, 종료를 처리한다.
 package l1j.server.server.model.character.combat.arena.dogfight.game;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.CMessenger;
+import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.character.combat.arena.dogfight.DogFightSettings;
 import l1j.server.server.model.character.combat.arena.dogfight.history.DogFightHistory;
 import l1j.server.server.model.character.combat.arena.dogfight.history.DogFightTicketInfo;
 import l1j.server.server.model.character.combat.arena.dogfight.instance.CDogFightFighter;
 import l1j.server.server.model.character.combat.arena.dogfight.instance.IFighterDeadNotifyHandler;
 import l1j.server.server.model.character.combat.arena.dogfight.instance.IFighterGameEndedHandler;
-import l1j.server.server.model.network.thread.CServerTimer;
-import l1j.server.server.model.world.instance.CInstantZoneWork;
-import l1j.server.server.model.Instance.CNPC;
-import l1j.server.server.model.Instance.CMessenger;
-import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.companion.basic.classinfo.CompanionClassInfo;
 import l1j.server.server.model.network.core.sc.packet.SC_NpcChatPacket;
+import l1j.server.server.model.network.thread.CServerTimer;
+import l1j.server.server.model.world.instance.CInstantZoneWork;
 import l1j.server.server.shared.GameRandom;
 
 public class DogFightGame implements IFighterDeadNotifyHandler{
@@ -29,11 +32,11 @@ public class DogFightGame implements IFighterDeadNotifyHandler{
 			game.add_fighter(instance);
 		return game;
 	}
-	
+
 	private static DogFightGame newInstance(){
 		return new DogFightGame();
 	}
-	
+
 	private CNPC m_caster;
 	private CMessenger m_messenger;
 	private int m_ready_remain_seconds;
@@ -60,7 +63,7 @@ public class DogFightGame implements IFighterDeadNotifyHandler{
 		m_fighter_dead_lock = new Object();
 		if(m_caster == null)
 			throw new IllegalArgumentException(String.format("[투견] 캐스터npc를 찾을 수 없습니다. 엔피씨아이디 : %d", DogFightSettings.CASTER_NPC_ID));
-		
+
 		m_ready_remain_seconds = 0;
 	}
 	private void set_game_info(DogFightGameInfo game_info){
@@ -84,18 +87,18 @@ public class DogFightGame implements IFighterDeadNotifyHandler{
 		m_all_fighters.add(fighter);
 		fighters.add(fighter.set_dead_notify(this));
 	}
-	
+
 	public CDogFightFighter get_leader(int corner_id){
 		synchronized (m_fighter_dead_lock) {
 			var fighters = m_fighters.get(corner_id);
 			return fighters == null || fighters.isEmpty() ? null : fighters.get(0);
 		}
 	}
-	
+
 	public static CDogFightFighter getDogFight(int i) {
 		return DogFightHistory.getInstance().get_leader(i);
 	}
-	
+
 	public CNPC get_caster(){
 		return m_caster;
 	}
@@ -105,7 +108,7 @@ public class DogFightGame implements IFighterDeadNotifyHandler{
 	public boolean is_fight(){
 		return m_is_fight;
 	}
-	
+
 	public void set_fight(boolean is_fight){
 		m_is_fight = is_fight;
 	}
@@ -119,11 +122,11 @@ public class DogFightGame implements IFighterDeadNotifyHandler{
 			synchronized(m_fighter_dead_lock){
 				if(!is_run())
 					return;
-				
+
 				ArrayList<CDogFightFighter> fighters = m_fighters.get(dogfighter.get_corner_id());
 				if(fighters == null)
 					return;
-				
+
 				for(CDogFightFighter fighter : fighters){
 					if(!fighter.isDead())
 						return;
@@ -134,10 +137,9 @@ public class DogFightGame implements IFighterDeadNotifyHandler{
 					for(Integer corner_id : m_fighters.keySet()){
 						if(m_down_fighters.containsKey(corner_id))
 							continue;
-						
+
 						m_is_run = false;
 						winners = m_fighters.get(corner_id);
-						// Preserve this result if cancellation retires the roster before the callbacks.
 						participants = new ArrayList<>(m_all_fighters);
 						onEnded = m_ended_handler;
 						select_corner_id = corner_id;
@@ -148,8 +150,8 @@ public class DogFightGame implements IFighterDeadNotifyHandler{
 			if(winners != null && select_corner_id != -1){
 				send_caster_message(
 						String.format(
-								DogFightSettings.WINNER_MESSAGE, 
-								DogFightHistory.getInstance().get_current_game_number(), 
+								DogFightSettings.WINNER_MESSAGE,
+								DogFightHistory.getInstance().get_current_game_number(),
 								winners.get(0).get_corner_name()
 						));
 				do_game_ended_trigger(select_corner_id, participants);
@@ -166,7 +168,7 @@ public class DogFightGame implements IFighterDeadNotifyHandler{
 	public void send_messenger_message(String message){
 		if(m_messenger != null){
 			m_messenger.set_current_message(message);
-			m_messenger.broadcast_message();			
+			m_messenger.broadcast_message();
 		}
 	}
     private final class CMatchNoticeTimer implements Runnable {
@@ -250,13 +252,13 @@ public class DogFightGame implements IFighterDeadNotifyHandler{
 		for(CDogFightFighter fighter : fighters)
 			fighter.on_three_seconds_trigger(remain_seconds);
 	}
-	
+
 	private void do_game_start_trigger(){
 		ArrayList<CDogFightFighter> fighters = get_shuffle_fighters();
 		for(CDogFightFighter fighter : fighters)
 			fighter.on_game_start_trigger();
 	}
-	
+
 	private void do_game_ended_trigger(int winner_id, ArrayList<CDogFightFighter> fighters){
 		GameRandom.shuffle(fighters);
 		for(CDogFightFighter fighter : fighters){
@@ -266,24 +268,24 @@ public class DogFightGame implements IFighterDeadNotifyHandler{
 				fighter.on_game_lose_trigger();
 		}
 	}
-	
+
 	private ArrayList<CDogFightFighter> get_shuffle_fighters(){
 		ArrayList<CDogFightFighter> fighters = new ArrayList<CDogFightFighter>(m_all_fighters);
 		GameRandom.shuffle(fighters);
 		return fighters;
 	}
-	
+
 	private ArrayList<CDogFightFighter> create_different_fighters(Integer corner_id){
 		ArrayList<CDogFightFighter> fighters = new ArrayList<CDogFightFighter>();
 		for(Integer c_id : m_fighters.keySet()){
 			if(c_id == corner_id)
 				continue;
-			
+
 			fighters.addAll(m_fighters.get(c_id));
 		}
 		return fighters;
 	}
-	
+
 	public synchronized void stopTimers(){
 		m_is_run = false;
 		m_is_fight = false;
@@ -300,20 +302,18 @@ public class DogFightGame implements IFighterDeadNotifyHandler{
 				try {
 					fighter.deleteMe();
 				} catch (RuntimeException failure) {
-					// A late notification failure must not strand other fighters.
 					if (CWorld.getInstance().findObject(fighter.getId()) == fighter) {
 						if (pending == null) pending = failure;
 						else if (pending != failure) pending.addSuppressed(failure);
 					} else {
-						java.util.logging.Logger.getLogger(DogFightGame.class.getName()).log(
-								java.util.logging.Level.WARNING, "Fighter cleanup failed " + fighter.getId(), failure);
+						Logger.getLogger(DogFightGame.class.getName()).log(
+								Level.WARNING, "Fighter cleanup failed " + fighter.getId(), failure);
 					}
 				} finally {
 					fighter.set_dead_notify(null);
 				}
 			}
 		}
-		// Keep the roster available for a retry if world removal itself failed.
 		if (pending != null) throw pending;
 		synchronized (m_fighter_dead_lock) {
 			m_ended_handler = null;
@@ -323,4 +323,3 @@ public class DogFightGame implements IFighterDeadNotifyHandler{
 		}
 	}
 }
-

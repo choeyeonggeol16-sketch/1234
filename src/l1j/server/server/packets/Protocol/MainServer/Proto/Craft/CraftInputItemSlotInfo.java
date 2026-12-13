@@ -1,3 +1,4 @@
+// 사용자가 제작 재료 슬롯마다 지정한 아이템 정보를 읽는다.
 package l1j.server.server.packets.Protocol.MainServer.Proto.Craft;
 
 import java.util.LinkedList;
@@ -5,9 +6,6 @@ import java.util.LinkedList;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.inventory.CInventory;
 
-/**
- * 유저가 제작 요청 시 보낸 재료 슬롯 정보 (CS_CRAFT_MAKE_REQ repeated slotInfo 항목).
- */
 public class CraftInputItemSlotInfo {
 
     private int _input_slot_no;
@@ -37,20 +35,18 @@ public class CraftInputItemSlotInfo {
     public int get_bless()                    { return _bless; }
     public void set_bless(int val)            { _bless = val; }
 
-    // [7번-룸티스] 룸티스 귀걸이 8종은 축복 여부와 무관하게 제작 재료로 인정
     private static boolean is룸티스귀걸이(int itemId){
-        return (itemId >= 22229 && itemId <= 22231)     // 붉은/푸른/보랏빛(일반)
-                || (itemId >= 222337 && itemId <= 222339) // 붉은/푸른/보랏빛(축복)
-                || itemId == 222340 || itemId == 222341;  // 검은빛(일반/축복)
+        return (itemId >= 22229 && itemId <= 22231)
+                || (itemId >= 222337 && itemId <= 222339)
+                || itemId == 222340 || itemId == 222341;
     }
 
-    /** 인벤 아이템이 이 슬롯의 요구사항과 일치하는지 — server 원본 그대로 */
     public boolean isInput(CItem item){
         if(_item_name_id != item.getItem().getItemDescId())
             return false;
 
         if(_bless != 3 && _bless != item.getBless()
-                && !is룸티스귀걸이(item.getItemId())) // [7번] 룸티스는 축복검사 우회
+                && !is룸티스귀걸이(item.getItemId()))
             return false;
 
         if(_enchant != item.getEnchantLevel())
@@ -99,7 +95,6 @@ public class CraftInputItemSlotInfo {
                 || CItem.calculateElementalEnchant(_elemental_enchant_type, _elemental_enchant_value) != 0;
     }
 
-    /** Match submitted selection fields without altering them while trying alternatives. */
     public boolean validation(CraftInputItem input) {
         if (input.get_nameId() != _item_name_id
                 || input.get_bless() != 3 && input.get_bless() != _bless

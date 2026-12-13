@@ -1,3 +1,4 @@
+// 자동 사냥의 시작과 중단을 처리한다.
 package l1j.server.server.packets.Protocol.MainServer.PlaySupport;
 
 import java.lang.ref.WeakReference;
@@ -7,31 +8,30 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.logging.Level;
+import java.util.logging.Logger;
+
 import l1j.server.server.Account;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.CCreature;
-import l1j.server.server.model.network.thread.CIOThreadCallback;
-import l1j.server.server.storage.CacheD;
-import java.util.logging.Logger;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_PssNativeWindow;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.network.utill.CConnectionState;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoReader;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
+import l1j.server.server.storage.CacheD;
 
-/** Server-side admission, allowance and expiry for the 19.02.15.1002 client PSS. */
 public final class PlaySupport2019 {
     private static final Logger LOG = Logger.getLogger(PlaySupport2019.class.getName());
     private static final int MAX_BODY = 8192;
-    // Observed on the supplied 2019 client: 2101 can have a zero-byte body.
-    private static final int LEGACY_EMPTY_MODE = 2; // LOCAL
+    private static final int LEGACY_EMPTY_MODE = 2;
     private static final int VALID = 0, INVALID_MAP = 1, UNKNOWN_ERROR = 99;
     private static final int TIME_EXPIRE = 3, USER_DEAD = 4;
     private static final String[] SETTING_FIELDS = {
@@ -42,7 +42,6 @@ public final class PlaySupport2019 {
 
     private PlaySupport2019() {}
 
-    /** Explicit GM experiment: send the C->S settings ID in the opposite direction. */
     public static void gmProbe2111(User gm, String param) {
         if (gm == null || !gm.isGm()) return;
         CUserSocket client = gm.getNetConnection();
@@ -74,7 +73,6 @@ public final class PlaySupport2019 {
                 + " / " + (mode == 0 ? "빈 본문" : "mode=" + mode));
     }
 
-    /** Receive the one-way client setting request; observe it without starting either AI. */
     public static void handleChangePlaySupportSettingRequest(CUserSocket client, byte[] data, int offset, int length) {
         User pc = player(client);
         if (pc == null || !pc.isGm()) return;
@@ -102,7 +100,6 @@ public final class PlaySupport2019 {
                 int number = field >>> 3;
                 if ((field & 7) == 0 && number >= 1 && number <= SETTING_FIELDS.length) {
                     int value = settings.varint32();
-                    // These are observed values, not validated controls for the server AI.
                     if (fields.length() != 0) fields.append(' ');
                     fields.append(SETTING_FIELDS[number - 1]).append('=').append(value);
                 } else settings.skip(field & 7);
@@ -147,7 +144,6 @@ public final class PlaySupport2019 {
                 sendStartPlaySupportAck(client, UNKNOWN_ERROR);
                 return;
             }
-            // Identical retries never renew a lease or a deadline.
             sendStartPlaySupportAck(client, current.mode() == mode ? VALID : UNKNOWN_ERROR);
             return;
         }
@@ -156,7 +152,6 @@ public final class PlaySupport2019 {
             SC_SystemMessage.send(pc, "기존 서버 자동사냥을 먼저 중지해 주세요.");
             return;
         }
-        // Nonblocking: DB lease admission happens on the existing ordered CacheD lane.
         if (!client.tryBeginPssClaim()) return;
         final PssOwner owner = new PssOwner(client, pc);
         final int charId = pc.getId();
@@ -235,7 +230,6 @@ public final class PlaySupport2019 {
         }
     }
 
-    /** Check an owner-thread movement/attack request without suppressing ordinary manual combat. */
     public static boolean rejectHuntTarget(User hunter, int targetId, CWorldObject target) {
         if (targetId <= 0) return false;
         final CUserSocket client = hunter.getNetConnection();
@@ -247,7 +241,6 @@ public final class PlaySupport2019 {
         return true;
     }
 
-    /** Native pursuit can begin before an attack packet reaches the server. */
     public static void advertiseUnavailableMonster(User hunter, CMonster target) {
         final CUserSocket client = hunter.getNetConnection();
         final ClientAutomationSession session = clientHuntSession(hunter, client);
@@ -257,7 +250,6 @@ public final class PlaySupport2019 {
             SC_PssNativeWindow.huntTargetState(client, hunter, session, target.getId(), session.mapId(), state);
     }
 
-    /** Used by monster visibility publications and real safety-tile changes. */
     public static void broadcastMonsterHuntState(CMonster monster) {
         for (User hunter : CWorld.getInstance().getVisiblePlayerFast(monster)) {
             final CUserSocket client = hunter.getNetConnection();
@@ -358,7 +350,7 @@ public final class PlaySupport2019 {
         final PssConfig.Settings settings = PssConfig.get();
         final long day = PssDailyQuota.dayStart(System.currentTimeMillis(), settings.resetMinuteOfDay());
         int cached = client.cachedPssSeconds(settings, day);
-        
+
         if (cached > 0) {
             oneField(client, response, cached);
             return;
@@ -419,12 +411,10 @@ public final class PlaySupport2019 {
                     });
             });
         } catch (RuntimeException rejected) {
-            // Fail closed: the persisted lease remains charged until its deadline.
             LOG.log(Level.SEVERE, "[PSS] lease close enqueue failed, quota retained player=" + charId, rejected);
         }
     }
 
-    /** Drop an active lease before the client changes PC, logs out or disconnects. */
     public static void onClientDetached(CUserSocket client) {
         if (client == null) return;
         ClientAutomationSession session = client.getAutomationSession();
@@ -435,7 +425,6 @@ public final class PlaySupport2019 {
         client.invalidatePssCache();
     }
 
-    /** Reload recalculates active leases without stopping the client's PSS automation. */
     public static void refreshForReload() {
         for (User pc : CWorld.getInstance().getAllPlayers()) {
             final CUserSocket client = pc.getNetConnection();
@@ -464,14 +453,11 @@ public final class PlaySupport2019 {
                 : pc.isDead() ? USER_DEAD : 0;
         if (reason == 0 && (session.remainingSeconds(now) == 0
                 || System.currentTimeMillis() >= session.quotaExpiresMs())) {
-            // At the daily boundary, renew in CacheD and swap the lease via owner CAS;
-            // never notify the client to stop hunting at the reset time.
             if (client.isPssClaimPending()) return true;
             final long reset = session.quotaNextResetMs();
             if (session.quotaExpiresMs() == reset) {
                 long remainingMs = reset - System.currentTimeMillis();
                 if (remainingMs > 0L) {
-                    // A nano-timer can beat the wall-clock millisecond boundary slightly.
                     if (scheduleLeaseDeadline(client, session, remainingMs + 2L)) return true;
                 } else {
                     refreshLease(client, pc, session);
@@ -502,7 +488,6 @@ public final class PlaySupport2019 {
     private static final class LeaseDeadline implements CIOThreadCallback.NetworkTimeoutTask {
         private final WeakReference<CUserSocket> client;
         private final ClientAutomationSession session;
-        // A rollover reserves the timer before attempting to install the new lease.
         private volatile boolean pendingInstall;
 
         LeaseDeadline(CUserSocket client, ClientAutomationSession session, boolean pendingInstall) {
@@ -525,7 +510,6 @@ public final class PlaySupport2019 {
         }
     }
 
-    /** Existing CacheD ordered lane performs a durable rollover without losing client PSS ownership. */
     private static void refreshLease(CUserSocket client, User pc,
             ClientAutomationSession old) {
         if (client.getAutomationSession() != old || !client.tryBeginPssClaim()) return;
@@ -611,8 +595,6 @@ public final class PlaySupport2019 {
         }, failure -> { if (failure != null) client.endPssClaim(); });
     }
 
-    // Lease changes can take the actor monitor to update tile occupancy. The
-    // owner shard serializes game actions without holding the socket monitor.
     private record PssOwner(CUserSocket client, CWorld world, Account account, User actor,
             int stamp, CConnectionState state, int shard) {
         PssOwner(CUserSocket client, User actor) {
@@ -659,7 +641,6 @@ public final class PlaySupport2019 {
                 }
             } else in.skip(tag & 7);
         }
-        // Remaster references use setting_info.mode; support the older root-only form too.
         int selected = settingMode != 0 ? settingMode : requestMode;
         if (selected == 0) throw new IllegalArgumentException("missing PSS mode");
         return selected;
@@ -673,8 +654,6 @@ public final class PlaySupport2019 {
     private static int next(ProtoReader in) {
         if (in.isAtEnd()) return 0;
         int offset = in.origin() + in.frameLength() - in.remaining();
-        // Accept the legacy zero trailer only at a completed field boundary.
-        // Trimming raw trailing zeros would corrupt valid scalar-zero values.
         if (in.array()[offset] == 0) {
             if (in.remaining() > 2) throw new IllegalArgumentException("excess PSS padding");
             for (int i = 0; i < in.remaining(); i++)

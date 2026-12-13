@@ -1,11 +1,6 @@
+// 현재 스레드가 담당하는 입출력 작업 구역을 추적한다.
 package l1j.server.server.model.network.core.execution;
 
-/**
- * Logical network shard identity of the current executor.
- *
- * Fixed owners publish the identity on thread entry. Shared workers publish it
- * for one exclusive turn. The JDK caches the small boxed shard IDs.
- */
 public final class CIOShardContext {
 
     private static final ThreadLocal<Integer> CURRENT_SHARD =
@@ -37,7 +32,6 @@ public final class CIOShardContext {
         CURRENT_SHARD.remove();
     }
 
-    /** Leave a shared turn while retaining this worker's ThreadLocal slot. */
     public static void leaveSharedTurn() {
         CURRENT_SHARD.set(null);
     }

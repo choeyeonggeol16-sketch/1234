@@ -1,13 +1,12 @@
+// 아이템 용해 결과를 조회한다.
 package l1j.server.server.datatables;
-
-import l1j.server.server.model.item.CDefinitionScript;
-
-import java.sql.SQLException;
-import java.util.logging.Logger;
 
 import gnu.trove.map.TIntIntMap;
 import gnu.trove.map.hash.TIntIntHashMap;
+import java.sql.SQLException;
+import java.util.logging.Logger;
 
+import l1j.server.server.model.item.CDefinitionScript;
 
 public final class ResolventTable {
 	private static final Logger _log = Logger.getLogger(ResolventTable.class.getName());
@@ -30,7 +29,7 @@ public final class ResolventTable {
 	public static synchronized void reload() {
 		_instance = new ResolventTable();
 	}
-	
+
 	private void loadMapsFromScript() {
 		try (var rs = CDefinitionScript.open("resolvent")) {
 

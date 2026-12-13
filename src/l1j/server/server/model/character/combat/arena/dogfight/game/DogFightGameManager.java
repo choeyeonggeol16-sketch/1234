@@ -1,11 +1,12 @@
+// 투견 경기 편성과 여러 경기의 진행 순서를 관리한다.
 package l1j.server.server.model.character.combat.arena.dogfight.game;
 
 import java.util.ArrayList;
 
 import l1j.server.server.model.character.combat.arena.dogfight.DogFightSettings;
 import l1j.server.server.model.character.combat.arena.dogfight.history.DogFightHistory;
-import l1j.server.server.model.character.combat.arena.dogfight.history.DogFightTicketIdManager.TicketStorageException;
 import l1j.server.server.model.character.combat.arena.dogfight.history.DogFightHistoryInfo;
+import l1j.server.server.model.character.combat.arena.dogfight.history.DogFightTicketIdManager.TicketStorageException;
 import l1j.server.server.model.character.combat.arena.dogfight.instance.CDogFightFighter;
 import l1j.server.server.model.character.combat.arena.dogfight.instance.IFighterGameEndedHandler;
 import l1j.server.server.model.network.thread.CServerTimer;
@@ -19,7 +20,7 @@ public class DogFightGameManager implements IFighterGameEndedHandler{
 				.set_current_match_count(0)
 				.set_max_match_count(max_match_count);
 	}
-	
+
 	private static DogFightGameManager newInstance(){
 		return new DogFightGameManager();
 	}
@@ -60,7 +61,7 @@ public class DogFightGameManager implements IFighterGameEndedHandler{
 	public int get_max_match_count(){
 		return m_max_match_count;
 	}
-	
+
     public synchronized void execute() {
         if (transition != null || m_current_game != null || !is_next_match()) return;
         transition = CInstantZoneWork.scheduleRequired(this::startMatch, DogFightSettings.NEXT_MATCH_READY_SECONDS * 1_000L);
@@ -72,7 +73,6 @@ public class DogFightGameManager implements IFighterGameEndedHandler{
         try {
             m_current_game = create_games();
         } catch (TicketStorageException unavailable) {
-            // Use the existing cancellable timer. No sleep or retry loop on a worker.
             transition = CInstantZoneWork.scheduleRequired(this::startMatch,
                     Math.max(30_000L, DogFightSettings.NEXT_MATCH_READY_SECONDS * 1_000L));
             return;
@@ -96,7 +96,7 @@ public class DogFightGameManager implements IFighterGameEndedHandler{
 			hInfo.set_winner_id(winner_id)
 			.set_winner_members(make_winners_name(winners))
 			.do_calculate(winner_id);
-			DogFightHistory.getInstance().update_game();			
+			DogFightHistory.getInstance().update_game();
 		}
         finished.set_fight(false);
         transition = CInstantZoneWork.scheduleRequired(() -> finishMatch(finished), 5_000L);
@@ -137,11 +137,11 @@ public class DogFightGameManager implements IFighterGameEndedHandler{
 		}
 		return sb.toString();
 	}
-	
+
 	private void do_next_match(){
 		if(!is_next_match())
 			return;
-		
+
 		execute();
 	}
 	public boolean is_next_match(){
@@ -153,12 +153,11 @@ public class DogFightGameManager implements IFighterGameEndedHandler{
 	public boolean is_run(){
 		return m_current_game != null && m_current_game.is_run();
 	}
-	
+
 	public CDogFightFighter get_leader(int corner_id){
 		if(m_current_game == null)
 			return null;
-		
+
 		return m_current_game.get_leader(corner_id);
 	}
 }
-

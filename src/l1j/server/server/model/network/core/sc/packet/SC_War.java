@@ -1,8 +1,10 @@
+// 혈맹 간 전쟁 상태를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import java.nio.ByteBuffer;
 
 import l1j.server.server.Opcodes;
+import l1j.server.server.model.CPledge;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
@@ -36,11 +38,10 @@ public final class SC_War {
     public static void broadcastAll(int type, String clan1, String clan2) {
         CSharedBroadcast.sendWrittenAll(b -> writeNativeWar(b,type,clan1,clan2));
     }
-    public static void broadcastClan(l1j.server.server.model.CPledge clan, int type, String clan1, String clan2) {
+    public static void broadcastClan(CPledge clan, int type, String clan1, String clan2) {
         if (clan == null) return;
         CSharedBroadcast.sendWrittenClanBestEffort(clan,b -> writeNativeWar(b,type,clan1,clan2));
     }
-
 
     private static void writeNativeWar(ByteBuffer b,int type,
             String clan1,String clan2) {
@@ -50,6 +51,5 @@ public final class SC_War {
         CSharedBroadcast.writeMS949(b,clan2);
         b.put((byte)0);
     }
-
 
 }

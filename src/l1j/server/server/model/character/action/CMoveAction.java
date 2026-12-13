@@ -1,12 +1,12 @@
+// 한 걸음 이동 요청을 검증하고 캐릭터 위치를 갱신한다.
 package l1j.server.server.model.character.action;
 
 import l1j.server.diagnostics.CProfile;
+import l1j.server.server.model.CParty;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Dungeon;
 import l1j.server.server.model.DungeonRandom;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.world.transport.CNeigeShip;
-import l1j.server.server.model.CParty;
-import l1j.server.server.model.CWorld;
 import l1j.server.server.model.ai.core.WorldCollisionHash;
 import l1j.server.server.model.character.actionValidator.WalkDelayValidator;
 import l1j.server.server.model.character.animation.EActionCodes;
@@ -17,11 +17,12 @@ import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ActionUI;
 import l1j.server.server.model.network.core.sc.packet.SC_MoveChar;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
-import l1j.server.server.model.world.trap.CWorldTrapDB;
 import l1j.server.server.model.npc.ai.NpcEventFactory;
 import l1j.server.server.model.world.instance.inn.InnRoom;
 import l1j.server.server.model.world.instance.inn.loader.InnMapInfoLoader;
 import l1j.server.server.model.world.siege.CCastleSiegeManager;
+import l1j.server.server.model.world.transport.CNeigeShip;
+import l1j.server.server.model.world.trap.CWorldTrapDB;
 import l1j.server.server.shared.observer.CopyMapObservable;
 import l1j.server.server.utils.GameUtils;
 
@@ -60,7 +61,6 @@ public final class CMoveAction extends CNewAction {
                 nowMs, controller.l0(), true) == MOVED;
     }
 
-    /** One approved step, a blocked step, or time until the next eligible step. */
     long moveStep(User pc, int originX, int originY, int heading,
             long nowMs, long nowNanos, boolean predictedByClient) {
         final long profile = CProfile.Begin(CProfile.MOVE);
@@ -190,7 +190,6 @@ public final class CMoveAction extends CNewAction {
         return OnTick(nowMs);
     }
 
-    /** Terrain and door checks shared by walking and teleport landing checks. */
     public static boolean canWalkTile(CMap map, int heading, int sx, int sy, int nextX, int nextY) {
         if (!map.isInMap(sx, sy) || !map.isInMap(nextX, nextY)
                 || map.isClosedDoorCached(nextX, nextY) || !map.isPassable(sx, sy, heading)) {
@@ -238,8 +237,6 @@ public final class CMoveAction extends CNewAction {
     private static void publishStep(User pc, CUserSocket session,
             int sx, int sy, int heading, boolean predictedByClient) {
         try {
-            // The shared broadcast excludes the actor. Only server-generated
-            // steps need a self movement packet; manual steps are predicted.
             if (!predictedByClient) SC_MoveChar.send(session, pc.getId(), sx, sy, heading);
             SC_MoveChar.broadcast(pc, sx, sy, heading);
 
@@ -264,16 +261,6 @@ public final class CMoveAction extends CNewAction {
             }
 
             CCastleSiegeManager.updateSiegeZone(pc);
-
-//            if (CHauntedHouse.getInstance().getHauntedHouseStatus()
-//                    == CHauntedHouse.STATUS_PLAYING) {
-//
-//                if (CHauntedHouse.getInstance().isMember(pc)
-//                        && nextX >= 32872 && nextX <= 32875
-//                        && nextY >= 32828 && nextY <= 32833) {
-//                    CHauntedHouse.getInstance().endHauntedHouse(pc);
-//                }
-//            }
 
             CWorldTrapDB.getInstance().onPlayerMoved(pc);
 

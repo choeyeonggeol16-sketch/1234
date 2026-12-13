@@ -1,10 +1,11 @@
+// 여관별 객실 지도와 위치 설정을 읽어 보관한다.
 package l1j.server.server.model.world.instance.inn;
-
-import l1j.server.server.model.item.CDefinitionScript;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.concurrent.atomic.AtomicInteger;
+
+import l1j.server.server.model.item.CDefinitionScript;
 
 public class InnMapInfo {
 	public static InnMapInfo create(ResultSet rs) throws SQLException {
@@ -25,7 +26,7 @@ public class InnMapInfo {
 		mInfo.y		= rs.getInt("y");
 		return mInfo;
 	}
-	
+
 	public int 				innId;
 	public String			town;
 	public boolean 			isHall;
@@ -36,7 +37,7 @@ public class InnMapInfo {
 	private InnMapInfo(){
 		usageCount = new AtomicInteger(0);
 	}
-	
+
 	@Override
 	public String toString(){
 		StringBuilder sb = new StringBuilder(64);

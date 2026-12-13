@@ -1,5 +1,8 @@
+// 지도별 경로 그래프를 불러와 이동 경로와 직선 통과 여부를 계산한다.
 package l1j.server.server.model.ai.core;
 
+import it.unimi.dsi.fastutil.ints.Int2DoubleOpenHashMap;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.DataInputStream;
@@ -13,15 +16,10 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import it.unimi.dsi.fastutil.ints.Int2DoubleOpenHashMap;
-import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.map.CWorldMap;
 import l1j.server.server.utils.GameUtils;
 
-/**
- *   런타임 path graph.
- */
 public final class PathNodeWorld {
     private static final Logger LOG = Logger.getLogger(PathNodeWorld.class.getName());
     private static final PathNodeWorld INSTANCE = new PathNodeWorld();
@@ -33,7 +31,7 @@ public final class PathNodeWorld {
     private static final byte FAIL_LIMIT      = 1;
     private static final byte FAIL_OPEN_EMPTY = 2;
 
-    private static final int MAGIC = 0x4E504E31; // NPN1
+    private static final int MAGIC = 0x4E504E31;
     private static final int VERSION = 2;
 
     private static final int CANDIDATE_SECTORS = 16;
@@ -70,7 +68,6 @@ public final class PathNodeWorld {
     private PathNodeWorld() {
     }
 
-    /** Inspect published graphs only. graph(mapId) can load a file and take the loader lock. */
     public static String ReportPathNodes() {
         final int limit = 1024;
         final var loaded = INSTANCE.graphs.values().iterator();
@@ -83,7 +80,6 @@ public final class PathNodeWorld {
             maps++;
             nodes += g.nodeX.length;
             edges += g.edgeTarget.length;
-            // Array payload only. Never traverse the nodes or allocate a per-map snapshot.
             bytes += g.edgeCount.length + Integer.BYTES * ((long) g.nodeX.length + g.nodeY.length
                     + g.edgeStart.length + g.edgeTarget.length + g.sectionHead.length + g.nodeNextInSection.length);
         }
@@ -92,7 +88,6 @@ public final class PathNodeWorld {
                 + "경로 배열 데이터 " + bytes + " B (객체 헤더 제외)";
     }
 
-    /** Load()처럼 이미 컴파일된 graph만 메모리에 올린다. */
     public void preload(int mapId) {
         final PathGraph g = load(mapId);
         if (g != null) {
@@ -100,7 +95,6 @@ public final class PathNodeWorld {
         }
     }
 
-    /** PathMaker 단계. 서버 기동 전/관리 단계에서 한 번 실행하고 cache를 만든다. */
     public void rebuild(int mapId) {
         final CMap map = CWorldMap.getInstance().getMap((short) mapId);
         if (map == null || map.isNull()) return;
@@ -551,7 +545,7 @@ public final class PathNodeWorld {
         ws.expandedCount = 0;
 
         while (ws.openSize > 0) {
-        	
+
             if (expanded++ > maxExpansions) {
                 ws.failReason = FAIL_LIMIT;
                 ws.expandedCount = expanded - 1;
@@ -723,7 +717,6 @@ public final class PathNodeWorld {
         return map != null && traceStraight(map, x0, y0, x1, y1, true);
     }
 
-    // 그래프 생성 시에는 각 변에서만 경계를 검사하고, 런타임에는 두 끝점도 먼저 검사한다.
     static boolean traceStraight(
             final CMap map,
             final int x0,
@@ -828,7 +821,6 @@ public final class PathNodeWorld {
         final int xDir = ddx > 0 ? GEO_E : GEO_W;
         final int yDir = ddy > 0 ? GEO_S : GEO_N;
 
-        /* X -> Y must work. */
         if (!canGeoCardinal(map, x, y, xDir)) {
             return false;
         }
@@ -838,7 +830,6 @@ public final class PathNodeWorld {
             return false;
         }
 
-        /* Y -> X must ALSO work. */
         if (!canGeoCardinal(map, x, y, yDir)) {
             return false;
         }
@@ -945,7 +936,6 @@ public final class PathNodeWorld {
         byte failReason;
         int expandedCount;
 
-        // Workspace capacity follows visited nodes, even on large terrain graphs.
         private final Int2DoubleOpenHashMap bestG = new Int2DoubleOpenHashMap(64);
         private final IntOpenHashSet goalNodes = new IntOpenHashSet(CANDIDATE_SECTORS);
 
@@ -1062,7 +1052,6 @@ public final class PathNodeWorld {
                 hole = left;
             }
 
-            /* push_heap(value) into the hole range. */
             while (hole > 0) {
                 final int parent = (hole - 1) >>> 1;
                 if (recordF(parent) <= valueF) {
@@ -1127,7 +1116,7 @@ public final class PathNodeWorld {
             openH = Arrays.copyOf(openH, cap);
         }
     }
-    
+
     public void dumpPathNodes(
             final int mapId,
             final int centerX,

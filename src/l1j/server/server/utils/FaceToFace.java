@@ -1,3 +1,4 @@
+// 캐릭터와 마주 보고 있는 상대를 찾는다.
 package l1j.server.server.utils;
 
 import java.util.List;
@@ -18,7 +19,7 @@ public class FaceToFace {
         List<User> players = CWorld.getInstance().getClusterGrid().queryNearbyPlayers(pc, 1);
 
         if (players.size() == 0) {
-            SC_ServerMessage.send(pc, 93); // \f1 거기에는 아무도 없습니다.
+            SC_ServerMessage.send(pc, 93);
             return null;
         }
         for (User target : players) {
@@ -29,7 +30,7 @@ public class FaceToFace {
                 if (targetHeading == 4) {
                     return target;
                 } else {
-                    SC_ServerMessage.send(pc, 91, target.getName()); // \f1%0이 당신을 보고 있지 않습니다.
+                    SC_ServerMessage.send(pc, 91, target.getName());
                     return null;
                 }
             } else if (pcHeading == 1 && pcX == (targetX - 1)
@@ -37,14 +38,14 @@ public class FaceToFace {
                 if (targetHeading == 5) {
                     return target;
                 } else {
-                    SC_ServerMessage.send(pc, 91, target.getName()); // \f1%0이 당신을 보고 있지 않습니다.
+                    SC_ServerMessage.send(pc, 91, target.getName());
                     return null;
                 }
             } else if (pcHeading == 2 && pcX == (targetX - 1) && pcY == targetY) {
                 if (targetHeading == 6) {
                     return target;
                 } else {
-                    SC_ServerMessage.send(pc, 91, target.getName()); // \f1%0이 당신을 보고 있지 않습니다.
+                    SC_ServerMessage.send(pc, 91, target.getName());
                     return null;
                 }
             } else if (pcHeading == 3 && pcX == (targetX - 1)
@@ -52,14 +53,14 @@ public class FaceToFace {
                 if (targetHeading == 7) {
                     return target;
                 } else {
-                    SC_ServerMessage.send(pc, 91, target.getName()); // \f1%0이 당신을 보고 있지 않습니다.
+                    SC_ServerMessage.send(pc, 91, target.getName());
                     return null;
                 }
             } else if (pcHeading == 4 && pcX == targetX && pcY == (targetY - 1)) {
                 if (targetHeading == 0) {
                     return target;
                 } else {
-                    SC_ServerMessage.send(pc, 91, target.getName()); // \f1%0이 당신을 보고 있지 않습니다.
+                    SC_ServerMessage.send(pc, 91, target.getName());
                     return null;
                 }
             } else if (pcHeading == 5 && pcX == (targetX + 1)
@@ -67,14 +68,14 @@ public class FaceToFace {
                 if (targetHeading == 1) {
                     return target;
                 } else {
-                    SC_ServerMessage.send(pc, 91, target.getName()); // \f1%0이 당신을 보고 있지 않습니다.
+                    SC_ServerMessage.send(pc, 91, target.getName());
                     return null;
                 }
             } else if (pcHeading == 6 && pcX == (targetX + 1) && pcY == targetY) {
                 if (targetHeading == 2) {
                     return target;
                 } else {
-                    SC_ServerMessage.send(pc, 91, target.getName()); // \f1%0이 당신을 보고 있지 않습니다.
+                    SC_ServerMessage.send(pc, 91, target.getName());
                     return null;
                 }
             } else if (pcHeading == 7 && pcX == (targetX + 1)
@@ -82,12 +83,12 @@ public class FaceToFace {
                 if (targetHeading == 3) {
                     return target;
                 } else {
-                    SC_ServerMessage.send(pc, 91, target.getName()); // \f1%0이 당신을 보고 있지 않습니다.
+                    SC_ServerMessage.send(pc, 91, target.getName());
                     return null;
                 }
             }
         }
-        SC_ServerMessage.send(pc, 93); // \f1 거기에는 아무도 없습니다.
+        SC_ServerMessage.send(pc, 93);
         return null;
     }
 }

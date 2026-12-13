@@ -1,15 +1,15 @@
+// NPC 행동 유형별 처리기를 등록하고 들어온 이벤트를 전달한다.
 package l1j.server.server.model.npc.ai;
 
+import gnu.trove.map.hash.TIntObjectHashMap;
 import java.sql.SQLException;
 import java.util.HashSet;
 
-import gnu.trove.map.hash.TIntObjectHashMap;
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.model.npc.ai.CNpcSpecialAction.AIClass;
 
-/** Class-level NPC scripts. Only the loader can edit a not-yet-published table. */
 public final class CNPCAIManager {
     static final int ANCIENT_GUARDIAN = 707026;
     private static final CReloadableNPCEventHandler EVENTS = new CReloadableNPCEventHandler(new CNPCAIManager());
@@ -27,7 +27,6 @@ public final class CNPCAIManager {
         return profile != null ? profile : CAIParameter.DEFAULT;
     }
 
-    // Preserve built-in behaviour for tools and before script bootstrapping.
     private CNPCAIManager() {
         final var ship = new CNpcSpecialAction(AIClass.MoveShip, 0, -10, 0, 0, 0, 0, 0, 0, 0, 0, 0);
         AddClass(91234, ship);
@@ -39,7 +38,6 @@ public final class CNPCAIManager {
     }
 
     CNpcSpecialAction FindClass(int npcId) {
-        // Most NPCs have no special action. Colliding IDs are checked in full.
         return (possibleIds & (1L << (npcId & 63))) == 0 ? null : classes.get(npcId);
     }
 
@@ -59,7 +57,6 @@ public final class CNPCAIManager {
         return EVENTS.InterlockedHandleEvent(npc, event);
     }
 
-    /** All stock rows are required. A partial file never disables another script. */
     public static synchronized int LoadNPCAI() {
         final CNPCAIManager staged = new CNPCAIManager();
         final var seen = new HashSet<Integer>();
@@ -89,13 +86,11 @@ public final class CNPCAIManager {
         } catch (SQLException | RuntimeException invalid) {
             throw new IllegalStateException("npc_ai.tsv NPC " + npcId + " - " + invalid.getMessage(), invalid);
         }
-        // Publish both tables together. A malformed profile leaves both old tables active.
         CAIParameter.loadInto(staged.parameters, templates);
         EVENTS.InterlockedSetEventHandler(staged);
         return staged.classes.size();
     }
 
-    // Rows.getInt permits missing and fractional numeric fields in legacy tables.
     private static int Number(CDefinitionScript.Rows rows, String column) throws SQLException {
         try {
             return Integer.parseInt(rows.getString(column));

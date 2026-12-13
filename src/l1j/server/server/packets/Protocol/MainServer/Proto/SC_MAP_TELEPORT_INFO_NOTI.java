@@ -1,11 +1,8 @@
+// 지도별 순간이동 정보를 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 
 public final class SC_MAP_TELEPORT_INFO_NOTI extends ProtoPacket {
 
@@ -38,8 +35,6 @@ public final class SC_MAP_TELEPORT_INFO_NOTI extends ProtoPacket {
         writeFields(w, _objId, _mapCount, _action, _price);
     }
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, int _objId, int _mapCount, String[] _action, int[] _price) {
         w.int32(1, _objId);
 

@@ -1,16 +1,11 @@
+// 스킬 재사용 대기 시간을 시작하고 만료 여부를 확인한다.
 package l1j.server.server.model.character.skill;
 
 import java.util.Arrays;
+
 import l1j.server.server.templates.CSkillData;
 
-/**
- * One PC session's normal spell deadlines. The animation gate remains global.
- * Entries use pairs of primitive values (skill ID, monotonic deadline). Nothing
- * is scheduled per cast, and expired storage is reused by the next spell.
- */
 public final class CSkillReuseDelay {
-    // Fixed-width records [skill ID, deadline high, deadline low]. Preserve
-    // nanoTime's full 64 bits, including signed wraparound, under the same lock.
     private static final int WORDS = 3;
     private int[] entries;
 
@@ -26,8 +21,6 @@ public final class CSkillReuseDelay {
         return false;
     }
 
-    // Check and reserve together after validation. A resisted spell still
-    // used the caster's turn. Do not extend a deadline on a rejected retry.
     public synchronized boolean tryStart(CSkillData skill) {
         final int id = skill.getSkillId();
         final int millis = skill.getReuseDelay();

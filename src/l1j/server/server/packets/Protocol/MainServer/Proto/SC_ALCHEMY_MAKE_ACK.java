@@ -1,19 +1,12 @@
+// 마법인형 합성 결과와 획득한 아이템 정보를 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
+import java.util.LinkedList;
+
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacketWriter;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 
-/**
- * SC_ALCHEMY_MAKE_ACK (0x007D) — 인형합성 결과
- *  1 result_code enum [required]
- *  2 output_items repeated OutputItem { 1 item_id, 2 icon_id, 3 bless_code }
- */
 public final class SC_ALCHEMY_MAKE_ACK extends ProtoPacket {
 
     public enum ResultCode {
@@ -41,26 +34,24 @@ public final class SC_ALCHEMY_MAKE_ACK extends ProtoPacket {
             if(cachedBytes == null){
                 cachedBytes = new SC_ALCHEMY_MAKE_ACK(this).encode();
             }
-            l1j.server.server.packets.Protocol.MainServer.Proto.Proto.sendRaw(pc, cachedBytes);
+            Proto.sendRaw(pc, cachedBytes);
         }
     }
 
     private final ResultCode _resultCode;
-    private final java.util.LinkedList<OutputItem> _outputItems;
+    private final LinkedList<OutputItem> _outputItems;
 
-    private SC_ALCHEMY_MAKE_ACK(ResultCode resultCode, java.util.LinkedList<OutputItem> outputItems){
+    private SC_ALCHEMY_MAKE_ACK(ResultCode resultCode, LinkedList<OutputItem> outputItems){
         _resultCode = resultCode;
         _outputItems = outputItems;
     }
 
-    /** 결과코드만 (에러 응답용) */
     private SC_ALCHEMY_MAKE_ACK(ResultCode resultCode){
         this(resultCode, null);
     }
 
-    /** 결과코드 + 아이템 정보 (성공 응답용) */
     public static SC_ALCHEMY_MAKE_ACK success(ResultCode resultCode, CItem item){
-        java.util.LinkedList<OutputItem> items = new java.util.LinkedList<>();
+        LinkedList<OutputItem> items = new LinkedList<>();
         items.add(new OutputItem(item.getId(), item.get_gfxid(), item.getBless()));
         return new SC_ALCHEMY_MAKE_ACK(resultCode, items);
     }
@@ -83,15 +74,12 @@ public final class SC_ALCHEMY_MAKE_ACK extends ProtoPacket {
         }
     }
 
-    /** REQ 쪽 편의 — 결과코드만 캐시 전송 */
     static void sendCached(ResultCode code, User pc){
         code.sendCachedMessage(pc);
     }
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
-    public static void writeFields(ProtoWriter w, ResultCode _resultCode, java.util.LinkedList<OutputItem> _outputItems) {
-        w.int32(1, _resultCode.toInt());     // required — 항상
+    public static void writeFields(ProtoWriter w, ResultCode _resultCode, LinkedList<OutputItem> _outputItems) {
+        w.int32(1, _resultCode.toInt());
         if (_outputItems != null) {
             for (OutputItem item : _outputItems) {
                 w.msg(2);
@@ -103,11 +91,11 @@ public final class SC_ALCHEMY_MAKE_ACK extends ProtoPacket {
         }
     }
 
-    public static boolean sendFields(User recipient, ResultCode _resultCode, java.util.LinkedList<OutputItem> _outputItems) {
+    public static boolean sendFields(User recipient, ResultCode _resultCode, LinkedList<OutputItem> _outputItems) {
         return sendFields(recipient == null ? null : recipient.getNetConnection(), _resultCode, _outputItems);
     }
 
-    public static boolean sendFields(CUserSocket recipient, ResultCode _resultCode, java.util.LinkedList<OutputItem> _outputItems) {
+    public static boolean sendFields(CUserSocket recipient, ResultCode _resultCode, LinkedList<OutputItem> _outputItems) {
         final ProtoWriter writer = Proto.begin(recipient, ProtoMsg.SC_ALCHEMY_MAKE_ACK, Proto.capacityBound(128L + (_outputItems == null ? 0L : 64L * _outputItems.size())));
         if (writer == null) return false;
         try {
@@ -118,15 +106,15 @@ public final class SC_ALCHEMY_MAKE_ACK extends ProtoPacket {
         }
     }
 
-    public static byte[] encodeFields(ResultCode _resultCode, java.util.LinkedList<OutputItem> _outputItems) {
+    public static byte[] encodeFields(ResultCode _resultCode, LinkedList<OutputItem> _outputItems) {
         final ProtoWriter writer = ProtoWriter.tl();
         writeFields(writer, _resultCode, _outputItems);
         return writer.finishWithTrailer(ProtoMsg.SC_ALCHEMY_MAKE_ACK);
     }
 
-    private static boolean sendCtor(CUserSocket protoRecipient, ResultCode resultCode, java.util.LinkedList<OutputItem> outputItems) {
+    private static boolean sendCtor(CUserSocket protoRecipient, ResultCode resultCode, LinkedList<OutputItem> outputItems) {
         ResultCode proto10_resultCode = null;
-        java.util.LinkedList<OutputItem> proto10_outputItems = null;
+        LinkedList<OutputItem> proto10_outputItems = null;
 
             proto10_resultCode = resultCode;
             proto10_outputItems = outputItems;
@@ -139,7 +127,7 @@ public final class SC_ALCHEMY_MAKE_ACK extends ProtoPacket {
     }
 
     public static boolean sendSuccess(CUserSocket protoRecipient, ResultCode resultCode, CItem item) {
-        java.util.LinkedList<OutputItem> items = new java.util.LinkedList<>();
+        LinkedList<OutputItem> items = new LinkedList<>();
                 items.add(new OutputItem(item.getId(), item.get_gfxid(), item.getBless()));
                 return sendCtor(protoRecipient, resultCode, items);
     }
@@ -147,9 +135,9 @@ public final class SC_ALCHEMY_MAKE_ACK extends ProtoPacket {
     public static boolean sendSuccess(User protoRecipient, ResultCode resultCode, CItem item) {
         return sendSuccess(protoRecipient == null ? null : protoRecipient.getNetConnection(), resultCode, item);
     }
-    public static boolean sendConstructed(CUserSocket protoRecipient, ResultCode resultCode, java.util.LinkedList<OutputItem> outputItems) { return sendCtor(protoRecipient, resultCode, outputItems); }
+    public static boolean sendConstructed(CUserSocket protoRecipient, ResultCode resultCode, LinkedList<OutputItem> outputItems) { return sendCtor(protoRecipient, resultCode, outputItems); }
 
-    public static boolean sendConstructed(User protoRecipient, ResultCode resultCode, java.util.LinkedList<OutputItem> outputItems) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), resultCode, outputItems); }
+    public static boolean sendConstructed(User protoRecipient, ResultCode resultCode, LinkedList<OutputItem> outputItems) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), resultCode, outputItems); }
 
     public static boolean sendConstructed(CUserSocket protoRecipient, ResultCode resultCode) { return sendCtor(protoRecipient, resultCode); }
 

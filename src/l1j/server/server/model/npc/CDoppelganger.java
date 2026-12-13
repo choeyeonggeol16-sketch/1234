@@ -1,3 +1,4 @@
+// 도플갱어가 대상의 외형과 이름, 대화와 기술을 흉내 내도록 한다.
 package l1j.server.server.model.npc;
 
 import static l1j.server.server.model.character.animation.intervaldecorator.ActionIntervalDecoratorFactory.BRAVE_ACCELERATION;
@@ -9,8 +10,8 @@ import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 
 import l1j.server.Config;
-import l1j.server.server.model.CWorld;
 import l1j.server.server.model.CCreature;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.action.CAttackAction;
@@ -29,7 +30,6 @@ import l1j.server.server.shared.GameRandom;
 import l1j.server.server.templates.CNPCClassConst;
 import l1j.server.server.types.Point;
 
-/** Monster that adopts the appearance and fighting style of its current opponent. */
 public final class CDoppelganger extends CMonster {
     private static final long serialVersionUID = 1L;
     private static final long TRANSFORM_DELAY_MS = 1000L;
@@ -43,13 +43,12 @@ public final class CDoppelganger extends CMonster {
 
     private record ClassSkill(int id, int range, boolean skipActive) {}
 
-    // Class order is the local eight-class table, ending at Warrior.
     private static final ClassSkill[] CLASS_SKILLS = {
         new ClassSkill(CSkillId.EMPIRE, 1, true),
         new ClassSkill(CSkillId.SHOCK_STUN, 1, true),
         new ClassSkill(CSkillId.TRIPLE_ARROW, BOW_RANGE, false),
         new ClassSkill(CSkillId.SUNBURST, 4, false),
-        null, // The reference uses normal weapon attacks for Dark Elf.
+        null,
         new ClassSkill(CSkillId.GUARD_BREAK, 4, true),
         new ClassSkill(CSkillId.PHANTASM, 4, true),
         new ClassSkill(CSkillId.HOWL, 4, false)
@@ -299,7 +298,7 @@ public final class CDoppelganger extends CMonster {
         if (weapon == null) return 1;
         return switch (CTransformCombatData.weaponAction(pc, weapon)) {
             case 20, 62 -> BOW_RANGE;
-            case 24 -> 2; // Spear reach on the NPC attack grid.
+            case 24 -> 2;
             default -> 1;
         };
     }
@@ -324,7 +323,6 @@ public final class CDoppelganger extends CMonster {
         if (socket == null || !socket.isCurrentCharacter(viewer) || viewer.isLogoutStarted()
                 || isDestroyed() || isDead() || !isPublishedIn(viewer.getMap()) || !viewer.canSeeObject(this)
                 || !viewer.knownsObject(this) || CWorld.getInstance().findObject(getId()) != this) return;
-        // Replacing the client's presentation must not call onPerceive or submit new hate.
         if (SC_RemoveObject.send(socket, this) && !SC_WorldPutObject.get(socket, this)) {
             viewer.removeKnownObject(this);
         }

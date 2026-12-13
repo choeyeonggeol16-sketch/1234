@@ -1,30 +1,31 @@
+// 장비 창에 표시할 착용 정보를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 
 public final class SC_EquipmentWindow {
-    public static final byte EQUIPMENT_INDEX_HEML = 1; //투구
-    public static final byte EQUIPMENT_INDEX_ARMOR = 2;//갑옷
-    public static final byte EQUIPMENT_INDEX_T = 3;    //티
-    public static final byte EQUIPMENT_INDEX_CLOAK = 4;//장갑
-    public static final byte EQUIPMENT_INDEX_PAIR = 5;//각반
-    public static final byte EQUIPMENT_INDEX_BOOTS = 6;//부츠
-    public static final byte EQUIPMENT_INDEX_GLOVE = 7;//장갑
-    public static final byte EQUIPMENT_INDEX_SHIELD = 8;//방패
-    public static final byte EQUIPMENT_INDEX_WEAPON = 9;//무기
-    public static final byte EQUIPMENT_INDEX_NECKLACE = 11;//목걸이
-    public static final byte EQUIPMENT_INDEX_BELT = 12;//벨트
-    public static final byte EQUIPMENT_INDEX_EARRING = 13;//귀걸이1
-    public static final byte EQUIPMENT_INDEX_EARRING1 = 14;//귀걸이2
-    public static final byte EQUIPMENT_INDEX_RING1 = 19;//반지1
-    public static final byte EQUIPMENT_INDEX_RING2 = 20;//반지2
-    public static final byte EQUIPMENT_INDEX_RING3 = 21;//반지3
-    public static final byte EQUIPMENT_INDEX_RING4 = 22;//반지4
-    public static final byte EQUIPMENT_INDEX_RUNE1 = 23;//룬
+    public static final byte EQUIPMENT_INDEX_HEML = 1;
+    public static final byte EQUIPMENT_INDEX_ARMOR = 2;
+    public static final byte EQUIPMENT_INDEX_T = 3;
+    public static final byte EQUIPMENT_INDEX_CLOAK = 4;
+    public static final byte EQUIPMENT_INDEX_PAIR = 5;
+    public static final byte EQUIPMENT_INDEX_BOOTS = 6;
+    public static final byte EQUIPMENT_INDEX_GLOVE = 7;
+    public static final byte EQUIPMENT_INDEX_SHIELD = 8;
+    public static final byte EQUIPMENT_INDEX_WEAPON = 9;
+    public static final byte EQUIPMENT_INDEX_NECKLACE = 11;
+    public static final byte EQUIPMENT_INDEX_BELT = 12;
+    public static final byte EQUIPMENT_INDEX_EARRING = 13;
+    public static final byte EQUIPMENT_INDEX_EARRING1 = 14;
+    public static final byte EQUIPMENT_INDEX_RING1 = 19;
+    public static final byte EQUIPMENT_INDEX_RING2 = 20;
+    public static final byte EQUIPMENT_INDEX_RING3 = 21;
+    public static final byte EQUIPMENT_INDEX_RING4 = 22;
+    public static final byte EQUIPMENT_INDEX_RUNE1 = 23;
     public static final byte EQUIPMENT_INDEX_RUNE2 = 24;
     public static final byte EQUIPMENT_INDEX_RUNE3 = 25;
     public static final byte EQUIPMENT_INDEX_RUNE4 = 26;

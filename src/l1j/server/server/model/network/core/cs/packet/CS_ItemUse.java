@@ -1,8 +1,9 @@
+// 사용할 아이템을 확인하고 효과를 적용한다.
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.buffer.Disassemble;
 import l1j.server.server.model.item.function.EquipmentItemActions;
+import l1j.server.server.model.network.buffer.Disassemble;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 
 public final class CS_ItemUse {
     private CS_ItemUse() {}
@@ -18,7 +19,6 @@ public final class CS_ItemUse {
         CUserPacketHandler.OnUseItemPacket(client, itemObjid, targetId, x, y, name, skillId, request);
     }
 
-    /** Compact tower use carries the menu index immediately after the item object ID. */
     static int readTowerMenuSlot(Disassemble request, int skillId) {
         if (skillId >= 0) return skillId;
         if (request == null) return -1;

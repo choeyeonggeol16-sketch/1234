@@ -1,29 +1,29 @@
+// 무기 적중 시 흡혈과 특수 타격 효과를 처리한다.
 package l1j.server.server.model.character.combat.attack;
 
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.model.AreaBasedRule;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.CMagicDoll;
 import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CMagicDoll;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CCreature;
 import l1j.server.server.model.character.ItemSkill.Doll.MagicDollCombatProcs;
+import l1j.server.server.model.character.action.CAttackAction;
 import l1j.server.server.model.character.combat.CItemTriggerSkills;
-import l1j.server.server.model.character.skill.MagicBalance;
 import l1j.server.server.model.character.skill.CSkillEffect_i_heal;
+import l1j.server.server.model.character.skill.MagicBalance;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.item.proc.CWeaponEnchantMagic.Definition;
 import l1j.server.server.model.item.proc.CWeaponEnchantMagic.Kind;
-import l1j.server.server.model.character.action.CAttackAction;
-import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.map.CWorldMap;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 
-/** Resolves attack bonuses at the victim's existing HP admission point. */
 public final class CWeaponProcHit {
     private static final Logger LOG = Logger.getLogger(CWeaponProcHit.class.getName());
     public static final int KEYLINK_BASE = 1;
@@ -35,17 +35,13 @@ public final class CWeaponProcHit {
     public static final int DIRECT_SPELL = 64;
     public static final int DIRECT_SPELL_DOLL_ONLY = DIRECT_SPELL | ORDINARY_DOLL;
     public static final int SHOW_DAMAGE_MOTION = 128;
-    // DIRECT_SPELL has no weapon definition or packed weapon recovery. Reuse its
-    // otherwise unused bit 8 without enlarging the controller event word.
     public static final int SPELL_HP_DRAIN = 1 << 8;
     public static boolean isSpellHpDrain(int events) {
         return (events & (DIRECT_SPELL | SPELL_HP_DRAIN)) == (DIRECT_SPELL | SPELL_HP_DRAIN);
     }
     private static final int WEAPON_HP_RECOVERY_SHIFT = 8;
-    // For weapon events only, bits 8..30 hold HP recovery. The sign bit is a committed dagger receipt marker.
     private static final int DICE_DAGGER_COMMITTED = Integer.MIN_VALUE;
 
-    /** Keep action flags in the low bits of the existing creature event word. */
     public static int withWeaponHpRecovery(int events, int recovery) {
         final int bounded = Math.clamp(recovery, 0, Integer.MAX_VALUE >>> WEAPON_HP_RECOVERY_SHIFT);
         return events | (bounded << WEAPON_HP_RECOVERY_SHIFT);
@@ -53,12 +49,6 @@ public final class CWeaponProcHit {
 
     private CWeaponProcHit() {}
 
-    /**
-     * Reserve the exact worn dagger on the attacker's existing CIO owner.
-     * Only a confirmed durable debit may publish the special hit. Confirmed
-     * rollback publishes the original hit without the proc; unknown outcomes
-     * use the inventory transaction's existing quarantine policy.
-     */
     public static boolean trySubmitDiceDagger(User attacker, CCreature target, CItem weapon,
             Definition definition, int enchant, int baseDamage, long sounds, int events) {
         if (!CEnchantedWeaponMagic.supportsDiceDagger(definition) || weapon == null
@@ -85,14 +75,12 @@ public final class CWeaponProcHit {
         return submitted;
     }
 
-    /** Immutable launch identity; allocated only on a successful probability roll. */
     private record DiceDaggerImpact(User attacker, CCreature target, Definition definition,
             int enchant, int baseDamage, long sounds, int events, int weaponObjectId, String weaponName,
             long sourceId, long targetId, CMap terrain, int attackerSession, int targetSession,
             long attackerLife, long targetLife) {
         void complete(boolean consumed) {
             if (consumed) {
-                // Replay retires the equipped item and unregisters the object first.
                 if (attacker.getInventory().GetByServerID(weaponObjectId) != null) {
                     LOG.severe("Committed dice dagger still in inventory: " + weaponObjectId);
                     return;
@@ -156,7 +144,6 @@ public final class CWeaponProcHit {
         settleTimed(attacker, target, definition, enchant, true);
     }
 
-    /** Returns whether this impact used the activation's linked effect opportunity. */
     public static boolean settleTimed(User attacker, CCreature target, Definition definition, int enchant,
             boolean allowLinkedProcs) {
         return settleTimed(attacker, target, definition, enchant, allowLinkedProcs, null);
@@ -186,7 +173,6 @@ public final class CWeaponProcHit {
         final boolean spellHpDrain = isSpellHpDrain(events);
         final long drainLife = spellHpDrain ? CSkillEffect_i_heal.drainLifeOf(attacker) : 0L;
         if (directSpell && !admitted) {
-            // Mortal Body can defeat the caster while its already accepted spell is in flight.
             victim.GotItemTriggerHit(attacker, baseDamage, true, 0L, (events & SHOW_DAMAGE_MOTION) != 0);
             return false;
         }
@@ -201,8 +187,6 @@ public final class CWeaponProcHit {
         final long procDoll = rollWeaponDoll(attacker, victim, doll, definition, magicEvent, events);
         final int total = combineDamage(baseDamage, baseEarring, baseDoll, result, procEarring, procDoll);
         if (total <= 0 && !CEnchantedWeaponMagic.landed(result)) return false;
-        // A physical primary hit already includes the entire PvP reduction,
-        // including this blessing. A keylink or separate magic impact does not.
         final int damage = keylinkBase || (baseDamage == 0 && magicEvent)
                 ? victim.applyTopRankerBlessingDefense(attacker, total) : total;
 

@@ -1,3 +1,4 @@
+// 탑 이동을 막는 상태 효과가 있는지 확인한다.
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.Instance.User;

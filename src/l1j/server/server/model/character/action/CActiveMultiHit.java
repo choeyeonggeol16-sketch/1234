@@ -1,16 +1,16 @@
+// 트리플 애로우와 포우 슬레이어의 연속 타격을 순서대로 예약한다.
 package l1j.server.server.model.character.action;
 
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CCreature;
 import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.map.CWorldMap;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.network.thread.CIOThreadCallback.WheelTask;
 
-/** The CIO wheel signals due strikes. The caster's controller runs the attacks. */
 public final class CActiveMultiHit implements WheelTask {
     public static final int NO_FOU_BONUS = Integer.MIN_VALUE;
     private static final int HIT_COUNT = 3;

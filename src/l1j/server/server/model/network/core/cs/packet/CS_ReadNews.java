@@ -1,3 +1,4 @@
+// 공지사항 열람 요청을 처리한다.
 package l1j.server.server.model.network.core.cs.packet;
 
 import java.util.logging.Level;

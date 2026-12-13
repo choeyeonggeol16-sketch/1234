@@ -1,3 +1,4 @@
+// 직업 번호와 외형을 직업으로 변환하고 직업별 추가 능력치를 적용한다.
 package l1j.server.server.model.character.classinfo;
 
 import java.util.HashMap;
@@ -15,7 +16,7 @@ public enum EClassesType {
 	DKNIGHT(5),
 	WITCH(6),
 	WARRIOR(7);
-	
+
 	private static final HashMap<Integer, EClassesType> _gfxToClass;
 	static{
 		_gfxToClass = new HashMap<Integer, EClassesType>(EClassesType.values().length * 2);
@@ -36,17 +37,17 @@ public enum EClassesType {
 		_gfxToClass.put(User.CLASSID_전사_MALE, 						WARRIOR);
 		_gfxToClass.put(User.CLASSID_전사_FEMALE, 						WARRIOR);
 	}
-	
+
 	private final int _type;
 
 	EClassesType(int type) {
 		_type = type;
 	}
-	
+
 	public int toInt(){
 		return _type;
 	}
-	
+
 	public void addBunusStat(User pc, int i) {
 		switch (this) {
 			case PRINCE, KNIGHT, DARKELF, DKNIGHT, WARRIOR -> pc.AddStatBonusStr(i);
@@ -57,12 +58,12 @@ public enum EClassesType {
 			SC_OwnCharStatus.send(pc);
 		}
 	}
-	
+
 	public static EClassesType fromInt(int i){
 		EClassesType[] types = EClassesType.values();
 		return i < 0 || i >= types.length ? null : types[i];
 	}
-	
+
 	public static EClassesType fromGfx(int gfx){
 		EClassesType t = _gfxToClass.get(gfx);
 		return t == null ? PRINCE : t;
@@ -71,10 +72,10 @@ public enum EClassesType {
 	public static boolean isKnownGfx(int gfx) {
 		return _gfxToClass.containsKey(gfx);
 	}
-	
+
 	public static EClassesType fromRand(){
 		EClassesType[] types = EClassesType.values();
-		
+
 		return types[GameRandom.next(types.length)];
 	}
 }

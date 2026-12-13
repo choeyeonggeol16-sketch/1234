@@ -1,5 +1,5 @@
+// 출석 인정에 필요한 시간과 경과 상태를 관리한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto.Attend;
-
 
 public enum UserAttendanceTimeStatus{
 	ATTENDANCE_NORMAL(0),

@@ -1,6 +1,11 @@
+// 초대와 대결 요청에 대한 응답을 추적하고 기한이 지난 요청을 취소한다.
 package l1j.server.server.model;
 
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import java.sql.SQLException;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_MessageYN;
@@ -9,14 +14,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.storage.CacheD;
-import java.sql.SQLException;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 
-/** Two-sided reply ownership for pledge, party, chat party and duel requests.
- * The existing CIO wheel drives expiration; the registry never locks a PC or
- * socket and never invokes game logic while holding its monitor.
- */
 public final class CReplyChecker {
     private static final Logger LOG = Logger.getLogger(CReplyChecker.class.getName());
     static final int PLEDGE = 97;
@@ -69,8 +67,6 @@ public final class CReplyChecker {
         @Override public boolean isCancelled() { return cancelled; }
 
         @Override public void run() {
-            // The task carries the original identity, not just a player ID.
-            // A late wheel delivery cannot cancel a subsequent request.
             registry.remove(this);
         }
 
@@ -84,8 +80,6 @@ public final class CReplyChecker {
         }
     }
 
-    // One primitive map entry per participant, one Pending per invitation.
-    // Token zero is reserved for legacy dialogs; issued tokens never wrap.
     static final class Registry {
         private final Int2ObjectOpenHashMap<Pending> byId = new Int2ObjectOpenHashMap<>(16);
         private int lastToken;
@@ -161,13 +155,9 @@ public final class CReplyChecker {
                 return null;
             }
             detach(p);
-            // The caller exclusively owns the detached record and clears
-            // session references before it posts any owner completion.
             return p;
         }
 
-        // Keep both participants reserved while a social reply is being
-        // dispatched. A duplicate reply or a different dialog cannot claim it.
         synchronized Pending claimSocial(int replierId, User session,
                 int stamp, int kind, int token, long now) {
             Pending p = byId.get(replierId);
@@ -294,8 +284,6 @@ public final class CReplyChecker {
                         return;
                     }
                     if (!WAITING.publish(p, System.nanoTime())) return;
-                    // The original unique token remains tied to this exact
-                    // checked request, never to a shared temporary PC field.
                     keep = SC_MessageYN.send(replier, p.token, PLEDGE, requester.getName());
                 } finally {
                     if (!keep) WAITING.remove(p);
@@ -326,8 +314,6 @@ public final class CReplyChecker {
         final CUserSocket requesterSocket = requester.getNetConnection();
         final String account = requester.getAccountName();
         if (account == null || account.isEmpty()) return;
-        // The existing requester CIO owner performs admission. No two-PC
-        // locks, new workers or independent timer queues are introduced.
         CIOThreadCallback.getInstance().completeSession(requesterSocket, () -> {
             if (System.nanoTime() - p.expiresAt >= 0
                     || !valid(p, requester, replier, source, target)
@@ -366,7 +352,6 @@ public final class CReplyChecker {
         return map != 5554 && map != 5153 && map != 5001;
     }
 
-    /** Only the request record holds pending IDs and the division mode. */
     public static boolean AttachReplyChecker(User requester, User replier, int kind) {
         if (requester == null || replier == null || kind == PLEDGE) return false;
         final int rs = requester.getSessionStamp(), ts = replier.getSessionStamp();
@@ -402,8 +387,6 @@ public final class CReplyChecker {
                         SC_ServerMessage.send(requester, kind == DUEL ? 631 : 423, replier.getName());
                         return;
                     }
-                    // The existing shared party/duel operations retain their
-                    // packet and membership behavior; only approved replies enter.
                     if (kind == DUEL) {
                         requester.setFightId(replier.getId());
                         replier.setFightId(requester.getId());
@@ -445,7 +428,6 @@ public final class CReplyChecker {
         }
     }
 
-    /** Either participant's exact session may cancel; old logout is a no-op. */
     public static void FinishWaitingReplyByRequester(User pc) {
         if (pc != null) WAITING.cancelSession(pc.getId(), pc, pc.getSessionStamp());
     }

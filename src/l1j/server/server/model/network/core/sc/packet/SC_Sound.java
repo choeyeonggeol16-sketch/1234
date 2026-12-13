@@ -1,8 +1,9 @@
+// 재생할 음향 효과 번호를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CCreature;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -12,7 +13,6 @@ public final class SC_Sound {
     private static final int WIRE_SIZE = 2 + 4;
 
     private SC_Sound() {}
-
 
     public static boolean send(CUserSocket client, int sound) {
         if (client == null || !client.isConnected()) return false;

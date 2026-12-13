@@ -1,6 +1,5 @@
+// NPC별 대화 명령과 응답 동작을 불러와 갱신한다.
 package l1j.server.server.model.character.action.listener;
-
-import l1j.server.server.model.item.CDefinitionScript;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -10,12 +9,12 @@ import java.util.Map;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-
 import l1j.server.server.model.character.action.listener.npc.CombatActionListener;
 import l1j.server.server.model.character.action.listener.npc.DungeonTimeActionListener;
 import l1j.server.server.model.character.action.listener.npc.NpcActionListener;
 import l1j.server.server.model.character.action.listener.npc.TeleporterActionListener;
 import l1j.server.server.model.character.combat.arena.CombatEGameType;
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.model.world.event.CEvent;
 import l1j.server.server.model.world.event.CEventManager;
 import l1j.server.server.model.world.event.CEventMatch;
@@ -106,7 +105,7 @@ public class ActionListenerLoader {
 		}
 		return listeners_2d;
 	}
-	
+
 	private HashMap<Integer, HashMap<String, ArrayList<ActionListener>>> loadTeleporterActionListener(HashMap<Integer, HashMap<String, ArrayList<ActionListener>>> listeners_2d) throws Exception {
 		try (var rs = CDefinitionScript.open("act_listener_npc_teleporter")) {
 			while(rs.next()){
@@ -131,7 +130,7 @@ public class ActionListenerLoader {
 		}
 		return listeners_2d;
 	}
-	
+
     private void loadTimeTeleporterActionListener(Map<Integer, HashMap<String, ArrayList<ActionListener>>> actions,
             CFieldCycleSystem.Definitions definitions) throws Exception {
         try (var rs = CDefinitionScript.open("act_listener_npc_time_teleporter")) {
@@ -170,7 +169,7 @@ public class ActionListenerLoader {
 		}
 		return listeners_2d;
 	}
-	
+
     private void loadTimeCombatActionListener(Map<Integer, HashMap<String, ArrayList<ActionListener>>> actions,
             Map<CombatEGameType, List<TimePeriodInfo>> periods,
             Map<CombatEGameType, List<CombatActionListener>> entrances) throws Exception {
@@ -219,7 +218,6 @@ public class ActionListenerLoader {
 								if (!(a_listener instanceof NpcActionListener)
 			                            || a_listener instanceof TeleporterActionListener timed && timed.hasFieldCycle()
 			                            || a_listener instanceof CombatActionListener timedCombat && timedCombat.hasEventMatch()) {
-								//    System.out.println(String.format("[에러] 던전타이머 리스너 타입 불일치. NPC ID: %d, 클래스: %s", npc_id, a_listener.getClass().getName()));
 								    continue;
 								}
 
@@ -234,9 +232,9 @@ public class ActionListenerLoader {
 		}
 		return listeners_2d;
 	}
-		
+
 	public ActionListener findListener(int npc_id, String action){
-		
+
 		ArrayList<ActionListener> listener_array = findActions(snapshot.listeners(), npc_id, action);
         if (listener_array == null) return null;
 
@@ -248,7 +246,7 @@ public class ActionListenerLoader {
 		}
 		return listener_array.get(0);
 	}
-	
+
 	private void to_invalid_listener(String owner, int id, String action_name){
 		System.out.println(String.format("[ActionListenerLoader] %s의 액션 리스너를 찾을 수 없습니다. 아이디 : %d, 액션 : %s",owner, id, action_name));
 	}

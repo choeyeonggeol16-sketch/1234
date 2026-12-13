@@ -1,6 +1,5 @@
+// NPC 스킬에 지정한 동작의 유효성을 검사한다.
 package l1j.server.server.model.character.skill;
-
-import l1j.server.server.model.item.CDefinitionScript;
 
 import static l1j.server.server.model.character.skill.CSkillId.FAUST_SPIRIT_SHOCK_STUN;
 import static l1j.server.server.model.character.skill.CSkillId.MOB_RANGE_STUN_ALT_19;
@@ -8,15 +7,15 @@ import static l1j.server.server.model.character.skill.CSkillId.MOB_TIKAL_RANGE_S
 import static l1j.server.server.model.character.skill.CSkillId.Mob_RANGESTUN_30;
 import static l1j.server.server.model.character.skill.CSkillId.PONOS_SHOCK_STUN;
 
+import gnu.trove.map.hash.TIntObjectHashMap;
 import java.sql.SQLException;
 import java.util.logging.Logger;
 
-import gnu.trove.map.hash.TIntObjectHashMap;
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.model.item.ItemScript;
 import l1j.server.server.templates.CSkillData;
 import l1j.server.server.utils.eKind;
 
-/** NPC spell metadata and action bindings in the published skill snapshot. */
 final class CNpcSkillDB {
     private static final Logger LOG = Logger.getLogger(CNpcSkillDB.class.getName());
     private final TIntObjectHashMap<CSkillData> dedicated;

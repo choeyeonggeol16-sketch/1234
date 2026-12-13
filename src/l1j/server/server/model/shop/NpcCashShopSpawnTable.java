@@ -1,16 +1,16 @@
+// 캐시 상점 배치 정보를 불러와 지정된 위치에 상인을 배치한다.
 package l1j.server.server.model.shop;
 
-import l1j.server.server.model.item.CDefinitionScript;
-
-import l1j.server.server.datatables.CObjectDB;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.IdFactory;
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.templates.CShopEntry;
 
 public class NpcCashShopSpawnTable {

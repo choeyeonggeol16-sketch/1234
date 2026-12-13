@@ -1,6 +1,5 @@
+// 재사용 대기 시간을 확인하고 할파스 스킬을 발동한다.
 package l1j.server.server.model.item.function;
-
-import static l1j.server.server.model.character.skill.CSkillId.STATUS_FREEZE;
 
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
@@ -11,7 +10,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_MpUpdate;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
-/** Consumable active skill for item ID 70710. */
 final class HalphasSkillConsumable {
     private HalphasSkillConsumable() {}
 

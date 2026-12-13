@@ -1,3 +1,4 @@
+// 기존 마법별 계산 규칙에 따라 대상에게 적용될 확률을 구한다.
 package l1j.server.server.model;
 
 import static l1j.server.server.model.character.skill.CSkillId.RETURN_TO_NATURE;
@@ -5,14 +6,13 @@ import static l1j.server.server.model.character.skill.CSkillId.TAMING_MONSTER;
 import static l1j.server.server.model.character.skill.CSkillId.WIND_SHACKLE;
 
 import l1j.server.Config;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.Instance.CSummon;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillDB;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.templates.CSkillData;
 import l1j.server.server.utils.eKind;
 
-/** Dice and specialist formulas for spell IDs outside the ordinary probability catalog. */
 final class LegacySpellProbability {
     private LegacySpellProbability() {}
 

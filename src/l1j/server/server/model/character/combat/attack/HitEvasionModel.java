@@ -1,3 +1,4 @@
+// 방어력과 회피를 반영해 공격 명중 확률을 계산하고 판정한다.
 package l1j.server.server.model.character.combat.attack;
 
 import java.util.Arrays;
@@ -19,7 +20,6 @@ public final class HitEvasionModel {
 
     public static volatile double DG_PER_POINT = 0.0075;
     public static volatile double ER_PER_POINT = 0.0075;
-
 
     private static final int[] AC_KNOT = {
             64, 65, 67, 69, 70, 72, 80, 90, 100,
@@ -53,21 +53,14 @@ public final class HitEvasionModel {
     private static final PiecewiseLinear S_LERP =
             new PiecewiseLinear(AC_KNOT, S_KNOT);
 
-    // A single publication prevents a reload from mixing old centers and new
-    // spreads. Each immutable curve is the lower envelope of the existing
-    // calibrated logits at this and weaker armor values. This removes curve
-    // crossings without fitting a new hit-stat offset or changing valid points.
     private static volatile HitCurve[] HIT_LUT;
 
     static {
-        rebuildLut(); 
+        rebuildLut();
     }
 
     private HitEvasionModel() {}
 
-    /**
-     * Rebuild LUT. Call only on admin/reload timing (NOT in hot path).
-     */
     public static void rebuildLut() {
         final double[] muLut  = new double[AC_MAX + 1];
         final double[] invLut = new double[AC_MAX + 1];
@@ -82,9 +75,6 @@ public final class HitEvasionModel {
         }
 
         for (int ac = 0; ac <= AC_MAX; ac++) {
-            // There is no calibration below AC 64. Extrapolating the first
-            // one-point tangent made H=0 vs AC 0 almost certain to hit. Use the
-            // nearest observed boundary until low-AC measurements exist.
             muLut[ac] = MU_SPLINE.value(Math.max(AC_KNOT[0], ac));
 
             double s = S_LERP.value(ac);
@@ -111,7 +101,6 @@ public final class HitEvasionModel {
         HIT_LUT = next;
     }
 
-    /** Convert signed game AC to model defense strength; positive AC is weak. */
     public static int defenseAc(int armorClass) {
         return (int) Math.max(0L, Math.min(AC_MAX, -(long) armorClass));
     }
@@ -151,11 +140,10 @@ public final class HitEvasionModel {
     }
 
     private static double probability(double value) {
-        if (!(value > 0.0)) return 0.0; // Includes NaN.
+        if (!(value > 0.0)) return 0.0;
         return Math.min(1.0, value);
     }
 
-    /** Built only at startup/reload; no allocation or lock in a combat roll. */
     private static final class HitCurve {
         private final double[] slope;
         private final double[] intercept;
@@ -170,7 +158,6 @@ public final class HitEvasionModel {
                 if (index > ac) continue;
                 final double nextA = inverseSpread[index];
                 final double nextB = -mu[index] * nextA;
-                // Slopes descend, equal slopes have the lowest intercept first.
                 if (count > 0 && nextA == a[count - 1]) continue;
                 double crossing = Double.NEGATIVE_INFINITY;
                 while (count > 0) {

@@ -1,27 +1,11 @@
+// 적용된 스킬 효과와 남은 시간을 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 
-/**
- * SC_SPELL_BUFF_NOTI (0x006E) — 스펠/버프 아이콘 통지 (그랑카인 피로도 등)
- * wire:
- *  [1] noti_type enum, [2] spell_id uint32, [3] duration uint32,
- *  [4] duration_show_type enum, [5] on_icon_id uint32, [6] off_icon_id uint32,
- *  [7] icon_priority uint32, [8] tooltip_str_id uint32, [9] new_str_id uint32,
- *  [10] end_str_id uint32, [11] is_good bool, [12] overlap_buff_icon uint32,
- *  [13] main_tooltip_str_id uint32, [14] buff_icon_priority uint32
- *
- * mutable 패킷 — 아이콘 조합이 다양해서 빌더 대신 setter 조립.
- * has_ 비트 세팅된 필드만 와이어로 나감 (구 generated 동일).
- */
 public final class SC_SPELL_BUFF_NOTI extends ProtoPacket {
 
-    /**  [아이콘ID, 툴팁ID] 매핑 (구 ANGER_STAT_MAPPER 1:1 계승) */
     private static final int[][] ANGER_STAT_MAPPER = new int[][]{
         {0, 0},
         {6432, 3932},
@@ -32,9 +16,6 @@ public final class SC_SPELL_BUFF_NOTI extends ProtoPacket {
         {6437, 3937},
     };
 
-    // ── 구 static 헬퍼 2종 — 시그니처 동일 유지 ──
-
-    /** 피로도 패널티 종료 (아이콘 OFF) */
     public static void sendFatigueOff(User pc, int penaltyLevel) {
         if (penaltyLevel <= 0 || penaltyLevel >= ANGER_STAT_MAPPER.length)
             return;
@@ -46,7 +27,6 @@ public final class SC_SPELL_BUFF_NOTI extends ProtoPacket {
         int notiWire_offIconId = 0;
         int notiWire_bit = 0;
 
-
         { notiWire_bit |= 1; notiWire_notiType = eNotiType.END; }
         { notiWire_bit |= 2; notiWire_spellId = iconId; }
         { notiWire_bit |= 32; notiWire_offIconId = 0; }
@@ -56,7 +36,6 @@ public final class SC_SPELL_BUFF_NOTI extends ProtoPacket {
                 0, 0, 0, notiWire_bit);
     }
 
-    /** 피로도 패널티 시작 (아이콘 ON + 지속시간) */
     public static void sendFatigueOn(User pc, int penaltyLevel, int time) {
         if (penaltyLevel <= 0 || penaltyLevel >= ANGER_STAT_MAPPER.length)
             return;
@@ -76,7 +55,6 @@ public final class SC_SPELL_BUFF_NOTI extends ProtoPacket {
         boolean notiWire_isGood = false;
         int notiWire_bit = 0;
 
-
         { notiWire_bit |= 1; notiWire_notiType = eNotiType.RESTAT; }
         { notiWire_bit |= 2; notiWire_spellId = iconId; }
         { notiWire_bit |= 4; notiWire_duration = (time * 60); }
@@ -93,8 +71,6 @@ public final class SC_SPELL_BUFF_NOTI extends ProtoPacket {
                 notiWire_offIconId, notiWire_iconPriority, notiWire_tooltipStrId, notiWire_newStrId, notiWire_endStrId,
                 notiWire_isGood, 0, 0, 0, notiWire_bit);
     }
-
-    // ── 패킷 본체 ──
 
     public static SC_SPELL_BUFF_NOTI newInstance() {
         return new SC_SPELL_BUFF_NOTI();
@@ -196,7 +172,6 @@ public final class SC_SPELL_BUFF_NOTI extends ProtoPacket {
             w.uint32(14, _buffIconPriority);
     }
 
-    // ── enums — 구와 1:1 (와이어 계약) ──
     public enum eNotiType {
         NEW(1),
         RESTAT(2),
@@ -251,8 +226,6 @@ public final class SC_SPELL_BUFF_NOTI extends ProtoPacket {
         }
     }
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(
             ProtoWriter w, eNotiType _notiType, int _spellId, int _duration, eDurationShowType _durationShowType,
             int _onIconId, int _offIconId, int _iconPriority, int _tooltipStrId, int _newStrId, int _endStrId,
@@ -327,7 +300,6 @@ public final class SC_SPELL_BUFF_NOTI extends ProtoPacket {
         int proto64_mainTooltipStrId = 0;
         int proto64_buffIconPriority = 0;
         int proto64_bit = 0;
-
 
         return sendFields(
                 protoRecipient, proto64_notiType, proto64_spellId, proto64_duration, proto64_durationShowType,

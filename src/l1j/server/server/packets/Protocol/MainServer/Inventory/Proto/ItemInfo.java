@@ -1,60 +1,60 @@
+// 아이템의 표시 속성을 패킷 필드로 구성한다.
 package l1j.server.server.packets.Protocol.MainServer.Inventory.Proto;
 
+import java.io.UnsupportedEncodingException;
+
 import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.model.item.assembly.CItemAssemblerSendToCLNT;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.companion.basic.classinfo.CompanionClassInfo;
 import l1j.server.server.model.character.companion.instance.CPetDB;
+import l1j.server.server.model.item.assembly.CItemAssemblerSendToCLNT;
+import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
+import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
 import l1j.server.server.templates.CItemConstInfo;
 
-/**
- * 인벤토리 아이템 정보 서브메시지 — ItemInfo 와이어 계약 동일.
- * SC_ADD/UPDATE_INVENTORY_NOTI가 msg(1)/end()로 감싸 직렬화.
- * null = 미설정 = 미전송 (has-bit 동작 재현).
- */
 public final class ItemInfo {
 
-    private Integer objectId;               // 1  uint32
-    private Integer nameId;                 // 2  int32
-    private Integer dbId;                   // 3  int32
-    private Integer count;                  // 4  int32
-    private Integer interactType;           // 5  int32
-    private Integer numberOfUse;            // 6  int32
-    private Integer iconId;                 // 7  int32
-    private Integer blessCodeForDisplay;    // 8  int32
-    private Integer attributeBitSet;        // 9  int32
-    private Long attributeBitSetEx;         // 10 uint64
-    private Boolean isTimeout;              // 11 bool
-    private Integer category;               // 12 int32
-    private Integer enchant;                // 13 int32
-    private Integer deposit;                // 14 uint32
-    private Integer overlaySurfId;          // 15 int32
-    private Integer elementalEnchantType;   // 16 int32
-    private Integer elementalEnchantValue;  // 17 int32
-    private byte[] description;             // 18 bytes (MS949 선인코딩)
-    private byte[] extraDescription;        // 19 bytes (raw legacy tooltip)
-    private Integer leftTimeForPreNotify;   // 20 int32
-    private CompanionCard companionCard;    // 21 message
-    private Integer blessCode;              // 22 int32
-    private Integer realEnchant;            // 23 int32
-    private Boolean isMerging;              // 24 bool
-    private Integer weight;                 // 25 int32
-    private Boolean isIdentified;           // 26 bool
+    private Integer objectId;
+    private Integer nameId;
+    private Integer dbId;
+    private Integer count;
+    private Integer interactType;
+    private Integer numberOfUse;
+    private Integer iconId;
+    private Integer blessCodeForDisplay;
+    private Integer attributeBitSet;
+    private Long attributeBitSetEx;
+    private Boolean isTimeout;
+    private Integer category;
+    private Integer enchant;
+    private Integer deposit;
+    private Integer overlaySurfId;
+    private Integer elementalEnchantType;
+    private Integer elementalEnchantValue;
+    private byte[] description;
+    private byte[] extraDescription;
+    private Integer leftTimeForPreNotify;
+    private CompanionCard companionCard;
+    private Integer blessCode;
+    private Integer realEnchant;
+    private Boolean isMerging;
+    private Integer weight;
+    private Boolean isIdentified;
 
     private ItemInfo() {}
 
     private static byte[] ms949(String s) {
         try { return s.getBytes("MS949"); }
-        catch (java.io.UnsupportedEncodingException e) { throw new RuntimeException(e); }
+        catch (UnsupportedEncodingException e) { throw new RuntimeException(e); }
     }
-
-    // ── 팩토리: server 로직 그대로 이식 ──
 
     public static ItemInfo newInstance(CItem item, int useType, byte[] viewName, int bless) {
         CItemConstInfo itemT = item.getItem();
         ItemInfo i = new ItemInfo();
         i.objectId = item.getId();
-        i.dbId = item.getId();   // server 원본 퀘크 보존: db_id = object id
+        i.dbId = item.getId();
         i.nameId = itemT.getItemDescId();
         i.iconId = item.get_gfxid();
         i.blessCodeForDisplay = bless;
@@ -63,9 +63,9 @@ public final class ItemInfo {
         if (item.getBless() == 129) {
             bit = 2 | 4 | 8;
         } else {
-            if (!itemT.isTradable())   bit |= 2;   // 교환불가
-            if (itemT.isCantDelete())  bit |= 4;   // 삭제불가
-            if (itemT.get_safeenchant() < 0) bit |= 8; // 강화불가
+            if (!itemT.isTradable())   bit |= 2;
+            if (itemT.isCantDelete())  bit |= 4;
+            if (itemT.get_safeenchant() < 0) bit |= 8;
         }
         i.attributeBitSet = bit;
 
@@ -169,8 +169,6 @@ public final class ItemInfo {
         return i;
     }
 
-    // ── 직렬화 ──
-
     public void body(ProtoWriter w) {
         if (objectId != null)               w.uint32(1, objectId);
         if (nameId != null)                 w.int32(2, nameId);
@@ -203,17 +201,15 @@ public final class ItemInfo {
         if (weight != null)                 w.int32(25, weight);
         if (isIdentified != null)           w.bool(26, isIdentified);
     }
-    
-    // ── 중첩 서브메시지 ──
 
     public static final class CompanionCard {
-        private Boolean isOblivion;      // 1 bool
-        private Boolean isDead;          // 2 bool
-        private Boolean isSummoned;      // 3 bool
-        private Integer classId;         // 4 uint32
-        private Integer level;           // 5 uint32
-        private String name;             // 6 string
-        private Integer elixirUseCount;  // 7 uint32
+        private Boolean isOblivion;
+        private Boolean isDead;
+        private Boolean isSummoned;
+        private Integer classId;
+        private Integer level;
+        private String name;
+        private Integer elixirUseCount;
 
         private CompanionCard() {}
         static CompanionCard newInstance() { return new CompanionCard(); }
@@ -236,10 +232,9 @@ public final class ItemInfo {
             if (elixirUseCount != null) w.uint32(7, elixirUseCount);
         }
     }
-    
+
     public ItemInfo set_extra_description(byte[] v) { extraDescription = v; return this; }
-    
-    /** 서브메시지 본문 선인코딩 (청크 전송/길이 산출용) */
+
     public byte[] encodeBody() {
         try (ProtoWriter w = ProtoWriter.borrow()) {
             body(w);
@@ -247,15 +242,12 @@ public final class ItemInfo {
         }
     }
 
-    /** field1 태그 포함 전체 와이어 크기: tag(1) + lenVarint + body */
     public static int encodedWireSize(byte[] encodedBody) {
         return 1 + ProtoWriter.varintLenOf(encodedBody.length) + encodedBody.length;
     }
-    
-    /** 외부 보정용 */
+
     public ItemInfo set_icon_id(int v) { iconId = v; return this; }
 
-    /** Live item projection: no ItemInfo, CompanionCard or boxed numeric fields. */
     public static void writeItem(ProtoWriter writer, CItem item) {
         writeOrSendItem(writer, null, item, false, 0, true);
     }
@@ -267,20 +259,19 @@ public final class ItemInfo {
         }
     }
 
-    public static boolean sendAddedItem(l1j.server.server.model.Instance.User recipient,
+    public static boolean sendAddedItem(User recipient,
             CItem item, boolean onStart, int ownerOid) {
         return sendAddedItem(recipient == null ? null : recipient.getNetConnection(), item, onStart, ownerOid);
     }
 
-    public static boolean sendAddedItem(l1j.server.server.model.network.core.connection.CUserSocket recipient,
+    public static boolean sendAddedItem(CUserSocket recipient,
             CItem item, boolean onStart, int ownerOid) {
         return writeOrSendItem(null, recipient, item, onStart, ownerOid, true);
     }
 
     private static boolean writeOrSendItem(ProtoWriter supplied,
-            l1j.server.server.model.network.core.connection.CUserSocket recipient, CItem item,
+            CUserSocket recipient, CItem item,
             boolean onStart, int ownerOid, boolean includeExtra) {
-        // Take the same projection as newInstance(), before acquiring a SEND lease.
         int useType = item.getItem().getUseType();
         byte[] descriptionBytes = ms949(item.getViewName());
         int bless = item.getBless();
@@ -357,9 +348,9 @@ public final class ItemInfo {
                 long capacity = 512L + (descriptionBytes == null ? 0 : descriptionBytes.length)
                         + extraLength
                         + (companionName == null ? 0L : 2L * companionName.length());
-                writer = l1j.server.server.packets.Protocol.MainServer.Proto.Proto.begin(recipient,
-                        l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg.SC_ADD_INVENTORY_NOTI,
-                        l1j.server.server.packets.Protocol.MainServer.Proto.Proto.capacityBound(capacity));
+                writer = Proto.begin(recipient,
+                        ProtoMsg.SC_ADD_INVENTORY_NOTI,
+                        Proto.capacityBound(capacity));
                 if (writer == null) return false;
             }
             try {
@@ -383,14 +374,13 @@ public final class ItemInfo {
                 writer.int32(23, realEnchantValue).bool(24, false).int32(25, itemWeight).bool(26, identified);
                 if (!ownsFrame) return true;
                 writer.end().bool(2, onStart).uint32(3, ownerOid);
-                return l1j.server.server.packets.Protocol.MainServer.Proto.Proto.commit(writer);
+                return Proto.commit(writer);
             } finally {
-                if (ownsFrame) l1j.server.server.packets.Protocol.MainServer.Proto.Proto.abort(writer);
+                if (ownsFrame) Proto.abort(writer);
             }
         }
     }
 
-    /** Warehouse keeps its existing field-19 omission and length-measured snapshot. */
     public static byte[] encodeWarehouseBody(CItem item) {
         try (ProtoWriter writer = ProtoWriter.borrow()) {
             writeWarehouseBody(writer, item, item.getId());

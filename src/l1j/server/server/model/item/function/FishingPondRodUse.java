@@ -1,13 +1,16 @@
+// 낚시터에서 낚싯대를 던질 위치를 확인하고 낚시를 시작한다.
 package l1j.server.server.model.item.function;
+
+import static l1j.server.server.model.character.fishing.CFishingDB.hasCharge;
+import static l1j.server.server.model.item.function.FishingUseRules.checkInventory;
+import static l1j.server.server.model.item.function.FishingUseRules.getOriginalTile;
+import static l1j.server.server.model.item.function.FishingUseRules.tileDistance;
 
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.fishing.CFishingController;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.model.character.fishing.CFishingController;
-
-import static l1j.server.server.model.item.function.FishingUseRules.*;
-import static l1j.server.server.model.character.fishing.CFishingDB.hasCharge;
 
 final class FishingPondRodUse {
     private FishingPondRodUse() {}
@@ -53,7 +56,6 @@ final class FishingPondRodUse {
             return;
         }
 
-        // 실제 낚싯대를 던지는 목적지만 확인한다.
         if (getOriginalTile(MAP_FISHING, fishX, fishY) != TILE_WATER) {
             SC_ServerMessage.send(pc, 1138);
             return;

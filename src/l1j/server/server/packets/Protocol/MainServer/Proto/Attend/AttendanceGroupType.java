@@ -1,3 +1,4 @@
+// 출석 일정에 적용되는 그룹 유형을 구분한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto.Attend;
 
 import l1j.server.server.model.Attendance.VipAttendanceDB;
@@ -17,19 +18,19 @@ public enum AttendanceGroupType{
     public int toInt(){
         return value;
     }
-    
+
     public int toCheckSum(){
         return _checkSum;
     }
-    
+
     public boolean isCheckSum(int val){
         return (val & _checkSum) == _checkSum;
     }
-    
+
     public boolean equals(AttendanceGroupType v){
         return value == v.value;
     }
-    
+
     public int getBonusSize(){
         return VipAttendanceDB.getBonusSize(this);
     }
@@ -45,7 +46,7 @@ public enum AttendanceGroupType{
     public AttendanceBonusGroup getBonus(int index) {
         return VipAttendanceDB.getBonus(this, index);
     }
-    
+
     public static AttendanceGroupType fromInt(int i){
         switch(i){
         case 0:

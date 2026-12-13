@@ -1,3 +1,4 @@
+// 캐릭터가 습득한 스킬을 저장하고 불러온다.
 package l1j.server.server.storage.mysql;
 
 import java.sql.Connection;
@@ -6,12 +7,12 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 import l1j.server.server.model.character.skill.passive.PassiveInfo;
 import l1j.server.server.templates.CSkillData;
 
-/** Permanent skill SQL for CacheD receipts and ordered character login. */
 public final class CSkillAcquireStorage {
     private static final int[] EMPTY = {};
     private static final String INSERT = "INSERT INTO character_skills "
@@ -125,7 +126,7 @@ public final class CSkillAcquireStorage {
     }
 
     public static void deletePermanentEffects(Connection con, int charId, int... effects) throws SQLException {
-        String placeholders = String.join(",", java.util.Collections.nCopies(effects.length, "?"));
+        String placeholders = String.join(",", Collections.nCopies(effects.length, "?"));
         try (PreparedStatement delete = con.prepareStatement(
                 "DELETE FROM character_buff WHERE char_obj_id=? AND skill_id IN (" + placeholders + ")")) {
             delete.setInt(1, charId);
@@ -163,7 +164,6 @@ public final class CSkillAcquireStorage {
         }
     }
 
-    /** Used by the existing exclusive maintenance reset. */
     public static void resetAllCharacters(Connection con) throws SQLException {
         try (Statement delete = con.createStatement()) {
             delete.executeUpdate("DELETE FROM character_skills");

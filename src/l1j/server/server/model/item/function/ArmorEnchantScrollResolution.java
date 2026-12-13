@@ -1,3 +1,4 @@
+// 방어구 강화 결과를 적용하고 성공과 실패를 알린다.
 package l1j.server.server.model.item.function;
 
 import static l1j.server.server.model.item.function.EnchantmentItems.enchant_insignia;
@@ -11,6 +12,8 @@ import static l1j.server.server.model.item.function.EnchantmentItems.enchant_sna
 import static l1j.server.server.model.item.function.EnchantmentItems.enchant_snapper1;
 import static l1j.server.server.model.item.function.RandomEnchantLevelEffects.RandomELevel;
 
+import java.util.logging.Level;
+
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.item.CItemId;
@@ -23,14 +26,13 @@ import l1j.server.server.shared.GameRandom;
 import l1j.server.server.templates.CArmor;
 import l1j.server.server.utils.CommonUtil;
 
-/** Resolves armor and accessory scroll results before submitting the inventory receipt. */
 final class ArmorEnchantScrollResolution {
     private ArmorEnchantScrollResolution() {}
 
     private static void resultNotice(User pc, String message) {
         try { SC_SystemMessage.send(pc, message); }
         catch (RuntimeException e) {
-            CreatureItemActions.ITEM_USE2_LOG.log(java.util.logging.Level.WARNING,
+            CreatureItemActions.ITEM_USE2_LOG.log(Level.WARNING,
                     "Armor enchant result notification failed", e);
         }
     }
@@ -45,7 +47,6 @@ final class ArmorEnchantScrollResolution {
         int armorId = targetItem.getItem().getItemId();
         Kind kind = ArmorEnchantChanceCalculation.kindFor(targetItem.getItem().getType());
         int enchant_level = targetItem.getEnchantLevel();
-        // BEGIN_ORIGINAL_ARMORENCHANTSCROLLRESOLUTION
             if (itemId == CItemId.C_SCROLL_OF_ENCHANT_ARMOR || itemId == CItemId.Inadril_T_ScrollC
                     || itemId == CItemId.ENCHANT_ARMOR || itemId == CItemId.Inadril_T_ScrollB3
                     || itemId == CItemId.B_SCROLL_OF_ENCHANT_ARMOR5) {
@@ -217,28 +218,22 @@ final class ArmorEnchantScrollResolution {
                         });
                         return ItemActionResult.STOP;
                     } else {
-                        // Halpha rune failure destroys the scroll AND the rune.
-                        // The old two separate removeItem() calls could commit
-                        // only one deletion after a database failure. Debit both
-                        // exact objects in one existing CacheD receipt instead.
                         final String destroyedName = targetItem.getName();
                         final boolean gm = pc.isGm();
                         final int chance = options.legacyRate("ancient1", enchant_level);
                         ItemReceiptOperations.UseDurableConsumeTwoInput(pc, item, targetItem, () -> {
-                            // The original scroll may no longer have an inventory row.
-                            // Start the item delay only after successful commit.
                             ItemActionCompletion.finishCommittedConsumable(pc, item);
                             try {
                                 SC_SystemMessage.send(pc, "한 순간 강렬하게 빛났지만 인챈트에 실패 하였습니다.");
                             } catch (RuntimeException notifyFailure) {
-                                CreatureItemActions.ITEM_USE2_LOG.log(java.util.logging.Level.WARNING,
+                                CreatureItemActions.ITEM_USE2_LOG.log(Level.WARNING,
                                         "Halpha rune failure notification failed", notifyFailure);
                             }
                             if (gm) {
                                 try {
                                     SC_SystemMessage.send(pc, destroyedName + " \\f:확률: " + chance);
                                 } catch (RuntimeException notifyFailure) {
-                                    CreatureItemActions.ITEM_USE2_LOG.log(java.util.logging.Level.WARNING,
+                                    CreatureItemActions.ITEM_USE2_LOG.log(Level.WARNING,
                                             "Halpha rune GM notification failed", notifyFailure);
                                 }
                             }
@@ -291,7 +286,6 @@ final class ArmorEnchantScrollResolution {
                 }
                 return ItemActionResult.STOP;
             }
-        // END_ORIGINAL_ARMORENCHANTSCROLLRESOLUTION
         return ItemActionResult.COMPLETE;
     }
 

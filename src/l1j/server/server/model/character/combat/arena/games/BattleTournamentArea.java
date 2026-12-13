@@ -1,19 +1,20 @@
+// 토너먼트 구역별 경기 상태와 참가자를 관리한다.
 package l1j.server.server.model.character.combat.arena.games;
 
-import l1j.server.server.model.world.instance.CInstantZoneEvents;
 import java.util.ArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 
 import l1j.server.server.ActionCodes;
-import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.character.combat.arena.loader.CombatLoadManager;
 import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_DisplayEffect;
 import l1j.server.server.model.network.core.sc.packet.SC_EffectLocation;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.world.instance.CInstantZoneEvents;
 import l1j.server.server.model.world.instance.shared.CLiftGate;
 import l1j.server.server.shared.EStatus;
 import l1j.server.server.shared.GameRandom;
@@ -46,7 +47,7 @@ public class BattleTournamentArea implements MonsterDeathHandler{
 	private BattleTournamentArea(){
 		_status = EStatus.CLOSED;
 	}
-	
+
 	public boolean is_closed(){
 		return _status.equals(EStatus.CLOSED);
 	}
@@ -62,7 +63,7 @@ public class BattleTournamentArea implements MonsterDeathHandler{
 	public boolean is_completed(){
 		return _status.equals(EStatus.COMPLETED);
 	}
-	
+
 	public BattleTournamentArea set_team_id(int val){
 		_team_id = val;
 		return this;
@@ -78,7 +79,7 @@ public class BattleTournamentArea implements MonsterDeathHandler{
 	public int get_round_id(){
 		return _round_id;
 	}
-	
+
 	BattleTournamentArea set_terrain(CMap terrain, BattleTournamentObserver observer) {
 		_terrain = terrain;
 		_map_id = terrain.getId();
@@ -96,7 +97,7 @@ public class BattleTournamentArea implements MonsterDeathHandler{
 	public GameRectangle get_area(){
 		return _area;
 	}
-	
+
 	public BattleTournamentArea set_key_builder(DropItemBuilder val){
 		_key_builder = val;
 		return this;
@@ -104,7 +105,7 @@ public class BattleTournamentArea implements MonsterDeathHandler{
 	public DropItemBuilder get_key_builder(){
 		return _key_builder;
 	}
-	
+
 	public BattleTournamentArea set_sbuilder(MonsterSpawnBuilder val){
 		_sbuilder = val;
 		return this;
@@ -120,7 +121,7 @@ public class BattleTournamentArea implements MonsterDeathHandler{
 	public MonsterSpawnBuilder get_boss_sbuilder(){
 		return _boss_sbuilder;
 	}
-	
+
 	public BattleTournamentArea set_death_count(AtomicInteger val){
 		_death_count = val;
 		return this;
@@ -136,7 +137,7 @@ public class BattleTournamentArea implements MonsterDeathHandler{
 	public EStatus get_status(){
 		return _status;
 	}
-	
+
 	public BattleTournamentArea set_lift(CLiftGate lift){
 		_lift = lift;
 		return this;
@@ -144,7 +145,7 @@ public class BattleTournamentArea implements MonsterDeathHandler{
 	public CLiftGate get_lift(){
 		return _lift;
 	}
-	
+
 	public BattleTournamentArea set_drop_builders(ArrayList<DropItemBuilder> drop_builders){
 		_drop_builders = drop_builders;
 		return this;
@@ -152,7 +153,7 @@ public class BattleTournamentArea implements MonsterDeathHandler{
 	public ArrayList<DropItemBuilder> get_drop_builders(){
 		return _drop_builders;
 	}
-	
+
 	public BattleTournamentArea set_clear_listener(IGenericListener<int[]> val){
 		_clear_listener = val;
 		return this;
@@ -160,15 +161,15 @@ public class BattleTournamentArea implements MonsterDeathHandler{
 	public IGenericListener<int[]> get_clear_listener(){
 		return _clear_listener;
 	}
-	
+
 	public void do_ready(){
 		if(!is_closed())
 			return;
-		
+
 		set_status(EStatus.READY);
 		_lift.down();
 	}
-	
+
 	public void do_running(){
 		runOwned(() -> {
 			if (!is_ready()) return false;
@@ -201,19 +202,19 @@ public class BattleTournamentArea implements MonsterDeathHandler{
 			return true;
 		});
 	}
-	
+
 	public void do_close(){
 		if(is_closed())
 			return;
-		
+
 		set_status(EStatus.CLOSED);
 		_lift.up();
 	}
-	
+
 	public void do_complete(){
 		if(is_completed())
 			return;
-		
+
 		set_status(EStatus.COMPLETED);
 		_lift.down();
 	}
@@ -234,8 +235,7 @@ public class BattleTournamentArea implements MonsterDeathHandler{
 		}
 		return null;
 	}
-	
-	
+
     private void broadcast(int[] packets, boolean ignored) {
         if (packets == null || packets.length == 0) return;
         final CSharedBroadcast.NativeWireWriter[] frames = new CSharedBroadcast.NativeWireWriter[packets.length];
@@ -243,7 +243,7 @@ public class BattleTournamentArea implements MonsterDeathHandler{
             frames[i]=SC_DisplayEffect.nativeWriter(packets[i]);
         CSharedBroadcast.sendWrittenMapTeamFrames(_terrain, _team_id, _round_id < 4, frames);
     }
-	
+
 	private void broadcast(String s){
         if (_round_id >= 4) {
             CSharedBroadcast.sendWrittenMapBestEffort(_terrain, SC_SystemMessage.nativeWriter(s));
@@ -251,7 +251,7 @@ public class BattleTournamentArea implements MonsterDeathHandler{
             CSharedBroadcast.sendWrittenMapTeamBestEffort(_terrain, _team_id, SC_SystemMessage.nativeWriter(s));
         }
     }
-	
+
 	public void do_boss_spawn(){
 		runOwned(() -> {
 			final CNPCClassConst npc = _boss_sbuilder == null ? null : _boss_sbuilder.getNpc();
@@ -358,7 +358,7 @@ public class BattleTournamentArea implements MonsterDeathHandler{
 			_lift.dispose();
 			_lift = null;
 		}
-		
+
 		_death_count = null;
 		_sbuilder = null;
 		_clear_listener = null;

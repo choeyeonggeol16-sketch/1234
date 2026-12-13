@@ -1,11 +1,12 @@
+// 동작 코드를 걷기와 공격, 피격 등으로 분류한다.
 package l1j.server.server.model.character.animation;
 
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CCreature;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.animation.intervaldecorator.ActionIntervalDecorator;
 import l1j.server.server.model.character.animation.intervaldecorator.ActionIntervalDecoratorFactory;
 
-public enum EActionCodes {	
+public enum EActionCodes {
 	walk(0, 16D, 						ActionIntervalDecoratorFactory.CHA_WALK_DECORATOR, ActionIntervalDecoratorFactory.PC_WALK_DECORATOR, EActionConstruct.ACTION_TYPE_WALK),
 	attack(1, 20D, 						ActionIntervalDecoratorFactory.CHA_ATT_DECORATOR, ActionIntervalDecoratorFactory.PC_ATT_DECORATOR, EActionConstruct.ACTION_TYPE_ATTACK),
 	damage(2, 14D, 						ActionIntervalDecoratorFactory.CHA_ATT_DECORATOR, ActionIntervalDecoratorFactory.PC_ATT_DECORATOR, EActionConstruct.ACTION_TYPE_DAMAGE),
@@ -103,7 +104,7 @@ public enum EActionCodes {
 	attact_extra_axe(94, 24D, 			ActionIntervalDecoratorFactory.CHA_ATT_DECORATOR, ActionIntervalDecoratorFactory.PC_ATT_DECORATOR, EActionConstruct.ACTION_TYPE_ATTACK_ALT),
 	social_four(98, 40D, 				ActionIntervalDecoratorFactory.NULL_DECORATOR, ActionIntervalDecoratorFactory.NULL_DECORATOR, EActionConstruct.ACTION_TYPE_ETC),
 	social_five(99, 40D, 				ActionIntervalDecoratorFactory.NULL_DECORATOR, ActionIntervalDecoratorFactory.NULL_DECORATOR, EActionConstruct.ACTION_TYPE_ETC);
-	
+
 	private static final EActionCodes[] _eActionArray;
 	private static final int ARRAY_SIZE;
 
@@ -115,14 +116,14 @@ public enum EActionCodes {
 		ARRAY_SIZE = max + 1;
 		_eActionArray = new EActionCodes[ARRAY_SIZE];
 		for (EActionCodes code : EActionCodes.values()) {
-			_eActionArray[code.toInt()] = code; 
+			_eActionArray[code.toInt()] = code;
 		}
 	}
 
 	public static EActionCodes fromInt(int i) {
 		return (i >= 0 && i < ARRAY_SIZE) ? _eActionArray[i] : null;
 	}
-	
+
 	private int 	actId;
 	private double 	defaultAmount;
 	private ActionIntervalDecorator<CCreature> chaDecorator;
@@ -137,11 +138,11 @@ public enum EActionCodes {
 				? ActionIntervalDecoratorFactory.PC_NON_ATTACK_DECORATOR : pcDecorator;
 		this.action_type = action_type;
 	}
-	
+
 	public int toInt(){
 		return actId;
 	}
-	
+
 	public boolean is_breath(){
 		return (action_type & EActionConstruct.ACTION_TYPE_BREATH) == EActionConstruct.ACTION_TYPE_BREATH;
 	}
@@ -154,15 +155,15 @@ public enum EActionCodes {
 	public boolean is_damage(){
 		return (action_type & EActionConstruct.ACTION_TYPE_DAMAGE) == EActionConstruct.ACTION_TYPE_DAMAGE;
 	}
-	
+
 	public double getAmount(){
 		return defaultAmount;
 	}
-	
+
 	public double decoration(CCreature c, double interval){
 		return chaDecorator.decoration(c, interval);
 	}
-	
+
 	public double decorationForPc(User pc, double interval){
 		return pcDecorator.decoration(pc, interval);
 	}

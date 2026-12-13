@@ -1,6 +1,6 @@
+// 우편 한 통의 제목과 본문 등 편지 정보를 보관한다.
 package l1j.server.server.model.character.post;
 
-/** The existing L1 mail row, prepared before the CacheD receipt starts. */
 public record CPost(int id, int code, long sentAtMillis, String sender, String receiver, int receiverId,
                     int type, String subject, String content) {
     public CPost {

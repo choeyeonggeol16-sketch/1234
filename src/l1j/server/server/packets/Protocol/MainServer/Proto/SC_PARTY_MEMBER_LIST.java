@@ -1,3 +1,4 @@
+// 전체 파티원 명단을 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import java.util.List;
@@ -7,28 +8,8 @@ import java.util.function.IntUnaryOperator;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 
-/**
- * SC_PARTY_MEMBER_LIST (0x0337) — 파티원 목록 UI
- * 와이어:
- *   1 leader_name  string (MS949)  [required]
- *   2 member       repeated PartyMember {
- *      1  name              string
- *      2  accountid         uint32
- *      3  object_id         uint32
- *      4  game_class        int32
- *      5  gender            int32
- *      6  hp_ratio          int32
- *      7  mp_ratio          int32
- *      8  world             int32
- *      9  location          int32
- *      10 party_mark        int64   (varint)
- *      11 alive_time_stamp  uint64  (varint)
- *      12 server_no         uint32
- *   }
- */
 public final class SC_PARTY_MEMBER_LIST extends ProtoPacket {
 
-    /** server PartyMember 이관 — LIST/CHANGE 양쪽에서 공유 */
     public static final class Member {
         public final String name;
         public final int accountId, objectId, gameClass, gender;
@@ -53,7 +34,6 @@ public final class SC_PARTY_MEMBER_LIST extends ProtoPacket {
             this.serverNo = serverNo;
         }
 
-        /** server PartyMember.newInstance(pc, markNo) 이관 */
         public static Member from(User pc, int markNo) {
             return new Member(
                     pc.getName(),
@@ -70,7 +50,6 @@ public final class SC_PARTY_MEMBER_LIST extends ProtoPacket {
                     0);
         }
 
-        /** LIST(필드2) / CHANGE(필드4) 공용 직렬화 */
         public void body(ProtoWriter w) {
             writeMember(w, name, accountId, objectId, gameClass, gender, hpRatio, mpRatio,
                     world, location, partyMark, aliveTimeStamp, serverNo);
@@ -103,13 +82,11 @@ public final class SC_PARTY_MEMBER_LIST extends ProtoPacket {
     private final String _leaderName;
     private final List<Member> _members;
 
-    /** 일반: 리더 이름 + 멤버들 */
     public SC_PARTY_MEMBER_LIST(String leaderName, List<Member> members) {
         _leaderName = (leaderName != null) ? leaderName : "";
         _members = members;
     }
 
-    /** UI 정리용 빈 리스트 (leader_name="" — required 채워서 isInitialized 통과) */
     public static SC_PARTY_MEMBER_LIST empty() {
         return new SC_PARTY_MEMBER_LIST("", List.of());
     }
@@ -124,8 +101,6 @@ public final class SC_PARTY_MEMBER_LIST extends ProtoPacket {
         writeFields(w, _leaderName, _members);
     }
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, String _leaderName, List<Member> _members) {
         w.string(1, _leaderName);
         for (Member member : _members) {
@@ -147,7 +122,6 @@ public final class SC_PARTY_MEMBER_LIST extends ProtoPacket {
         }
     }
 
-    /** The initial list sent directly to a new member includes the entire roster. */
     public static boolean sendMembers(User recipient, String leader, User[] members,
             IntUnaryOperator marks) {
         long capacity = 128L + nameBytes(leader);
@@ -220,7 +194,6 @@ public final class SC_PARTY_MEMBER_LIST extends ProtoPacket {
     public static boolean sendConstructed(CUserSocket protoRecipient, String leaderName, List<Member> members) { return sendCtor(protoRecipient, leaderName, members); }
 
     public static boolean sendConstructed(User protoRecipient, String leaderName, List<Member> members) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), leaderName, members); }
-
 
     private static int capacityFor(String leader, List<Member> members) {
         long bytes = 128L + nameBytes(leader);

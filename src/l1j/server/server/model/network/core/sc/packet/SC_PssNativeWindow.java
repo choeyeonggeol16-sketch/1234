@@ -1,13 +1,13 @@
+// 자동 사냥 설정 창에 필요한 데이터를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.packets.Protocol.MainServer.PlaySupport.ClientAutomationSession;
 
-/** 2026-11-06 ACK4 settings marker, adapted to the current pooled game SEND. */
 public final class SC_PssNativeWindow {
     public static final int TYPE = 2102;
     public static final int RESULT = 4;
@@ -49,7 +49,7 @@ public final class SC_PssNativeWindow {
             buffer.writeC(Opcodes.S_EXTENDED_PROTOBUF);
             buffer.writeH(TYPE);
             buffer.writeC(0x08);
-            buffer.writeC(RESULT); // UI command, never VALID start ACK
+            buffer.writeC(RESULT);
             buffer.writeC(0x7a);
             if (session == null) {
                 buffer.writeC(MARKER.length);

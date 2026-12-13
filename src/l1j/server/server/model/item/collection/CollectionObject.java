@@ -1,6 +1,8 @@
+// 캐릭터 구슬의 미리보기 자료와 중복 조회 요청을 관리한다.
 package l1j.server.server.model.item.collection;
 
 import l1j.server.server.model.network.core.sc.packet.SC_CTPacket;
+
 public class CollectionObject {
 	public int			marbleId;
 	public int			charId;
@@ -40,17 +42,10 @@ public class CollectionObject {
 	public int hp;
 	public int mp;
 	public int level;
-	
-	
+
 	public String		clan;
-	
-	
-	
+
 	public void dispose(){
-		
-		
-		/*
-		 * if(infoPck != null) infoPck.clear();
-		 */
+
 	}
 }

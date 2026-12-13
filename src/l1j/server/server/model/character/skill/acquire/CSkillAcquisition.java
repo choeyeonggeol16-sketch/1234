@@ -1,3 +1,4 @@
+// NPC에게 배운 스킬을 등록하고 스킬 목록을 전송한다.
 package l1j.server.server.model.character.skill.acquire;
 
 import java.util.ArrayList;
@@ -18,7 +19,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.storage.mysql.CSkillAcquireStorage;
 import l1j.server.server.templates.CSkillData;
 
-/** Player-side permanent acquisition. The existing inventory receipt owns cost and publication. */
 public final class CSkillAcquisition {
     private static final Logger LOG = Logger.getLogger(CSkillAcquisition.class.getName());
 
@@ -62,8 +62,6 @@ public final class CSkillAcquisition {
             int notifications = 0;
             int previous = 0;
             if (exchange) {
-                // Horun charges the full selection price for each first-tier spell.
-                // Higher tiers keep their existing free grant and there is no spell 24.
                 for (int remaining = pending & 255; remaining != 0; remaining &= remaining - 1) {
                     int bit = Integer.lowestOneBit(remaining);
                     if (tx.debit(CItemId.PANS_LEATHER, price)) previous = Integer.numberOfTrailingZeros(bit) + 1;

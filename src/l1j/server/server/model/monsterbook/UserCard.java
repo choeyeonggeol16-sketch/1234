@@ -1,13 +1,9 @@
+// 캐릭터별 도감 카드의 달성 상황을 기록하고 저장값을 읽고 쓴다.
 package l1j.server.server.model.monsterbook;
 
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoReader;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
 
-/**
- * 캐릭터 도감 진행도 — 도메인 + DB 저장 코덱
- * 저장 스키마 (UserMonsterBook blob field 2 서브메시지):
- *  [1]=current_achievement_level uint32, [2]=progress CriteriaProgress 서브메시지
- */
 public class UserCard {
     private static final int LEVEL_PRESENT = 1;
     private static final int PROGRESS_PRESENT = 2;
@@ -32,7 +28,6 @@ public class UserCard {
 
     private UserCard(){}
 
-    // ── DB 저장 코덱 (UserMonsterBook blob field 2) ──
     public void saveBody(ProtoWriter w){
         if (has_current_ahcievement_level())
             w.uint32(1, achievementLevel);
@@ -48,7 +43,6 @@ public class UserCard {
         if ((presence & QUANTITY_PRESENT) != 0) w.uint64(2, quantity);
     }
 
-    /** DB blob → 도메인. 구로 저장된 기존 캐릭터 데이터도 그대로 읽힘 */
     public static UserCard loadFrom(ProtoReader r){
         UserCard p = new UserCard();
         while(!r.isAtEnd()){
@@ -68,7 +62,6 @@ public class UserCard {
     }
 
     private void loadProgress(ProtoReader r) {
-        // Each occurrence replaces the entire previous submessage, including presence.
         presence = (byte) ((presence | PROGRESS_PRESENT) & ~(CRITERIA_PRESENT | QUANTITY_PRESENT));
         criteriaId = 0;
         quantity = 0L;

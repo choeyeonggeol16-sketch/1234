@@ -1,3 +1,4 @@
+// 몬스터가 사용할 스킬과 발동 조건을 정의한다.
 package l1j.server.server.templates;
 
 public class CMobSkill implements Cloneable {
@@ -16,10 +17,6 @@ public class CMobSkill implements Cloneable {
     private int mobid;
     private String mobName;
 
-    /**
-     * 서버 부팅 시 MobSkillTable이 mobId별로 한 번만 만든 공용 정의.
-     * NPC 인스턴스에서는 이 배열을 복제하지 않고 그대로 참조한다.
-     */
     private final SkillEntry[] _skills;
 
     public static class SkillEntry implements Cloneable {
@@ -63,12 +60,6 @@ public class CMobSkill implements Cloneable {
         return _skills.length;
     }
 
-    /**
-     * 공용 스킬 정의 배열을 그대로 반환한다.
-     *
-     * hot path에서 getter 18개를 다시 호출하거나 SkillEntry를 복제하지 않기 위한
-     * 저수준 read-only view다. MobSkillTable load 완료 후에는 runtime에서 수정하지 않는다.
-     */
     public SkillEntry[] getSkills() {
         return _skills;
     }

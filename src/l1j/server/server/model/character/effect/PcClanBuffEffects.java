@@ -1,9 +1,10 @@
+// 혈맹 버프의 능력치 보너스를 적용하고 변경을 알린다.
 package l1j.server.server.model.character.effect;
 
 import l1j.server.Config;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.character.skill.CSkillInfo;
 import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.character.skill.CSkillInfo;
 import l1j.server.server.model.network.core.sc.packet.SC_HpUpdate;
 import l1j.server.server.model.network.core.sc.packet.SC_InventoryIcon;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;

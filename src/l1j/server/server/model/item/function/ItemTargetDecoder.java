@@ -1,9 +1,9 @@
+// 아이템 사용 방식에 따라 요청에서 대상 정보를 추출한다.
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.item.collection.loader.CollectionLoadManager;
 
-/** Legacy target decoding and pre-admission selection UI; explicit-ID rules precede use-type rules. */
 final class ItemTargetDecoder {
     private ItemTargetDecoder() {}
 

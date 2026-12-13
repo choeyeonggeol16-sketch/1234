@@ -1,3 +1,4 @@
+// 캐릭터 동작별 식별 번호를 정의한다.
 package l1j.server.server;
 
 public class ActionCodes {
@@ -155,13 +156,13 @@ public class ActionCodes {
 
 	public static final int ACTION_ThrowingKnifeIdle = 65;
 
-	public static final int ACTION_Think = 66; // Alt+4
+	public static final int ACTION_Think = 66;
 
-	public static final int ACTION_Aggress = 67; // Alt+3
+	public static final int ACTION_Aggress = 67;
 
-	public static final int ACTION_Salute = 68; // Alt+1
+	public static final int ACTION_Salute = 68;
 
-	public static final int ACTION_Cheer = 69; // Alt+2
+	public static final int ACTION_Cheer = 69;
 
 	public static final int ACTION_Shop = 70;
 

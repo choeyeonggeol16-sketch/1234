@@ -1,6 +1,5 @@
+// 캐릭터 삭제 요청을 처리한다.
 package l1j.server.server.model.network.core.cs.packet;
-
-import l1j.server.server.model.network.core.sc.packet.SC_DeleteCharOK;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -11,15 +10,16 @@ import java.util.logging.Logger;
 
 import l1j.server.Config;
 import l1j.server.DatabaseFactory;
-import l1j.server.server.storage.CUserDb;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.network.core.sc.packet.SC_CommonNews;
+import l1j.server.server.model.network.core.sc.packet.SC_DeleteCharOK;
+import l1j.server.server.model.network.thread.CIOThreadCallback;
+import l1j.server.server.storage.CUserDb;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.storage.cached.CUser.CharacterSnapshot;
 import l1j.server.server.storage.cached.CUser;
+import l1j.server.server.storage.cached.CUser.CharacterSnapshot;
 import l1j.server.server.templates.CCharName;
 
 public final class CS_DeleteChar {
@@ -111,7 +111,6 @@ public final class CS_DeleteChar {
                 pc.setDeleteTime(null);
             }
             CUser.Save(new CharacterSnapshot(pc));
-            // The deletion-pending flag changes the class value in offline rosters.
             final var clan = pc.getClan();
             if (clan != null) clan.invalidateRosterDetails();
             return SC_DeleteCharOK.DELETE_CHAR_AFTER_7DAYS;

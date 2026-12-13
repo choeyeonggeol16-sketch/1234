@@ -1,3 +1,4 @@
+// 펫의 주기적인 회복과 훈련 초기화를 처리한다.
 package l1j.server.server.model.character.companion.instance;
 
 import java.util.Calendar;
@@ -15,7 +16,6 @@ import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.world.CWorldWork;
 
-/** Announces the daily boundary. Claims calculate eligibility independently of this listener. */
 public final class CompanionRegenerator implements CTimeListener {
     private static final CompanionRegenerator INSTANCE = new CompanionRegenerator();
     private long announcedCycle;

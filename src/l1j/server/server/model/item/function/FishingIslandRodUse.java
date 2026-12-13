@@ -1,14 +1,17 @@
+// 낚시섬에서 캐릭터 상태와 투척 거리를 확인하고 낚시를 시작한다.
 package l1j.server.server.model.item.function;
+
+import static l1j.server.server.model.character.fishing.CFishingDB.hasCharge;
+import static l1j.server.server.model.item.function.FishingUseRules.checkInventory;
+import static l1j.server.server.model.item.function.FishingUseRules.inBox;
+import static l1j.server.server.model.item.function.FishingUseRules.tileDistance;
 
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.fishing.CFishingController;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.model.character.fishing.CFishingController;
-
-import static l1j.server.server.model.item.function.FishingUseRules.*;
-import static l1j.server.server.model.character.fishing.CFishingDB.hasCharge;
 
 final class FishingIslandRodUse {
     private FishingIslandRodUse() {}

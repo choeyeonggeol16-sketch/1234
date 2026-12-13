@@ -1,19 +1,20 @@
+// 대화로 신청한 강화 효과를 캐릭터에게 적용한다.
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.server.model.Instance.CItem;
-
 import static l1j.server.server.model.character.skill.CSkillId.STATUS_UNDERWATER_BREATH;
+
 import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.CSkillUse;
 import l1j.server.server.model.network.core.sc.packet.SC_NpcChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
+import l1j.server.server.model.network.core.sc.packet.SC_SkillIconBlessOfEva;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillIconBlessOfEva;
 
 final class NpcBuffCommands {
     private NpcBuffCommands() {}
@@ -33,13 +34,12 @@ final class NpcBuffCommands {
 					if (pc.getInventory().DeleteItemInInventory(3000048, 1)) {
 						CSkillUse.cast(pc, CSkillId.COMA_B, pc.getId(), pc.getX(), pc.getY(), null, 0,
 								CSkillUse.TYPE_SPELLSC);
-						
+
 						htmlid = "birthday4";
 					} else {
 						htmlid = "birthday6";
 					}
 				}
-				/** 세실리아 */
 		return htmlid;
 	}
 
@@ -195,9 +195,9 @@ final class NpcBuffCommands {
 					SC_SystemMessage.send(pc, "최소레벨 80 이상 부터 가능 합니다.");
 					return htmlid;
 				}
-				if (s.equals("0")) { // 마법을 받는다.
+				if (s.equals("0")) {
 					pc.setBuffnoch(1);
-					
+
 					CSkillUse.cast(
 							pc,
 							4048,
@@ -207,7 +207,7 @@ final class NpcBuffCommands {
 							null,
 							0,
 							CSkillUse.TYPE_GMBUFF);
-					
+
 					htmlid = "merisha2";
 					pc.curePoison();
 					pc.setBuffTime(time);
@@ -222,44 +222,36 @@ final class NpcBuffCommands {
 					SC_SystemMessage.send(pc, "해당 성혈원만 받을수 있습니다. ");
 					return htmlid;
 				}
-				/*
-				 * if (s.equals("a")) { // 마법을 받는다. if (!pc.getClan().decWarPoint()) {
-				 * SC_SystemMessage.send(pc, "혈맹 포인트가 모자랍니다."); return htmlid; }
-				 */
 
 				int[] allBuffSkill = CLAN_BUFF_SKILLS;
-				// 덱,힘,블레스웨폰,네이쳐스
 				pc.setBuffnoch(1);
 				for (int i = 0; i < allBuffSkill.length; i++) {
-					
+
 					CSkillUse.cast(pc, allBuffSkill[i], pc.getId(), pc.getX(), pc.getY(), null, 0,
 							CSkillUse.TYPE_GMBUFF);
-					
+
 					SC_SkillSound.send(pc, pc.getId(), 830);
 					pc.curePoison();
-					// pc.setBuffTime(time);// 버프딜레이
 				}
 		return htmlid;
 	}
 
 	static String basicBuff(User pc, String s, String htmlid) {
 				long time = System.currentTimeMillis();
-				int useTime = 20 * 60 * 1000;// 20분뒤
+				int useTime = 20 * 60 * 1000;
 				if (pc.getBuffTime() + (useTime) > time) {
 					long sec = ((pc.getBuffTime() + (useTime)) - time) / 1000;
 					SC_SystemMessage.send(pc, sec + "초 후에 사용할 수 있습니다.");
 					return htmlid;
 				}
-				if (s.equals("a")) { // 마법을 받는다.
+				if (s.equals("a")) {
 					int[] allBuffSkill = BASIC_BUFF_SKILLS;
-					// 덱,힘,블레스웨폰,네이쳐스
 					pc.setBuffnoch(1);
 					for (int i = 0; i < allBuffSkill.length; i++) {
-						
+
 						CSkillUse.cast(pc, allBuffSkill[i], pc.getId(), pc.getX(), pc.getY(), null, 0,
 								CSkillUse.TYPE_GMBUFF);
-						
-			
+
 					}
 					SC_SkillSound.send(pc, pc.getId(), 830);
 					pc.curePoison();
@@ -272,9 +264,8 @@ final class NpcBuffCommands {
 				if (s.equalsIgnoreCase("a")) {
 					CSkillUse.cast(pc, CSkillId.BUFF_GUNTER, pc.getId(), pc.getX(), pc.getY(), null,
 							0, CSkillUse.TYPE_SPELLSC);
-					
+
 				}
-				// 크레이
 		return htmlid;
 	}
 
@@ -293,22 +284,20 @@ final class NpcBuffCommands {
 							CSkillUse.TYPE_SPELLSC);
 					htmlid = "vdeath2";
 				}
-				// 저주받은 무녀 사엘 (입구 npc)
 		return htmlid;
 	}
 
 	static String sael(User pc, String s, String htmlid) {
 				if (s.equals("a")) {
-					
+
 					CSkillUse.cast(pc, CSkillId.BUFF_SAEL, pc.getId(), pc.getX(), pc.getY(), null, 0,
 							CSkillUse.TYPE_SPELLSC);
-					
+
 					if (!pc.hasSkillEffect(STATUS_UNDERWATER_BREATH)) {
 						pc.setSkillEffect(STATUS_UNDERWATER_BREATH, 1800 * 1000);
 						SC_SkillIconBlessOfEva.send(pc, pc.getId(), pc.getEquipment().evaIconDuration(1800));
 					}
 				}
-				// 쿠루 몽섬 집시촌이동
 		return htmlid;
 	}
 
@@ -316,12 +305,10 @@ final class NpcBuffCommands {
 				if (s.equalsIgnoreCase("giveto")) {
 					if (pc.getInventory().HaveItemByClassId(40308, 200000)
                             && pc.getInventory().DeleteItemInInventory(40308, 200000)) {
-					
-						
+
 						CSkillUse.cast(pc, CSkillId.HUNTER_BLESS, pc.getId(), pc.getX(), pc.getY(), null, 0,
 								CSkillUse.TYPE_GMBUFF);
-						
-						
+
 						SC_SkillSound.broadcast(pc, pc.getId(), 9009);
 						SC_SkillSound.send(pc, pc.getId(), 9009);
 						htmlid = "";
@@ -332,7 +319,6 @@ final class NpcBuffCommands {
 				}
 		return htmlid;
 	}
-
 
     static void paidEquipmentBuff(User pc, boolean weapon) {
         final CItem equipped = weapon ? pc.getWeapon() : pc.getInventory().getItemEquipped(2, 2);
@@ -348,7 +334,6 @@ final class NpcBuffCommands {
             SC_ServerMessage.send(pc, 79);
             return;
         }
-        // Legacy weapon branch required the equipped object to be in the inventory.
         if (weapon && !pc.getInventory().Have(equipped)) return;
         if (!pc.getInventory().DeleteItemInInventory(40308, 100)) {
             SC_SystemMessage.send(pc, "아데나가 부족합니다.");

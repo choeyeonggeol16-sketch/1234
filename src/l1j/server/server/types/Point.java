@@ -1,10 +1,11 @@
+// 평면 좌표 사이의 거리와 방향을 계산한다.
 package l1j.server.server.types;
 
 public class Point {
 
 	public static final int SCREEN_RADIUS = 22;
 
-	protected int _x = 0;	
+	protected int _x = 0;
 	protected int _y = 0;
 
 	public Point() {  }

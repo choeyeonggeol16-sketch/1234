@@ -1,3 +1,4 @@
+// 함정의 발동 조건을 주기적으로 확인하고 발견 시 표시를 처리한다.
 package l1j.server.server.model.Instance;
 
 import java.util.logging.Level;
@@ -8,8 +9,8 @@ import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.templates.CNPCClassConst;
-import l1j.server.server.utils.IntRange;
 import l1j.server.server.utils.CSpawnUtil;
+import l1j.server.server.utils.IntRange;
 
 public class CMobTrap extends CNPC {
 
@@ -26,11 +27,10 @@ public class CMobTrap extends CNPC {
 	private boolean AIStart;
 	private int trapGeneration;
 
-	/** 유저가 트랩을 발견시 **/
 	@Override
 	public void onPerceive(User perceivedFrom) {
 		if (perceivedFrom == null) return;
-		
+
 		if (SC_WorldPutObject.get(perceivedFrom.getNetConnection(), this)) {
 			perceivedFrom.addKnownObject(this);
 		}

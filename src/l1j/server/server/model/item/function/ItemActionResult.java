@@ -1,6 +1,4 @@
+// 아이템 사용 후 지연과 충전 처리를 계속할지 구분한다.
 package l1j.server.server.model.item.function;
 
-/** COMPLETE runs the legacy delay/charge tail; STOP preserves an early return.
- * Neither value implies that a pending CacheD operation has committed.
- */
 enum ItemActionResult { COMPLETE, STOP }

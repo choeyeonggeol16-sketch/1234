@@ -1,3 +1,4 @@
+// 두 플레이어가 제시한 거래 품목과 거래의 진행 상태를 관리한다.
 package l1j.server.server.model.inventory;
 
 import java.util.ArrayList;
@@ -6,9 +7,10 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.datatables.NoTradable;
-import l1j.server.server.model.Instance.CPet;
-import l1j.server.server.model.Instance.CMagicDoll;
+import l1j.server.server.logd.CLogD;
 import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CMagicDoll;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.companion.instance.CPetDB;
 import l1j.server.server.model.inventory.warehouse.Warehouse;
@@ -23,11 +25,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_TradeAddItem;
 import l1j.server.server.model.network.core.sc.packet.SC_TradeStatus;
 import l1j.server.server.model.network.thread.CServerTimer;
 import l1j.server.server.model.shop.CEquipmentExchange;
-import l1j.server.server.logd.CLogD;
 
-/** One active exchange owns both lists and both confirmation bits.
- * OFF CTrade lifecycle; L1's detached offer and durable CacheD settlement remain authoritative.
- */
 public final class CTrade {
     private static final Logger LOG = Logger.getLogger(CTrade.class.getName());
     private static final long TIMEOUT_MS = 300_000L;
@@ -42,7 +40,6 @@ public final class CTrade {
     private boolean requestSent;
     private long lastActivity = System.nanoTime();
     private CServerTimer timeout;
-    // Allocated only when that participant actually offers an item.
     private ArrayList<CItem> firstItems, secondItems;
 
     CTrade(int id, User first, User second,
@@ -63,8 +60,6 @@ public final class CTrade {
     private boolean attached() { return first.GetTrade() == this && second.GetTrade() == this; }
     private boolean liveFirst() { return first.isItemTransferSession(firstSocket, firstStamp); }
     private boolean liveSecond() { return second.isItemTransferSession(secondSocket, secondStamp); }
-    /** OFF rechecks pending item operations on both participants before opening trade.
-     * Preserve the existing L1 change-ticket restrictions at every lifecycle boundary. */
     public static boolean HasPendingTradeBlocker(User pc) {
         return CEquipmentExchange.isOpen(pc);
     }
@@ -79,7 +74,6 @@ public final class CTrade {
             User second, CUserSocket secondSocket) {
         if (!firstSocket.ownsReadyGameSession() || !secondSocket.ownsReadyGameSession()
                 || !IsParticipantEligible(first) || !IsParticipantEligible(second)) return false;
-        // Instanced map numbers can be reused while an old map object still exists.
         final var map = first.getMap();
         return map != null && second.getMap() == map
                 && Math.abs((long) first.getX() - second.getX()) <= 1
@@ -99,7 +93,6 @@ public final class CTrade {
         if (!validPair() || busy() || expired()) { close(false, true); return false; }
         try {
             if (!armTimeout(TIMEOUT_MS)) { close(false, true); return false; }
-            // Existing S_ASK/C_Attr idx field provides the identity of this dialog.
             if (!SC_MessageYN.send(second, id, 252, first.getName())) {
                 close(false, true); return false;
             }
@@ -113,7 +106,6 @@ public final class CTrade {
         }
     }
 
-    /** Only the invited participant may answer the matching, published request. */
     public synchronized void Request(User replier, int token, int answer) {
         if (state != REQUESTED || !requestSent || replier != second || token != id
                 || (answer != 0 && answer != 1)) return;
@@ -139,7 +131,6 @@ public final class CTrade {
         return item.getItemId() == CItemId.HIGH_CHARACTER_TRADE || item.getItemId() == CItemId.LOW_CHARACTER_TRADE;
     }
 
-    /** Revalidate live restrictions after both inventory gates are reserved. */
     private static boolean canTransferOffer(User from,CItem source) {
         if(source==null || source.getItem()==null || source.isEquipped()
                 || !source.getItem().isTradable() || source.getBless()>=128 || characterToken(source)
@@ -173,7 +164,6 @@ public final class CTrade {
                 && Objects.equals(source.getHotel_Town(),offer.getHotel_Town());
     }
 
-
     public synchronized void RequestAddItems(User player, int objectId, int requestedCount) {
         if (!member(player) || state != STARTED || objectId <= 0 || requestedCount <= 0) return;
         if (!validPair() || expired()) { close(false, true); return; }
@@ -200,10 +190,8 @@ public final class CTrade {
             else SC_ServerMessage.send(player, 210, source.getItem().getName());
             return;
         }
-        // OFF rejects excessive quantities; never silently turn them into a full-stack offer.
         if (requestedCount > source.getCount() || requestedCount > CInventory.MAX_AMOUNT) return;
         final int amount = requestedCount;
-        // L1 object IDs are the durable item row IDs. Reject contradictory ownership.
         if (partner.getInventory().GetByServerID(objectId) != null) { close(false, true); return; }
         ArrayList<CItem> items = player == first ? firstItems : secondItems;
         CItem previous = null;
@@ -213,7 +201,6 @@ public final class CTrade {
                 if (item.getId() == objectId) { previous = item; break; }
             }
         }
-        // A non-stackable persistent row may appear only once, even if its live count is corrupt.
         if (previous != null && (!source.isStackable() || !matchesOffer(source, previous))) return;
         long offered = (long) amount + (previous == null ? 0 : previous.getCount());
         if (offered > source.getCount() || offered > CInventory.MAX_AMOUNT) return;
@@ -261,8 +248,6 @@ public final class CTrade {
     }
     private static boolean empty(ArrayList<CItem> items) { return items == null || items.isEmpty(); }
 
-    /** OFF PressDone rejects exchanging the same stackable class in both directions.
-     * Avoid intermediate merge/debit of the other participant's offered row. */
     private boolean hasOpposingStackableClass() {
         if (firstItems == null || secondItems == null) return false;
         for (int i = 0; i < firstItems.size(); i++) {
@@ -276,7 +261,6 @@ public final class CTrade {
         return false;
     }
 
-    // Called only by the existing inventory transaction admission path.
     boolean ReadyForCommit(User a, User b) {
         return state == COMMITTING && attached()
                 && ((a == first && b == second) || (a == second && b == first));
@@ -305,21 +289,16 @@ public final class CTrade {
             cancelTimeout();
             partner = player == first ? second : first;
         }
-        // Never hold the exchange monitor across CacheD admission or replay.
-        // COMMITTING freezes both lists, rejects duplicates/cancel and retains both PCs.
         try (CInventoryTransaction tx = CInventoryTransaction.beginTrade(this, player, partner)) {
             if (!ReadyForCommit(player, partner) || !validPair())
                 throw new IllegalStateException("Trade relation changed during admission");
             plan(tx, first, second, firstItems);
             plan(tx, second, first, secondItems);
-            // Planning can take time. Reject invalidated participants before submitting SQL.
             if (!ReadyForCommit(player, partner) || !validPair())
                 throw new IllegalStateException("Trade relation changed during planning");
             final ArrayList<CItem> rollbackFirst = firstItems, rollbackSecond = secondItems;
             tx.onTerminalFailure(this::terminalFailure);
             tx.onFailure(() -> {
-                // Confirmed rollback only. Never send an old exchange result
-                // into a new window; unknown outcomes use CacheD quarantine.
                 if (first.GetTrade() == null && liveFirst()) resync(first, rollbackFirst);
                 if (second.GetTrade() == null && liveSecond()) resync(second, rollbackSecond);
             });
@@ -353,9 +332,6 @@ public final class CTrade {
             LOG.log(Level.WARNING, "Committed trade light refresh failed", failure);
         }
     }
-    /** Rollback or uncertain COMMIT: retire registry even if owner replay is rejected.
-     * No item mutation here. CacheD retains its quarantine/owner-gate responsibility.
-     */
     private synchronized void terminalFailure() {
         if (state != COMMITTING) return;
         try {
@@ -375,8 +351,6 @@ public final class CTrade {
             }
         }
     }
-    // Caller owns the trade monitor. Keep IDs attached until terminal packets
-    // are admitted; a new exchange cannot interleave with this old result.
     private void close(boolean success, boolean resync) {
         if (state == ENDED) return;
         state = ENDED;
@@ -403,15 +377,12 @@ public final class CTrade {
         if (!member(pc) || state == COMMITTING || state == ENDED) return;
         close(false, true);
     }
-    /** OFF User::GetItem: reject this pickup and cancel the captured exchange.
-     * An admitted CacheD settlement cannot be canceled. No inventory locks held. */
     public synchronized void RejectPickup(User pc) {
         if (!member(pc)) return;
         Canceled(pc);
         if (pc == first ? liveFirst() : liveSecond())
             SC_SystemMessage.send(pc, "교환 중에는 아이템을 줍거나 사용할 수 없습니다.");
     }
-    // The trade monitor serializes initial arm, refresh, cancellation and receipt admission.
     private boolean armTimeout(long delayMs) {
         timeout = CServerTimer.onceSignalOnShard(firstSocket.affinityShard(), this::checkTimeout,
                 delayMs, this::discardTimeout);

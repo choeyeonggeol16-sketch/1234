@@ -1,11 +1,12 @@
+// 파티 구성원과 파티장, 아이템 분배 방식을 관리한다.
 package l1j.server.server.model;
 
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
-import java.util.function.IntUnaryOperator;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.IntUnaryOperator;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.stream.Stream;
@@ -14,11 +15,11 @@ import l1j.server.Config;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.item.drop.CContributeData;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.aura.CSkillEffect_p_aura;
 import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.item.CItemId;
+import l1j.server.server.model.item.drop.CContributeData;
 import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_Party;
@@ -49,7 +50,6 @@ public class CParty {
         }
     }
 
-    /** Stable membership and session slots for one award, even if a member leaves and rejoins. */
     public static final class Roster implements IntUnaryOperator {
         public int GetMemberCount() { return players.length; }
         public boolean IsMember(User player) { return indexOf(player) >= 0; }
@@ -65,14 +65,10 @@ public class CParty {
             this.leader = leader;
             players = new User[slots.length];
             for (int i = 0; i < slots.length; i++) players[i] = slots[i].player;
-            // List.of stores at most two elements inline. For larger groups
-            // use a read-only view over the private, never-mutated array.
             view = players.length <= 2 ? List.of(players)
                     : Collections.unmodifiableList(Arrays.asList(players));
         }
 
-        // A leader change publishes a new identity for outstanding operations,
-        // but the member order, sessions and mark slots stay the same.
         private Roster(Roster current, User leader) {
             this.leader = leader;
             slots = current.slots;
@@ -99,15 +95,12 @@ public class CParty {
     }
 
     private volatile Roster roster = EMPTY;
-    // The mode belongs to the group. A handover must not read the successor's
-    // default mode or a previous party's invitation preference.
     private volatile int m_ItemRoutingType;
 
     public int GetRoutingType() { return m_ItemRoutingType; }
 
     private void SetRoutingType(int type) { m_ItemRoutingType = type; }
 
-    /** Only the current leader's explicit clan-party command may switch a live party. */
     public void SetRoutingType(User requester, int type) {
         synchronized (MEMBERSHIP) {
             if (requester != null && requester == roster.leader && stillMember(roster, requester))
@@ -127,9 +120,6 @@ public class CParty {
 
     private synchronized void ResetLootIndex() { lootCursor = 0L; }
 
-    // ─────────────────────────────────────────────
-    // helpers
-    // ─────────────────────────────────────────────
     private static boolean ok(User pc) {
         return pc != null && pc.getNetConnection() != null;
     }
@@ -170,8 +160,6 @@ public class CParty {
         final Slot slot = snapshot.slots[index];
         final User player = slot.player;
         if (player.getParty() != this || player.isLogoutStarted()) return false;
-        // Read the live roster for every recipient. Handovers share the slots,
-        // while a departure may shift a survivor or replace a rejoining member.
         final Roster current = roster;
         if (current.slots != snapshot.slots) {
             final int now = current.indexOf(player);
@@ -180,7 +168,6 @@ public class CParty {
         return player.getSessionStamp() == slot.session;
     }
 
-    /** 탈퇴자/해산자 UI 완전 정리 — out_user + 빈 LIST (피바/HP바 잔존 방지) */
     private void clearPartyUIForLeaver(User leaver, CAsyncSendConstBuffer outUser) {
         if (!ok(leaver)) return;
         CSharedBroadcast.sendRecipient(outUser, leaver);
@@ -189,9 +176,6 @@ public class CParty {
         }
     }
 
-    // ─────────────────────────────────────────────
-    // party ops
-    // ─────────────────────────────────────────────
     public void addMember(User pc) { tryAddMember(pc); }
 
     public boolean tryAddMember(User pc) {
@@ -212,7 +196,6 @@ public class CParty {
         return added != null;
     }
 
-    /** Publish a new inviter/replier pair together. An existing party keeps its leader and quota. */
     public static CParty acceptInvite(User inviter, User replier, int partyType) {
         if (inviter.getId() == replier.getId() || inviter.getAutoHunt() || replier.getAutoHunt()) return null;
         final CParty party;
@@ -231,9 +214,6 @@ public class CParty {
                 inviter.setPartyType(partyType);
                 inviter.setParty(party);
                 replier.setParty(party);
-                // Logout can miss a not-yet-published party on either player.
-                // Once both references are visible, any later leave serializes
-                // on MEMBERSHIP and will observe the completed roster.
                 if (inviter.isLogoutStarted() || replier.isLogoutStarted()) {
                     inviter.setParty(null);
                     replier.setParty(null);
@@ -262,7 +242,6 @@ public class CParty {
         return added;
     }
 
-    /** The immutable slot distinguishes leaving and rejoining the same party. */
     public Object GetAuraMembership(User pc) {
         final Roster current = roster;
         if (current.slots.length < 2 || pc.getParty() != this || pc.isLogoutStarted()) return null;
@@ -341,12 +320,11 @@ public class CParty {
         }
     }
 
-    public void memberDie(User pc) {// 파티원 죽었을 때 — 상태갱신 (0x0339)
+    public void memberDie(User pc) {
         refreshPartyMemberStatus(pc);
     }
 
     public void broadcastPartyList() {
-        // LIST는 "소속되었습니다" 멘트 트리거 → 주기동기화로 대체
         refreshPartyList();
     }
 
@@ -460,11 +438,9 @@ public class CParty {
 
     public Roster GetAllMember() { return roster; }
 
-    /** Keep the existing screen rule. An off-screen contributor still belongs to the party pool. */
     public int GetAllMemberWhoCanGetExpSp(Roster snapshot, User viewer, User[] output) {
         if (!stillMember(snapshot, viewer)) return 0;
         int count = 0;
-        // Subclasses may supply a different per-member eligibility rule.
         final boolean standard = getClass() == CParty.class;
         for (int i = 0; i < snapshot.players.length; i++) {
             final User member = snapshot.players[i];
@@ -500,9 +476,6 @@ public class CParty {
         }
     }
 
-    
-
-    /** Same map/range/hate policy for both currency and item routing. */
     private boolean CheckRouteCond(CLocation origin, CContributeData snap, User member) {
         if (member == null || member.getParty() != this || member.isDead()
                 || member.getMap() != origin.getMap()
@@ -521,7 +494,6 @@ public class CParty {
         return npc != null && Route(npc.CopyPosition(), source, item, snap, primaryOwner, null);
     }
 
-    /** Queued drops retain the original party, roster and death position. */
     public boolean Route(CLocation origin, CInventory source, CItem item,
             CContributeData snap, User primaryOwner, User[] admittedMembers) {
         if (!Config.PARTY_LOOT_ENABLE || primaryOwner == null || primaryOwner.getParty() != this
@@ -573,8 +545,6 @@ public class CParty {
     private void RouteItem(CWorld world, CLocation origin, CInventory source, CItem item,
             CContributeData snap, User[] members, int size, String tag) {
         final int mode = Config.PARTY_LOOT_MODE;
-        // The previous general mode already chose a random eligible winner.
-        // Random mode also had a uniform final selection; keep that distribution.
         final int index = mode == 2 ? NextLootIndex(size)
                 : GameRandom.nextInt(size);
         final User target = members[index];
@@ -608,9 +578,6 @@ public class CParty {
         }
     }
 
-    // ─────────────────────────────────────────────
-    // 표식 — 0x0153 전용 NOTI + 상태 갱신
-    // ─────────────────────────────────────────────
     public void setPartyMark(User requester, User target, int markId) {
         if (target == null) return;
         final Roster snapshot;

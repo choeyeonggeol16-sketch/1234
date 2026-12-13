@@ -1,11 +1,12 @@
+// 친구 목록을 관리하고 이름이 바뀐 친구의 표시명을 갱신한다.
 package l1j.server.server.model;
 
 import java.util.Arrays;
 import java.util.HashMap;
+
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.storage.CUserDb;
 
-/** One character's committed friend relationships. Small, lazy parallel arrays. */
 public class CFriends {
     private final int _charId;
     private int[] ids;
@@ -13,8 +14,6 @@ public class CFriends {
     private int count;
     private long nameRevision = -1;
 
-    // Cache lifecycle fields: epoch and pending are guarded by CFriendsDb's
-    // monitor. Only its ordered DB job publishes/invalidate the loaded state.
     private long sessionEpoch;
     private int pending;
     private volatile boolean loaded;
@@ -27,8 +26,6 @@ public class CFriends {
         return -1;
     }
 
-    // Only refresh on a published identity change. No SQL or global friend-list
-    // scan on rename. A concurrent change leaves a newer revision for next use.
     public synchronized void RefreshFriendNames() {
         final CUserDb users = CUserDb.getInstance();
         final long revision = users.GetNameRevision();
@@ -97,7 +94,6 @@ public class CFriends {
     public synchronized boolean HasFriend(String name) { return IndexOf(name) >= 0; }
     public synchronized int GetFriendCount() { return count; }
 
-    /** Cold compatibility accessor; the live cache uses no boxed map entries. */
     public synchronized HashMap<Integer, String> GetFriendMap() {
         HashMap<Integer, String> result = new HashMap<>();
         for (int i = 0; i < count; i++) result.put(ids[i], names[i]);
@@ -132,7 +128,6 @@ public class CFriends {
         return new FriendSnapshot(Arrays.copyOf(ids, count), Arrays.copyOf(names, count));
     }
 
-    /** Resolve by object ID, then confirm membership in the existing online index. */
     public static User FindOnlineFriend(int id) {
         CWorld world = CWorld.getInstance();
         if (world.findObject(id) instanceof User pc && world.getPlayer(pc.getName()) == pc)
@@ -151,7 +146,6 @@ public class CFriends {
         return result.toString();
     }
 
-    // Admission, session ownership and retirement use the CFriendsDb monitor.
     public long GetSessionEpoch() { return sessionEpoch; }
     public void SetSessionEpoch(long epoch) { sessionEpoch = epoch; }
     public void BeginMutation() { ++pending; }

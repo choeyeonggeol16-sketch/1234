@@ -1,20 +1,20 @@
+// 캐릭터가 열어 본 상점의 거래 목록을 보관하고 주문 시 유효성을 확인한다.
 package l1j.server.server.model.shop;
 
 import java.util.Arrays;
 import java.util.List;
 
 import l1j.server.Config;
-import l1j.server.server.model.Instance.CNPC;
-import l1j.server.server.model.Instance.CMerchant;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.CMerchant;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.combat.arena.dogfight.history.DogFightHistory;
 import l1j.server.server.model.character.combat.arena.dogfight.history.DogFightHistoryInfo;
 import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.templates.CShopItem;
 
-/** A server-issued NPC shop list, scoped to one character session. */
 public final class NpcShopView {
     private enum Source { NPC, ADEN, GM_SEARCH, DOG_FIGHT, EQUIPMENT_EXCHANGE }
 
@@ -134,7 +134,6 @@ public final class NpcShopView {
 
     public int catalogIndex(List<CShopItem> items, int row, CShopItem offer) {
         if (row >= 0 && row < items.size() && items.get(row) == offer) return row;
-        // Only the Aden packet numbers displayed rows densely when some catalog rows are omitted.
         return source == Source.ADEN ? items.indexOf(offer) : -1;
     }
 }

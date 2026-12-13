@@ -1,20 +1,11 @@
+// 마법인형 잠재력 강화에 필요한 비약 수량을 확인하고 교환을 처리한다.
 package l1j.server.server.model.item.function;
-import l1j.server.server.model.network.core.cs.packet.CS_Attr;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import l1j.server.server.model.CNeigeItemBox;
-import l1j.server.server.model.CWorld;
+
 import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.model.Instance.CMonster;
-import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.character.skill.CSkillId;
-import l1j.server.server.model.character.skill.CSkillUse;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
-import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.utils.CSpawnUtil;
-import l1j.server.server.model.network.core.sc.packet.SC_Sound;
 
 final class WorldDollPotentialItems {
     private WorldDollPotentialItems() {}
@@ -23,11 +14,11 @@ final class WorldDollPotentialItems {
 case 300001:
 			DollPotentialItems.apply(pc, itemInstance, otherItemInstance);
 			break;
-		
+
 case 700001:
 			DollPotentialItems.apply(pc, itemInstance, otherItemInstance);
 			break;
-		
+
 case 900001:
 
 			if (!pc.getInventory().HaveItemByClassId(900001, 100)) {
@@ -38,19 +29,19 @@ case 900001:
 			ReceiptCraftingItems.UseDurableCraft(pc, 900001, 100, 300001,
 					() -> SC_ChatPacket.sendDirect(pc, pc, "잠재력 강화 아이템을 제작하었습니다."));
 			break;
-		
+
 case 400001:
 			DollPotentialItems.apply(pc, itemInstance, otherItemInstance);
 			break;
-		
+
 case 500001:
 			DollPotentialItems.apply(pc, itemInstance, otherItemInstance);
 			break;
-		
+
 case 600001:
 			DollPotentialItems.apply(pc, itemInstance, otherItemInstance);
 			break;
-		
+
         }
     }
 }

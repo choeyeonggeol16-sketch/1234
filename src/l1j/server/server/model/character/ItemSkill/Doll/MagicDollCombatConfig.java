@@ -1,3 +1,4 @@
+// 마법인형별 전투 효과와 발동 확률 설정을 읽는다.
 package l1j.server.server.model.character.ItemSkill.Doll;
 
 import java.io.IOException;
@@ -7,9 +8,9 @@ import java.util.Properties;
 import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+
 import l1j.server.server.model.item.ItemScript;
 
-/** Immutable doll-proc configuration. File IO happens at start/reload only. */
 public final class MagicDollCombatConfig {
     private static final Logger LOG = Logger.getLogger(MagicDollCombatConfig.class.getName());
     private static final String FILE = "MagicDollProc.properties";

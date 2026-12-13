@@ -1,14 +1,14 @@
+// 제작에 투입할 재료 목록을 구성한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto.Craft;
 
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
-import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Stream.ProtoInputStream;
 
-/** 제작 재료 목록 — field1=input(필수), field2=option(선택). server 원본 확인 완료 */
 public class CraftInputList {
 
     private static final int FIELD_ARR_INPUT_ITEM  = 1;
@@ -24,7 +24,6 @@ public class CraftInputList {
     public ArrayList<CraftInputItem> get_arr_option_item() { return _arr_option_item; }
     public void add_arr_option_item(CraftInputItem v)      { _arr_option_item.add(v); }
 
-    /** Select one server-defined material per group. Optional groups may be omitted. */
     public int validateSelection(List<CraftInputItemSlotInfo> selections) {
         if (selections == null || selections.isEmpty() || _arr_input_item.isEmpty()) return -1;
         final int offset = selections.getFirst().get_input_slot_no() == 0 ? 1 : 0;
@@ -61,7 +60,6 @@ public class CraftInputList {
         return (int) Math.clamp(probability, 0, CraftOutputList.CRAFT_ITEM_SUCCESS_MILLIONS);
     }
 
-    // ── 역직렬화 ──
     public static CraftInputList parse(ProtoInputStream in) throws IOException {
         CraftInputList l = new CraftInputList();
         while (!in.isAtEnd()) {
@@ -75,7 +73,6 @@ public class CraftInputList {
         return l;
     }
 
-    // ── 직렬화 ──
     public void writeTo(ProtoWriter w) {
         for (CraftInputItem v : _arr_input_item) {
             w.msg(FIELD_ARR_INPUT_ITEM);

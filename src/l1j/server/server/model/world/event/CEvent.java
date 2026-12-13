@@ -1,9 +1,9 @@
+// 이벤트의 등록 조건과 실행 주기, 종료 절차를 정의한다.
 package l1j.server.server.model.world.event;
 
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 
-/** An event owns its domain state and returns the next deadline in its own clock. */
 public abstract class CEvent {
     public static final long DONE = Long.MAX_VALUE;
 
@@ -34,18 +34,13 @@ public abstract class CEvent {
     protected boolean InMyTick(long now, long deadline) { return now >= deadline; }
     protected boolean IsAllDone(long nextDeadline) { return nextDeadline == DONE; }
 
-    /** Executed on the existing bounded world worker. */
     protected abstract long DoTickAction(long now);
 
-    /** Copy valid domain state into the replacement, leaving the published definition intact. */
     protected void Reload(CEvent previous) {}
 
-    /** Called after the replacement is published. */
     protected void ReplacedBy(CEvent replacement) {}
 
-    /** Administrative disable or removal, while the world is still running. */
     protected void Deactivate() { Stop(); }
 
-    /** Release the event's own admission state. World shutdown drains actors separately. */
     protected void Stop() {}
 }

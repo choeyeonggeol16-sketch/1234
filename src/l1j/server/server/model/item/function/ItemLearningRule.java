@@ -1,3 +1,4 @@
+// 스킬 습득에 필요한 선행 조건과 습득 후 효과를 정의한다.
 package l1j.server.server.model.item.function;
 
 import l1j.server.Config;
@@ -7,7 +8,6 @@ import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 
-/** Immutable learning policy. Rules retain IDs and text, never a player or item. */
 final class ItemLearningRule {
     enum Gate {
         CROWN(0), CROWN_1(0, 1), CROWN_85(0, 85), CROWN_ADVANCE(0, 0),
@@ -94,7 +94,6 @@ final class ItemLearningRule {
     }
 
     boolean canLearn(User pc) {
-        // Some original items report class/level failure before checking ownership.
         if (!duplicateFirst && !gate.allows(pc)) return unavailable(pc);
         if (passive ? pc.hasSkillEffect(target) : pc.getInventory().HaveItemByClassId(target)) {
             pc.sendPackets(alreadyKnown);

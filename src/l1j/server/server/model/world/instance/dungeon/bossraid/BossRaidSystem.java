@@ -1,3 +1,4 @@
+// 보스 레이드의 입장 가능 여부를 확인하고 전용 구역을 연다.
 package l1j.server.server.model.world.instance.dungeon.bossraid;
 
 import java.util.concurrent.ConcurrentHashMap;

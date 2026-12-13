@@ -1,3 +1,4 @@
+// 대상에게 마법 효과를 부여하고 버프 아이콘을 전송한다.
 package l1j.server.server.model.character.skill.core;
 
 import l1j.server.server.model.CCreature;
@@ -15,12 +16,9 @@ public enum MagicEffectApplier {
 	public void applySkillEffect(CSkillUse su, CCreature cha, boolean repetition) {
 		if (su == null || cha == null || su.exSkill() == null) return;
 		final int skillId = su.hdSkillId();
-		// The clan stance owner validates the live slot and installs its remaining
-		// time. A stale cast duration must never overwrite or revive that timer.
 		if (cha instanceof User && skillId >= CSkillId.CLAN_BUFF1 && skillId <= CSkillId.CLAN_BUFF4) return;
 		if (!repetition) {
 			if (!MovementSpeedEffects.appliedOnCast(cha, skillId)) return;
-			// For NPCs these handlers admit their own restriction with the selected duration.
 			if (cha instanceof CNPC && CCreatureSkillMod.IsNpcDedicatedControl(skillId)) return;
 		}
 

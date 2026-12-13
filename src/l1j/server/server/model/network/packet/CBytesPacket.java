@@ -1,11 +1,9 @@
+// 조립된 바이트 배열을 송신 패킷으로 감싼다.
 package l1j.server.server.model.network.packet;
 
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 
-/**
- * 스트림 받는 패킷 구조
- */
 public class CBytesPacket extends IPacketWriter<CUserSocket> implements IPacketWriter.DirectTail {
 	private final byte[] _data;
 
@@ -15,7 +13,6 @@ public class CBytesPacket extends IPacketWriter<CUserSocket> implements IPacketW
 
 	@Override
 	public int maximumWireBytes() {
-		// A subclass may override encoding and has to declare its own bound.
 		return getClass() == CBytesPacket.class && _data != null && _data.length > 0
 				&& _data.length <= 65533 ? _data.length + 2 : 0;
 	}
@@ -23,7 +20,7 @@ public class CBytesPacket extends IPacketWriter<CUserSocket> implements IPacketW
 	@Override
 	public boolean write(CUserSocket client, Assemble buffer) {
 		if (_data != null && _data.length > 0) {
-			buffer.writeBytes(_data); 
+			buffer.writeBytes(_data);
 		}
 		return true;
 	}

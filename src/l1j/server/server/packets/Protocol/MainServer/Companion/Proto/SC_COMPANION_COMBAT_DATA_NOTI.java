@@ -1,25 +1,13 @@
+// 펫의 전투 관련 수치를 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Companion.Proto;
 
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
 
-/**
- * SC_COMPANION_COMBAT_DATA_NOTI (0x07DA) — 컴패니언 전투 데이터 통지 (부분 갱신 지원)
- * wire:
- *  [1] obj_id uint32 (required)
- *  [2] melee_hit int32, [3] melee_cri_hit double, [4] melee_cri_server_hit double,
- *  [5] melee_dice_dmg ~ [10] melee_last_dmg int32,
- *  [11] spell_id int32, [12] spell_hit int32, [13] spell_server_hit int32,
- *  [14] spell_cri_hit double, [15] spell_cri_server_hit double,
- *  [16] spell_dice_dmg ~ [21] spell_last_dmg int32,
- *  [22] total_dmg int32
- *
- * ⚠ has_ 비트 세팅된 필드만 와이어로 나감 — 부분 갱신 계약 (구 generated 동일)
- */
 public final class SC_COMPANION_COMBAT_DATA_NOTI extends ProtoPacket {
 
     private int _objId;
@@ -45,7 +33,7 @@ public final class SC_COMPANION_COMBAT_DATA_NOTI extends ProtoPacket {
     private int _spellLastDmg;
     private int _totalDmg;
 
-    private int _bit;   // 22필드 = int 비트로 충분 (구와 1:1 레이아웃)
+    private int _bit;
 
     private SC_COMPANION_COMBAT_DATA_NOTI() {}
 
@@ -149,8 +137,6 @@ public final class SC_COMPANION_COMBAT_DATA_NOTI extends ProtoPacket {
         if (has_total_dmg())            w.int32(22, _totalDmg);
     }
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(
             ProtoWriter w, int _objId, int _meleeHit, double _meleeCriHit, double _meleeCriServerHit, int _meleeDiceDmg,
             int _meleeStatDmg, int _meleeWildDmg, int _meleeBuffDmg, int _meleeElementalDmg, int _meleeLastDmg,
@@ -252,7 +238,6 @@ public final class SC_COMPANION_COMBAT_DATA_NOTI extends ProtoPacket {
         int proto21_spellLastDmg = 0;
         int proto21_totalDmg = 0;
         int proto21_bit = 0;
-
 
         return sendFields(
                 protoRecipient, proto21_objId, proto21_meleeHit, proto21_meleeCriHit, proto21_meleeCriServerHit,

@@ -1,3 +1,4 @@
+// 월드 변경 요청을 대기열에 넣고 순서대로 실행한다.
 package l1j.server.server.model;
 
 import java.lang.invoke.MethodHandles;
@@ -9,11 +10,6 @@ import java.util.logging.Logger;
 
 import l1j.server.server.model.map.CMap;
 
-/**
- * Per-world CExecutionSerializer with a 2^22 ticket ring and eight slots of admission headroom.
- * The first submitting thread drains the FIFO. Reentrant submissions execute on that thread.
- * Pages hold typed fields for admitted operations. Empty drains can retire the backing pages.
- */
 final class CWorldExecutionSerializer {
     private final CWorld world;
 
@@ -29,7 +25,6 @@ final class CWorldExecutionSerializer {
     private static final int EXEC_PAGE_SIZE = 1 << EXEC_PAGE_BITS;
     private static final int EXEC_PAGE_MASK = EXEC_PAGE_SIZE - 1;
     private static final int EXEC_PAGE_COUNT = EXEC_SLOTS >>> EXEC_PAGE_BITS;
-    // Preserve the full admission ring; only cold, empty backing pages are reclaimed.
     private static final int EXEC_TRIM_MIN_PAGES = 64;
     private static final long EXEC_TRIM_INTERVAL_NS = 60_000_000_000L;
     private static final long EXEC_TRIM_GATE = Long.MIN_VALUE;
@@ -69,7 +64,6 @@ final class CWorldExecutionSerializer {
     private volatile Thread executionThread;
     private volatile Thread executionWaiter;
     private int executionDepth;
-    // Mutated only under executionPages; the consumer reads it after a drain.
     private volatile int executionAllocatedPages;
     private volatile long executionLastTrimNs;
 
@@ -92,20 +86,10 @@ final class CWorldExecutionSerializer {
         }
     }
 
-    /**
-     * Retire unused serializer pages only after the last admitted ticket drained.
-     * A CAS gate on the tail prevents a new reservation while arrays are retired.
-     * Advancing the empty ring by one full revolution also invalidates any
-     * producer that loaded the old tail before the gate was acquired: it must
-     * retry page initialization instead of publishing into a retired page.
-     * No per-event locks, ticket-capacity reduction, or extra worker.
-     */
     private void trimIdleExecutionPages() {
         if (executionAllocatedPages < EXEC_TRIM_MIN_PAGES) return;
         final long now = System.nanoTime();
         final long last = executionLastTrimNs;
-        // A second large burst can be the last traffic for hours. The cooldown only
-        // applies to the smaller, routinely reused working set.
         if (executionAllocatedPages < EXEC_TRIM_MIN_PAGES * 4
                 && last != 0L && now - last < EXEC_TRIM_INTERVAL_NS) return;
         final long emptyTicket = executionHead;
@@ -120,8 +104,6 @@ final class CWorldExecutionSerializer {
             }
             executionHead = nextTicket;
         } finally {
-            // Publish the new generation only after all retired pages and
-            // head position are visible. Waiting producers then retry.
             EXEC_TAIL.setRelease(this, nextTicket);
         }
     }
@@ -155,7 +137,6 @@ final class CWorldExecutionSerializer {
             page.destinations[entry] = destination;
             page.identities[entry] = identity;
         } catch (Throwable failure) {
-            // A reserved ticket must always be consumable by the drainer.
             publishedOperation = EXEC_CANCEL;
             EXEC_READY.setRelease(page.ready, entry,
                     ((ticket + 1L) << 4) | publishedOperation);

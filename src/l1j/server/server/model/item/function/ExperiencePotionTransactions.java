@@ -1,24 +1,17 @@
+// 레벨별 또는 고정 경험치 물약의 소모와 획득량을 저장한다.
 package l1j.server.server.model.item.function;
+
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
-import l1j.server.server.datatables.ExpTable;
-import l1j.server.server.storage.CacheD;
-import l1j.server.server.storage.cached.CUser.CharacterSnapshot;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import l1j.server.server.utils.CommonUtil;
-
 
 import l1j.server.Config;
-import l1j.server.server.IdFactory;
-import l1j.server.server.model.inventory.CInventoryTransaction;
-import l1j.server.server.model.inventory.CInventory;
-import l1j.server.server.templates.CItemConstInfo;
+import l1j.server.server.datatables.ExpTable;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-
-import static l1j.server.server.model.item.function.EnchantBoxRollTables.*;
-import static l1j.server.server.model.item.function.ClassGiftBundleTable.*;
+import l1j.server.server.storage.CacheD;
+import l1j.server.server.storage.cached.CUser.CharacterSnapshot;
 
 final class ExperiencePotionTransactions {
     private ExperiencePotionTransactions() {}
@@ -56,7 +49,6 @@ final class ExperiencePotionTransactions {
             SC_SystemMessage.send(pc, "지금 레벨 구간에서는 사용할 수 없습니다.");
             return;
         }
-        // Re-evaluate the requested potion's access rule on the same CIO owner.
         if ((item.getItemId() == 700000 && level > Config.ExpPo2)
                 || (item.getItemId() == 4100074 && level > Config.ExpPo)
                 || (item.getItemId() == 4100075 && level < Config.ExpPo1)) return;
@@ -66,14 +58,11 @@ final class ExperiencePotionTransactions {
         commitExpPotion(pc, item, level, beforeExp, afterExp, false);
     }
 
-    /** Shared receipt; caller selects and validates the EXP rule. */
     private static void commitExpPotion(User pc, CItem item, int level,
             int beforeExp, int afterExp, boolean levelPotion) {
         if (afterExp <= beforeExp) return;
         final int difference = afterExp - beforeExp;
         try {
-            // Same pre-receipt character snapshot ordering as the existing
-            // experience-recovery path. No JDBC runs on the game owner.
             CacheD.getInstance().saveCharacter(new CharacterSnapshot(pc));
             try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, item.getId())) {
                 if (!tx.debit(item, 1)) return;

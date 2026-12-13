@@ -1,36 +1,11 @@
-/*
- * This program is free software; you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation; either version 2, or (at your option)
- * any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA
- * 02111-1307, USA.
- *
- * http://www.gnu.org/copyleft/gpl.html
- */
+// 서버 종료를 예약하고 정리 작업을 수행한다. (GPL 2 이상, 무보증. src/NOTICE.txt 참조)
 package l1j.server.server;
 
 import java.util.logging.Logger;
 
-import l1j.server.Server;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.world.announcement.Announcements;
 
-/**
- * 
- * This class provides the functions for shutting down and restarting the server
- * It closes all open clientconnections and saves all data.
- * 
- * @version $Revision: 1.2 $ $Date: 2004/11/18 15:43:30 $
- */
 public class Shutdown extends Thread {
 	private static Logger _log = Logger.getLogger(Shutdown.class.getName());
 	private static Shutdown _instance;
@@ -46,25 +21,11 @@ public class Shutdown extends Thread {
 	public static final int ABORT = 3;
 	private static String[] _modeText = { "SIGTERM", "shuting down", "restarting", "aborting" };
 
-	/**
-	 * Default constucter is only used internal to create the shutdown-hook
-	 * instance
-	 * 
-	 */
 	public Shutdown() {
 		secondsShut = -1;
 		shutdownMode = SIGTERM;
 	}
 
-	/**
-	 * This creates a countdown instance of Shutdown.
-	 * 
-	 * @param seconds
-	 *            how many seconds until shutdown
-	 * @param restart
-	 *            true is the server shall restart after shutdown
-	 * 
-	 */
 	public Shutdown(int seconds, boolean restart) {
 		if (seconds < 0) {
 			seconds = 0;
@@ -77,12 +38,6 @@ public class Shutdown extends Thread {
 		}
 	}
 
-	/**
-	 * get the shutdown-hook instance the shutdown-hook instance is created by
-	 * the first call of this function, but it has to be registrered externaly.
-	 * 
-	 * @return instance of Shutdown, to be used as shutdown hook
-	 */
 	public static synchronized Shutdown getInstance() {
 		if (_instance == null) {
 			_instance = new Shutdown();
@@ -90,37 +45,15 @@ public class Shutdown extends Thread {
 		return _instance;
 	}
 
-	/**
-	 * this function is called, when a new thread starts
-	 * 
-	 * if this thread is the thread of getInstance, then this is the shutdown
-	 * hook and we save all data and disconnect all clients.
-	 * 
-	 * after this thread ends, the server will completely exit
-	 * 
-	 * if this is not the thread of getInstance, then this is a countdown
-	 * thread. we start the countdown, and when we finished it, and it was not
-	 * aborted, we tell the shutdown-hook why we call exit, and then call exit
-	 * 
-	 * when the exit status of the server is 1, startServer.sh / startServer.bat
-	 * will restart the server.
-	 * 
-	 */
 	@Override
 	public void run() {
 		if (this == _instance) {
 			stopCountdown();
-			// last byebye, save all data and quit this server
-			// logging doesnt work here :(
 			saveData();
-			// server will quit, when this function ends.
 		} else {
-			// gm shutdown: send warnings and then call exit to start shutdown
-			// sequence
 			countdown();
 			final int mode = claimCountdown(this);
 			if (mode == ABORT) return;
-			// last point where logging is operational :(
 			_log.warning("GM shutdown countdown is over. " + _modeText[shutdownMode] + " NOW!");
 			System.out.println("GM shutdown countdown is over. " + _modeText[shutdownMode] + " NOW!");
 			switch (mode) {
@@ -169,16 +102,6 @@ public class Shutdown extends Thread {
 		return owner.getMode();
 	}
 
-	/**
-	 * This functions starts a shutdown countdown
-	 * 
-	 * @param activeChar
-	 *            GM who issued the shutdown command
-	 * @param seconds
-	 *            seconds until shutdown
-	 * @param restart
-	 *            true if the server will restart after shutdown
-	 */
 	public void startShutdown(User activeChar, int seconds, boolean restart) {
 		Announcements _an = Announcements.getInstance();
 		_log.warning("GM: " + activeChar.getId() + " issued shutdown command. " + _modeText[shutdownMode] + " in "
@@ -191,12 +114,6 @@ public class Shutdown extends Thread {
 		startCountdown(seconds, restart);
 	}
 
-	/**
-	 * This function aborts a running countdown
-	 * 
-	 * @param activeChar
-	 *            GM who issued the abort command
-	 */
 	public void abort(User activeChar) {
 		Announcements _an = Announcements.getInstance();
 		_log.warning("GM: " + activeChar.getName() + " issued shutdown ABORT. ");
@@ -207,38 +124,18 @@ public class Shutdown extends Thread {
 		cancelCountdown();
 	}
 
-	/**
-	 * set the shutdown mode
-	 * 
-	 * @param mode
-	 *            what mode shall be set
-	 */
 	private void setMode(int mode) {
 		shutdownMode = mode;
 	}
 
-	/**
-	 * set the shutdown mode
-	 * 
-	 * @param mode
-	 *            what mode shall be set
-	 */
 	int getMode() {
 		return shutdownMode;
 	}
 
-	/**
-	 * set shutdown mode to ABORT
-	 * 
-	 */
 	private void _abort() {
 		shutdownMode = ABORT;
 	}
 
-	/**
-	 * this counts the countdown and reports it to all players countdown is
-	 * aborted if mode changes to ABORT
-	 */
 	private void countdown() {
 		Announcements _an = Announcements.getInstance();
 
@@ -283,7 +180,7 @@ public class Shutdown extends Thread {
 
 				secondsShut--;
 
-				int delay = 1000; // milliseconds
+				int delay = 1000;
 				Thread.sleep(delay);
 
 				if (shutdownMode == ABORT) {
@@ -291,14 +188,9 @@ public class Shutdown extends Thread {
 				}
 			}
 		} catch (InterruptedException e) {
-			// this will never happen
 		}
 	}
 
-	/**
-	 * this sends a last byebye, disconnects all players and saves data
-	 * 
-	 */
 	private void saveData() {
 		Announcements _an = Announcements.getInstance();
 		switch (shutdownMode) {
@@ -315,8 +207,6 @@ public class Shutdown extends Thread {
 		}
 		_an.announceToAll("Server is is " + _modeText[shutdownMode] + " NOW! bye bye");
 
-        // GM/SIGTERM must use the same transport/owner/pool/storage drain as
-        // direct shutdown. This hook returns; GameServer must not re-enter exit.
         GameServer.getInstance().shutdownFromHook();
 	}
 
@@ -331,12 +221,6 @@ public class Shutdown extends Thread {
 		startCountdown(seconds, restart);
 	}
 
-	/**
-	 * This function aborts a running countdown
-	 * 
-	 * @param IP
-	 *            IP Which Issued shutdown command
-	 */
 	public void Telnetabort(String IP) {
 		Announcements _an = Announcements.getInstance();
 		_log.warning("IP: " + IP + " issued shutdown ABORT. " + _modeText[shutdownMode] + " has been stopped!");

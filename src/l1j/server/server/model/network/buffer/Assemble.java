@@ -1,3 +1,4 @@
+// 송신 패킷의 필드를 바이트 버퍼에 조립한다.
 package l1j.server.server.model.network.buffer;
 
 import java.nio.ByteBuffer;
@@ -9,15 +10,8 @@ import java.nio.charset.CodingErrorAction;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicInteger;
 
-
 public class Assemble {
 
-    /*
-     * Class-scoped allocation hint, not a permanent maximum.
-     * The lower 16 bits hold the predicted wire size; the upper 16 bits
-     * count consecutive successful small frames after a large one.
-     * Only large-class recovery pays the contended CAS on small writes.
-     */
     private static final int SMALL_WIRE_LIMIT = 16 * 1024;
     private static final int MAX_WIRE_LIMIT = 0xffff;
     private static final int SMALL_SUCCESS_TO_DEMOTE = 128;
@@ -42,8 +36,6 @@ public class Assemble {
             int old = sizing.get();
             for (;;) {
                 final int current = old & 0xffff;
-                // Capacity overflow is observed from a live packet. Reset
-                // the decay window whenever large output is observed.
                 if (candidate <= current && (old >>> 16) == 0) return;
                 final int next = Math.max(current, candidate);
                 if (sizing.compareAndSet(old, next)) return;
@@ -59,14 +51,14 @@ public class Assemble {
                 final int hint = old & 0xffff;
                 final int next;
                 if (candidate > SMALL_WIRE_LIMIT) {
-                    next = Math.max(hint, candidate); // refresh large-class window
+                    next = Math.max(hint, candidate);
                 } else if (hint <= SMALL_WIRE_LIMIT) {
-                    if (candidate <= hint) return; // common small-class hot path
+                    if (candidate <= hint) return;
                     next = candidate;
                 } else {
                     final int consecutive = old >>> 16;
                     next = consecutive + 1 >= SMALL_SUCCESS_TO_DEMOTE
-                            ? candidate // route future small frames to 16K again
+                            ? candidate
                             : ((consecutive + 1) << 16) | hint;
                 }
                 if (old == next || sizing.compareAndSet(old, next)) return;
@@ -75,7 +67,6 @@ public class Assemble {
         }
     }
 
-    /** Best-effort capacity hint for choosing the 16K or 64K SEND pool. */
     public static int learnedPacketSize(Class<?> packetClass) {
         return packetClass == null ? 0 : PACKET_SIZE_CACHE.get(packetClass).get();
     }
@@ -146,14 +137,6 @@ public class Assemble {
         }
     }
 
-    /**
-     * Registered SEND region overflow sentinel.
-     *
-     * No temporary direct buffer and no memcpy fallback exists anymore.
-     * ensureSize() records the newly required size, then throws this reusable
-     * no-stack-trace sentinel so Client can retry the same packet on a 64K
-     * registered slot without consuming/reordering it.
-     */
     public static final class RegisteredCapacityExceededException
             extends RuntimeException {
 
@@ -172,49 +155,23 @@ public class Assemble {
             REGISTERED_CAPACITY_EXCEEDED =
                     new RegisteredCapacityExceededException();
 
-    /*
-     * 패킷마다 변경되는 값.
-     * Assemble wrapper 재사용을 위해 final이 아니다.
-     */
     private Class<?> _packetClass;
     private PacketSizeState _packetSizeState;
 
-    /*
-     * Two-entry class-to-state lookup cache on each reusable writer.
-     * Do not cache the size value: a stale local hint would prevent demotion
-     * after a class returns from large to small packets.
-     */
     private Class<?> _sizeCacheClass0;
     private PacketSizeState _sizeCacheState0;
 
     private Class<?> _sizeCacheClass1;
     private PacketSizeState _sizeCacheState1;
 
-    /* State selected by Client before CUserSocket slot routing. */
     private Class<?> _preparedPacketClass;
     private PacketSizeState _preparedPacketSizeState;
-    
 
-    /*
-     * 현재 packet backing buffer.
-     *
-     * registered external mode:
-     *   _buf is a long-lived transport-owned direct view
-     *   _base is the packet start inside that view
-     *   _capacity is the writable logical capacity from _base
-     *
-     * This lets the NIO.2 transport serialize directly into pooled direct memory while all
-     * packet code keeps using zero-based logical offsets.
-     */
     private ByteBuffer _buf;
     private int _base;
     private int _capacity;
     private boolean _external;
 
-    /*
-     * One-shot registered backing prepared by CUserSocket before
-     * IPacketWriter.writeData() consumes this arm through beginPrepared().
-     */
     private ByteBuffer _armedBuf;
     private int _armedBase;
     private int _armedCapacity;
@@ -222,11 +179,6 @@ public class Assemble {
     private int _position;
     private int _limit;
 
-    // -------------------------------------------------------------------------
-    // Constructors
-    // -------------------------------------------------------------------------
-
-    /** Client당 재사용되는 wrapper. 실제 backing은 RConnection이 arm한다. */
     public Assemble() {
         _packetClass = null;
         _packetSizeState = null;
@@ -247,16 +199,6 @@ public class Assemble {
         _limit = 0;
     }
 
-    // -------------------------------------------------------------------------
-    // Reuse lifecycle
-    // -------------------------------------------------------------------------
-
-    /**
-     * Client owner가 packet class를 한 번만 해석해서 CUserSocket routing과
-     * reset()이 같은 PacketSizeState를 공유하게 한다.
-     *
-     * @return 현재 pooled-capacity hint, 0이면 미학습
-     */
     public int preparePacketClass(Class<?> packetClass) {
         Objects.requireNonNull(packetClass, "packetClass");
 
@@ -271,12 +213,6 @@ public class Assemble {
         return learnedSize;
     }
 
-    /**
-     * Compatibility alias.
-     *
-     * 일부 Client/CUserSocket 버전은 preparePacket() 이름을 사용한다.
-     * 실제 동작은 preparePacketClass()와 완전히 동일하게 유지한다.
-     */
     public int preparePacket(Class<?> packetClass) {
         return preparePacketClass(packetClass);
     }
@@ -314,7 +250,6 @@ public class Assemble {
         _preparedPacketClass = null;
         _preparedPacketSizeState = null;
     }
-    /** Owner hot path: consume prepared packet metadata/backing directly. */
     public void beginPrepared() {
         if (_buf != null) {
             throw new IllegalStateException(
@@ -348,12 +283,6 @@ public class Assemble {
         _capacity = armedCapacity;
         _external = true;
 
-        /*
-         * ByteBuffer position/limit are mutable shared state.
-         * Previous direct/string/bulk writes may have narrowed the limit.
-         * Every newly armed logical region must restore the physical view
-         * before any absolute put/get is attempted.
-         */
         _buf.limit(_base + _capacity);
         _buf.position(_base);
 
@@ -364,10 +293,6 @@ public class Assemble {
         _limit = _capacity;
     }
 
-    /**
-     * 새로운 패킷 작성을 시작한다.
-     * wrapper는 재사용하고 backing은 반드시 RConnection의 registered region을 사용한다.
-     */
     public void reset(Class<?> packetClass) {
         Objects.requireNonNull(packetClass, "packetClass");
 
@@ -384,17 +309,12 @@ public class Assemble {
 
             state = _preparedPacketSizeState;
         } else {
-            /* Compatibility path for callers that invoke reset() directly. */
             state = packetSizeStateCached(packetClass);
         }
 
         clearPreparedPacketClass();
         _packetSizeState = state;
 
-        /*
-         * Pooled transport: reset() must always consume an armed direct-buffer region
-         * armed by CUserSocket. There is no heap/direct fallback backing.
-         */
         final ByteBuffer armed =
                 _armedBuf;
 
@@ -415,10 +335,6 @@ public class Assemble {
         _capacity = armedCapacity;
         _external = true;
 
-        /*
-         * Restore ByteBuffer mutable state for this newly armed region.
-         * A previous packet may have left a narrower limit behind.
-         */
         _buf.limit(_base + _capacity);
         _buf.position(_base);
 
@@ -428,12 +344,6 @@ public class Assemble {
         _limit = _capacity;
     }
 
-    /**
-     * Prepare a transport-owned external region for the next reset().
-     *
-     * No slice/duplicate is created here; CUserSocket passes its one
-     * per-connection registered SEND view.
-     */
     public void armExternal(
             ByteBuffer buffer,
             int base,
@@ -474,10 +384,6 @@ public class Assemble {
         _armedCapacity = 0;
     }
 
-    /**
-     * 실제 ByteBuffer의 소유권이 Connection으로 넘어간 후 호출.
-     * Registered backing ownership은 RConnection에 남긴 채 wrapper만 비운다.
-     */
     public void detach() {
         recordPacketSize();
 
@@ -512,37 +418,18 @@ public class Assemble {
                 && _buf == expected;
     }
 
-    /**
-     * Logical packet start inside getBuffer().
-     */
     public int baseOffset() {
         return _base;
     }
 
-    /**
-     * Logical writable capacity for the current packet.
-     */
     public int capacity() {
         return _capacity;
     }
 
     private void recordPacketSize() {
-        /* Successful frame sizes drive the adaptive 16K/64K pool hint. */
         recordCompletedPacketSize(_limit);
     }
 
-    // -------------------------------------------------------------------------
-    // Capacity
-    // -------------------------------------------------------------------------
-
-    /**
-     * Hot-path capacity guard.
-     *
-     * 정상 packet write에서는 _capacity 비교 한 번만 남긴다.
-     * _buf null 검증, learned-size 갱신, sentinel throw는 overflow/오사용 때만
-     * 들어가는 cold path로 분리한다. detach/release 상태는 _capacity=0이므로
-     * 기존 "reset 없이 write" 오류도 그대로 slow path에서 검출된다.
-     */
     private void ensureSize(int required) {
         if (required <= _capacity) {
             return;
@@ -561,11 +448,6 @@ public class Assemble {
         throw REGISTERED_CAPACITY_EXCEEDED;
     }
 
-    /**
-     * MS949 문자열을 중간 byte[] 없이 현재 packet ByteBuffer에 직접 기록한다.
-     *
-     * @return 실제 기록된 byte 수
-     */
     private int writeMs949Direct(String text, int trailingBytes) {
         final int start = _position;
         if (text.length() > MAX_RETAINED_STRING_CHARS) {
@@ -607,13 +489,6 @@ public class Assemble {
         return _position - start;
     }
 
-    /**
-     * writeSS용 MS949 scratch encode.
-     *
-     * 매 호출마다 byte[]를 만들지 않고 ThreadLocal byte[]를 재사용한다.
-     *
-     * @return scratch에 기록된 MS949 byte 길이
-     */
     private static int encodeMs949Scratch(String text, StringCodec codec) {
         final CharBuffer chars = codec.prepareChars(text);
         final int maxBytes = text.length() << 1;
@@ -635,24 +510,12 @@ public class Assemble {
         return target.position();
     }
 
-    /** Exact wire size of writeS, including its terminating NUL. */
     public static int GetStringSize(String text) {
         if (text == null || text.isEmpty()) return 1;
         if (text.length() > MAX_RETAINED_STRING_CHARS) return text.getBytes(MS949).length + 1;
         return encodeMs949Scratch(text, STRING_CODEC.get()) + 1;
     }
 
-    // -------------------------------------------------------------------------
-    // Primitive writes
-    // -------------------------------------------------------------------------
-
-    /*
-     * Primitive hot path:
-     * DirectByteBuffer absolute put* already performs the final bounds check.
-     * Do not perform the same _capacity comparison twice on every field.
-     * Overflow is cold: convert the ByteBuffer bounds failure back into the
-     * reusable registered-capacity sentinel so Client retry semantics stay intact.
-     */
     public void writeByte(byte value) {
         final int position = _position;
 
@@ -660,7 +523,7 @@ public class Assemble {
             _buf.put(_base + position, value);
         } catch (IndexOutOfBoundsException e) {
             ensureSizeSlow(position + 1);
-            throw e; // unreachable: ensureSizeSlow always throws
+            throw e;
         }
 
         _position = position + 1;
@@ -676,7 +539,7 @@ public class Assemble {
             _buf.putShort(_base + position, value);
         } catch (IndexOutOfBoundsException e) {
             ensureSizeSlow(position + 2);
-            throw e; // unreachable: ensureSizeSlow always throws
+            throw e;
         }
 
         _position = position + 2;
@@ -692,7 +555,7 @@ public class Assemble {
             _buf.putInt(_base + position, value);
         } catch (IndexOutOfBoundsException e) {
             ensureSizeSlow(position + 4);
-            throw e; // unreachable: ensureSizeSlow always throws
+            throw e;
         }
 
         _position = position + 4;
@@ -707,7 +570,7 @@ public class Assemble {
             _buf.putLong(_base + position, value);
         } catch (IndexOutOfBoundsException e) {
             ensureSizeSlow(position + 8);
-            throw e; // unreachable: ensureSizeSlow always throws
+            throw e;
         }
 
         _position = position + 8;
@@ -717,10 +580,6 @@ public class Assemble {
     public void writeDouble(double value) { writeLong(Double.doubleToRawLongBits(value)); }
     public void writeChar(char value) { writeShort((short) value); }
 
-    // -------------------------------------------------------------------------
-    // L1J primitive aliases
-    // -------------------------------------------------------------------------
-
     public void writeC(int value) { writeByte((byte) value); }
     public void writeH(int value) { writeShort((short) value); }
     public void writeD(int value) { writeInt(value); }
@@ -729,10 +588,6 @@ public class Assemble {
     public void writeP(int value) { writeByte((byte) value); }
     public void writeB(boolean b) { writeC(b ? 0x01 : 0x00); }
     public void writeB(Object o) { writeC(o != null ? 0x01 : 0x00); }
-
-    // -------------------------------------------------------------------------
-    // Bulk writes
-    // -------------------------------------------------------------------------
 
     public void writeBytes(byte... value) {
         if (value == null || value.length == 0) return;
@@ -748,13 +603,11 @@ public class Assemble {
         _position += length;
     }
 
-    /** Writes the exact encoded length and bytes for a protobuf string field. */
     public int writeVarintPrefixedMs949(String text) {
         final int start = _position;
         final byte[] bytes;
         final int length;
         if (text.length() > MAX_RETAINED_STRING_CHARS) {
-            // Large, exceptional strings should not enlarge every owner's scratch buffers.
             bytes = text.getBytes(MS949);
             length = bytes.length;
         } else {
@@ -768,7 +621,6 @@ public class Assemble {
         return _position - start;
     }
 
-    /** Truncates the encoded bytes to width and pads the rest with zeroes. */
     public void writeFixedMs949(String text, int width) {
         if (width < 0) throw new IllegalArgumentException("Negative string field width");
         ensureSize(_position + width);
@@ -800,16 +652,6 @@ public class Assemble {
         }
     }
 
-    // -------------------------------------------------------------------------
-    // L1J String Processing Methods
-    // -------------------------------------------------------------------------
-
-    /**
-     * MS949 + NUL.
-     *
-     * 기존 String.getBytes("MS949")의 per-call byte[] allocation 제거.
-     * 인코딩 결과를 현재 packet ByteBuffer에 직접 기록한다.
-     */
     public void writeS(String text) {
         if (text != null && !text.isEmpty()) {
             writeMs949Direct(text, 1);
@@ -817,11 +659,6 @@ public class Assemble {
         writeByte(0);
     }
 
-    /**
-     * 1-byte MS949 byte length + MS949 data.
-     *
-     * 길이 byte를 먼저 비워둔 뒤 직접 encode하고 실제 byte 길이를 back-patch한다.
-     */
     public void writeS2(String text) {
         if (text == null || text.isEmpty()) {
             writeByte(0);
@@ -845,12 +682,6 @@ public class Assemble {
         _buf.put(_base + lengthIndex, (byte) encodedLength);
     }
 
-    /**
-     * UTF-16LE + 0x0000.
-     *
-     * String.getBytes("UTF-16LE") 없이 String의 UTF-16 code unit을
-     * LITTLE_ENDIAN ByteBuffer에 바로 기록한다.
-     */
     public void writeSU16(String text) {
         if (text != null && !text.isEmpty()) {
             final int length = text.length();
@@ -869,18 +700,6 @@ public class Assemble {
         _position += 2;
     }
 
-    /**
-     * L1J SS 형식.
-     *
-     * MS949 2-byte 문자는 byte 순서를 뒤집고,
-     * ASCII는 [char][0]으로 기록한다.
-     *
-     * 변환용 MS949 byte[]는 ThreadLocal scratch를 재사용한다.
-     *
-     * Only 0x81..0xFE begin an MS949 double-byte sequence.
-     * ASCII DEL (0x7f) and 0x80 are single-byte input units here;
-     * never consume bytes beyond this conversion's encodedLength.
-     */
     public void writeSS(String text) {
         if (text != null && !text.isEmpty()) {
             final byte[] bytes;
@@ -924,10 +743,6 @@ public class Assemble {
         _buf.putShort(_base + _position, (short) 0);
         _position += 2;
     }
-
-    // -------------------------------------------------------------------------
-    // Variable length encoding
-    // -------------------------------------------------------------------------
 
     public void writeK(int value) {
         final int valueK = value / 128;
@@ -1000,7 +815,7 @@ public class Assemble {
         }
         writeByte((int) value & 0x7F);
     }
-    
+
     public void writePoint(int x, int y) {
         int pt = (y << 16) & 0xffff0000;
         pt |= (x & 0x0000ffff);
@@ -1018,10 +833,6 @@ public class Assemble {
         }
         writeByte((int) value & 0x7F);
     }
-
-    // -------------------------------------------------------------------------
-    // Indexed Writes and Reads
-    // -------------------------------------------------------------------------
 
     public void writeByte(int index, byte value) {
         ensureSize(index + 1);
@@ -1042,11 +853,6 @@ public class Assemble {
     public short readShort(int index) { return _buf.getShort(_base + index); }
     public int readInt(int index) { return _buf.getInt(_base + index); }
 
-    // -------------------------------------------------------------------------
-    // Position / Limit
-    // -------------------------------------------------------------------------
-
-    /** Only a committed transport-owned region may expand for FIFO SEND packing. */
     public void expandExternalForPacking(int capacity) {
         if (!_external || _buf == null || capacity < _capacity
                 || capacity > _buf.capacity() - _base)
@@ -1058,43 +864,18 @@ public class Assemble {
     public int position() { return _position; }
     public void position(int pos) { _position = pos; }
     public int limit() { return _limit; }
-    
+
     public void limit(int newLimit) {
         ensureSize(newLimit);
         _limit = newLimit;
     }
 
-    /**
-     * Client owner hot path용 seal.
-     *
-     * writeData()가 끝난 뒤 position은 이미 모든 개별 write의 capacity 검사를
-     * 통과한 값이다. 따라서 position을 다시 ensureSize() 할 필요 없이 실제
-     * wire limit으로 확정한다.
-     */
     public void sealToPosition() { _limit = _position; }
 
-    /** Record completed wire size without detaching the asynchronous SEND buffer. */
     public void notePacketSize() { recordCompletedPacketSize(_position); }
 
-    
-    /**
-     * 호환 유지용. Client가 commit 전 실제 position으로 다시 봉인하므로
-     * 기존 packet 코드의 mark() 호출 여부는 transport 정확성에 영향이 없다.
-     */
     public void mark() { _limit = _position; }
 
-    // -------------------------------------------------------------------------
-    // Export
-    // -------------------------------------------------------------------------
-
-    // -------------------------------------------------------------------------
-    // Release
-    // -------------------------------------------------------------------------
-
-    /**
-     * 전송 실패/취소. Registered backing은 transport 소유이므로
-     * wrapper 참조만 끊는다.
-     */
     public void releaseResources() {
         _buf = null;
         _base = 0;
@@ -1109,7 +890,7 @@ public class Assemble {
         _position = 0;
         _limit = 0;
     }
-    
+
     public void beginDirect() {
         if (_buf != null) {
             throw new IllegalStateException(
@@ -1134,10 +915,6 @@ public class Assemble {
         _capacity = armedCapacity;
         _external = true;
 
-        /*
-         * Direct frames reuse the same backing ByteBuffer.
-         * Never inherit position/limit left by the previous frame.
-         */
         _buf.limit(_base + _capacity);
         _buf.position(_base);
 
@@ -1148,8 +925,5 @@ public class Assemble {
         _limit = _capacity;
     }
 
-    /**
-     * 암호화 코드 등 기존 접근용.
-     */
     public ByteBuffer getBuffer() { return _buf; }
 }

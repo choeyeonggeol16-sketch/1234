@@ -1,3 +1,4 @@
+// 이벤트와 상점 이용 화면에 필요한 정보를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import java.nio.charset.Charset;
@@ -5,9 +6,9 @@ import java.util.List;
 import java.util.StringTokenizer;
 
 import l1j.server.server.Opcodes;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -49,8 +50,7 @@ public final class SC_ActionUI {
 			+ "12 12 08 03 10 84 a0 b8 03 18 9f 78 22 06 08 d8 87 01 10 05 "
 			+ "1a 0b 08 01 10 b5 bf f0 06 18 c1 87 01 "
 			+ "1a 0b 08 01 10 84 a0 b8 03 18 c0 87 01 20 01 ";
-	
-	
+
 	private static final Charset MS949 = Charset.forName("MS949");
 
 	public static final class EventEntry {
@@ -73,11 +73,9 @@ public final class SC_ActionUI {
 		}
 	}
 
-    // Stable, non-boss IDs reserved for the two store notifications.
     public static final int EVENT_ADEN_SHOP = 15001;
     public static final int EVENT_GENERAL_SHOP = 15002;
 
-    /** One immutable event row. A live NPC is optional; never fabricate object IDs. */
     public static final class ShopEntry {
         public final int notificationId;
         final byte[] name;
@@ -188,7 +186,6 @@ public final class SC_ActionUI {
         }
     }
 
-    // Older TAM(account) packet uses opcode 180, not the ordinary extended opcode.
     public static boolean sendTamAccount(User pc, User source) {
         final CUserSocket connection = connectionOf(pc);
         if (connection == null) return false;
@@ -240,17 +237,12 @@ public final class SC_ActionUI {
         }
     }
 
-
-    /** S_EXTENDED_PROTOBUF 339 flag transport. Payload is snapshotted
-     * exactly once before multicast, with original trailing H(0).
-     */
     public static CSharedBroadcast.NativeWireWriter nativeFlagWriter(byte[] flag) {
         final byte[] frozen=flag==null?new byte[0]:flag.clone();
         if(frozen.length>65528)return null;
         return b -> {b.put((byte)Opcodes.S_EXTENDED_PROTOBUF).putShort((short)339);
             b.put(frozen).putShort((short)0);};
     }
-
 
     public static boolean send(User pc, byte[] flag) {
         final CUserSocket connection = connectionOf(pc);
@@ -308,14 +300,11 @@ public final class SC_ActionUI {
         return sendEvents(pc, type, events, null, null);
     }
 
-    // Pack boss notifications and two shop notifications in the existing 0x008D frame.
-    // Optional NPC links carry live world object IDs, not NPC template IDs.
     public static boolean sendEvents(User pc, int type, List<EventEntry> events,
                                      ShopEntry aden, ShopEntry general) {
         return sendEvents(connectionOf(pc), pc, type, events, aden, general);
     }
 
-    /** Bind alarm delivery to the exact session whose watermark is being updated. */
     public static boolean sendEvents(CUserSocket connection, User pc, int type,
                                      List<EventEntry> events, ShopEntry aden, ShopEntry general) {
         if (connection == null || pc == null || type != EVENT_SYSTEM
@@ -356,9 +345,9 @@ public final class SC_ActionUI {
             final Assemble out = frame.buffer();
             out.writeC(Opcodes.S_EXTENDED_PROTOBUF);
             out.writeH(ProtoMsg.SC_NOTIFICATION_INFO_NOTI);
-            out.writeC(8);   // max page count
+            out.writeC(8);
             out.writeC(1);
-            out.writeC(0x10); // current page count
+            out.writeC(0x10);
             out.writeC(1);
             if (encodedNames != null) {
                 for (int i = 0; i < encodedNames.length; i++) {
@@ -402,12 +391,12 @@ public final class SC_ActionUI {
     }
 
     private static int bossEntrySize(EventEntry e, byte[] displayName) {
-        return 1 + getBitSize(e.bossType) // 1: notification_id
-                + 1 + getBitSize(MAIN_NAME_BYTES.length) + MAIN_NAME_BYTES.length // 3: hyperlink
-                + 1 + getBitSize(displayName.length) + displayName.length // 4: displaydesc
-                + 1 + getBitSize(e.startTime) // 5: startdate
-                + 1 + getBitSize(e.endTime) // 6: enddate
-                + 1 + 1 + 9; // 7: nested TeleportData (9 bytes)
+        return 1 + getBitSize(e.bossType)
+                + 1 + getBitSize(MAIN_NAME_BYTES.length) + MAIN_NAME_BYTES.length
+                + 1 + getBitSize(displayName.length) + displayName.length
+                + 1 + getBitSize(e.startTime)
+                + 1 + getBitSize(e.endTime)
+                + 1 + 1 + 9;
     }
 
     private static int npcInfoSize(ShopEntry e, int npcId) {
@@ -435,25 +424,24 @@ public final class SC_ActionUI {
 
     private static void writeShop(Assemble out, ShopEntry e, int pcId,
                                   long start, long end, int npcId) {
-        out.writeC(0x1A); // notificationinfo, field 3
+        out.writeC(0x1A);
         out.writeBit(shopEntrySize(e, pcId, start, end, npcId));
-        out.writeC(0x08); out.writeBit(e.notificationId); // notification_id
-        out.writeC(0x10); out.writeBit(pcId); // objectid
+        out.writeC(0x08); out.writeBit(e.notificationId);
+        out.writeC(0x10); out.writeBit(pcId);
         out.writeC(0x1A); out.writeBit(MAIN_NAME_BYTES.length); out.writeByte(MAIN_NAME_BYTES);
         out.writeC(0x22); out.writeBit(e.name.length); out.writeByte(e.name);
         out.writeC(0x28); out.writeBit(start);
         out.writeC(0x30); out.writeBit(end);
         if (npcId != 0) {
-            out.writeC(0x42); // EventNpcData, field 8
+            out.writeC(0x42);
             out.writeBit(eventNpcDataSize(e, npcId));
-            out.writeC(0x0A); // EventNpcInfo, field 1
+            out.writeC(0x0A);
             out.writeBit(npcInfoSize(e, npcId));
             out.writeC(0x08); out.writeBit(npcId);
             out.writeC(0x12); out.writeBit(e.npcName.length); out.writeByte(e.npcName);
         }
     }
 
-    // 0x008E removes only the shop rows; the existing boss entries are untouched.
     public static boolean removeShopEvents(User pc) {
         final CUserSocket connection = connectionOf(pc);
         if (connection == null) return false;

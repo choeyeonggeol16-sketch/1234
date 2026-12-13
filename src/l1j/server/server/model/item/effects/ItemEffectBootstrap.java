@@ -1,3 +1,4 @@
+// 아이템 효과 설정을 읽고 적용 규칙을 초기화한다.
 package l1j.server.server.model.item.effects;
 
 import java.util.LinkedHashMap;

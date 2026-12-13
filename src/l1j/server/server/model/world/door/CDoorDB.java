@@ -1,19 +1,19 @@
+// 문 배치 정보를 읽고 성과 문지기, 그룹별로 문을 찾을 수 있게 정리한다.
 package l1j.server.server.model.world.door;
 
-import l1j.server.server.model.item.CDefinitionScript;
-
+import gnu.trove.map.TIntObjectMap;
+import gnu.trove.map.hash.TIntObjectHashMap;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import gnu.trove.map.TIntObjectMap;
-import gnu.trove.map.hash.TIntObjectHashMap;
 import l1j.server.server.IdFactory;
 import l1j.server.server.datatables.CObjectDB;
-import l1j.server.server.model.CWorld;
 import l1j.server.server.model.CCastleLocation;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.map.CWorldMap;
 import l1j.server.server.templates.CNPCClassConst;
@@ -40,7 +40,7 @@ public final class CDoorDB {
         private boolean IsValid() {
             if (id <= 0 || sprite <= 0 || hp < 0 || keeper < 0 || map == null || !map.isInMap(x, y)
                     || direction < 0 || direction > 1 || left < 0 || right < left) return false;
-            if (left == right) return true; // Both 0 and a repeated coordinate represent one tile.
+            if (left == right) return true;
             return direction == 0 ? map.isInMap(left, y) && map.isInMap(right, y)
                     : map.isInMap(x, left) && map.isInMap(x, right);
         }

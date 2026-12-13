@@ -1,19 +1,13 @@
+// 혈맹 문장 표시 효과와 재사용 간격을 관리한다.
 package l1j.server.server.model.item.function;
 
-import static l1j.server.server.model.item.function.CreatureItemActions.ITEM_USE2_LOG;
-import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableTwoInput;
-import static l1j.server.server.model.item.function.PotionEffects.useFruit;
-import static l1j.server.server.model.item.function.SpecialEnchantScrolls.isOwnedScrollTarget;
-
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_War;
 
-/** Item-specific Utility effects; selected once by ItemActionDispatcher. */
-/** Extracted ClanMarkDisplayItems handlers; effect, consumption and transaction order unchanged. */
 final class ClanMarkDisplayItems {
     private ClanMarkDisplayItems() {}
 

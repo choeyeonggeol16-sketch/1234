@@ -1,8 +1,8 @@
+// 월드에 배치된 객체의 현황을 집계한다.
 package l1j.server.diagnostics;
 
 import l1j.server.server.model.CWorld;
 
-/** Manager entry points. Neither request boots the game world. */
 public final class CWorldReport {
     private CWorldReport() {}
 
@@ -14,7 +14,6 @@ public final class CWorldReport {
         return CWorld.ReportDistribution();
     }
 
-    /** Primitive sample only. Keeping a baseline must never keep an old world alive. */
     public static long[] GetClassWork() {
         return CWorld.GetClassWork();
     }

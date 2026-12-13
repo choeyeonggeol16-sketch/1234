@@ -1,5 +1,8 @@
+// 친구 목록을 저장하고 조회한다.
 package l1j.server.server.datatables;
 
+import gnu.trove.map.TIntObjectMap;
+import gnu.trove.map.hash.TIntObjectHashMap;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -8,16 +11,14 @@ import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import gnu.trove.map.TIntObjectMap;
-import gnu.trove.map.hash.TIntObjectHashMap;
+
 import l1j.server.DatabaseFactory;
 import l1j.server.server.model.CFriends;
 import l1j.server.server.model.CFriends.FriendSnapshot;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.storage.CacheD;
 import l1j.server.server.storage.CUserDb;
+import l1j.server.server.storage.CacheD;
 
-/** Lazy, session-owned friend cache. SQL runs only in the existing owner FIFO. */
 public class CFriendsDb {
     private static final Logger _log = Logger.getLogger(CFriendsDb.class.getName());
     private static class Holder { static final CFriendsDb INSTANCE = new CFriendsDb(); }
@@ -26,7 +27,6 @@ public class CFriendsDb {
     public static CFriendsDb getInstance() { return Holder.INSTANCE; }
     private CFriendsDb() {}
 
-    /** Called under the cache monitor, never executes SQL. */
     private CFriends acquire(User pc) {
         if (pc == null || pc.isLogoutStarted()) return null;
         final int id = pc.getId();
@@ -34,12 +34,8 @@ public class CFriendsDb {
         if (id <= 0 || epoch == 0L) return null;
         CFriends buddy = _buddys.get(id);
         if (buddy != null && buddy.GetSessionEpoch() != epoch) {
-            // CacheD epochs are process-wide increasing session identities.
-            // A late older session must not replace the new session's cache.
             if (buddy.GetSessionEpoch() != 0L
                     && Long.compareUnsigned(buddy.GetSessionEpoch(), epoch) > 0) return null;
-            // Accepted work drains in the same owner FIFO even across logout.
-            // Retain its cache until completion, so a reconnect cannot race it.
             if (!buddy.HasPendingMutation()) buddy = null;
         }
         if (buddy == null) {
@@ -50,7 +46,6 @@ public class CFriendsDb {
         return buddy;
     }
 
-    /** Only the exact logged-out session retires its cache. Pending work owns it until done. */
     public synchronized void ReleaseFriends(int charId, long epoch) {
         if (epoch == 0L) return;
         CFriends buddy = _buddys.get(charId);
@@ -59,14 +54,11 @@ public class CFriendsDb {
         if (!buddy.HasPendingMutation()) _buddys.remove(charId);
     }
 
-    /** Runs in CacheD's character FIFO. Failed/partial loads never become visible. */
     private boolean LoadFriends(CFriends buddy) {
         if (buddy.IsLoaded()) {
             buddy.RefreshFriendNames();
             return true;
         }
-        // Resolve by ID before de-duplicating names. A reused old name can
-        // legitimately belong to a different character in this same list.
         final String sql = "SELECT b.buddy_id, b.buddy_name, c.char_name FROM character_buddys b "
                 + "JOIN characters c ON c.objid=b.buddy_id WHERE b.char_id=?";
         buddy.ClearFriends();
@@ -82,8 +74,6 @@ public class CFriendsDb {
                 }
             }
             if (stale) {
-                // Heal legacy data once, always from current DB identities
-                // rather than replaying a name captured before a later rename.
                 try (var repair = con.prepareStatement(
                         "UPDATE character_buddys b JOIN characters c ON c.objid=b.buddy_id "
                         + "SET b.buddy_name=c.char_name WHERE b.char_id=? AND BINARY b.buddy_name<>BINARY c.char_name")) {
@@ -101,9 +91,6 @@ public class CFriendsDb {
         return true;
     }
 
-    /** A failed write may have committed before its JDBC response was lost.
-     * Force the next ordered operation to reload authoritative rows instead
-     * of publishing a guessed result or replaying a possibly committed write. */
     private static void invalidate(CFriends buddy) {
         buddy.SetLoaded(false);
         buddy.ClearFriends();
@@ -125,8 +112,6 @@ public class CFriendsDb {
 
     private int establish(CFriends buddy, int objId, String name) {
         if (!LoadFriends(buddy)) return FAILED;
-        // The target's existing CacheD lane also orders rename and deletion.
-        // Reject a stale selection instead of following a recycled name.
         if (buddy.HasFriend(objId)) return DUPLICATE;
         final var current = CUserDb.getInstance().GetCharNameById(objId);
         if (current == null || !current.getName().equals(name)) return FAILED;
@@ -186,9 +171,6 @@ public class CFriendsDb {
         return SUCCESS;
     }
 
-    /** Called under this monitor so admission and retirement cannot race.
-     * CacheD workers execute outside their queue lock; no JDBC or callbacks
-     * execute on the submitting thread under the friend-cache monitor. */
     private boolean enqueue(CFriends buddy, Runnable task) {
         return enqueue(buddy, 0, task);
     }
@@ -220,8 +202,6 @@ public class CFriendsDb {
         }
     }
 
-    /** Take a stable snapshot. Warm queries do not enqueue a DB job; cold or
-     * pending queries enter the same owner FIFO as add/delete operations. */
     public void MakeFriendList(User pc, Consumer<FriendSnapshot> response, Runnable failed) {
         FriendSnapshot snapshot = null;
         synchronized (this) {

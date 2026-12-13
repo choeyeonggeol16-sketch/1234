@@ -1,9 +1,9 @@
+// 마법별 계산에 필요한 수치 설정을 불러온다.
 package l1j.server.server.model.character.skill;
 
 import gnu.trove.map.hash.TIntObjectHashMap;
 import l1j.server.server.model.item.ItemScript;
 
-/** Script-owned raw numeric values also used by the surviving legacy formulas. */
 public record MagicSkillNumbers(int damageValue, int damageDice, int damageDiceCount, int probabilityValue,
         int probabilityDice, int element) {
 

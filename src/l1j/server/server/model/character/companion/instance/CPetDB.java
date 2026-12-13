@@ -1,22 +1,20 @@
+// 펫 카드와 성장 기록을 저장하고 불러온다.
 package l1j.server.server.model.character.companion.instance;
 
+import gnu.trove.map.hash.TIntObjectHashMap;
+import gnu.trove.set.hash.TIntHashSet;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.LinkedHashMap;
-import gnu.trove.map.hash.TIntObjectHashMap;
-import gnu.trove.set.hash.TIntHashSet;
+
 import l1j.server.DatabaseFactory;
-import l1j.server.server.model.Instance.CPet;
-import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.storage.CacheD;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.packets.Protocol.MainServer.Inventory.Proto.SC_UPDATE_INVENTORY_NOTI;
+import l1j.server.server.storage.CacheD;
 
-/** Pet metadata is lazy, while the primitive transfer guard remains authoritative.
- * No SQL is executed by is_companion_oblivion (including inside transfer locks).
- * A stripe monitor protects publication only; JDBC runs outside it.
- */
 public final class CPetDB {
     private static final int STRIPES = 32;
     private static final int IDLE_PER_STRIPE = 64;
@@ -26,8 +24,6 @@ public final class CPetDB {
 
     private static final class Stripe {
         final TIntHashSet bound = new TIntHashSet();
-        // Existence is independent of the transfer flag. Missing rows for known
-        // necklaces must never be treated as a fresh pet after an uncertain write.
         final TIntHashSet known = new TIntHashSet();
         final TIntHashSet pending = new TIntHashSet();
         final TIntHashSet uncertain = new TIntHashSet();
@@ -53,9 +49,6 @@ public final class CPetDB {
         return table[(hash ^ (hash >>> 16)) & (STRIPES - 1)];
     }
 
-    /** Bootstrap only the transfer-denied IDs, never names or pet instances.
-     * Fail startup rather than treating a failed guard load as every pet being tradable.
-     */
     public static synchronized void do_load() {
         if (stripes != null) return;
         Stripe[] next = new Stripe[STRIPES];
@@ -77,8 +70,6 @@ public final class CPetDB {
         stripes = next;
     }
 
-    /** SQL-free transfer validation. An uncertain state queues at most one
-     * reconciliation per necklace in the existing CacheD worker pool. */
     public static boolean is_companion_oblivion(int id) {
         Stripe[] table = stripes;
         if (table == null) return false;
@@ -90,14 +81,11 @@ public final class CPetDB {
             if (!recover) return !slot.bound.contains(id);
         }
         requestRecovery(id);
-        return false; // this attempt never overtakes recovery
+        return false;
     }
 
     private static CPetDB visible(CPetDB value) { return value == MISSING ? null : value; }
 
-    /** Build the item SELECT used by the existing inventory/warehouse readers.
-     * The primary-key LEFT JOIN loads only cards belonging to that owner's
-     * loaded items. No second JDBC call, no global detail cache warm-up. */
     public static String itemCardSelect(String table, String ownerColumn) {
         return "SELECT i.*, p.object_id AS pet_object_id, p.is_oblivion AS pet_oblivion, "
                 + "p.current_hp AS pet_hp, p.level AS pet_level, p.companion_name AS pet_name, "
@@ -106,7 +94,6 @@ public final class CPetDB {
                 + "WHERE i." + ownerColumn + "=?";
     }
 
-    /** Called only by the detached item row readers, not packet writers. */
     public static void readItemCard(ResultSet rs, CItem item) throws SQLException {
         final int objectId = rs.getInt("pet_object_id");
         if (rs.wasNull()) return;
@@ -116,9 +103,6 @@ public final class CPetDB {
                 rs.getInt("pet_elixirs"), rs.getInt("pet_name_changes")));
     }
 
-    /** Packet serialization is a pure in-memory read, including when the
-     * caller holds an inventory or warehouse lock. An item holds its card
-     * for its own loaded lifetime, even after the bounded idle cache evicts it. */
     public static CPetDB get(CItem item) {
         int id = item.getId();
         Stripe[] table = stripes;
@@ -139,9 +123,6 @@ public final class CPetDB {
         }
     }
 
-    /** Claim the exact uncertain ID. JDBC runs outside the stripe monitor.
-     * A locking read waits for an ambiguous prior COMMIT to settle. Never
-     * create a row or replay the old write from this reconciliation path. */
     private static boolean claimRecovery(Stripe slot, int id, boolean respectBackoff) {
         synchronized (slot) {
             if (!slot.uncertain.contains(id) || slot.pending.contains(id)
@@ -166,8 +147,6 @@ public final class CPetDB {
         }
     }
 
-    /** Explicit necklace use can recover without a restart. A successful
-     * recovery is a separate action; the next click follows the usual summon path. */
     public static boolean needsRecovery(int id) {
         Stripe[] table = stripes;
         if (table == null) return false;
@@ -215,7 +194,6 @@ public final class CPetDB {
                     throw failure;
                 }
             }
-            // The old actor must have been fully detached before any recovery.
             if (loaded != MISSING && CWorld.getInstance().findObject(loaded.m_object_id) != null) return false;
             CItem worldItem = CWorld.getInstance().findObject(id) instanceof CItem found ? found : null;
             synchronized (slot) {
@@ -243,8 +221,6 @@ public final class CPetDB {
         }
     }
 
-    /** Reserve before the full row query. No new owner may open the same necklace
-     * until this admission is completed or cancelled. */
     public static boolean beginSummon(int id) {
         Stripe[] table = stripes;
         if (table == null) return false;
@@ -272,7 +248,6 @@ public final class CPetDB {
         }
     }
 
-    /** Durable binding is recorded before the actor can enter the world. */
     public static void confirmBound(int id) {
         Stripe slot = stripe(stripes, id);
         synchronized (slot) {
@@ -282,7 +257,6 @@ public final class CPetDB {
         }
     }
 
-    /** Publish after successful initial creation or a successful existing-row load. */
     public static void activate(CPet instance) {
         int id = instance.get_control_object_id();
         CPetDB snapshot = fromInstance(instance, true);
@@ -297,8 +271,6 @@ public final class CPetDB {
         }
     }
 
-    /** Replace immutable card data; a delayed callback from a removed instance
-     * cannot republish an active entry or clear the transfer guard. */
     public static CPetDB update_cache(CPet instance, boolean summoned) {
         if (!summoned) throw new IllegalArgumentException("Use finishRemoval for companion retirement");
         int id = instance.get_control_object_id();
@@ -316,13 +288,8 @@ public final class CPetDB {
         }
     }
 
-    /** Retire only this exact instance after persistence and world detachment.
-     * On an uncertain write, keep a compact fail-closed marker, not a live NPC.
-     */
     public static void finishRemoval(CPet instance, User master, boolean saved) {
         int id = instance.get_control_object_id();
-        // If world retirement failed, retain the active guard. Recovery must
-        // not reopen a second actor or a transferable necklace.
         if (CWorld.getInstance().findObject(instance.getId()) == instance) return;
         CPetDB snapshot = fromInstance(instance, false);
         CItem item = master == null || master.getInventory() == null ? null : master.getInventory().GetByServerID(id);
@@ -332,8 +299,6 @@ public final class CPetDB {
             if (current == null || current.source != instance) return;
             slot.active.remove(id);
             slot.idle.remove(id);
-            // Keep the same ID reserved until the old-instance notice has
-            // been queued. A new summon must not overtake that notice.
             slot.pending.add(id);
         }
         try {
@@ -374,7 +339,7 @@ public final class CPetDB {
                 instance.getLevel(), instance.getName(), instance.get_elixir_use_count(), instance.get_name_changed_count());
     }
 
-    private final CPet source; // non-null only in an active entry
+    private final CPet source;
     private final int m_object_id, m_control_object_id, m_level, m_elixir_use_count, m_name_changed_count;
     private final boolean m_is_oblivion, m_is_dead, m_is_summoned;
     private final String m_name;

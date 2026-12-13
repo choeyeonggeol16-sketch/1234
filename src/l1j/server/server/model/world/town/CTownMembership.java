@@ -1,6 +1,6 @@
+// 캐릭터의 소속 마을과 정산 기간별 기여도를 관리한다.
 package l1j.server.server.model.world.town;
 
-/** Character-local residence data; the settlement period fences older save images. */
 public final class CTownMembership {
     public record Snapshot(int townId, int contribution, long period) {
         private static final Snapshot NONE = new Snapshot(0, 0, 0);

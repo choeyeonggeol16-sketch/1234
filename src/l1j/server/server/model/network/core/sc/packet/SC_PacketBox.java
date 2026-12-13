@@ -1,3 +1,4 @@
+// 게임 화면의 기능별 상태와 알림을 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import java.util.Calendar;
@@ -6,10 +7,10 @@ import java.util.TimeZone;
 
 import l1j.server.Config;
 import l1j.server.server.Opcodes;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.inventory.CUserEquipment;
-import l1j.server.server.model.CWorld;
 import l1j.server.server.model.map.CWorldMap;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
@@ -18,12 +19,8 @@ import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.templates.BookmarkSlot;
 
-/**
- * 스킬 아이콘이나 차단 리스트의 표시 등 복수의 용도에 사용되는 패킷의 클래스
- */
 public final class SC_PacketBox {
 
-	// *** S_107 sub code list ***
 	public static final int MSG_WAR_BEGIN = 0;
 	public static final int MSG_WAR_END = 1;
 	public static final int MSG_WAR_GOING = 2;
@@ -132,21 +129,6 @@ public final class SC_PacketBox {
 	public static final int DRAGONRAID_BUFF = 179;
 	public static final int a = 103;
 
-
-
-    
-
-
-    /**
-     * Wire-compatible constructor 13 / GREEN_MESSAGE:
-     * S_EVENT, GREEN_MESSAGE, 0x02, MS949 string with NUL terminator.
-     * Immutable 2-byte framed payload, independent of receiving character.
-     */
-
-    /** Exact constructor-7 DRAGONRAID_BUFF frame, 13 bytes including LE
-     * length, S_EVENT, subcode 179, 01 27 0e, D(seconds), H(0x63ef).
-     */
-
     public static CSharedBroadcast.NativeWireWriter nativeDragonRaidBuffWriter(int seconds) {
         return b -> b.put((byte)Opcodes.S_EVENT).put((byte)DRAGONRAID_BUFF)
             .put((byte)1).putShort((short)0x0e27).putInt(seconds).putShort((short)0x63ef);
@@ -197,24 +179,6 @@ public final class SC_PacketBox {
         return b -> b.put((byte)Opcodes.S_EVENT).put((byte)MAP_TIMER).putInt(value);
     }
 
-
-
-    /** S_EVENT constructor 13 / MSG_TOWN_LEADER, same MS949 nul string
-     * as the direct SC_PacketBox sender, shared once per town.
-     */
-
-    
-
-
-
-    
-    
-    
-
-    
-    
-    
-    
 public static void broadcastGreen(String message) {
         CSharedBroadcast.sendWrittenAll(b -> { b.put((byte)Opcodes.S_EVENT).put((byte)GREEN_MESSAGE).put((byte)2); CSharedBroadcast.writeMS949(b,message); b.put((byte)0); });
     }
@@ -356,7 +320,6 @@ public static void broadcastGreen(String message) {
         return sendEncoded(receiver,
                 26, subCode, itemid, 0, 0, 0, false, name, null, null, null, null, null, list);
     }
-
 
     private static boolean sendEncoded(User receiver, int _constructorType, int _subCode, int _val1, int _val2, int _val3, int _val4, boolean _bool1, String _strVal1, String _strVal2, CItem _item, User _pc, Object[] _objs, String[] _strs, List<BookmarkSlot> _bookmarks) {
         if (receiver == null) return false;
@@ -561,7 +524,7 @@ public static void broadcastGreen(String message) {
 			switch (_subCode) {
 			case LOGIN_UNKNOWN3:
 				buffer.writeC(0x10);
-				buffer.writeD(0); 
+				buffer.writeD(0);
 				buffer.writeD(2);
 				buffer.writeD(0);
 				buffer.writeD(0x00200000);
@@ -1034,17 +997,13 @@ public static void broadcastGreen(String message) {
 		}
 	}
 
+    private static final int USER_PAGE_SIZE = 0xff;
 
-    private static final int USER_PAGE_SIZE = 0xff; // S_EVENT 45 carries an unsigned byte count.
-
-    /** One requested page per native window. Returns total pages, zero on send
-     * failure, or the negative page count for an out-of-range request. */
     public static int SendConnectedUserList(User receiver, int page) {
         if (receiver == null || page < 1) return 0;
         final User[] users = new User[USER_PAGE_SIZE];
         final long skip = (long) (page - 1) * USER_PAGE_SIZE;
         int total = 0, count = 0;
-        // Capture before reserving FIFO. Count the same iteration that supplies the rows.
         for (User user : CWorld.getInstance().getAllPlayers()) {
             if (total >= skip && count < users.length) users[count++] = user;
             total++;
@@ -1065,7 +1024,6 @@ public static void broadcastGreen(String message) {
             final long last = pc.GetLastActiveTime();
             int time = 0;
             if (last != 0L) {
-                // Keep the client's original year-1970 representation.
                 clock.setTimeInMillis(last);
                 clock.set(Calendar.YEAR, 1970);
                 time = (int) (clock.getTimeInMillis() / 1000);

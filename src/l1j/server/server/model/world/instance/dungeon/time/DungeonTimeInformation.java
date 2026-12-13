@@ -1,3 +1,4 @@
+// 던전별 이용 시간과 계정 공유 여부, 적용 조건을 보관한다.
 package l1j.server.server.model.world.instance.dungeon.time;
 
 import java.sql.ResultSet;
@@ -18,7 +19,7 @@ public class DungeonTimeInformation{
 			.set_description(rs.getString("description"))
 			.set_amount_seconds(rs.getInt("amount_seconds"));
 	}
-	
+
 	public static DungeonTimeInformation newInstance(){
 		return new DungeonTimeInformation();
 	}
@@ -60,11 +61,11 @@ public class DungeonTimeInformation{
 		_serial_id = val;
 		return this;
 	}
-	
+
 	public int get_serial_id(){
 		return _serial_id;
 	}
-	
+
 	public DungeonTimeInformation set_description(String val){
 		_description = val;
 		return this;
@@ -80,7 +81,7 @@ public class DungeonTimeInformation{
 	public int get_amount_seconds(){
 		return _amount_seconds;
 	}
-	
+
 	public DungeonTimeProgress<?> to_progress(User pc){
 		DungeonTimeProgress<?> progress = null;
 		if(get_is_account_share()){
@@ -92,13 +93,13 @@ public class DungeonTimeInformation{
 					.newInstance()
 					.set_owner_info(pc.getId());
 		}
-		
+
 		int remain = get_amount_seconds();
 		int t_id = get_timer_id();
 		return progress
 			.set_timer_id(t_id)
-			.set_remain_seconds(remain);	
-		
+			.set_remain_seconds(remain);
+
 	}
 
 }

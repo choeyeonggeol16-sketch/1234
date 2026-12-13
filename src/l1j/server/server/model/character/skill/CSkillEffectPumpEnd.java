@@ -1,63 +1,56 @@
+// 스킬 지속 시간이 끝날 때 효과별 해제 절차를 실행한다.
 package l1j.server.server.model.character.skill;
 
-import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
-import l1j.server.server.model.character.transform.TransformType;
-import l1j.server.server.shared.GameRandom;
-import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
-import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus2;
-import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
-import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
-
-import l1j.server.server.model.network.core.sc.packet.SC_TrueTargetNew;
-import l1j.server.server.model.network.core.sc.packet.SC_MpUpdate;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import l1j.server.server.model.network.core.sc.packet.SC_HpUpdate;
-import l1j.server.Config;
 import l1j.server.server.model.CCreature;
-import l1j.server.server.model.character.transform.CTransform;
-import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.CPet;
+import l1j.server.server.model.Instance.CSummon;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.effect.PcClanBuffEffects;
-import l1j.server.server.model.Instance.CSummon;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
+import l1j.server.server.model.character.transform.CTransform;
+import l1j.server.server.model.character.transform.TransformType;
 import l1j.server.server.model.item.tam.TamFruitUseService;
-import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI;
-import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI.eNotiType;
+import l1j.server.server.model.network.core.sc.packet.SC_CurseBlind;
+import l1j.server.server.model.network.core.sc.packet.SC_Dexup;
+import l1j.server.server.model.network.core.sc.packet.SC_HpUpdate;
 import l1j.server.server.model.network.core.sc.packet.SC_InventoryIcon;
 import l1j.server.server.model.network.core.sc.packet.SC_IvenBuffIcon;
-
-import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus;
-import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
-import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-
-
-import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.utils.eKind;
-
-import l1j.server.server.model.network.core.sc.packet.SC_SkillHaste;
-import l1j.server.server.model.network.core.sc.packet.SC_Poison;
 import l1j.server.server.model.network.core.sc.packet.SC_Liquor;
-import l1j.server.server.model.network.core.sc.packet.SC_Dexup;
-import l1j.server.server.model.network.core.sc.packet.SC_Strup;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillIconShield;
+import l1j.server.server.model.network.core.sc.packet.SC_MpUpdate;
+import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
+import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus;
+import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus2;
+import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
+import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
+import l1j.server.server.model.network.core.sc.packet.SC_Poison;
+import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
+import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillIconAura;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillIconWisdomPotion;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillIconWindShackle;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillIconBlessOfEva;
-import l1j.server.server.model.network.core.sc.packet.SC_CurseBlind;
+import l1j.server.server.model.network.core.sc.packet.SC_SkillIconShield;
+import l1j.server.server.model.network.core.sc.packet.SC_SkillIconWindShackle;
+import l1j.server.server.model.network.core.sc.packet.SC_SkillIconWisdomPotion;
+import l1j.server.server.model.network.core.sc.packet.SC_Strup;
+import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.network.core.sc.packet.SC_TrueTargetNew;
+import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI;
+import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI.eNotiType;
+
 public final class CSkillEffectPumpEnd {
 
 	private CSkillEffectPumpEnd() {}
 
-	// ===== 결과 =====
-	private static final java.util.logging.Logger LOG =
-			java.util.logging.Logger.getLogger(CSkillEffectPumpEnd.class.getName());
+	private static final Logger LOG =
+			Logger.getLogger(CSkillEffectPumpEnd.class.getName());
 
 	public enum StopResult {
-		NOT_HANDLED, 
-		HANDLED   
+		NOT_HANDLED,
+		HANDLED
 
 	}
 
@@ -149,7 +142,6 @@ public final class CSkillEffectPumpEnd {
 		register(CSkillId.DRAGON_PUPLE,     CSkillEffectPumpEnd::offDragonPuple);
 		register(CSkillId.DRAGON_TOPAZ,     CSkillEffectPumpEnd::offDragonTopaz);
 
-
 		register(CSkillId.TOMAHAWK,   CSkillEffectPumpEnd::offMiso1);
 		register(CSkillId.완력빙수,   CSkillEffectPumpEnd::offStrIce);
 		register(CSkillId.민첩빙수,   CSkillEffectPumpEnd::offModifierIfPlayer);
@@ -168,10 +160,9 @@ public final class CSkillEffectPumpEnd {
 		register(CSkillId.SHADOW_ARMOR,   CSkillEffectPumpEnd::offModifierAndRefreshSpmr);
 		register(CSkillId.DRESS_DEXTERITY,CSkillEffectPumpEnd::offDressDexterity);
 		register(CSkillId.DRESS_MIGHTY,   CSkillEffectPumpEnd::offDressMighty);
-		
 
 		register(CSkillId.PATIENCE, CSkillEffectPumpEnd::offPlayerModifier);
-		
+
 		register(CSkillId.EARTH_GUARDIAN, CSkillEffectPumpEnd::offEarthGuardian);
 		register(CSkillId.RESIST_MAGIC,   CSkillEffectPumpEnd::offModifierAndRefreshSpmr);
 
@@ -306,7 +297,6 @@ public final class CSkillEffectPumpEnd {
 		register(CSkillId.FEATHER_BUFF_C,        CSkillEffectPumpEnd::offFeatherBuff);
 		register(CSkillId.FEATHER_BUFF_D,        CSkillEffectPumpEnd::offFeatherBuff);
 
-
 		register(CSkillId.ANTA_MAAN, CSkillEffectPumpEnd::offDragonMaan);
 		register(CSkillId.FAFU_MAAN, CSkillEffectPumpEnd::offDragonMaan);
 		register(CSkillId.LIND_MAAN, CSkillEffectPumpEnd::offDragonMaan);
@@ -335,7 +325,7 @@ public final class CSkillEffectPumpEnd {
 		register(CSkillId.STORM_EYE,  CSkillEffectPumpEnd::offStormEye);
 		register(CSkillId.STORM_SHOT, CSkillEffectPumpEnd::offStormShot);
 		register(CSkillId.BERSERKERS, CSkillEffectPumpEnd::offCreatureModifier);
-		
+
 		register(CSkillId.MAJESTY, CSkillEffectPumpEnd::offMajesty);
 		register(CSkillId.BURNING_SPIRIT, CSkillEffectPumpEnd::offNoop);
 		register(CSkillId.IMMUNE_TO_HARM, CSkillEffectPumpEnd::offImmuneToHarm);
@@ -430,13 +420,13 @@ public final class CSkillEffectPumpEnd {
 		register(CSkillId.EAGGLE_EYE, CSkillEffectPumpEnd::offEaggleEye);
 
 		register(CSkillId.ABSOLUTE_BARRIER, CSkillEffectPumpEnd::offNoop);
-		
+
 		register(CSkillId.POWERRIP,        CSkillEffectPumpEnd::offPowerRip);
 		register(CSkillId.DESPERADO,       CSkillEffectPumpEnd::offDesperado);
 		register(CSkillId.ADVANCE_SPIRIT,  CSkillEffectPumpEnd::offAdvanceSpirit);
 		register(CSkillId.HASTE,           CSkillEffectPumpEnd::offHasteFamily);
 		register(CSkillId.GREATER_HASTE,   CSkillEffectPumpEnd::offHasteFamily);
-		
+
 		register(CSkillId.매직실드1, CSkillEffectPumpEnd::offNoop);
 		register(CSkillId.버닝샷, CSkillEffectPumpEnd::offPlayerModifier);
 		register(CSkillId.매직실드2, CSkillEffectPumpEnd::offMagicShield2);
@@ -473,8 +463,6 @@ public final class CSkillEffectPumpEnd {
 		register(CSkillId.잠재력소울스킬, CSkillEffectPumpEnd::offPotentialSoulSkill);
 		register(CSkillId.가드피어효과, CSkillEffectPumpEnd::offGuardFearEffect);
 		register(CSkillId.가드피어호러효과, CSkillEffectPumpEnd::offGuardFearHorrorEffect);
-	//	register(800018, CSkillEffectPumpEnd::offTikalRespawn);
-	//	register(800019, CSkillEffectPumpEnd::offTikalRespawn);
 		register(CSkillId.전투지휘, CSkillEffectPumpEnd::offCombatCommand);
 		register(CSkillId.DELAY, CSkillEffectPumpEnd::offDelay);
 		register(CSkillId.포텐셜, CSkillEffectPumpEnd::offPotential);
@@ -495,16 +483,13 @@ public final class CSkillEffectPumpEnd {
 		register(CSkillId.BUFF_특별한공격축복, CSkillEffectPumpEnd::offSpecialBuff);
 	}
 
-	/** Compatibility entry point. Definitions are frozen automatically during initialization. */
 	public static void freeze() {
 	}
-	
-	/** Compatibility entry point. Effect definitions are frozen after boot registration. */
+
 	public static void register(int skillId, StopHandler handler) {
 		CSkillInfo.registerPumpEnd(skillId, handler);
 	}
 
-	/** stop 처리 디스패치: 핸들러 있으면 처리, 없으면 NOT_HANDLED */
 	public static StopResult dispatch(CCreature cha, int skillId) {
 		final CSkillInfo info = CSkillInfo.get(skillId);
 		final StopHandler h = info == null ? null : info.stopHandler();
@@ -514,28 +499,19 @@ public final class CSkillEffectPumpEnd {
 			final StopResult r = h.pumpEnd(cha, skillId);
 			return (r != null) ? r : StopResult.NOT_HANDLED;
 		} catch (Throwable failure) {
-			// A failure in an end handler must not disappear just because the
-			// effect was registered as a legacy/stop-only skill.
-			LOG.log(java.util.logging.Level.WARNING, "Skill stop failed: " + skillId, failure);
+			LOG.log(Level.WARNING, "Skill stop failed: " + skillId, failure);
 			return StopResult.NOT_HANDLED;
 		}
 	}
 
-	/** 디버그/점검용: 해당 스킬 stop 핸들러 존재 여부 */
 	public static boolean hasHandler(int skillId) {
 		return getHandlerOrNull(skillId) != null;
 	}
 
-	/** 디버그용: 핸들러 직접 조회 */
 	public static StopHandler getHandlerOrNull(int skillId) {
 		final CSkillInfo effect = CSkillInfo.get(skillId);
 		return effect == null ? null : effect.stopHandler();
 	}
-
-
-
-
-
 
 	private static StopResult offClanScroll(CCreature cha, int skillId) {
 		if (!(cha instanceof User pc)) return StopResult.NOT_HANDLED;
@@ -543,8 +519,6 @@ public final class CSkillEffectPumpEnd {
 		PcClanBuffEffects.notifyChange(pc, skillId);
 		return StopResult.HANDLED;
 	}
-
-	// ===== N_BUFF =====
 
 	private static CSkillEffectPumpEnd.StopResult offNBuffPvpDmg(CCreature cha, int skillId) {
 		if (!(cha instanceof User)) return StopResult.NOT_HANDLED;
@@ -612,15 +586,11 @@ public final class CSkillEffectPumpEnd {
 		return StopResult.HANDLED;
 	}
 
-	// dmg-attribute icons only
-
 	private static StopResult offInventoryElementalTimer(CCreature target, int skillId) {
 		if (!(target instanceof User pc)) return StopResult.NOT_HANDLED;
 		SC_IvenBuffIcon.send(pc, skillId, false, 4342 + skillId - CSkillId.N_BUFF_WATER_DMG, 0);
 		return StopResult.HANDLED;
 	}
-
-	// stat
 
 	private static CSkillEffectPumpEnd.StopResult offNBuffStr(CCreature cha, int skillId) {
 		if (!(cha instanceof User)) return StopResult.NOT_HANDLED;
@@ -657,8 +627,6 @@ public final class CSkillEffectPumpEnd {
 		SC_IvenBuffIcon.send(pc, skillId, false, 4341, 0);
 		return StopResult.HANDLED;
 	}
-
-	// elemental resist
 
 	private static CSkillEffectPumpEnd.StopResult offNBuffWater(CCreature cha, int skillId) {
 		if (!(cha instanceof User)) return StopResult.NOT_HANDLED;
@@ -710,22 +678,17 @@ public final class CSkillEffectPumpEnd {
 		return StopResult.HANDLED;
 	}
 
-	// ===== misc =====
-
 	private static CSkillEffectPumpEnd.StopResult offExpPotion(CCreature cha, int skillId) {
 		if (!(cha instanceof User)) return StopResult.NOT_HANDLED;
 		User pc = (User) cha;
 
-		// The activation zone can differ from the expiry zone: close either icon ID.
 		SC_InventoryIcon.icoEnd(pc, CSkillId.EXP_POTION);
 		SC_InventoryIcon.icoEnd(pc, CSkillId.EXP_POTION + 1);
 		return StopResult.HANDLED;
 	}
 
-
 	private static StopResult offMiso1(CCreature cha, int skillId) {
 		if (!(cha instanceof User)) return StopResult.NOT_HANDLED;
-		// 원본: 내용 없음 (NO-OP)
 		return StopResult.HANDLED;
 	}
 
@@ -737,13 +700,11 @@ public final class CSkillEffectPumpEnd {
 		return StopResult.HANDLED;
 	}
 
-
 	private static StopResult offHunterBless1(CCreature cha, int skillId) {
 		if (!(cha instanceof User pc)) return StopResult.NOT_HANDLED;
 		SC_OwnCharAttrDef.send(pc);
 		return StopResult.HANDLED;
 	}
-
 
     private static StopResult offPartyAura(CCreature cha, int skillId) {
         if (cha instanceof User pc) {
@@ -762,7 +723,6 @@ public final class CSkillEffectPumpEnd {
     }
 
 	private static StopResult offThunderGrab(CCreature cha, int skillId) {
-		// STATUS_FREEZE owns the actual bind lifetime.
 		return cha instanceof CNPC ? StopResult.HANDLED : StopResult.NOT_HANDLED;
 	}
 
@@ -770,7 +730,6 @@ public final class CSkillEffectPumpEnd {
 		if (!(cha instanceof User)) return StopResult.NOT_HANDLED;
 		User pc = (User) cha;
 
-		// removed: pc.removeSkillEffect(SOUL_BARRIER);
 		SC_InventoryIcon.icoEnd(pc, CSkillId.SOUL_BARRIER);
 		return StopResult.HANDLED;
 	}
@@ -787,7 +746,6 @@ public final class CSkillEffectPumpEnd {
 		if (!(cha instanceof User)) return StopResult.NOT_HANDLED;
 		User pc = (User) cha;
 
-		// Blessing can cross the threshold while active; never infer the old icon at expiry.
 		SC_InventoryIcon.icoEnd(pc, CSkillId.EXP_BUFF);
 		SC_InventoryIcon.icoEnd(pc, CSkillId.EXP_BUFF + 1);
 		return StopResult.HANDLED;
@@ -797,7 +755,6 @@ public final class CSkillEffectPumpEnd {
 		if (!(cha instanceof User)) return StopResult.NOT_HANDLED;
 		User pc = (User) cha;
 
-		// removed: pc.removeSkillEffect(TITANL_RISING);
 		pc.setRisingUp(0);
 		return StopResult.HANDLED;
 	}
@@ -809,10 +766,6 @@ public final class CSkillEffectPumpEnd {
 		SC_ServerMessage.send(pc, 4619, CSkillEffectActivation.clanStanceName(skillId));
 		return StopResult.HANDLED;
 	}
-
-
-
-
 
 	private static StopResult offLevelUpBonus(CCreature cha, int skillId) {
 		if (!(cha instanceof User)) return StopResult.NOT_HANDLED;
@@ -944,11 +897,11 @@ public final class CSkillEffectPumpEnd {
 		}
 		return StopResult.HANDLED;
 	}
-	
+
 	private static StopResult offEarthGuardian(CCreature cha, int skillId) {
 		if (!(cha instanceof User)) return StopResult.NOT_HANDLED;
 		User pc = (User) cha;
-		
+
 	    cha.removeSkillModifierFromOwner(skillId);
 		SC_SkillIconShield.send(pc, 7, 0);
 		return StopResult.HANDLED;
@@ -1016,7 +969,7 @@ public final class CSkillEffectPumpEnd {
 		if (cha instanceof User) {
 			User pc = (User) cha;
 			pc.removeSkillModifierFromOwner(skillId);
-			SC_Strup.send(pc, pc, 1, 0);		
+			SC_Strup.send(pc, pc, 1, 0);
 		}
 		return StopResult.HANDLED;
 	}
@@ -1025,7 +978,7 @@ public final class CSkillEffectPumpEnd {
 		if (cha instanceof User) {
 			User pc = (User) cha;
 			pc.removeSkillModifierFromOwner(skillId);
-			SC_Dexup.send(pc, pc, 1, 0);			
+			SC_Dexup.send(pc, pc, 1, 0);
 		}
 		return StopResult.HANDLED;
 	}
@@ -1052,11 +1005,6 @@ public final class CSkillEffectPumpEnd {
 		return StopResult.HANDLED;
 	}
 
-	// 크레이 혈흔
-
-
-
-	// UI DG표시
 	private static StopResult offModifierAndRefreshDefenseIfPlayer(CCreature cha, int skillId) {
 		if (cha instanceof User pc) {
 			pc.removeSkillModifierFromOwner(skillId);
@@ -1073,7 +1021,6 @@ public final class CSkillEffectPumpEnd {
 		}
 		return StopResult.HANDLED;
 	}
-
 
 	private static StopResult offModifierAndResetMrIfPlayer(CCreature cha, int skillId) {
 		if (cha instanceof User pc) {
@@ -1104,8 +1051,6 @@ public final class CSkillEffectPumpEnd {
 	}
 
 	private static StopResult offCurseBlindFamily(CCreature cha, int skillId) {
-		// The removed timer is already absent. Do not clear client blindness
-		// or floating-eye visibility while another independent source remains.
 		if (cha instanceof User pc && !pc.isBlind()) {
 			SC_CurseBlind.send(pc, 0);
 			pc.hideBlindToInvis();
@@ -1121,7 +1066,6 @@ public final class CSkillEffectPumpEnd {
 		return StopResult.HANDLED;
 	}
 
-	// Unlike offPlayerModifier, the effect is consumed for non-player targets too.
 	private static StopResult offModifierIfPlayer(CCreature cha, int skillId) {
 		if (cha instanceof User pc) {
 			pc.removeSkillModifierFromOwner(skillId);
@@ -1248,7 +1192,7 @@ public final class CSkillEffectPumpEnd {
 			User pc = (User) cha;
 			final int handled = pc.RemoveInfectedSkillModifier(skillId);
 			SC_InventoryIcon.icoEnd(pc, CSkillId.성혈버프);
-			
+
 			pc.SendUserHPInfo(handled);
 			pc.SendUserMPInfo(handled);
 			SC_OwnCharAttrDef.send(pc);
@@ -1264,7 +1208,6 @@ public final class CSkillEffectPumpEnd {
 		return StopResult.HANDLED;
 	}
 
-
 	private static StopResult offFeatherBuff(CCreature cha, int skillId) {
 		if (!(cha instanceof User pc)) return StopResult.HANDLED;
 		final int handled = pc.RemoveInfectedSkillModifier(skillId);
@@ -1278,9 +1221,6 @@ public final class CSkillEffectPumpEnd {
 		return StopResult.HANDLED;
 	}
 
-
-
-	
 	private static StopResult offDragonMaan(CCreature cha, int skillId) {
 		if (!(cha instanceof User pc)) return StopResult.HANDLED;
 		pc.removeSkillModifierFromOwner(skillId);
@@ -1289,12 +1229,6 @@ public final class CSkillEffectPumpEnd {
 		return StopResult.HANDLED;
 	}
 
-
-
-
-
-
-
 	private static StopResult offDragonBlood(CCreature cha, int skillId) {
 		if (!(cha instanceof User pc)) return StopResult.HANDLED;
 		pc.removeSkillModifierFromOwner(skillId);
@@ -1302,8 +1236,6 @@ public final class CSkillEffectPumpEnd {
 		SC_PacketBox.send(pc, SC_PacketBox.DRAGONBLOOD, CSkillEffectActivation.dragonBloodIcon(skillId), 0);
 		return StopResult.HANDLED;
 	}
-
-
 
 	private static StopResult offDragonPearl(CCreature cha, int skillId) {
 	    if (cha instanceof User) {
@@ -1342,7 +1274,6 @@ public final class CSkillEffectPumpEnd {
 	    return StopResult.HANDLED;
 	}
 
-	
 	private static StopResult offMajesty(CCreature cha, int skillId) {
 	    if (cha instanceof User) {
 	        User pc = (User) cha;
@@ -1596,12 +1527,6 @@ public final class CSkillEffectPumpEnd {
 		return StopResult.HANDLED;
 	}
 
-
-
-
-
-
-
 	private static StopResult offMoebius(CCreature cha, int skillId) {
 	    if (cha instanceof User) {
 	        User pc = (User) cha;
@@ -1738,13 +1663,9 @@ public final class CSkillEffectPumpEnd {
 	    return StopResult.HANDLED;
 	}
 
-
-	
-
 	private static StopResult offNoop(CCreature cha, int skillId) {
 		return StopResult.HANDLED;
 	}
-
 
 	private static StopResult offMagicShield2(CCreature cha, int skillId) {
 		if (!(cha instanceof User)) return StopResult.NOT_HANDLED;
@@ -1844,8 +1765,6 @@ public final class CSkillEffectPumpEnd {
 
 	private static StopResult offJudgment(CCreature cha, int skillId) {
 		if (!(cha instanceof User pc)) return StopResult.NOT_HANDLED;
-		// The active modifier was already captured by the target owner at
-		// first grant. Removing this skill leaves every other source intact.
 		pc.removeSkillModifierFromOwner(skillId);
 		if (skillId == CSkillId.잠재력저지먼트5) SC_SPMR.send(pc);
 		else SC_OwnCharAttrDef.send(pc);
@@ -1917,7 +1836,6 @@ public final class CSkillEffectPumpEnd {
 		return StopResult.HANDLED;
 	}
 
-
 	private static StopResult offPotential(CCreature cha, int skillId) {
 		if (!(cha instanceof User)) return StopResult.NOT_HANDLED;
 		User pc = (User) cha;
@@ -1932,7 +1850,7 @@ public final class CSkillEffectPumpEnd {
 		SC_SystemMessage.send(pc, "포텐셜의 효과가 사라집니다.");
 		return StopResult.HANDLED;
 	}
-	
+
 	private static StopResult offSpecialBuff(CCreature cha, int skillId) {
 		if (!(cha instanceof User pc)) return StopResult.NOT_HANDLED;
 		if (skillId != CSkillId.BUFF_특별한성장축복) {
@@ -1998,8 +1916,6 @@ public final class CSkillEffectPumpEnd {
 		if (!(cha instanceof User)) return StopResult.NOT_HANDLED;
 		User pc = (User) cha;
 
-		// The sprite alone is not proof of an active ring effect. Never grant
-		// ring bonuses when only COUNTER_BARRIER is ending.
 		if (pc.getCurrentSpriteId() == 21169 && pc.hasSkillEffect(CSkillId.POLY_RING_MASTER)) {
 			int keepTime = pc.getSkillEffectTimeSec(CSkillId.POLY_RING_MASTER);
 			pc.Transform(21140,
@@ -2016,13 +1932,12 @@ public final class CSkillEffectPumpEnd {
 			int endStrId,
 			boolean isGood) {
 
-		l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI.eNotiType notiWire_notiType = null;
+		SC_SPELL_BUFF_NOTI.eNotiType notiWire_notiType = null;
 		int notiWire_spellId = 0;
 		int notiWire_duration = 0;
 		int notiWire_endStrId = 0;
 		boolean notiWire_isGood = false;
 		int notiWire_bit = 0;
-
 
 		{ notiWire_bit |= 1; notiWire_notiType = eNotiType.END; }
 		{ notiWire_bit |= 2; notiWire_spellId = spellId; }
@@ -2036,16 +1951,14 @@ public final class CSkillEffectPumpEnd {
 		        notiWire_isGood, 0, 0, 0, notiWire_bit);
 	}
 
-
 	private static void sendEndNoti(User pc, int spellId, int offIconId, int endStrId, boolean isGood) {
-		l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI.eNotiType notiWire_notiType = null;
+		SC_SPELL_BUFF_NOTI.eNotiType notiWire_notiType = null;
 		int notiWire_spellId = 0;
 		int notiWire_duration = 0;
 		int notiWire_offIconId = 0;
 		int notiWire_endStrId = 0;
 		boolean notiWire_isGood = false;
 		int notiWire_bit = 0;
-
 
 	    { notiWire_bit |= 1; notiWire_notiType = eNotiType.END; }
 	    { notiWire_bit |= 2; notiWire_spellId = (notiSpellId(spellId)); }
@@ -2057,16 +1970,15 @@ public final class CSkillEffectPumpEnd {
 	            pc, notiWire_notiType, notiWire_spellId, notiWire_duration, null, 0, notiWire_offIconId, 0, 0, 0,
 	            notiWire_endStrId, notiWire_isGood, 0, 0, 0, notiWire_bit);
 	}
-	
+
 	private static void sendScalesEndNoti(User pc, int spellId, int offIconId, int endStrId, boolean isGood) {
-		l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI.eNotiType notiWire_notiType = null;
+		SC_SPELL_BUFF_NOTI.eNotiType notiWire_notiType = null;
 		int notiWire_spellId = 0;
 		int notiWire_duration = 0;
 		int notiWire_offIconId = 0;
 		int notiWire_endStrId = 0;
 		boolean notiWire_isGood = false;
 		int notiWire_bit = 0;
-
 
 	    { notiWire_bit |= 1; notiWire_notiType = eNotiType.END; }
 	    { notiWire_bit |= 2; notiWire_spellId = spellId; }
@@ -2079,7 +1991,6 @@ public final class CSkillEffectPumpEnd {
 	            notiWire_endStrId, notiWire_isGood, 0, 0, 0, notiWire_bit);
 	}
 
-
 	private static void sendEndNoti(User pc, int spellId, int offIconId, boolean isGood) {
 	    sendEndNoti(pc, spellId, offIconId, 0, isGood);
 	}
@@ -2087,7 +1998,7 @@ public final class CSkillEffectPumpEnd {
 	private static void sendEndNotiMsgOnly(User pc, int spellId, int endStrId, boolean isGood) {
 	    sendEndNoti(pc, spellId, 0, endStrId, isGood);
 	}
-	
+
 	private static StopResult offAbsoluteBlade(CCreature cha, int skillId) {
 		if (cha instanceof User) {
 			User pc = (User) cha;
@@ -2095,7 +2006,7 @@ public final class CSkillEffectPumpEnd {
 		}
 		return StopResult.HANDLED;
 	}
-	
+
 	private static StopResult offReductionArmor(CCreature cha, int skillId) {
 	    if (cha instanceof User) {
 	        User pc = (User) cha;
@@ -2104,7 +2015,6 @@ public final class CSkillEffectPumpEnd {
 	    return StopResult.HANDLED;
 	}
 
-	
 	private static StopResult offPowerRip(CCreature cha, int skillId) {
 	    if (cha instanceof User) {
 	        User pc = (User) cha;
@@ -2114,7 +2024,7 @@ public final class CSkillEffectPumpEnd {
 
 	    if (cha instanceof CMonster
 	            || cha instanceof CSummon
-	            
+
 	            || cha instanceof CPet) {
 	        return StopResult.HANDLED;
 	    }
@@ -2142,13 +2052,12 @@ public final class CSkillEffectPumpEnd {
 	    pc.SendPartyStatusUpdate(handled);
 	    pc.SendUserMPInfo(handled);
 
-	    l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI.eNotiType notiWire_notiType = null;
+	    SC_SPELL_BUFF_NOTI.eNotiType notiWire_notiType = null;
 	    int notiWire_spellId = 0;
 	    int notiWire_duration = 0;
 	    int notiWire_offIconId = 0;
 	    boolean notiWire_isGood = false;
 	    int notiWire_bit = 0;
-
 
 	    { notiWire_bit |= 1; notiWire_notiType = eNotiType.END; }
 	    { notiWire_bit |= 2; notiWire_spellId = (notiSpellId(CSkillId.ADVANCE_SPIRIT)); }
@@ -2166,7 +2075,7 @@ public final class CSkillEffectPumpEnd {
 		MovementSpeedEffects.endHaste(cha, skillId);
 		return StopResult.HANDLED;
 	}
-	
+
 	private static int notiSpellId(int spellId) {
 	    if (spellId <= 0) return spellId;
 	    return spellId - 1;

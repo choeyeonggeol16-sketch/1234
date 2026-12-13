@@ -1,10 +1,10 @@
+// 투견의 사용 가능 스킬을 불러오고 전투 중 사용할 스킬을 고른다.
 package l1j.server.server.model.character.combat.arena.dogfight.skills;
-
-import l1j.server.server.model.item.CDefinitionScript;
 
 import java.sql.SQLException;
 import java.util.ArrayList;
 
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.shared.GameRandom;
 
 public class DogFightSkill {
@@ -21,7 +21,7 @@ public class DogFightSkill {
 		}
 		m_skills = skills;
 	}
-	
+
 	public static DogFightSkill select_skill(){
 		return m_skills.get(GameRandom.next(m_skills.size()));
 	}

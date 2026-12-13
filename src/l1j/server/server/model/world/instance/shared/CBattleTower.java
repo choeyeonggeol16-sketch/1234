@@ -1,3 +1,4 @@
+// 전투 탑이 받는 피해를 기록하고 균열과 파괴 상태를 처리한다.
 package l1j.server.server.model.world.instance.shared;
 
 import java.util.ArrayList;
@@ -18,7 +19,6 @@ public class CBattleTower extends CControlTower {
         ActionCodes.ACTION_TowerCrack1, ActionCodes.ACTION_TowerCrack2, ActionCodes.ACTION_TowerCrack3
     };
 
-    // The usual single listener owns the match. Never keep it on a retired tower.
     private volatile List<DamageListener<CBattleTower>> _damage_listeners = List.of();
 
     public CBattleTower(CNPCClassConst template) {
@@ -68,7 +68,6 @@ public class CBattleTower extends CControlTower {
             setDead(true);
             setStatus(ActionCodes.ACTION_TowerDie);
         }
-        // The notification can end the match and remove this tower synchronously.
         SC_DoActionGFX.broadcast(this, ActionCodes.ACTION_TowerDie);
         for (var listener : listeners) listener.on_daed(pc, this);
     }

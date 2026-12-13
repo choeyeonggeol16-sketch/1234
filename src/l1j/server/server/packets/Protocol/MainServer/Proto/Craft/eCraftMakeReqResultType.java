@@ -1,12 +1,9 @@
+// 제작 요청의 성공 여부와 실패 사유를 구분한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto.Craft;
 
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_CRAFT_MAKE_ACK;
 
-/**
- * 제작 결과 코드 — 완전 자체 포트.
- * sendCachedMessage는 SC_CRAFT_MAKE_ACK(자체 포트 ACK)로 전송.
- */
 public enum eCraftMakeReqResultType {
     RP_SUCCESS(0),
     RP_FAILURE(1),
@@ -31,7 +28,6 @@ public enum eCraftMakeReqResultType {
         return _value;
     }
 
-    /** 에러코드 전송 — 결과 아이템 없는 ACK */
     public void sendCachedMessage(User pc) {
         SC_CRAFT_MAKE_ACK.send(pc, this, null);
     }

@@ -1,3 +1,4 @@
+// 얼음 데몬을 상대하는 동굴 던전을 시작한다.
 package l1j.server.server.model.world.instance.dungeon.ice.demon;
 
 import l1j.server.server.model.Instance.User;

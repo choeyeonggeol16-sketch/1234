@@ -1,8 +1,9 @@
+// 목표 지점이나 예약된 공격 위치까지의 이동을 한 단계씩 진행한다.
 package l1j.server.server.model.npc.ai.action;
 
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.CNPC;
-import l1j.server.server.model.CCreature;
 import l1j.server.server.model.ai.core.PathFinder;
 import l1j.server.server.model.ai.core.PathNodeWorld;
 import l1j.server.server.model.ai.core.WorldCollisionHash;
@@ -35,7 +36,6 @@ public final class SetMoving {
     private static final WorldCollisionHash COLLISION =
             WorldCollisionHash.getInstance();
 
-    /* TEMP diagnostic: first creature that actually body-collides owns trace. */
     private static final boolean DEBUG_TRACE =
             Boolean.getBoolean("rkern.npc.chase.trace");
     private static volatile int DEBUG_TRACE_ACTOR_ID;
@@ -102,7 +102,6 @@ public final class SetMoving {
         final int deltaX = tx - sx;
         final int deltaY = ty - sy;
 
-        // Keep the proven static corridor on long-range and blocked chases.
         if (Math.max(Math.abs(deltaX), Math.abs(deltaY))
                 > NEAR_DIRECT_TARGET_TILES) {
             return tick(creature, target, desiredDistance);
@@ -125,8 +124,6 @@ public final class SetMoving {
                         creature.getId())
                 && PathNodeWorld.moveStraight(map, sx, sy, goalX, goalY);
 
-        // A path/occupancy probe can retire this action. Check before BOTH
-        // the projected movement and the ordinary-chase fallback.
         if (creature.getTarget() != target
                 || creature.npcActionGeneration() != generation
                 || creature._relativeTargetId != target.getId()
@@ -146,10 +143,6 @@ public final class SetMoving {
             return tick(creature, target, desiredDistance);
         }
 
-        // Same actor/target movement ownership, leases, and collision commit
-        // as regular chase. Only the endpoint is projected into L1 tiles.
-        // Do not execute a second movement tick on a collision: the caller
-        // must preserve SetMoving's one-step collision and handoff policy.
         return tickInternal(
                 creature, goalX, goalY, 0, target.getId(), false, true);
     }
@@ -177,13 +170,6 @@ public final class SetMoving {
                 false);
     }
 
-    /**
-     * Blocked melee-slot hand-off. Use the existing PathFinder owner's small
-     * occupancy scan to select a real first step around nearby creatures;
-     * the normal chase continues to use CalcMidDest and the static PathNode
-     * route. Every physical step still runs the original collision probe and
-     * the NPC's atomic movement commit. No motion can bypass tile ownership.
-     */
     public static byte tickToReservedAttackSlot(
             final CNPC creature,
             final CCreature target,
@@ -203,9 +189,6 @@ public final class SetMoving {
             return AT_DISTANCE;
         }
 
-        // A speculative melee recovery must not replace the active wander
-        // vector before a physical step succeeds. The body-route workspace
-        // below does not depend on the cached static movement key.
         if (CNpcController.currentAction(creature) != CNpcController.ACTION_MOVE_AROUND_NATIVE) {
             prepareMoveKey(creature, pointKey(creature.getMapId(), slotX, slotY));
         }
@@ -227,22 +210,15 @@ public final class SetMoving {
             CNpcController.sleep(creature, CALC_MID_MIN_MS);
             return RUNNING;
         }
-        // A route scan and occupancy probe are not an atomic chase tick.
-        // The target/action can be retired during either call. Never commit
-        // the first physical step for an obsolete reserved attack slot.
         if (!reservedChaseStillCurrent(creature, target, targetX,
                 targetY, slotX, slotY, generation)
                 || creature.getX() != sx || creature.getY() != sy) {
             return INVALID;
         }
         if (!CNpcMoveAction.moveOneStep(creature, heading)) {
-            // Reservation raced between the route scan, probe and commit.
             CNpcController.sleep(creature, CALC_MID_MIN_MS);
             return RUNNING;
         }
-        // setDirectionMove() can finish a death/retarget/owner transition
-        // synchronously. Its successor has already cleared its movement
-        // state; the completed old step must not restore the old heading.
         if (!reservedChaseStillCurrent(creature, target, targetX,
                 targetY, slotX, slotY, generation)) {
             return RUNNING;
@@ -289,13 +265,6 @@ public final class SetMoving {
                 && monster._desireResumeAttackTerrain == creature.getMap();
     }
 
-    /**
-     * Exact point hand-off with straight raster steering.
-     *
-     * Used only when MOVE_AROUND releases one monster into a specifically
-     * reserved melee slot. Normal chase/random-walk keep the grouped
-     * coalesced steering that removes E/SE/E/SE micro-jitter.
-     */
     public static byte tickToPointRaster(
             final CNPC creature,
             final int targetX,
@@ -361,10 +330,6 @@ public final class SetMoving {
             refreshLiveTarget(creature, sx, sy, targetX, targetY);
         }
 
-        /*
-         * Native does not rebuild the movement vector for every sub-step.
-         * Consume the active CalcMidDest segment first.
-         */
         int segmentHeading =
                 segmentHeading(
                         creature,
@@ -401,13 +366,6 @@ public final class SetMoving {
             }
         }
 
-        /*
-         * Native CalcMidDest does not burn an entire walk interval just because
-         * the snapped L1 step no longer matches the static corridor. Rebuild the
-         * static destination + CalcMidDest immediately once in this same tick.
-         * This removes the visible wall-front stop/restart introduced by the L1
-         * adapter while still keeping GEO authoritative for the physical commit.
-         */
         if (!staticPassable(
                 creature,
                 segmentHeading)) {
@@ -459,11 +417,6 @@ public final class SetMoving {
                 && result == RUNNING
                 && (creature.getX() != sx || creature.getY() != sy)) {
 
-            // Retire the route marker without overwriting the successful
-            // step's sprite walk interval. CALC_MID_MAX_MS bounds a planning
-            // segment, not a post-step pause. The PathFinder is thread-local
-            // and hash-indexed, so a worker change or another actor in the
-            // same slot can re-arm this supposedly "one-time" transition.
             AstarProvider.get().consumeInitialChaseAstarTransition(creature);
         }
 
@@ -506,21 +459,10 @@ public final class SetMoving {
         clearCollisionResponse(creature);
     }
 
-    // ------------------------------------------------------------------
-    // CalcMidDest
-    // ------------------------------------------------------------------
-
     private static final int SEGMENT_OK = 0;
     private static final int SEGMENT_WAIT = 1;
     private static final int SEGMENT_PATH_FAILED = 2;
 
-    /**
-     * Builds one native-style CalcMidDest segment.
-     *
-     * PathFinder returns either the final destination or PathFind's persistent
-     * firstDestination. That static destination is not replaced by a local
-     * movement goal here.
-     */
     private static int buildCalcMidSegment(
             final CNPC creature,
             final int targetX,
@@ -617,12 +559,6 @@ public final class SetMoving {
             return SEGMENT_WAIT;
         }
 
-        /*
-         * CalcMidDest produces the actual partial arrival vector.  Keep that
-         * vector, not the full PathFind destination delta.  More importantly,
-         * a failed integer projection does NOT discard PathFind's persistent
-         * firstDestination; native keeps that destination until it is reached.
-         */
         final long clipped =
                 clipStaticSegmentVector(
                         map,
@@ -633,8 +569,6 @@ public final class SetMoving {
                         calcDistance);
 
         if (clipped == 0L) {
-            /* Cached firstDestination is no longer reachable from the snapped
-             * L1 tile.  Replan instead of sleeping on the same stale waypoint. */
             invalidateStaticDestination(creature);
             clearSegment(creature);
             CNpcController.sleep(
@@ -646,14 +580,6 @@ public final class SetMoving {
         final int vectorX = (int) (clipped >> 32);
         final int vectorY = (int) clipped;
 
-        /*
-         * CalcMidDest's continuous vector points along the FULL PathFind
-         * destination direction.  Using the rounded integer partial endpoint to
-         * choose heading is what made short 0.8s segments alternate E/SE/E/SE.
-         * Quantize from the full remaining destination vector. Monster chase
-         * uses its nearest 45-degree heading instead of forcing the dominant
-         * cardinal component to finish before the first diagonal step.
-         */
         int heading =
                 rasterSteering
                         ? firstRasterHeading(
@@ -664,12 +590,6 @@ public final class SetMoving {
                         : chaseSegmentHeading(
                                 creature, dx, dy);
 
-        /*
-         * The integer partial endpoint is still the physical L1 arrival budget.
-         * If the smooth heading cannot be committed on this exact tile, fall
-         * back to the validated raster's first step; this is a GEO fallback,
-         * not a local route choice.
-         */
         if (!validHeading(heading)
                 || !staticPassable(
                         creature,
@@ -726,19 +646,6 @@ public final class SetMoving {
                     + " walk=" + walkInterval);
         }
 
-        /*
-         * IMPORTANT L1 projection rule:
-         *
-         * The 0.8s CalcMidDest vector is only the native movement/time budget.
-         * Do NOT use its rounded integer endpoint as the lattice steering
-         * anchor.  Re-anchoring every 0.8s is exactly what produced
-         * E/SE/E/SE micro-zigzag: one rounded segment became (2,0), the next
-         * became (2,1), then (2,0) again.
-         *
-         * Keep PathFind's persistent firstDestination as the steering anchor
-         * for the whole corridor. The timer still forces CalcMidDest refresh,
-         * while angle selection keeps the SAME waypoint across refreshes.
-         */
         storeSegment(
                 creature,
                 heading,
@@ -751,13 +658,6 @@ public final class SetMoving {
         return SEGMENT_OK;
     }
 
-    /**
-     * Integer L1 representative of native MoveStraight partial arrival.
-     *
-     * This does not pick a different route. Every tested point is on the same
-     * current->destination vector and is validated by PathNodeWorld's static
-     * MoveStraight implementation.
-     */
     private static long clipStaticSegmentVector(
             final CMap map,
             final int sx,
@@ -809,10 +709,6 @@ public final class SetMoving {
                     py - sy);
         }
 
-        /*
-         * MoveStraight can stop at a shorter point on the SAME ray.  Shrink
-         * only along that ray; never choose a local side route here.
-         */
         final int whole =
                 Math.max(
                         1,
@@ -860,19 +756,6 @@ public final class SetMoving {
                 | (y & 0xffffffffL);
     }
 
-    // ------------------------------------------------------------------
-    // CWorldCollisionHash::MoveCreature adapter
-    // ------------------------------------------------------------------
-
-    /**
-     * Executes one L1 whole-tile commit of the current native movement vector.
-     *
-     * The ordering follows SetMoving:
-     *  1) current MoveCreature attempt
-     *  2) update collision flag
-     *  3) only if previous-collision && current-failed -> 300ms retry using the
-     *     stored response vector
-     */
     private static byte moveCreature(
             final CNPC creature,
             final int movementHeading) {
@@ -929,11 +812,6 @@ public final class SetMoving {
                     + " prevResp=" + previousResponse);
         }
 
-        /*
-         * Native AL=1 may coexist with AH=1.  If this heading is physically
-         * commit-able, move first and then store the NEW collision flag/vector
-         * returned by this very MoveCreature result.
-         */
         if (WorldCollisionHash.moveProbeCanMove(probe)) {
             if (CNpcMoveAction.moveOneStep(
                     creature,
@@ -953,12 +831,6 @@ public final class SetMoving {
                         -1,
                         false);
 
-                /*
-                 * Native AL=1 + AH=1 keeps the active movement state alive.
-                 * Preserve this CalcMidDest segment and the returned collision
-                 * response; the next tick can use the stored response if the
-                 * same body contact becomes blocking.
-                 */
                 if (debugTraceActor(creature)) {
                     System.out.println(
                             "[CHASE-MOVE] t=" + System.currentTimeMillis()
@@ -973,14 +845,10 @@ public final class SetMoving {
                 return RUNNING;
             }
 
-            // A clear probe followed by no movement can be a special NPC
-            // animation as well as a raced commit. On wander, let the caller
-            // discard the vector and retry after the returned action delay.
             if (wander) {
                 return RUNNING;
             }
 
-            /* Reservation/occupancy raced after the probe. */
             probe = COLLISION.moveCreatureProbe(
                     (short) creature.getMapId(),
                     creature.getX(),
@@ -991,7 +859,6 @@ public final class SetMoving {
                     creature.getId());
 
             if (WorldCollisionHash.moveProbeCanMove(probe)) {
-                /* Probe was clear but the actual tile reservation lost a race. */
                 CNpcController.sleep(
                         creature,
                         CALC_MID_MIN_MS);
@@ -1004,9 +871,6 @@ public final class SetMoving {
                 && (action == CNpcController.ACTION_MOVE_TO_TARGET
                     || action == CNpcController.ACTION_MOVE_TO_TARGET_RELATIVE);
         final int blockType = WorldCollisionHash.moveProbeBlockType(probe);
-        // Another NPC's occupied or reserved next tile is a chance to pass,
-        // at any target distance. Try a real forward step before waiting or
-        // switching to wander; never turn a lateral shuffle into progress.
         if (monsterChase
                 && (blockType == WorldCollisionHash.MOVE_NPC
                     || blockType == WorldCollisionHash.MOVE_RESERVED)
@@ -1014,8 +878,6 @@ public final class SetMoving {
             return RUNNING;
         }
 
-        // A reserved next tile can have no body-contact flag. Returning
-        // RUNNING here bypasses the action's body-aware detour indefinitely.
         if (monsterChase && blockType == WorldCollisionHash.MOVE_RESERVED) {
             clearCollisionResponse(creature);
             creature._moveSide = (byte) movementHeading;
@@ -1026,12 +888,8 @@ public final class SetMoving {
             clearCollisionResponse(creature);
             if (action == CNpcController.ACTION_MOVE_AROUND_NATIVE
                     && blockType == WorldCollisionHash.MOVE_RESERVED) {
-                // No body-contact flag is required for a reserved tile to
-                // block this wander vector. Let MOVE_AROUND re-roll now.
                 return DYNAMIC_BLOCKED;
             }
-            // A reservation-only race without a bypass is still a short retry,
-            // not proof of a body-blocked attack lane.
             CNpcController.sleep(creature, CALC_MID_MIN_MS);
             return RUNNING;
         }
@@ -1050,12 +908,6 @@ public final class SetMoving {
                 WorldCollisionHash.moveProbeBlockerId(
                         probe);
 
-        /*
-         * Native repeated-collision branch uses the PREVIOUS stored response
-         * for movement+response retry.  Unlike the old adapter, the retry is
-         * sent through MoveCreature again and its NEW AH/response replaces the
-         * old state.
-         */
         if (previousCollision
                 && tryCollisionResolvedMove(
                         creature,
@@ -1066,16 +918,6 @@ public final class SetMoving {
 
             consumeSegmentStep(creature);
 
-            /*
-             * Keep the active CalcMidDest segment after a successful response
-             * move.  Native updates the movement/collision state instead of
-             * throwing the destination away and PathFinding again immediately.
-             *
-             * The native 300ms value is the collision retry timer.  On L1 a
-             * successful move has already installed the sprite walk interval in
-             * moveOneStep(); overwriting it here makes slow monsters accelerate
-             * only while overtaking.
-             */
             if (debugTraceActor(creature)) {
                 System.out.println(
                         "[CHASE-MOVE] t=" + System.currentTimeMillis()
@@ -1089,12 +931,6 @@ public final class SetMoving {
             return RUNNING;
         }
 
-        /*
-         * First contact, or an old response that became unusable after geometry
-         * changed. Use the current response immediately. The L1 whole-tile
-         * adapter may probe the opposite FORWARD side if the preferred slide is
-         * occupied by another creature, but it never permits a backward step.
-         */
         if (validHeading(currentResponse)
                 && tryCollisionResolvedMove(
                         creature,
@@ -1150,7 +986,6 @@ public final class SetMoving {
         final long dy = (long) ty - sy;
         final long before = dx * dx + dy * dy;
         final int generation = creature.npcActionGeneration();
-        // Actor-stable preference; changing blockers must not flip the side.
         final int side = (creature.getId() & 1) == 0 ? -1 : 1;
         for (int attempt = 0; attempt < 2; attempt++) {
             final int heading = (movementHeading + (attempt == 0 ? side : -side) + 8) & 7;
@@ -1166,7 +1001,6 @@ public final class SetMoving {
             if (!WorldCollisionHash.moveProbeCanMove(probe)) {
                 continue;
             }
-            // A collision probe may overlap death/retarget on another owner.
             if (creature.isDead() || creature.getCurrentHp() <= 0
                     || creature.getTarget() != target
                     || creature.npcActionGeneration() != generation
@@ -1196,15 +1030,6 @@ public final class SetMoving {
         return false;
     }
 
-    /**
-     * L1 whole-tile projection of native
-     *   currentMovement + normalize(response) * 20 -> MoveCreature retry.
-     *
-     * No local path search is performed.  We quantize that single vector first;
-     * if a coarse diagonal cannot be committed, the tangent itself is the only
-     * fallback representation.  Both attempts go through MoveCreature again so
-     * the new collision flag/response is authoritative.
-     */
     private static boolean tryCollisionResolvedMove(
             final CNPC creature,
             final int movementHeading,
@@ -1217,22 +1042,6 @@ public final class SetMoving {
             return false;
         }
 
-        /*
-         * Native retries movement + collision-response.  The old L1 adapter
-         * had two dangerous fallbacks:
-         *
-         *   1) if movement + response cancelled to zero, combineHeading()
-         *      returned response itself -- which can be the exact BACKWARD
-         *      heading;
-         *   2) only degenerate contacts were allowed to try the other side, so
-         *      a normal response blocked by a second monster stopped the rear
-         *      mob in dense packs.
-         *
-         * Whole-tile L1 needs a discrete projection of the same slide, but it
-         * must never turn a collision response into retreat.  Try the native
-         * response side first, then a deterministic FORWARD fan around the
-         * current movement axis.  Only forward/sideways candidates are legal.
-         */
         if (tryCollisionResponseSide(
                 creature,
                 movementHeading,
@@ -1276,11 +1085,6 @@ public final class SetMoving {
             return true;
         }
 
-        /*
-         * A pure tangent step is allowed only when it is sideways/forward
-         * relative to the chase vector.  A stale response is never allowed to
-         * send the monster backward.
-         */
         return responseHeading != combinedHeading
                 && isForwardOrLateral(
                         movementHeading,
@@ -1294,21 +1098,6 @@ public final class SetMoving {
                         responseDegenerate);
     }
 
-    /**
-     * Whole-tile crowd seam.
-     *
-     * Native continuous collision response can slide through gaps that do not
-     * exist as a single L1 tile.  If the preferred response tile is occupied by
-     * another creature, probe the local FORWARD fan without changing PathFind
-     * destination and without ever retreating:
-     *
-     *   preferred forward-diagonal -> preferred side
-     *   -> opposite forward-diagonal -> opposite side
-     *
-     * The preferred side comes from the native response.  For the rare exact
-     * backward/ambiguous response, blocker/mover parity is used only to choose
-     * a stable side; it never chooses a backward tile.
-     */
     private static boolean tryCrowdForwardFan(
             final CNPC creature,
             final int movementHeading,
@@ -1482,13 +1271,6 @@ public final class SetMoving {
                 WorldCollisionHash.moveProbeDegenerate(
                         probe);
 
-        /*
-         * L1 collapses bodies to exact tile centres, so head-on contacts hit the
-         * synthetic collinear seam far more often than native continuous space.
-         * Once a response side has been chosen, keep that side across further
-         * degenerate contacts instead of letting a new blocker-id parity flip
-         * left/right every tile inside a crowd.
-         */
         if (degenerate
                 && validHeading(fallbackResponse)) {
             response = fallbackResponse;
@@ -1529,10 +1311,6 @@ public final class SetMoving {
                         + DY[responseHeading];
 
         if ((vx | vy) == 0) {
-            /*
-             * movement and response cancelled each other. Native vector result
-             * is zero; it is NOT permission to step in response (backward).
-             */
             return -1;
         }
 
@@ -1551,24 +1329,8 @@ public final class SetMoving {
     private static long repeatedCollisionDelay(
             final CNPC creature) {
 
-        /* Native repeated-collision retry timer is 300ms. */
         return REPEATED_COLLISION_MS;
     }
-
-    // ------------------------------------------------------------------
-    // Primitive action state
-    // ------------------------------------------------------------------
-
-    /*
-     * Existing CNPC primitive state; no per-NPC action object:
-     *
-     *   _ncMoveSide      : last lattice heading, -1 = no active segment
-     *   _ncMoveContactX  : remaining CalcMidDest lifetime in milliseconds
-     *   _ncMoveContactY  : packed native movement direction (s16 x/y)
-     *   _ncMoveSegmentX/Y: persistent PathFind destination/waypoint anchor
-     *   _ncMoveCollision : previous MoveCreature collision flag
-     *   _ncMoveHeading   : stored collision response heading
-     */
 
     private static int segmentHeading(
             final CNPC creature,
@@ -1603,12 +1365,6 @@ public final class SetMoving {
                         : chaseSegmentHeading(
                                 creature, remainingX, remainingY);
 
-        /*
-         * Monster chase follows the live remaining vector's nearest 8-way
-         * angle. Other movement keeps the grouped projection. GEO wins per
-         * physical tile; a blocked preferred heading uses the validated raster
-         * step only for this tile.
-         */
         if (!validHeading(heading)
                 || !staticPassable(
                         creature,
@@ -1652,7 +1408,6 @@ public final class SetMoving {
         return heading;
     }
 
-    /** Monster chase follows angle; unrelated movement retains its old policy. */
     private static int chaseSegmentHeading(
             final CNPC creature,
             final int dx,
@@ -1668,8 +1423,6 @@ public final class SetMoving {
         }
         final long ax = Math.abs((long) dx);
         final long ay = Math.abs((long) dy);
-        // Same nearest-45-degree threshold already used by PathFinder.
-        // At 4 o'clock, both vector components matter even when unequal.
         if (ax == 0L || ax * 10000L <= ay * 4142L) {
             return dy < 0 ? 0 : 4;
         }
@@ -1679,16 +1432,6 @@ public final class SetMoving {
         return dx > 0 ? (dy < 0 ? 1 : 3) : (dy < 0 ? 7 : 5);
     }
 
-    /**
-     * Minimal-turn whole-tile projection of a continuous CalcMidDest vector.
-     * Consume the dominant cardinal component first, then finish diagonally.
-     *
-     * (5,1) => E,E,E,E,SE
-     * (2,5) => S,S,S,SE,SE
-     *
-     * This is the L1 grid adapter for native continuous movement; it is not a
-     * second path search and allocates no per-NPC state.
-     */
     private static int coalescedSegmentHeading(
             final int remainingX,
             final int remainingY) {
@@ -1770,21 +1513,11 @@ public final class SetMoving {
         creature._moveContactX =
                 remainingMs;
 
-        /*
-         * Keep the continuous movement DIRECTION independent from the lattice
-         * anchor.  Collision response only needs this ratio; packing the full
-         * destination vector also prevents the 0.8s rounded clip from changing
-         * the response direction every refresh.
-         */
         creature._moveContactY =
                 packSegmentVector(
                         movementVectorX,
                         movementVectorY);
 
-        /*
-         * Persistent steering anchor.  This is deliberately the PathFinder
-         * destination, NOT current + rounded CalcMidDest clip.
-         */
         creature._moveSegmentX = destinationX;
         creature._moveSegmentY = destinationY;
     }
@@ -1817,11 +1550,6 @@ public final class SetMoving {
         return creature._moveSegmentY - creature.getY();
     }
 
-    /**
-     * Preserve CalcMidDest's direction before 8-way heading quantization.
-     * The collision response only needs the vector ratio, so values larger
-     * than signed-16 range are scaled together without changing direction.
-     */
     private static int packSegmentVector(
             final int x,
             final int y) {
@@ -1881,11 +1609,6 @@ public final class SetMoving {
     private static void expireSegmentKeepHeading(
             final CNPC creature) {
 
-        /*
-         * Timer expiry means "refresh CalcMidDest", not "forget PathFind's
-         * steering anchor".  Keeping the waypoint here is what prevents every
-         * 0.8s refresh from restarting the L1 turn phase.
-         */
         creature._moveContactX = 0;
         creature._moveContactY = 0;
     }
@@ -1963,10 +1686,6 @@ public final class SetMoving {
         creature._pathFindFailCount = 0;
     }
 
-    // ------------------------------------------------------------------
-    // Low-level helpers
-    // ------------------------------------------------------------------
-
     private static long normalizedWalkInterval(
             final CNPC creature) {
 
@@ -2018,10 +1737,6 @@ public final class SetMoving {
             return sx > 0 ? 2 : 6;
         }
 
-        /*
-         * Nearest 45-degree quantization of native atan2 heading.
-         * tan(22.5deg) ~= 0.4142.
-         */
         if (ax * 10000L
                 <= ay * 4142L) {
 
@@ -2116,7 +1831,6 @@ public final class SetMoving {
                 <= d * d;
     }
 
-    // Shared primitive representation of the current move Action's payload.
     static final long NO_POS = Long.MIN_VALUE;
     static final byte KIND_NONE = 0;
     static final byte KIND_COMBAT = 1;
@@ -2138,7 +1852,6 @@ public final class SetMoving {
         npc._actionMoveKey = actionMoveKey(npc);
     }
 
-    /** Full actor/life/map retirement, not an ordinary path-segment reset. */
     public static void clearActionMoveState(final CNPC npc) {
         if (npc == null) return;
         npc._actionMoveKey = 0L;
@@ -2196,7 +1909,6 @@ public final class SetMoving {
         npc._actionMovePreviousOrigin = SetMoving.pack(beforeX, beforeY);
         npc._actionMoveNoProgress = (byte) reversals;
         if (reversals < 2) return false;
-        // The step is already committed; only the next timer may move again.
         npc._actionMovePreviousOrigin = SetMoving.NO_POS;
         npc._actionMoveNoProgress = 0;
         return true;

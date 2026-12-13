@@ -1,10 +1,10 @@
+// 획득이나 강화 시 공지할 아이템 목록을 조회한다.
 package l1j.server.server.model.item;
 
 import l1j.server.Config;
 import l1j.server.server.model.item.CTreasureBox.TYPE;
 import l1j.server.server.utils.TYUtil;
 
-/** Resolves one broadcast rule for a committed box reward. */
 final class ItemAnnounceDB {
     private ItemAnnounceDB() {}
 
@@ -31,7 +31,6 @@ final class ItemAnnounceDB {
             case 4100020 -> { return itemId >= 4100023 && itemId <= 4100032 ? Rule.POLYMORPH : Rule.NONE; }
             case 30152, 30153, 30154, 30155 -> { return contains(RUNESTONE, itemId) ? Rule.RUNESTONE : Rule.NONE; }
             case 30102 -> { return contains(ERZABE, itemId) ? Rule.ERZABE : Rule.NONE; }
-            // Other sandworm drops and fixed Death Knight grants can still match the boss list.
             case 30103 -> { if (contains(SANDWORM, itemId)) return Rule.SANDWORM; }
             case 4100145 -> {
                 if (randomReward) return contains(DEATH_KNIGHT, itemId) ? Rule.DEATH_KNIGHT : Rule.NONE;
@@ -51,7 +50,6 @@ final class ItemAnnounceDB {
     private static final ConfiguredIds BOSS_BOXES = new ConfiguredIds();
     private static final ConfiguredIds BOSS_REWARDS = new ConfiguredIds();
 
-    /** Keep only the latest parsed value of each setting. A failed parse never publishes a result. */
     private static final class ConfiguredIds {
         private record Parsed(String source, int[] ids) {}
         private volatile Parsed current;

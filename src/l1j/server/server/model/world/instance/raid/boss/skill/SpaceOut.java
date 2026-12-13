@@ -1,3 +1,4 @@
+// 레이드 보스의 다음 행동까지 대기할 시간을 설정 범위 안에서 무작위로 정한다.
 package l1j.server.server.model.world.instance.raid.boss.skill;
 
 import java.util.ArrayList;

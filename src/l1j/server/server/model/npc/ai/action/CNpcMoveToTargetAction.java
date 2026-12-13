@@ -1,22 +1,23 @@
+// 대상을 추적하는 NPC의 이동과 추적 중단을 처리한다.
 package l1j.server.server.model.npc.ai.action;
 
-import l1j.server.server.shared.GameRandom;
-
+import l1j.server.server.model.CCreature;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CCastleGuard;
-import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CGuard;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CSummon;
-import l1j.server.server.model.CCreature;
-import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.ai.core.PathFinder;
 import l1j.server.server.model.ai.core.PathNodeWorld;
+import l1j.server.server.model.ai.core.WorldCollisionHash;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.npc.ai.AstarProvider;
-import l1j.server.server.model.ai.core.WorldCollisionHash;
 import l1j.server.server.model.npc.ai.CDesirePQ;
 import l1j.server.server.model.npc.ai.NpcEventFactory;
+import l1j.server.server.shared.GameRandom;
 
 public final class CNpcMoveToTargetAction {
 
@@ -27,7 +28,6 @@ public final class CNpcMoveToTargetAction {
     private static final long PATH_FAIL_DISPATCH_DELAY_MS = 1_000L;
     private static final long DYNAMIC_BLOCK_RETRY_MS = 300L;
     private static final int RESERVED_SLOT_BLOCK_RETRY_LIMIT = 3;
-    // Covers one slow animation/tick without leaving a permanent reservation.
     private static final long RESERVED_SLOT_CLAIM_MS = 6_000L;
     private static final long FAILED_MELEE_POSITION_COOLDOWN_MS = 2_000L;
     private static final long PASSING_INTENT_MS = 6_000L;
@@ -51,17 +51,12 @@ public final class CNpcMoveToTargetAction {
             return;
         }
 
-        // A repeated desire decision for the same target is not a new chase.
-        // SetMoving keeps the path segment and collision response for that
-        // target under _moveTargetId. Re-entering onStart() here invalidates
-        // the path and can restart an expensive A* search every wake.
         final CCreature currentTarget = creature.getTarget();
         if (CNpcController.currentAction(creature)
                     == CNpcController.ACTION_MOVE_TO_TARGET
                 && currentTarget != null
                 && currentTarget.getId() != 0
                 && creature._moveTargetId == currentTarget.getId()) {
-            // The next Action may change without resetting this target's path.
             CNpcController.pendingAction(creature, pendingAction);
             return;
         }
@@ -84,13 +79,9 @@ public final class CNpcMoveToTargetAction {
         final int pathFindFailCount =
                 creature._pathFindFailCount;
 
-        // Retargeting can re-enter this same action without transitionFrom().
-        // Retire an obsolete melee hand-off before the next movement tick.
         if (creature instanceof CMonster) {
             final CMonster monster = (CMonster) creature;
             AbandonObsoleteAttackLeader(monster, creature.getTarget());
-            // onTick validates old slots so a same-target lost hand-off
-            // cannot be erased before its blocked-state transition.
         }
 
         SetMoving.clearPassingDestination(creature);
@@ -118,15 +109,9 @@ public final class CNpcMoveToTargetAction {
 
         final int actionGeneration = creature.npcActionGeneration();
 
-        // A target change or movement can happen while the previous chase
-        // was sleeping or before its reserved-slot branch runs. Retire that
-        // exact hand-off before ATTACK / ability / immobilized early exits.
-        // A stale tick for the previous target must not clear its successor.
         boolean lostReservedSlot = false;
         if (creature instanceof CMonster monster
                 && target != null && creature.getTarget() == target) {
-            // A moving target invalidates the old coordinate claim normally.
-            // Only a lost slot for the SAME target position is a failed hand-off.
             final boolean hadSlot = monster._desireResumeAttackPos != 0
                     && monster._desireResumeAttackTargetId == target.getId()
                     && monster._desireResumeAttackTerrain == monster.getMap()
@@ -138,16 +123,11 @@ public final class CNpcMoveToTargetAction {
 
         if (target == null || creature.isDead()
                 || creature.getTarget() != target) {
-            // The old action tick cannot move or attack a retired target.
-            // Its onEnd() owns only the old target's cleanup.
             return CNpcController.RESULT_INVALID;
         }
 
         if (creature instanceof CMonster) {
             if (target.getMapId() != creature.getMapId()) {
-                // Do not clear the live target here. The captured target
-                // may have been superseded while this chase tick ran.
-                // onEnd() checks action and target ownership before cleanup.
                 return CNpcController.RESULT_INVALID;
             }
 
@@ -155,7 +135,6 @@ public final class CNpcMoveToTargetAction {
                     creature.getTileLineDistance(target);
 
             if (targetDistance >= TARGET_CLEAR_DISTANCE) {
-                // The onEnd guard protects a newer target's ownership.
                 return RESULT_TARGET_TOO_FAR;
             }
         }
@@ -167,7 +146,6 @@ public final class CNpcMoveToTargetAction {
         if (lostReservedSlot && creature instanceof CMonster monster)
             return reblockReservedChase(monster, target, actionGeneration, false);
 
-        // Boost the captured ATTACK key once on this verified chase tick.
         if (creature instanceof CMonster) {
             CDesirePQ.boostExecutedAttack((CMonster) creature, target);
         }
@@ -203,19 +181,12 @@ public final class CNpcMoveToTargetAction {
             return CNpcController.RESULT_RUNNING;
         }
 
-        // Distance/reach selection belongs to the native ActionBase role.
-        // Preserve existing L1 ranged/LOS and 8-direction grid behavior.
         final int desiredDistance =
                 CMoveToTargetActionBase.computeDistance(creature, target);
 
         if (creature instanceof CMonster) {
             final CMonster monster =
                     (CMonster) creature;
-
-            // A claimed and still usable melee slot belongs to target A.
-            // Another admitted ATTACK desire alone must not preempt it:
-            // CNpcAI queues a genuine higher-priority winner safely.
-            // Only blocked routing below may gate A and select another target.
 
             final byte resumeResult =
                     SetMoving(
@@ -227,8 +198,6 @@ public final class CNpcMoveToTargetAction {
                 return resumeResult;
             }
 
-            // Passing position was selected on an earlier blocked tick. Do not
-            // make a second physical step in the same CIO callback.
             final long passing = SetMoving.getPassingDestination(
                     monster, target, System.currentTimeMillis());
             if (passing != SetMoving.NO_POS) {
@@ -261,17 +230,12 @@ public final class CNpcMoveToTargetAction {
             }
         }
 
-        // The reserved-slot route may have yielded after its path scan.
-        // Never continue the generic chase using an obsolete target snapshot.
         if (creature.isDead() || creature.getTarget() != target
                 || creature.npcActionGeneration() != actionGeneration
                 || CNpcController.currentAction(creature) != expectedAction) {
             return CNpcController.RESULT_INVALID;
         }
 
-        // Relative chase obtains its preferred destination from the native
-        // action role. SetMoving remains the only physical movement owner;
-        // reserved attack-slot routing above is deliberately unchanged.
         final int stepBeforeX = creature.getX();
         final int stepBeforeY = creature.getY();
         final byte move =
@@ -279,8 +243,6 @@ public final class CNpcMoveToTargetAction {
                         ? SetMoving.tickRelative(creature, target, desiredDistance)
                         : SetMoving.tick(creature, target, desiredDistance);
 
-        // Detect an actual A->B->A->B chase, not a valid one-way detour.
-        // Movement already committed on this tick; select the next goal only.
         if (move == SetMoving.RUNNING
                 && (creature.getX() != stepBeforeX || creature.getY() != stepBeforeY)
                 && creature instanceof CMonster
@@ -296,8 +258,6 @@ public final class CNpcMoveToTargetAction {
                     monster._pathFindFailCount = 0;
                     return CNpcController.RESULT_RUNNING;
                 }
-                // If every valid melee approach is blocked, stop oscillating
-                // and let the existing DesirePQ blocked/retarget policy decide.
                 final int h = monster.targetDirection(target.getX(), target.getY());
                 final int bx = monster.getX() + (h >= 0 && h < 8 ? DX[h] : 0);
                 final int by = monster.getY() + (h >= 0 && h < 8 ? DY[h] : 0);
@@ -335,20 +295,10 @@ public final class CNpcMoveToTargetAction {
                     blockedY += DY[blockedHeading];
                 }
 
-                // A nearer allied body does not invalidate this target. Try
-                // the existing body-aware route BEFORE suppressing its desire
-                // in favor of a different player. Ranged chases can also use
-                // this fallback and stop as soon as their real range/LOS opens.
                 final byte passing = tryPassBlockedChase(
                         monster, target, actionGeneration, expectedAction);
                 if (passing >= 0) return passing;
 
-                /*
-                 * A movement collision is not an ATTACKED/SEE_CREATURE
-                 * event. Do not create hate against a blocking PC/pet or
-                 * promote a bystander just because its body occupies a tile.
-                 * Re-evaluate only ATTACK desires already admitted by NPC AI.
-                 */
                 if (CDesirePQ.GetTopDesire(
                         monster,
                         target.getId()) != null) {
@@ -359,8 +309,6 @@ public final class CNpcMoveToTargetAction {
                             blockedX,
                             blockedY);
 
-                    // A newly runnable ATTACK must be selected by the AI
-                    // owner now, not after A's 300ms collision retry.
                     CNpcController.rethinkNow(creature);
                     return CNpcController.RESULT_RUNNING;
                 }
@@ -375,13 +323,6 @@ public final class CNpcMoveToTargetAction {
                     return CNpcController.RESULT_RUNNING;
                 }
 
-                /*
-                 * All eight otherwise valid melee slots are body-occupied.
-                 * There is no executable next step: a perpetual RUNNING here
-                 * pins the NPC in MOVE_TO_TARGET instead of allowing the
-                 * blocked ATTACK -> MOVE_AROUND transition. The separate ring
-                 * gate only reopens when a real attack slot is available.
-                 */
                 if (desiredDistance == 1
                         && isMeleeAttackRingFull(monster, target)) {
                     CDesirePQ.blockAttackForMoveAroundRing(
@@ -392,10 +333,6 @@ public final class CNpcMoveToTargetAction {
                     return CNpcController.RESULT_RUNNING;
                 }
 
-                /*
-                 * 좁은 통로/choke + 대체 ATTACK 없음:
-                 * 기존 MOVE_AROUND random-walk 동작 그대로 유지.
-                 */
                 CDesirePQ.blockAttackForMoveAround(
                         monster,
                         target,
@@ -432,12 +369,8 @@ public final class CNpcMoveToTargetAction {
                 return RESULT_PATH_FAILED;
             }
 
-            // The macro/static search can miss a local route around bodies.
-            // A bounded live-occupancy route must get a chance before this
-            // target is counted as unreachable and eventually retired.
             if (creature instanceof CMonster) {
                 final CMonster monster = (CMonster) creature;
-                // Bound repeated occupancy scans on a genuinely missing path.
                 if (creature._pathFindFailCount % 3 == 0) {
                     final byte passing = tryPassBlockedChase(
                             monster, target, actionGeneration, expectedAction);
@@ -452,8 +385,6 @@ public final class CNpcMoveToTargetAction {
                     if (block == WorldCollisionHash.MOVE_NPC
                             || block == WorldCollisionHash.MOVE_PC
                             || block == WorldCollisionHash.MOVE_RESERVED) {
-                        // A live body is temporary, not thirty static failures
-                        // after which this still-known player disappears.
                         creature._pathFindFailCount = 0;
                         CDesirePQ.blockAttackForMoveAround(monster, target, x, y);
                         CNpcController.sleep(creature, DYNAMIC_BLOCK_RETRY_MS);
@@ -462,7 +393,7 @@ public final class CNpcMoveToTargetAction {
                     }
                 }
             }
-            
+
             final int failCount = ++creature._pathFindFailCount;
 
             if (failCount <= PATH_FAIL_LIMIT) {
@@ -479,16 +410,10 @@ public final class CNpcMoveToTargetAction {
                 return CNpcController.RESULT_RUNNING;
             }
 
-            // L1 policy: retire only this failed ATTACK, then select from
-            // admitted AI events without inventing a nearby attacker.
             creature._pathFindFailCount = 0;
             return RESULT_PATH_FAILED;
         }
 
-        /*
-         * The L1 navigation-failure counter clears on non-failed movement.
-         * Body collision is handled separately above and never increments it.
-         */
         creature._pathFindFailCount = 0;
 
         if (move == SetMoving.RUNNING) {
@@ -528,11 +453,7 @@ public final class CNpcMoveToTargetAction {
             return;
         }
 
-        // A previous chase completion cannot execute its pending ATTACK
-        // or clear state for a different, newly selected target.
         if (creature.getTarget() != target) {
-            // The successor owns its movement state. Retire only an exact
-            // reservation still tagged with the completed OLD target.
             if (creature instanceof CMonster && target != null) {
                 final CMonster monster =
                         (CMonster) creature;
@@ -553,15 +474,8 @@ public final class CNpcMoveToTargetAction {
 
             if (creature instanceof CMonster && target != null) {
                 if (creature.getTarget() == target) {
-                    // Retire both the failed path and an out-of-range
-                    // ATTACK from its desire and L1 hate lists. Otherwise
-                    // checkTarget() reacquires the same unreachable enemy
-                    // indefinitely instead of selecting another target.
-                    // targetRemove only clears this target; other enemies stay.
                     creature.targetRemove(target);
                 } else {
-                    // A new target already took over. Retire only the stale
-                    // failed entry; never clear the current target's state.
                     CDesirePQ.removeAttack(
                             (CMonster) creature, target);
                     creature.GetHateInfoListOrEmpty().RemoveByCreature(target);
@@ -595,7 +509,6 @@ public final class CNpcMoveToTargetAction {
                     && creature.isAttackPosition(
                             target,
                             creature.getAttackRange())
-                    // Range/LOS can yield to cancellation or a new target.
                     && CNpcController.ownsTargetAction(
                             creature, target, generation, CNpcController.ACTION_ATTACK)) {
 
@@ -736,7 +649,6 @@ public final class CNpcMoveToTargetAction {
         if (monster.isAttackPosition(target, monster.getAttackRange()))
             return stepped ? CNpcController.RESULT_RUNNING : CNpcController.RESULT_DONE;
         CDesirePQ.blockAttackForMoveAroundRing(monster, target);
-        // Preserve an already committed step's animation interval.
         if (!stepped) CNpcController.sleep(monster, DYNAMIC_BLOCK_RETRY_MS);
         CNpcController.think(monster);
         return CNpcController.RESULT_RUNNING;
@@ -768,9 +680,6 @@ public final class CNpcMoveToTargetAction {
         final int slotY =
                 packed & 0xffff;
 
-        /*
-         * Target moved: the old reserved tile is no longer its melee slot.
-         */
         if (monster._desireResumeAttackTerrain != monster.getMap()
                 || monster._desireResumeAttackTargetPos
                         != (((target.getX() & 0xffff) << 16)
@@ -785,10 +694,6 @@ public final class CNpcMoveToTargetAction {
             return reblockReservedChase(monster, target, actionGeneration, false);
         }
 
-        /*
-         * Refresh our short claim while we approach. testStep() treats our own
-         * reservation as clear, but a real creature body still wins.
-         */
         if (!COLLISION.reserveNpcMove(
                 monster._desireResumeAttackTerrain,
                 slotX,
@@ -812,16 +717,10 @@ public final class CNpcMoveToTargetAction {
                         slotY,
                         actionGeneration);
 
-        // A physical step may complete just before the target moves or the
-        // reservation changes. Never fall through and issue a second ordinary
-        // chase step on the same CIO tick: the first step has already consumed
-        // the NPC walk interval. Drop only the obsolete claim, then let the
-        // next owner tick choose the new target/route.
         final boolean stepped = oldX != monster.getX()
                 || oldY != monster.getY();
         if (monster._desireResumeAttackPos != packed
                 || monster._desireResumeAttackTargetId != target.getId()) {
-            // A replacement claim belongs to the successor; never clear it.
             if (monster._desireResumeAttackPos != 0)
                 return CNpcController.RESULT_RUNNING;
             return reblockReservedChase(monster, target, actionGeneration, stepped);
@@ -855,8 +754,6 @@ public final class CNpcMoveToTargetAction {
             return CNpcController.RESULT_RUNNING;
         }
 
-        // Preserve the chosen melee position through transient body races.
-        // Repeated no-route or no-step results retire only this position.
         if (move == SetMoving.DYNAMIC_BLOCKED || move == SetMoving.RUNNING) {
             if (++monster._desireResumeAttackBlockedRetries
                     < RESERVED_SLOT_BLOCK_RETRY_LIMIT) {
@@ -885,10 +782,6 @@ public final class CNpcMoveToTargetAction {
                     : reblockReservedChase(monster, target, actionGeneration, stepped);
         }
 
-        /*
-         * Something changed between slot claim and approach. Drop only this
-         * exact-slot hand-off; normal chase/ring detection owns the next step.
-         */
         clearReservedAttackSlot(monster);
         return reblockReservedChase(monster, target, actionGeneration, stepped);
     }
@@ -946,7 +839,7 @@ public final class CNpcMoveToTargetAction {
         if (oldId == 0 || (currentTarget != null && oldId == currentTarget.getId())) {
             return;
         }
-        final CWorldObject object = l1j.server.server.model.CWorld.getInstance()
+        final CWorldObject object = CWorld.getInstance()
                 .findObject(oldId);
         if (object instanceof CCreature) {
             ((CCreature) object).AbandonAttackLeaderOf(monster);
@@ -969,7 +862,7 @@ public final class CNpcMoveToTargetAction {
             return;
         }
         if (existingId != 0) {
-            final CWorldObject object = l1j.server.server.model.CWorld.getInstance()
+            final CWorldObject object = CWorld.getInstance()
                     .findObject(existingId);
             if (object instanceof CMonster) {
                 final CMonster previous = (CMonster) object;
@@ -1005,13 +898,6 @@ public final class CNpcMoveToTargetAction {
         final int tx = target.getX();
         final int ty = target.getY();
 
-        /*
-         * This is ONLY the wide-open 8-way ring case.
-         *
-         * If even one target-adjacent tile is statically unusable, this is
-         * corridor/choke geometry and must remain eligible for the existing
-         * DYNAMIC_BLOCKED -> MOVE_AROUND behavior.
-         */
         for (int heading = 0;
              heading < 8;
              heading++) {

@@ -1,41 +1,15 @@
+// 유료 강화 버프의 중복 여부와 한도를 확인하고 적용한다.
 package l1j.server.server.model.item.function;
-
-
-import static l1j.server.server.model.character.skill.CSkillId.EARTH_BIND;
-import static l1j.server.server.model.character.skill.CSkillId.ICE_LANCE;
-import static l1j.server.server.model.character.skill.CSkillId.SHOCK_STUN;
-import static l1j.server.server.model.item.function.BossSummonWandItems.*;
-import static l1j.server.server.model.item.function.ChargedRewardBoxItems.*;
-import static l1j.server.server.model.item.function.CombatAbilityItems.*;
-import static l1j.server.server.model.item.function.CreatureItemActions.*;
-import static l1j.server.server.model.item.function.DollEffectItems.*;
-import static l1j.server.server.model.item.function.DurabilityRepairItems.*;
-import static l1j.server.server.model.item.function.ElixirStatTransactions.*;
-import static l1j.server.server.model.item.function.EnchantedBagTransactions.*;
-import static l1j.server.server.model.item.function.EnchantmentItems.*;
-import static l1j.server.server.model.item.function.EquipmentItemActions.*;
-import static l1j.server.server.model.item.function.FurniturePlacementItems.*;
-import static l1j.server.server.model.item.function.ImmuneBladeSkillItems.*;
-import static l1j.server.server.model.item.function.InventorySlotExpansionItems.*;
-import static l1j.server.server.model.item.function.ItemReceiptOperations.*;
-import static l1j.server.server.model.item.function.LawfulPotionTransactions.*;
-import static l1j.server.server.model.item.function.PetVoucherTransactions.*;
-import static l1j.server.server.model.item.function.PotionEffects.*;
-import static l1j.server.server.model.item.function.ReceiptCraftingItems.*;
-import static l1j.server.server.model.item.function.RevivalScrollCraftingItems.*;
-import static l1j.server.server.model.item.function.SpecialEnchantScrolls.*;
-import static l1j.server.server.model.item.function.SpellBookItems.*;
-import static l1j.server.server.model.item.function.TowerCharmCraftingItems.*;
-import static l1j.server.server.model.item.function.TowerTeleportAmulets.*;
-import static l1j.server.server.model.item.function.TransformationItems.*;
 
 import java.sql.PreparedStatement;
 import java.sql.Timestamp;
+import java.util.logging.Level;
 
 import l1j.server.Config;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillUse;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.network.core.cs.packet.CDB;
 import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
@@ -47,7 +21,6 @@ public final class CashBuffTransactions {
 	public static void 강화버프(User pc, int itemId, CItem useItem) {
 		if (itemId >= 600198 && itemId <= 600217) {
 			int buffId = itemId - 596123;
-            // Account DB expiry may exceed the skill timer's int-millisecond range.
             final long durationMillis = 86400000L * Math.max(1, Config.TIME_N_BUFF);
             final int activeSeconds = (int) (Math.min(durationMillis,
                     (long) Integer.MAX_VALUE) / 1000L);
@@ -66,7 +39,7 @@ public final class CashBuffTransactions {
 				SC_SystemMessage.send(pc, "강화 버프는 최대 " + Config.LIMIT_N_BUFF + "종류까지 받을 수 있습니다.");
 				return;
 			}
-			
+
 			if (itemId >= 600209 && itemId <= 600212) {
 				for (int skillId = 4086; skillId <= 4089; skillId++) {
 					if (pc.hasSkillEffect(skillId)) {
@@ -78,7 +51,7 @@ public final class CashBuffTransactions {
             final int characterId=pc.getId(),accountId=pc.getAccount().getAccountId(),saveBuffId=buffId;
             final String characterName=pc.getName();
             final Timestamp expiration=new Timestamp(System.currentTimeMillis()+durationMillis);
-            try(l1j.server.server.model.inventory.CInventoryTransaction tx=
+            try(CInventoryTransaction tx=
                     CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,CacheD.accountOrderKey("nshop:", characterId))) {
                 if(!tx.debit(useItem,1))return;
                 tx.requireTables("character_tams");
@@ -104,7 +77,7 @@ public final class CashBuffTransactions {
             }
         } else if (itemId == 600218) {
             final int characterId=pc.getId();
-            try(l1j.server.server.model.inventory.CInventoryTransaction tx=
+            try(CInventoryTransaction tx=
                     CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,CacheD.accountOrderKey("nshop:", characterId))) {
                 if(!tx.debit(useItem,1))return;
                 tx.requireTables("character_tams");
@@ -120,7 +93,7 @@ public final class CashBuffTransactions {
                         try {
                             SC_SystemMessage.send(pc, "모든 N샵 버프가 초기화되었습니다.");
                         } catch (RuntimeException outputFailure) {
-                            CreatureItemActions.ITEM_USE2_LOG.log(java.util.logging.Level.WARNING,
+                            CreatureItemActions.ITEM_USE2_LOG.log(Level.WARNING,
                                     "Committed N-shop buff reset notice failed: " + pc.getId(), outputFailure);
                         }
                     } finally {

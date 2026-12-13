@@ -1,3 +1,4 @@
+// 경주 참가자의 번호와 승패 기록을 관리한다.
 package l1j.server.server.templates;
 
 public class CRacer {
@@ -30,5 +31,3 @@ public class CRacer {
 		_loseCount = loseCount;
 	}
 }
-
-

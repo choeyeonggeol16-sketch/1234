@@ -1,3 +1,4 @@
+// 하위 명령을 등록하고 입력에 맞는 명령을 찾는다.
 package l1j.server.server.shared.command;
 
 import java.util.LinkedList;
@@ -13,7 +14,7 @@ public class CommandTree{
 		_command_tree = new LinkedList<CommandTree>();
 		_args_operations = args_operations;
 	}
-	
+
 	public final void execute(CommandArgs args, StringBuilder command_path) {
 		try {
 			if(args.isRange()){
@@ -34,7 +35,7 @@ public class CommandTree{
 			args.dispose();
 		}
 	}
-	
+
 	public final CommandTree find_command(String cmd){
 		for(CommandTree command : _command_tree){
 			if(command.to_operation().equalsIgnoreCase(cmd))
@@ -42,12 +43,12 @@ public class CommandTree{
 		}
 		return null;
 	}
-	
+
 	public final CommandTree add_command(CommandTree command){
 		_command_tree.add(command);
 		return this;
 	}
-	
+
 	public final String to_description(){
 		return String.format("(%s)%s", to_operation(), _description);
 	}
@@ -69,11 +70,11 @@ public class CommandTree{
 		}
 		return sb.toString();
 	}
-	
+
 	public final String to_operation(){
 		return _operation;
 	}
-	
+
 	protected void to_handle_command(CommandArgs args) throws Exception{
 		throw new Exception();
 	}

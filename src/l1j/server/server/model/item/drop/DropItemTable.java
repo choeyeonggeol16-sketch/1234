@@ -1,16 +1,15 @@
+// 맵별 아이템 드롭 확률과 수량 배율을 불러온다.
 package l1j.server.server.model.item.drop;
-
-import l1j.server.server.model.item.CDefinitionScript;
-
-import java.sql.SQLException;
-import java.util.logging.Logger;
 
 import gnu.trove.map.TIntObjectMap;
 import gnu.trove.map.hash.TIntObjectHashMap;
+import java.sql.SQLException;
+import java.util.logging.Logger;
 
+import l1j.server.server.model.item.CDefinitionScript;
 
 public final class DropItemTable {
-	
+
 	public static final class DropItemData {
 		public double dropRate = 1;
 		public double dropAmount = 1;

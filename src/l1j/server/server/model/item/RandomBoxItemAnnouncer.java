@@ -1,3 +1,4 @@
+// 무작위 상자 보상이 확정되면 획득 결과를 공지한다.
 package l1j.server.server.model.item;
 
 import java.util.List;
@@ -14,7 +15,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.utils.MessageUtil;
 
-/** Sends acquisition notices in grant order after inventory replay. */
 final class RandomBoxItemAnnouncer {
     private static final Logger LOG = Logger.getLogger(CTreasureBox.class.getName());
 
@@ -36,7 +36,6 @@ final class RandomBoxItemAnnouncer {
                     broadcast(pc, boxId, type, reward);
                 }
             } catch (RuntimeException failure) {
-                // A failed notice must not suppress later grants or undo the committed item.
                 LOG.log(Level.WARNING, "Treasure notice failed after COMMIT: " + boxId, failure);
             }
         }

@@ -1,21 +1,4 @@
-/*
- * This program is free software; you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation; either version 2, or (at your option)
- * any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA
- * 02111-1307, USA.
- *
- * http://www.gnu.org/copyleft/gpl.html
- */
+// 여러 NPC 동작을 순서대로 실행하고 연계된 퀘스트 단계를 반영한다. (GPL 2 이상, 무보증. src/NOTICE.txt 참조)
 package l1j.server.server.model.npc.action;
 
 import java.util.ArrayList;
@@ -23,11 +6,10 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.logging.Logger;
 
-import org.w3c.dom.Element;
-
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.npc.dialog.CNpcHtml;
+import org.w3c.dom.Element;
 
 public class CNpcListedAction extends CNpcXmlAction {
 	private static final Logger LOG = Logger.getLogger(CNpcListedAction.class.getName());
@@ -52,8 +34,6 @@ public class CNpcListedAction extends CNpcXmlAction {
         }
         containsQuest = quest;
         containsCraft = craft;
-        // A nested list rejects its own split sequence when reached. Its
-        // presence alone must not disable other independently selected actions.
         hasSplitCraftQuest = localSplit;
         if (localSplit) LOG.warning("NPC XML quest reward needs SetQuest in the MakeItem Succeed branch: "
                 + sourceDescription(element));
@@ -83,7 +63,6 @@ public class CNpcListedAction extends CNpcXmlAction {
 
     private enum QuestStageOrder { OPEN, CLOSED, UNSUPPORTED }
 
-    /** A passive HTML node and unconditional nesting preserve the quest order. */
     final List<CNpcSetQuestAction> successQuestStages() {
         if (!containsQuest) return List.of();
         final ArrayList<CNpcSetQuestAction> quests = new ArrayList<>();
@@ -117,8 +96,6 @@ public class CNpcListedAction extends CNpcXmlAction {
         return run(name, pc, obj, args, 0, 0, null, stagedQuests, completion);
     }
 
-    /** Keep original order, acceptance checks and last non-null HTML. Only
-     * suspend at a receipt; no new worker, queue or blocking wait. */
     private CNpcHtml run(String name, User pc, CWorldObject obj, byte[] args,
             int amount, int start, CNpcHtml result, List<CNpcSetQuestAction> stagedQuests,
             Consumer<CNpcHtml> completion) {

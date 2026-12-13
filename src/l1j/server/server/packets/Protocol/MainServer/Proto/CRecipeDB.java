@@ -1,3 +1,4 @@
+// 아이템 제작법을 등록하고 조회한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import java.io.IOException;
@@ -13,7 +14,6 @@ import java.util.logging.Logger;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Craft.Craft;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Stream.ProtoInputStream;
 
-/** The recipe lookup and the client list must describe the same completed load. */
 public final class CRecipeDB {
     private static final Logger LOG = Logger.getLogger(CRecipeDB.class.getName());
     private record Catalog(Map<Integer, Craft> recipes, List<byte[]> packets) {}
@@ -23,7 +23,6 @@ public final class CRecipeDB {
 
     public static Map<Integer, Craft> all() { return current.recipes(); }
 
-    // A send retains just its own packet list, never the recipe objects.
     static List<byte[]> packets() { return current.packets(); }
 
     public static synchronized boolean reload() {
@@ -32,7 +31,6 @@ public final class CRecipeDB {
             return true;
         } catch (Exception failure) {
             LOG.log(Level.SEVERE, "Craft data reload failed; previous recipes retained", failure);
-            // The original startup sequence still sent LOAD_FINISH without a data file.
             if (current.packets() == null) rebuildPackets();
             return false;
         }
@@ -67,7 +65,6 @@ public final class CRecipeDB {
             default -> in.skipField(tag);
             }
         }
-        // Keep the original HashMap iteration order, including last-wins duplicates.
         return Collections.unmodifiableMap(loaded);
     }
 }

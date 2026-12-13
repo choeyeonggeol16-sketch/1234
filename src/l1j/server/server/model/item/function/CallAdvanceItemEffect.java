@@ -1,28 +1,25 @@
+// 대상과의 거리를 확인하고 콜 어드밴스를 적용한다.
 package l1j.server.server.model.item.function;
-
-import static l1j.server.server.model.character.skill.CSkillId.COUNTER_MAGIC;
-import static l1j.server.server.model.item.function.CreatureItemActions.*;
 
 import l1j.server.Config;
 import l1j.server.server.ActionCodes;
+import l1j.server.server.model.CLocation;
+import l1j.server.server.model.CParty;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CLocation;
-import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.CParty;
-import l1j.server.server.model.inventory.CUserInventory;
-import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.CSkillUse;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.character.teleport.CCharacterTeleport;
+import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.network.core.sc.packet.SC_AttackPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
-/** Item-specific effect extracted without changing its original execution body. */
 final class CallAdvanceItemEffect {
     private CallAdvanceItemEffect() {}
 

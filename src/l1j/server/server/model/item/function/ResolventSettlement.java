@@ -1,5 +1,5 @@
+// 분해 결과물의 소지 가능 여부를 확인하고 용해를 확정한다.
 package l1j.server.server.model.item.function;
-
 
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
@@ -9,8 +9,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.templates.CEtcItem;
 
-
-/** Domain-specific item handler; original transaction ordering preserved. */
 final class ResolventSettlement {
     private ResolventSettlement() {}
 
@@ -29,16 +27,11 @@ final class ResolventSettlement {
                 SC_ServerMessage.send(pc, 1161);
                 return;
             }
-            // The ordinary dispatcher used to touch the delay timestamp
-            // after consuming a stackable solvent. Keep that durable, but
-            // never update a removed one-count solvent.
             if (solvent.getCount() > 1 && solvent.getItem() instanceof CEtcItem
                     && ((CEtcItem) solvent.getItem()).get_delayEffect() > 0) {
                 final long used = System.currentTimeMillis();
                 tx.change(solvent, image -> image.SetLastUsedMillis(used));
             }
-            // The original bonus branch stored extra crystals first, then
-            // the main reward. Both deposits share the same durable receipt.
             if (bonusCount != 0 && tx.grant(crystalId, bonusCount) == null) {
                 SC_SystemMessage.send(pc, "용해 결과를 소지할 수 없습니다.");
                 return;

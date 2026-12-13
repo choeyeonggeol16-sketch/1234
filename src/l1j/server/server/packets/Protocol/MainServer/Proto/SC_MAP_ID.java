@@ -1,3 +1,4 @@
+// 현재 지도 번호를 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import l1j.server.server.model.Instance.User;
@@ -35,22 +36,22 @@ public final class SC_MAP_ID extends ProtoPacket {
 
 	private static int resolveMapId(int mapId) {
 		if (mapId > 6000 && mapId < 6499)
-			return 1005;		// 안타
+			return 1005;
 
 		if (mapId > 6501 && mapId < 6999)
-			return 1011;		// 파푸
+			return 1011;
 
 		if (mapId > 1017 && mapId < 1023)
 			return 1017;
 
 		if (mapId > 9000 && mapId < 9099)
-			return 9000;		// 말섬
+			return 9000;
 
 		if (mapId > 2101 && mapId < 2151)
-			return 2101;		// 얼녀
+			return 2101;
 
 		if (mapId > 2151 && mapId < 2201)
-			return 2151;		// 데몬
+			return 2151;
 
 		if (mapId > 2699 && mapId < 2798)
 			return 2699;
@@ -59,19 +60,17 @@ public final class SC_MAP_ID extends ProtoPacket {
 			return 2600;
 
 		if (mapId >= 7783 && mapId <= 7793)
-			return 7783;		// 클라우디아
+			return 7783;
 
 		if (mapId >= 12152 && mapId <= 12252)
-			return 12152;		// 클라우디아 공성장
+			return 12152;
 
 		if (mapId >= 12257 && mapId <= 12357)
-			return 12257;		// 클라우디아 데스나이트
+			return 12257;
 
 		return RaidSpace.getInstance().getIdenMap(mapId);
 	}
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, int _mapId, boolean _underwater) {
         w.int32(1, _mapId).int32(2, 0).bool(3, _underwater).int32(4, 0).int32(5, 0).int32(6, 0);
     }

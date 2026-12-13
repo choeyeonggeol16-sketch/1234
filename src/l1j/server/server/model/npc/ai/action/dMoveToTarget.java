@@ -1,8 +1,9 @@
+// 목표와의 거리 및 추적 범위를 확인하며 대상에게 접근한다.
 package l1j.server.server.model.npc.ai.action;
 
 import l1j.server.server.model.CCreature;
-import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.npc.ai.CNPCServer;
@@ -15,7 +16,6 @@ public final class dMoveToTarget {
     private dMoveToTarget() {
     }
 
-    /** Install a scripted MOVE_TO_TARGET on the NPC's fixed CIO owner. */
     public static boolean request(
             final CNPC npc,
             final int targetObjectId,
@@ -42,7 +42,6 @@ public final class dMoveToTarget {
         return true;
     }
 
-    /** Resolve only the captured object-ID at each native-style action tick. */
     static byte onTick(final CNPC npc) {
         if (npc == null || npc._scriptMoveTargetId <= 0
                 || npc._scriptMoveMapId != npc.getMapId()) {
@@ -69,13 +68,10 @@ public final class dMoveToTarget {
         final int ty = target.getY();
         final long dx = (long) tx - x;
         final long dy = (long) ty - y;
-        // Native dMoveToTarget rejects distance >4000, not >=4000.
         if (outsideLeash(dx, dy)) {
             return CNpcController.RESULT_INVALID;
         }
 
-        // The original collision-radius sum maps to one L1 tile for
-        // characters (whose tile is occupied), zero for ground objects.
         final int radius = target instanceof CCreature ? 1 : 0;
         final long required = Math.max(0L, (long) stopDistanceTiles) + radius;
         if (reached(dx, dy, required)) {
@@ -93,8 +89,6 @@ public final class dMoveToTarget {
             return CNpcController.RESULT_INVALID;
         }
 
-        // Native destination = (actor + target) / 2. Preserve the midway
-        // cadence in 2D, avoiding the same-tile midpoint at distance one.
         int goalX = x + (int) (dx / 2L);
         int goalY = y + (int) (dy / 2L);
         if (goalX == x && goalY == y) {
@@ -109,7 +103,6 @@ public final class dMoveToTarget {
                 CNpcController.sleep(npc, Math.max(NEXT_MS, npc.getSleepTime()));
                 return CNpcController.RESULT_RUNNING;
             }
-            // Occupancy can change after direction resolution.
             CNpcController.sleep(npc, NEXT_MS);
             return CNpcController.RESULT_RUNNING;
         }
@@ -125,12 +118,10 @@ public final class dMoveToTarget {
         return CNpcController.RESULT_RUNNING;
     }
 
-    /** Euclidean 2D projection of native 4000-unit search boundary. */
     static boolean outsideLeash(final long dx, final long dy) {
         return dx * dx + dy * dy > (long) MAX_DISTANCE_TILES * MAX_DISTANCE_TILES;
     }
 
-    /** L1 Chebyshev approach distance and the object's occupancy radius. */
     static boolean reached(final long dx, final long dy, final long stop) {
         return Math.max(Math.abs(dx), Math.abs(dy)) <= stop;
     }

@@ -1,42 +1,24 @@
-/*
- * This program is free software; you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation; either version 2, or (at your option)
- * any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA
- * 02111-1307, USA.
- *
- * http://www.gnu.org/copyleft/gpl.html
- */
+// 지도에 배치된 함정의 위치와 활성화 상태, 발동 가능 여부를 관리한다. (GPL 2 이상, 무보증. src/NOTICE.txt 참조)
 package l1j.server.server.model.world.trap;
 
 import java.util.Collections;
 import java.util.Set;
 import java.util.WeakHashMap;
 
-import l1j.server.server.model.CWorld;
 import l1j.server.server.model.CLocation;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_RemoveObject;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_Trap;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.types.Point;
 
 public class CWorldTrap extends CWorldObject {
-	/**
-	 * 
-	 */
 	private static final long serialVersionUID = 1L;
 	private final CTrap _trap;
 	private final Point _baseLoc = new Point();
@@ -45,10 +27,8 @@ public class CWorldTrap extends CWorldObject {
 	private volatile boolean _isEnable = true;
 	private final String _nameForView;
 
-	// A persistent trap must not retain a disconnected character or its inventory.
 	private final Set<User> _knownPlayers =
 			Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
-
 
 	public CWorldTrap(int id, CTrap trap, CLocation loc, Point rndPt,
 			int span) {
@@ -107,12 +87,12 @@ public class CWorldTrap extends CWorldObject {
 			viewers = _knownPlayers.toArray(new User[0]);
 			_knownPlayers.clear();
 		}
-		try (var sharedRemove = new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
+		try (var sharedRemove = new CAsyncSendConstBuffer(
 			        SC_RemoveObject.nativeWriter(getId()), Integer.MIN_VALUE, Integer.MAX_VALUE)) {
 			for (User pc : viewers) {
 				if (pc == null) continue;
 				pc.removeKnownObject(this);
-				l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipientBestEffort(sharedRemove, pc);
+				CSharedBroadcast.sendRecipientBestEffort(sharedRemove, pc);
 			}
 		}
 	}

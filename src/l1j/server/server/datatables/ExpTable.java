@@ -1,52 +1,28 @@
+// 레벨별 필요 경험치를 조회한다.
 package l1j.server.server.datatables;
 
 import l1j.server.Config;
 
-/**
- * 경험치 테이블을 제공하는 클래스
- */
 public final class ExpTable {
 	private ExpTable() {
 	}
 
-	public static final int MAX_LEVEL = 99; //255까지
+	public static final int MAX_LEVEL = 99;
 
 	public static final int MAX_EXP = 0x6ecf16da;
 
-	/**
-	 * 지정된 레벨이 되는데 필요한 누적 경험치를 요구한다.
-	 * 
-	 * @param level
-	 *            레벨
-	 * @return 필요한 누적 경험치
-	 */
 	public static int getExpByLevel(int level) {
 		return _expTable[level - 1];
 	}
 
-	/**
-	 * 다음의 레벨이 되는데 필요한 경험치를 요구한다.
-	 * 
-	 * @param level
-	 *            현재의 레벨
-	 * @return 필요한 경험치
-	 */
 	public static int getNeedExpNextLevel(int level) {
 		return getExpByLevel(level + 1) - getExpByLevel(level);
 	}
 
-	/**
-	 * 누적 경험치로부터 레벨을 요구한다.
-	 * 
-	 * @param exp
-	 *            누적 경험치
-	 * @return 요구된 레벨
-	 */
 	public static int getLevelByExp(int exp) {
 
 		int level;
 		for (level = 1; level < _expTable.length; level++) {
-			// 트리키일지도 모른다···
 			if (exp < _expTable[level]) {
 				break;
 			}
@@ -61,13 +37,6 @@ public final class ExpTable {
 		return 100.0D * ((exp - getExpByLevel(level)) / getNeedExpNextLevel(level));
 	}
 
-	/**
-	 * 현재의 레벨로부터, 경험치의 페널티 레이트를 요구한다
-	 * 
-	 * @param level
-	 *            현재의 레벨
-	 * @return 요구된 경험치의 페널티 레이트
-	 */
 	public static double getPenaltyRate(int level) {
 		if (level < 50) {
 			return 1.0;
@@ -78,9 +47,6 @@ public final class ExpTable {
 		return expPenalty;
 	}
 
-	/**
-	 * 경험치 테이블(누적치) Lv0-100
-	 */
 	private static final int _expTable[] = { 0, 125, 300, 500, 750, 1296, 2401,
 			4096, 6581, 10000, 14661, 20756, 28581, 38436, 50645, 0x10014,
 			0x14655, 0x19a24, 0x1fd25, 0x27114, 0x2f7c5, 0x39324, 0x44535,
@@ -99,12 +65,7 @@ public final class ExpTable {
 			0x594ffe32, 0x5b764d76, 0x5d9c9cba, 0x5fc2ebfe, 0x61e93b42,
 			0x640f8a86, 0x6635d9ca, 0x685c290e, 0x6a827852, 0x6ca8c796,
 			0x6ecf16da,
-			/*0xDD9E2DB4, 0x6FFF43C0, 0x713FB300, 0xB71B000,
-			0xB903480, 0x74D33A00, 0x76046700, 0x77359400, 0x83215600,
-			0x8F0D1800, 0x9AF8DA00, 0xA6E49C00, 0xB2D05E00, 0xBEBC2000,
-			0xCAA7E200, 0xD693A400, 0xE27F6600, 0xEE6B2800, 0xF1661880,
-			0xF2974580, 0xF3C87280, 0xF4610900, 0xF5923600, 0xF6C36300,
-			0xF7F49000, 0xF925BD00, 0xFA56EA00, 0xFB881700,*/ };
+			};
 
 	private static final int _expPenalty[] = { Config.LV50_EXP, Config.LV51_EXP, Config.LV52_EXP, Config.LV53_EXP,
 			Config.LV54_EXP, Config.LV55_EXP, Config.LV56_EXP, Config.LV57_EXP, Config.LV58_EXP, Config.LV59_EXP,

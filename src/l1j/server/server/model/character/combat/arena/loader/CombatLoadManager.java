@@ -1,9 +1,10 @@
+// 전투 경기 자료를 초기화하고 유형에 맞는 경기 진행 객체를 만든다.
 package l1j.server.server.model.character.combat.arena.loader;
 
 import java.util.concurrent.ConcurrentHashMap;
 
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.combat.arena.CombatEGameType;
 import l1j.server.server.model.character.combat.arena.CombatInformation;
 import l1j.server.server.model.character.combat.arena.CombatObserver;
@@ -16,7 +17,6 @@ import l1j.server.server.model.item.reward.AbstractReward;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_NOTIFICATION_MESSAGE;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Stream.ProtoOutputStream;
 import l1j.server.server.shared.PropertyReader;
 import l1j.server.server.shared.SimpleRgb;
 import l1j.server.server.shared.command.Command;
@@ -51,7 +51,7 @@ public class CombatLoadManager implements Command{
 	public static int COMBAT_TRAPS_SPAWN_SECOND;
 	public static int COMBAT_TRAPS_SPAWN_PROB_BY_MILLION;
 	public static int COMBAT_QUIT_DELAY_SECOND;
-	
+
 	public static SimpleRgb COMBAT_WINNER_MESSAGE_RGB;
 	public static int COMBAT_WINNER_MESSAGE_DURATION;
 	public static SimpleRgb COMBAT_LOSER_MESSAGE_RGB;
@@ -59,8 +59,8 @@ public class CombatLoadManager implements Command{
 	public static SimpleRgb COMBAT_RANKER_MESSAGE_RGB;
 	public static int COMBAT_RANKER_MESSAGE_DURATION;
 	public static SimpleRgb COMBAT_DELAY_MESSAGE_RGB;
-	public static int COMBAT_DELAY_MESSAGE_DURATION;	
-	
+	public static int COMBAT_DELAY_MESSAGE_DURATION;
+
 	public static int COMBAT_BT_LIFT_GFXID;
 	public static int COMBAT_BT_CHEST_DROPITEM_AMOUNT;
 	public static int COMBAT_BT_CHEST_DROP_RANGE;
@@ -70,13 +70,13 @@ public class CombatLoadManager implements Command{
 	public static int COMBAT_BT_MONSTER_PACK;
 	public static int COMBAT_BT_MASTER_DEATH_DELAY;
 	public static int COMBAT_BT_CHANDLERY_SHOP_ID;
-	
+
 	private CommandTree _commands;
 	private ConcurrentHashMap<Integer, CombatObserver> _current_observers;
 	private CombatLoadManager(){
 		_current_observers = new ConcurrentHashMap<Integer, CombatObserver>(8);
 	}
-	
+
 	private CombatObserver create_observer(CombatEGameType g_type, CombatInformation c_info, AbstractReward[][] reward_2d){
 		if(g_type.equals(CombatEGameType.BATTLE_FIELD))
 			return BattleFieldObserver.newInstance(c_info, reward_2d);
@@ -86,7 +86,7 @@ public class CombatLoadManager implements Command{
 			return  BattleTournamentObserver.newInstance(c_info, reward_2d);
 		throw new IllegalArgumentException(String.format("invalid game type %s", g_type.name()));
 	}
-	
+
 	public CombatObserver create_observer(CombatEGameType g_type){
 		CombatInformation c_info = CombatInformationLoader.getInstance().select(g_type);
 		AbstractReward[][] reward_2d = CombatRewardLoader.getInstance().get(g_type);
@@ -104,19 +104,19 @@ public class CombatLoadManager implements Command{
 		});
 		return observer;
 	}
-	
+
 	public CombatObserver execute_observer(CombatEGameType g_type){
 		if(g_type.equals(CombatEGameType.NONE))
 			return null;
-		
+
 		CombatObserver observer = create_observer(g_type);
 		return CombatObserver.execute(observer);
 	}
-	
+
 	public CombatObserver get_current_observer(int combat_id){
 		return _current_observers.get(combat_id);
 	}
-	
+
 	public void load(){
 		_commands = createCommand();
 		load_config();
@@ -124,7 +124,7 @@ public class CombatLoadManager implements Command{
 		CombatTrapsLoader.getInstance();
 		CombatInformationLoader.getInstance();
 	}
-	
+
 	private void load_config(){
 		PropertyReader reader = null;
 		try{
@@ -132,21 +132,21 @@ public class CombatLoadManager implements Command{
 			COMBAT_TRAPS_SPAWN_SECOND = reader.readInt("TrapsSpawnSecond", "60");
 			COMBAT_TRAPS_SPAWN_PROB_BY_MILLION = reader.readInt("TrapsSpawnProbabilityByMillion", "10000");
 			COMBAT_QUIT_DELAY_SECOND = reader.readInt("QuitDelaySecond", "15");
-			
+
 			COMBAT_WINNER_MESSAGE_DURATION = reader.readInt("WinnerMessageDuration", "10");
 			COMBAT_WINNER_MESSAGE_RGB = SimpleRgb.fromRgb(
-					reader.readInt("WinnerMessageColor_R", "50"), 
-					reader.readInt("WinnerMessageColor_G", "100"), 
+					reader.readInt("WinnerMessageColor_R", "50"),
+					reader.readInt("WinnerMessageColor_G", "100"),
 					reader.readInt("WinnerMessageColor_B", "50")
 				);
-			
+
 			COMBAT_LOSER_MESSAGE_DURATION = reader.readInt("LoserMessageDuration", "10");
 			COMBAT_LOSER_MESSAGE_RGB = SimpleRgb.fromRgb(
 					reader.readInt("LoserMessageColor_R", "100"),
 					reader.readInt("LoserMessageColor_G", "100"),
 					reader.readInt("LoserMessageColor_B", "200")
 				);
-			
+
 			COMBAT_RANKER_MESSAGE_DURATION = reader.readInt("RankerMessageDuration", "10");
 			COMBAT_RANKER_MESSAGE_RGB = SimpleRgb.fromRgb(
 					reader.readInt("RankerMessageColor_R", "200"),
@@ -160,7 +160,7 @@ public class CombatLoadManager implements Command{
 					reader.readInt("DelayMessageColor_G", "50"),
 					reader.readInt("DelayMessageColor_B", "50")
 				);
-			
+
 			COMBAT_BT_LIFT_GFXID = reader.readInt("BattleTournamentLiftGfxId", "15015");
 			COMBAT_BT_CHEST_DROPITEM_AMOUNT = reader.readInt("BattleTournamentChestDropItemAmount", "4");
 			COMBAT_BT_CHEST_DROP_RANGE = reader.readInt("BattleTournamentChestDropRange", "3");
@@ -171,7 +171,7 @@ public class CombatLoadManager implements Command{
 			COMBAT_BT_MASTER_DEATH_DELAY = reader.readInt("BattleTournamentMasterDeathDelay", "10");
 			COMBAT_BT_CHANDLERY_SHOP_ID = reader.readInt("BattleTournamentChandleryShopId", "200006");
 		}catch(Exception e){
-			
+
 		}finally{
 			if(reader != null){
 				reader.dispose();
@@ -179,7 +179,7 @@ public class CombatLoadManager implements Command{
 			}
 		}
 	}
-	
+
     public static SC_NOTIFICATION_MESSAGE create_winner_message(){
         return create_result_message(true, COMBAT_WINNER_MESSAGE_RGB, COMBAT_WINNER_MESSAGE_DURATION);
     }
@@ -190,27 +190,23 @@ public class CombatLoadManager implements Command{
         return create_result_message(String.format("경기가 종료되었습니다. %s! %d초 후 마을로 이동됩니다.", is_winner ? "승리" : "패배", duration), rgb, duration);
     }
     public static SC_NOTIFICATION_MESSAGE create_result_message(String s, SimpleRgb rgb, int duration){
-        return SC_NOTIFICATION_MESSAGE.of(s, rgb, duration);  
+        return SC_NOTIFICATION_MESSAGE.of(s, rgb, duration);
     }
 
-    /**
-     * [수정] 승/패/랭커 3종 통지 — 이전엔 ProtoOutputStream[] 를 만들어 소비자가
-     * 각각 sendPackets 했다면, 이제 패킷 자체를 반환하니 소비자는 Proto.send로 전송.
-     */
     public static SC_NOTIFICATION_MESSAGE[] create_result_notify(TeamKda winner_kda, UserKda[] ranker_kdas){
         return new SC_NOTIFICATION_MESSAGE[]{
                 create_winner_message(),
                 create_loser_message(),
                 create_result_message(
-                        String.format("경기랭커 - 킬러:%s(%d), 딜러:%s(%d), 탱커:%s(%d)", 
+                        String.format("경기랭커 - 킬러:%s(%d), 딜러:%s(%d), 탱커:%s(%d)",
                                 ranker_kdas[0] == null ? "null" : ranker_kdas[0].get_character_name(), ranker_kdas[0] == null ? 0 : ranker_kdas[0].get_kill(),
                                 ranker_kdas[1] == null ? "null" : ranker_kdas[1].get_character_name(), ranker_kdas[1] == null ? 0 : ranker_kdas[1].get_damage(),
                                 ranker_kdas[2] == null ? "null" : ranker_kdas[2].get_character_name(), ranker_kdas[2] == null ? 0 : ranker_kdas[2].get_tanking()
-                        ), 
+                        ),
                         COMBAT_RANKER_MESSAGE_RGB, COMBAT_RANKER_MESSAGE_DURATION),
         };
     }
-	
+
 	public void dispose(){
 	}
 
@@ -218,13 +214,13 @@ public class CombatLoadManager implements Command{
 	public void execute(CommandArgs args) {
 		_commands.execute(args, new StringBuilder(256).append(_commands.to_operation()));
 	}
-	
+
 	private CommandTree createCommand(){
 		return new CommandTree(".배틀시스템", "배틀시스템 명령어: [1.인스턴스][2.리로드]", null)
 		.add_command(createViewCommand())
 		.add_command(createReloadCommand());
 	}
-	
+
 	private CommandTree createViewCommand(){
 		return new CommandTree("1", "인스턴스명령어: [1.열린목록][2.강제종료]", null)
 		.add_command(new CommandTree("1", "", null){
@@ -247,7 +243,7 @@ public class CombatLoadManager implements Command{
 					args.notify(String.format("배틀필드 아이디 %d에 대해 현재 열려있는 인스턴스를 찾을 수 없습니다.", combat_id));
 					return;
 				}
-				
+
 				String msg = String.format("운영자에 의해 진행중인 %s이(가) %d초 후 강제 종료됩니다.", observer.get_combat_info().get_game_type().to_kr_desc(), COMBAT_QUIT_DELAY_SECOND);
                 CWorld.getInstance().getAllPlayerStream()
                     .filter((User pc) -> pc != null && pc.is_combat_field())
@@ -265,7 +261,7 @@ public class CombatLoadManager implements Command{
 			}
 		});
 	}
-	
+
 	private CommandTree createReloadCommand(){
 		return new CommandTree("2", "리로드 관련 명령을 수행합니다.[1.컨피그][2.정보테이블][3.보상][4.트랩]", null)
 		.add_command(new CommandTree("1", "", null){

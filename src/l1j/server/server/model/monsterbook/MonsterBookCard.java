@@ -1,12 +1,11 @@
+// 도감 카드에 연결된 몬스터와 업적, 달성 기준을 정의한다.
 package l1j.server.server.model.monsterbook;
-
-import l1j.server.server.model.item.CDefinitionScript;
-
-import l1j.server.server.model.item.function.TeleportItemPayment;
 
 import java.sql.ResultSet;
 
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.item.CDefinitionScript;
+import l1j.server.server.model.item.function.TeleportItemPayment;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_ACHIEVEMENT_TELEPORT_ACk.eResultCode;
 
 public class MonsterBookCard {
@@ -45,11 +44,11 @@ public class MonsterBookCard {
 		mInfo.teleport_need_item_amount = rs.getInt("tel_need_item_amount");
 		return mInfo;
 	}
-	
+
 	public static MonsterBookCard newInstance(){
 		return new MonsterBookCard(TrophyTable.EMPTY);
 	}
-	
+
 	private int criteriaId;
 	private int achievementId;
 	private int npcId;
@@ -65,23 +64,23 @@ public class MonsterBookCard {
 	private MonsterBookCard(TrophyTable table){
 		trophyTable = table;
 	}
-	
+
 	public int getCriteriaId(){
 		return criteriaId;
 	}
-	
+
 	public int getAchievementId(){
 		return achievementId;
 	}
-	
+
 	public int getNpcId(){
 		return npcId;
 	}
-	
+
 	public String getNpcName(){
 		return npcName;
 	}
-	
+
 	public TrophyTable getTrophyTable(){
 		return trophyTable;
 	}
@@ -90,34 +89,34 @@ public class MonsterBookCard {
 		if (!TrophyTable.hasLevel(step)) throw new ArrayIndexOutOfBoundsException(step);
 		return trophyTable.GetKillCount(step);
 	}
-	
+
 	public int getWeekDifficulty(){
 		return week_difficulty;
 	}
-	
+
 	public int getWeekCompletedCount(){
 		return week_completed_count;
 	}
-	
+
 	public int getTeleportX(){
 		return teleport_x;
 	}
-	
+
 	public int getTeleportY(){
 		return teleport_y;
 	}
-	
+
 	public short getTeleportMapId(){
 		return teleport_mapId;
 	}
-	
+
 	public eResultCode doTeleport(User pc){
 		if(teleport_need_item_id <= 0 || teleport_need_item_amount <= 0 || !pc.getMap().isEscapable())
 			return eResultCode.TELEPORT_FAIL_WRONG_LOCATION;
-		
+
 		if (!TeleportItemPayment.hasPortalCost(pc, teleport_need_item_id, teleport_need_item_amount))
 			return eResultCode.TELEPORT_FAIL_NOT_ENOUGH_ADENA;
-		
+
 		if (!TeleportItemPayment.chargePortal(pc, teleport_need_item_id, teleport_need_item_amount,
 				teleport_x, teleport_y, teleport_mapId, true, null))
 			return eResultCode.TELEPORT_FAIL_WRONG_LOCATION;

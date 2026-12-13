@@ -1,16 +1,17 @@
+// 특수 무기 효과의 범위 피해와 상태 이상을 적용한다.
 package l1j.server.server.model.character.combat.attack;
 
 import l1j.server.server.model.AreaBasedRule;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CCreature;
 import l1j.server.server.model.character.action.CAttackAction;
 import l1j.server.server.model.character.effect.poison.DamagePoison;
-import l1j.server.server.model.character.skill.CSkillInfo;
 import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.character.skill.CSkillInfo;
 import l1j.server.server.model.item.proc.CWeaponEnchantMagic.Definition;
 import l1j.server.server.model.item.proc.CWeaponEnchantMagic.EffectTarget;
 import l1j.server.server.model.item.proc.CWeaponEnchantMagic.EraseMode;
@@ -25,7 +26,6 @@ import l1j.server.server.model.world.effect.CEffectSpawn;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.utils.GameUtils;
 
-/** Status effects and splash damage that settle after the original hit is accepted. */
 public final class CWeaponProcSpecial {
     private static final int HOLD_GROUND_EFFECT = 81182;
 
@@ -90,7 +90,6 @@ public final class CWeaponProcSpecial {
             final long attackerId = world.smartIdOf(attacker);
             final long targetId = world.smartIdOf(target);
             if (attackerId == 0L || targetId == 0L || !rollStatus(definition, enchant)) return;
-            // Capture exactly the same admission snapshot as the old owner task.
             final long attackerLife = User.focusWaveLifeOf(attacker);
             final long targetLife = User.focusWaveLifeOf(target);
             final int session = attacker.getSessionStamp();
@@ -108,7 +107,6 @@ public final class CWeaponProcSpecial {
                         attackerId, targetId, attackerLife, targetLife, session,
                         attackerTerrain, targetTerrain, weaponGeneration, terrain);
             } else {
-                // Same NPC mailbox and admission policy, but no temporary WheelTask.
                 server.postNpcWeaponStatus(monster, attacker, weapon, definition, enchant,
                         attackerId, targetId, attackerLife, targetLife, session,
                         attackerTerrain, targetTerrain, weaponGeneration, terrain);
@@ -131,7 +129,6 @@ public final class CWeaponProcSpecial {
         if (target instanceof User pc) {
             return !AreaBasedRule.blocksPcWeaponHit(attacker, pc);
         }
-        // The managed Disease modifiers and retirement are implemented for player targets only.
         return skill != CSkillId.DISEASE && target instanceof CMonster monster
                 && !CAttackAction.isSpecialNpcImmune(attacker, monster)
                 && !CAttackHelper.isSafeZoneAttackBlocked(attacker, target);
@@ -214,7 +211,6 @@ public final class CWeaponProcSpecial {
                 || CWorldMap.getInstance().findMap(terrain.getId()) != terrain;
     }
 
-    /** NPC owner-only completion of an already successful roll; never roll twice. */
     public static void applyNpcStatusFromOwner(User attacker, CMonster target,
             CItem weapon, Definition definition, int enchant, long attackerId, long targetId,
             long attackerLife, long targetLife, int session, int attackerTerrain, int targetTerrain,

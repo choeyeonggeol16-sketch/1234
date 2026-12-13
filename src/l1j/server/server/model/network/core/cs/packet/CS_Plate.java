@@ -1,15 +1,16 @@
+// 표지판을 선택하면 연결된 동작을 실행한다.
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.server.model.npc.dialog.NPCTalkDataTable;
-import l1j.server.server.model.npc.dialog.CNpcTalkData;
-import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CAuctionBoard;
 import l1j.server.server.model.Instance.CBoard;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
+import l1j.server.server.model.npc.dialog.CNpcTalkData;
+import l1j.server.server.model.npc.dialog.NPCTalkDataTable;
 
 public final class CS_Plate {
 

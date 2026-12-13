@@ -1,11 +1,10 @@
+// 마법별 계수와 직업 및 속성 보정을 반영해 피해량을 계산한다.
 package l1j.server.server.model;
 
-/** Shared primitive arithmetic for the elemental A and magic-defense B coefficients. */
 public final class SpellDamageFormula {
     private SpellDamageFormula() {}
 
     private static final int MAX_COEFFICIENT = 1000;
-    // x^10 <= 1000^10 < 2^100. A pair of longs is sufficient.
     private static final long[] POW10_LOW = new long[MAX_COEFFICIENT + 1];
     private static final long[] POW10_HIGH = new long[MAX_COEFFICIENT + 1];
     static {
@@ -22,10 +21,10 @@ public final class SpellDamageFormula {
 
     public static int classCoefficient100(int defenderType) {
         return switch (defenderType) {
-        case 0 -> 230; // prince
-        case 1, 5, 7 -> 240; // knight, dragon knight, warrior
-        case 2, 4, 6 -> 220; // elf, dark elf, illusionist
-        case 3 -> 200; // wizard
+        case 0 -> 230;
+        case 1, 5, 7 -> 240;
+        case 2, 4, 6 -> 220;
+        case 3 -> 200;
         default -> 0;
         };
     }
@@ -38,8 +37,6 @@ public final class SpellDamageFormula {
 
     public static int coefficientA100(int totalInt, int totalSp, int trueSp, int elementResist) {
         final int er = Math.min(100, elementResist);
-        // SP includes MB+ML. Remove them exactly once, as confirmed by Ability.
-        // A*100 = 100 + floor(75*(INT+bonusSP-12)/8) - ER.
         return coefficientA100((long) totalInt + totalSp - trueSp, er);
     }
 
@@ -47,10 +44,6 @@ public final class SpellDamageFormula {
         return coefficientA100(totalInt + additionalSp, Math.clamp(elementResist, -100, 100));
     }
 
-    /** Historical PC-style additive elemental adjustment, with the previous NPC neutral
-     * balance preserved. Raw template 100 is neutral; 150 adds 0.50 to A, not 50%
-     * to the whole spell. Explicit template immunity (0) is handled by the caller.
-     * This NPC mapping is a reconstruction for comparison, not a certified NC formula. */
     public static int spellNpcElementCoefficientA100(int totalInt, long additionalSp, int elementRate) {
         if (elementRate < 0 || elementRate > 255) throw new IllegalArgumentException("Invalid NPC element rate");
         return coefficientA100((long) totalInt + additionalSp, 200 - elementRate);
@@ -76,8 +69,6 @@ public final class SpellDamageFormula {
     public static int spellCoefficientB100(int classCoefficient, int defenderWis, long mrMinusHit) {
         final int c100 = Math.clamp(classCoefficient - 2L * (Math.max(0, defenderWis) / 2), 0, MAX_COEFFICIENT);
         if (mrMinusHit <= 1L || c100 == 0) return c100;
-        // Correct the floating point estimate at exact decimal boundaries:
-        // k <= c100 / mr^(3/10) iff k^10 * mr^3 <= c100^10.
         int b = (int) Math.floor(c100 * StrictMath.pow((double) mrMinusHit, -0.3));
         while (b > 0 && !atLeast(b, c100, mrMinusHit)) --b;
         while (b < c100 && atLeast(b + 1, c100, mrMinusHit)) ++b;

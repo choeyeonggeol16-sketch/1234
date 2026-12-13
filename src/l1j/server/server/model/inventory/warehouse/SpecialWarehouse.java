@@ -1,29 +1,32 @@
+// 특수 창고의 보관 품목을 불러오고 변경 내용을 저장한다.
 package l1j.server.server.model.inventory.warehouse;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.List;
 import java.util.logging.Logger;
 
 import l1j.server.Config;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.character.companion.instance.CPetDB;
 import l1j.server.server.utils.SQLUtil;
 
 public class SpecialWarehouse extends Warehouse {
 	private static final long serialVersionUID = 1L;
 	protected static Logger _log = Logger.getLogger(SpecialWarehouse.class.getName());
-	
+
 	public SpecialWarehouse(String an) {
 		super(an);
 	}
-	
+
 	@Override
 	protected int getMax() {
 		return Config.MAX_PERSONAL_WAREHOUSE_ITEM;
 	}
-	
+
 	@Override
 	public synchronized void loadItems() {
         assertWarehouseActive();
@@ -33,7 +36,7 @@ public class SpecialWarehouse extends Warehouse {
 		try {
             assertWarehouseReadsCurrent(SPECIAL_ROWS);
 			con = DatabaseFactory.getInstance().getConnection();
-			pstm = con.prepareStatement(l1j.server.server.model.character.companion.instance.CPetDB.itemCardSelect("character_special_warehouse", "char_name"));
+			pstm = con.prepareStatement(CPetDB.itemCardSelect("character_special_warehouse", "char_name"));
 			pstm.setString(1, getName());
 			rs = pstm.executeQuery();
 			loadItemsFromSnapshot(rs);
@@ -51,11 +54,9 @@ public class SpecialWarehouse extends Warehouse {
         installLoadedSnapshot(readDetachedSnapshot(rs));
     }
 
-    /** Read detached items only; no warehouse/world mutation or JDBC writes. */
-    public static java.util.List<CItem> readDetachedSnapshot(ResultSet rs) throws SQLException {
+    public static List<CItem> readDetachedSnapshot(ResultSet rs) throws SQLException {
         return readWarehouseRows(rs, SPECIAL_ROWS);
     }
-
 
 	@Override
 	public synchronized void insertItem(CItem item) {
@@ -78,6 +79,5 @@ public class SpecialWarehouse extends Warehouse {
         submitWarehouseDelete(SPECIAL_ROWS, item);
         _items.remove(item);
 	}
-
 
 }

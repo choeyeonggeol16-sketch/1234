@@ -1,3 +1,4 @@
+// 자존심 아이템의 소유 대상 번호와 이름을 보관한다.
 package l1j.server.server.model.item.pride;
 
 import java.sql.ResultSet;
@@ -18,17 +19,17 @@ public class PrideInfo {
 		pInfo.target_name = target_name;
 		return pInfo;
 	}
-	
+
 	private static PrideInfo newInstance(){
 		return new PrideInfo();
 	}
-	
+
 	private int object_id;
 	private int target_object_id;
 	private String target_name;
-	
+
 	private PrideInfo(){}
-	
+
 	public int get_object_id(){
 		return object_id;
 	}

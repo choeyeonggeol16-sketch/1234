@@ -1,9 +1,9 @@
+// 퀘스트 아이템에 연결된 대화 화면을 전송한다.
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 
-/** ID-to-HTML mapping for item-triggered quest and NPC dialogue, with original keys retained. */
 final class QuestDialogueItems {
     private QuestDialogueItems() {}
 

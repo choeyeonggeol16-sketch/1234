@@ -1,3 +1,4 @@
+// 아이템 사용 전에 소유권과 사용 조건을 검사한다.
 package l1j.server.server.model.network.core.cs.packet;
 
 import l1j.server.server.model.Instance.CItem;

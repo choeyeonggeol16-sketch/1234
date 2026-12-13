@@ -1,11 +1,12 @@
+// 주택 매각 신청 정보를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.network.buffer.Assemble;
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 
 public final class SC_SellHouse {
     private SC_SellHouse() {}
@@ -24,7 +25,7 @@ public final class SC_SellHouse {
             buffer.writeD(0);
             buffer.writeD(100000);
             buffer.writeD(100000);
-            buffer.writeD(CInventory.MAX_AMOUNT - 1); // Leave room for a first bid.
+            buffer.writeD(CInventory.MAX_AMOUNT - 1);
             buffer.writeH(0);
             buffer.writeS("agsell");
             buffer.writeS("agsell " + (houseNumber == null ? "" : houseNumber));

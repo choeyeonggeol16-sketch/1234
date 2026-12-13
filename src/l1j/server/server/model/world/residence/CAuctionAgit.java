@@ -1,3 +1,4 @@
+// 아지트 경매를 새로 열거나 다시 등록할 때 회차와 마감 시각을 정한다.
 package l1j.server.server.model.world.residence;
 
 import java.util.Calendar;
@@ -6,7 +7,6 @@ import java.util.TimeZone;
 import l1j.server.Config;
 import l1j.server.server.shared.GameRandom;
 
-/** Builds separate rounds for a house sale, foreclosure or vacant relisting. */
 final class CAuctionAgit {
     private CAuctionAgit() {}
 
@@ -21,7 +21,6 @@ final class CAuctionAgit {
         return board;
     }
 
-    /** Use the committed ID and deadline. A pending timer still refers to the old board. */
     static CAuctionBoardData relist(CAuctionBoardData previous, long id, int opening, Calendar end) {
         final var board = new CAuctionBoardData();
         board.setHouseId(previous.getHouseId());
@@ -40,7 +39,6 @@ final class CAuctionAgit {
         board.publishBid(new AuctionInfo(opening, "", 0, 0));
     }
 
-    // The legacy migration assigns a house number only to its initial round.
     static long newRoundId(long previous) {
         long id;
         do { id = GameRandom.secureToken() | (1L << 32); } while (id == previous);

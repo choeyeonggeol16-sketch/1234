@@ -1,3 +1,4 @@
+// 수신한 확장 패킷을 읽고 메시지 종류에 맞는 처리기로 넘긴다.
 package l1j.server.server.packets.Protocol.MainServer.Proto.Dispatch;
 
 import java.util.logging.Logger;
@@ -32,18 +33,11 @@ public final class CS_ExtendedProto {
 			final int len = (frames[pos + 3] & 0xFF) | ((frames[pos + 4] & 0xFF) << 8);
 			final int body = pos + FRAME_HEADER;
 
-			/*
-			 * 클라이언트가 붙이는
-			 * 5 byte NULL padding.
-			 */
 			if (opcode == 0 && msgId == 0 && len == 0) {
 				pos = body;
 				continue;
 			}
 
-			/*
-			 * 잘린 frame 이후는 신뢰하지 않는다.
-			 */
 			if (body + len > end) {
 				LOGGER.warning(String.format(
 						"[GAME PROTO] truncated frame opcode=0x%02X msgId=0x%04X need=%d have=%d",

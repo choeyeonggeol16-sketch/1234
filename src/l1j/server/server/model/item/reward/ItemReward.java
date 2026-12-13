@@ -1,3 +1,4 @@
+// 캐릭터에게 보상 아이템을 지급하고 수량을 알린다.
 package l1j.server.server.model.item.reward;
 
 import l1j.server.server.datatables.CObjectDB;
@@ -8,9 +9,9 @@ public class ItemReward extends AbstractReward{
 	public static ItemReward newInstance(){
 		return new ItemReward();
 	}
-	
+
 	private ItemReward(){}
-	
+
 	@Override
 	public void do_reward(User pc) {
 		int item_id = get_reward_asset_id();
@@ -21,7 +22,7 @@ public class ItemReward extends AbstractReward{
 			for(int i=item_amount - 1; i>=0; --i)
 				pc.getInventory().CreateOrAddItem(item_id, 1);
 		}else{
-			pc.getInventory().CreateOrAddItem(item_id, item_amount);			
+			pc.getInventory().CreateOrAddItem(item_id, item_amount);
 		}
 	}
 }

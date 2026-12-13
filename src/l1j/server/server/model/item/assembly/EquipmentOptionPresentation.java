@@ -1,3 +1,4 @@
+// 장비 설명창에 강화 단계와 특수 옵션을 기록한다.
 package l1j.server.server.model.item.assembly;
 
 import java.util.Arrays;
@@ -9,9 +10,9 @@ import l1j.server.server.model.character.combat.titan.TitanProcEngine;
 import l1j.server.server.model.character.effect.poison.PoisonEffect;
 import l1j.server.server.model.character.scheduler.CRegenController;
 import l1j.server.server.model.inventory.CSetItem;
+import l1j.server.server.model.inventory.CUserEquipment;
 import l1j.server.server.model.inventory.EquipmentEnchantOptions;
 import l1j.server.server.model.inventory.EquipmentTraits;
-import l1j.server.server.model.inventory.CUserEquipment;
 import l1j.server.server.model.item.EquipmentBlessing;
 import l1j.server.server.model.item.ItemEffectRegistry;
 import l1j.server.server.model.item.ItemStat;
@@ -24,7 +25,6 @@ import l1j.server.server.templates.CItemConstInfo;
 import l1j.server.server.utils.ItemPresentOutStream;
 import l1j.server.server.utils.eKind;
 
-/** Builds weapon, armor and accessory tooltips from the equipped stat definitions. */
 final class EquipmentOptionPresentation {
     private static final int WINDBLADE_DAGGER_ID = 12;
     private static final int LIFE_DAGGER_ID = 203020;
@@ -240,7 +240,6 @@ final class EquipmentOptionPresentation {
         final int itemId = item.getItemId();
         final var definitions = CItemTriggerSkill.current().definitionsFor(itemId);
         if (definitions.isEmpty()) return false;
-        // Betrayer and both Holy Elven Shield variants keep their combat procs private.
         final boolean showReduction = itemId != 22263 && itemId != 900046 && itemId != 900071;
         final String name = item.getItem().getMagicName();
         boolean useEffectName = false;
@@ -295,12 +294,8 @@ final class EquipmentOptionPresentation {
         if (!weapon) out.writeH(-1);
         out.writeD(item.getWeight());
 
-        // Record 2 is signed-byte enchant/armor AC, not an unsigned byte.
-        // Legacy or GM test gear can exceed that range. Preserve the exact value
-        // using a required text record instead of wrapping or dropping it.
         if (ItemPresentOutStream.isNativeOptionValue(2, displayedEnchant)) {
             out.writeNativeOption(2, displayedEnchant);
-            // Keep the separate weapon damage pair directly after the raw enchant.
             if (weaponEnchantDamage != 0) out.writeWeaponDmg(weaponEnchantDamage, weaponEnchantDamage);
         } else if (weapon) {
             final long damage = weaponEnchantDamage != 0 ? weaponEnchantDamage : displayedEnchant;

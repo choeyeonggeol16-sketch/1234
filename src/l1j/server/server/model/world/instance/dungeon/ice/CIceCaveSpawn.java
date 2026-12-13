@@ -1,3 +1,4 @@
+// 얼음 동굴에 몬스터와 문을 배치하고 종료 시 참가자를 귀환시킨다.
 package l1j.server.server.model.world.instance.dungeon.ice;
 
 import java.util.logging.Level;
@@ -7,15 +8,14 @@ import l1j.server.server.IdFactory;
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.world.cleanup.MapCleaner;
+import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.world.instance.CInstantZoneManager;
 import l1j.server.server.shared.GameRandom;
 
-/** Shared door and NPC placement for encounters using the ice-cave template. */
 public final class CIceCaveSpawn {
     private static final Logger LOG = Logger.getLogger(CIceCaveSpawn.class.getName());
 

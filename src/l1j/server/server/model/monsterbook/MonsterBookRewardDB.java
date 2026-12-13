@@ -1,26 +1,26 @@
+// 도감의 등급별 보상 정보를 불러오고 보상 지급을 처리한다.
 package l1j.server.server.model.monsterbook;
 
-import l1j.server.server.model.item.CDefinitionScript;
-
-import java.util.ArrayList;
+import java.sql.Connection;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.Config;
+import l1j.server.DatabaseFactory;
 import l1j.server.server.datatables.ExpTable;
-import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.model.item.cooking.CCooking;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_COMPLETED_ACHIEVEMENT_REWARD_ACK;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_COMPLETED_ACHIEVEMENT_REWARD_ACK.eResultCode;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.storage.cached.CUser.CharacterSnapshot;
-
-import l1j.server.DatabaseFactory;
-import l1j.server.server.model.Instance.User;
 
 public class MonsterBookRewardDB {
 	private static volatile MonsterBookRewardDB _instance;
@@ -29,13 +29,12 @@ public class MonsterBookRewardDB {
 			_instance = new MonsterBookRewardDB();
 		return _instance;
 	}
-	
+
     public static synchronized void reload(){
         _instance = new MonsterBookRewardDB();
     }
 
     public static synchronized void release(){
-        // A reader may still own the old generation. Do not clear its data.
         _instance = null;
     }
 
@@ -50,7 +49,6 @@ public class MonsterBookRewardDB {
         }
     }
 
-    /** Ordinary rewards apply to every card. Script grades start at one, card levels at zero. */
     private record RewardData(List<List<MonsterBookReward>> levels) {
         static RewardData load() throws SQLException {
             final var byLevel = new ArrayList<List<MonsterBookReward>>(TrophyTable.LEVEL_COUNT);
@@ -88,7 +86,6 @@ public class MonsterBookRewardDB {
         int amount() { return after - before; }
     }
 
-    /** All ordinary reward effects share the existing inventory receipt. */
     public static void ClaimReward(User pc, int achievementId) {
         if (pc == null) return;
         if (!MonsterBookManager.BQS_IS_ONUPDATE_BOOKS) {
@@ -139,7 +136,6 @@ public class MonsterBookRewardDB {
                 tx.onFailure(() -> reply(pc, achievementId, eResultCode.REQUEST_REWARD_FAIL));
                 tx.commitAfterInventoryRelease(() -> {
                     book.CompleteReward(pc, criteriaId, achievementId, level);
-                    // Install durable EXP before the owner FIFO is released.
                     if (experience != null) pc.publishCommittedExperience(experience.amount());
                     UserMonsterBookDB.endPersistence();
                 }, () -> {
@@ -198,7 +194,7 @@ public class MonsterBookRewardDB {
         tx.sql(con -> ApplyExperience(con, characterId, credit.level(), credit.before(), credit.after()));
     }
 
-    static void ApplyExperience(java.sql.Connection con, int characterId, int level, int before, int after)
+    static void ApplyExperience(Connection con, int characterId, int level, int before, int after)
             throws SQLException {
         try (var update = con.prepareStatement("UPDATE characters SET Exp=? WHERE objid=? AND level=? AND Exp=?")) {
             update.setInt(1, after);
@@ -228,7 +224,6 @@ public class MonsterBookRewardDB {
     }
 
     public void dispose() {
-        // In-flight claims may still be reading this generation.
         synchronized (MonsterBookRewardDB.class) {
             if (_instance == this) _instance = null;
         }

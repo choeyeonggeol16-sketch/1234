@@ -1,4 +1,13 @@
+// 낚시 시작 조건을 확인하고 낚시 진행을 관리한다.
 package l1j.server.server.model.character.fishing;
+
+import static l1j.server.server.model.character.fishing.CFishingDB.BAIT_ITEM_ID;
+import static l1j.server.server.model.character.fishing.CFishingDB.CFishingRodInfo;
+import static l1j.server.server.model.character.fishing.CFishingDB.DROP_FULL;
+import static l1j.server.server.model.character.fishing.CFishingDB.DROP_MESSAGES;
+import static l1j.server.server.model.character.fishing.CFishingDB.DROP_SPECIAL;
+import static l1j.server.server.model.character.fishing.CFishingDB.FISHING_MAX_SLOTS;
+import static l1j.server.server.model.character.fishing.CFishingDB.FindFishingRod;
 
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
@@ -15,8 +24,8 @@ import l1j.server.server.model.map.CWorldMap;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import l1j.server.server.model.network.core.sc.packet.SC_CharVisualUpdate;
-import l1j.server.server.model.network.core.sc.packet.SC_InventoryIcon;
 import l1j.server.server.model.network.core.sc.packet.SC_Fishing;
+import l1j.server.server.model.network.core.sc.packet.SC_InventoryIcon;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
@@ -25,11 +34,6 @@ import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_FISHING_NOT;
 import l1j.server.server.storage.CacheD;
 
-import static l1j.server.server.model.character.fishing.CFishingDB.*;
-
-/**
- * 낚시 컨트롤러
- */
 public final class CFishingController {
 
     private static final Logger _log =
@@ -49,11 +53,6 @@ public final class CFishingController {
 
     private CFishingController() {
     }
-
-
-    // ---------------------------------------------------------------------
-    // membership -> CIO owner timer
-    // ---------------------------------------------------------------------
 
     public void StartFishing(User pc, int fishX, int fishY, int itemObjectId) {
         if (!CheckFishingCondition(pc) || !fishingMap(pc)) return;
@@ -102,11 +101,6 @@ public final class CFishingController {
         return TimeUnit.NANOSECONDS.toMillis(System.nanoTime());
     }
 
-    /**
-     * CIOThread의 FishingTask에서 호출한다.
-     *
-     * @return 다음 실행까지 delay(ms), 종료면 -1
-     */
     public long TimerExpired(final User pc, final long nowMs) {
         if (pc == null) {
             return -1L;
@@ -133,10 +127,6 @@ public final class CFishingController {
         return delay > 0L ? delay : 1L;
     }
 
-    // ---------------------------------------------------------------------
-    // player processing
-    // ---------------------------------------------------------------------
-
     private long AsyncTimerExpired(final User pc, final long nowMs) {
         if (!pc.isFishing()) {
             return -1L;
@@ -155,8 +145,6 @@ public final class CFishingController {
             EndFishing(pc);
             return -1L;
         }
-        // Never mutate charge, bait or rewards while an economy receipt owns
-        // the character inventory. Retry on the existing fishing timer.
         if (pc.isItemTransferBusy() || pc.isTradeResolving() || pc.getTradeID() != 0) {
             return TICK_MS;
         }
@@ -281,10 +269,6 @@ public final class CFishingController {
         }
     }
 
-    // ---------------------------------------------------------------------
-    // stop
-    // ---------------------------------------------------------------------
-
     public void EndFishing(User pc) {
         CancelFishing(pc, 1163, false);
     }
@@ -307,9 +291,6 @@ public final class CFishingController {
             _log.log(Level.FINE, "Fishing stop notification failed for " + pc.getId(), failure);
         }
     }
-
-    // reward helpers
-    // ---------------------------------------------------------------------
 
     private void distribute_message(
             int owner_object_id,String message,int effect_id){

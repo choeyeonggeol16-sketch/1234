@@ -1,31 +1,12 @@
-/*
- * This program is free software; you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation; either version 2, or (at your option)
- * any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA
- * 02111-1307, USA.
- *
- * http://www.gnu.org/copyleft/gpl.html
- */
+// 지도와 좌표를 함께 보관하고 조건에 맞는 이동 위치를 찾는다. (GPL 2 이상, 무보증. src/NOTICE.txt 참조)
 package l1j.server.server.model;
-
-import l1j.server.server.shared.GameRandom;
-
 
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.map.CWorldMap;
-import l1j.server.server.types.Point;
 import l1j.server.server.model.world.residence.CHouseLocation;
+import l1j.server.server.shared.GameRandom;
+import l1j.server.server.types.Point;
 
 public class CLocation extends Point {
 
@@ -110,7 +91,7 @@ public class CLocation extends Point {
 		return (this.getMap() == loc.getMap()) && (this.getX() == loc.getX())
 				&& (this.getY() == loc.getY());
 	}
-	
+
 	public boolean equals(CLocation loc){
 		return (getMap() == loc.getMap()) && (getX() == loc.getX())
 				&& (getY() == loc.getY());
@@ -148,11 +129,10 @@ public class CLocation extends Point {
 		if (max <= 0) {
 			return new CLocation(locX, locY, map);
 		}
-		//TODO 순간이동 사용시 제자리 텔레포트 방지
 		if(min < 5){
 			   min = 5;
 			}
-		
+
 		CLocation newLocation = new CLocation();
 		int newX = 0;
 		int newY = 0;
@@ -198,7 +178,7 @@ public class CLocation extends Point {
 			}
 			trial++;
 
-			if(diffX < 0 ||diffY <0) 
+			if(diffX < 0 ||diffY <0)
 				continue;
 			newX = locX1 + GameRandom.nextInt(diffX + 1);
 			newY = locY1 + GameRandom.nextInt(diffY + 1);
@@ -212,7 +192,7 @@ public class CLocation extends Point {
 			if (isRandomTeleport) {
 				if(newX == locX && newY == locY)
 					continue;
-				
+
 				if (CCastleLocation.checkInAllWarArea(newX, newY, mapId)) {
 					continue;
 				}
@@ -229,7 +209,6 @@ public class CLocation extends Point {
 		return newLocation;
 	}
 
-	// / 별자리 랜포 수정|
 	public static CLocation randomLocation2(int x, int y, CMap maps,
 			short mapid, int min, int max, boolean isRandomTeleport) {
 		if (min > max) {
@@ -257,13 +236,11 @@ public class CLocation extends Point {
 		int locY1 = locY - max;
 		int locY2 = locY + max;
 
-		// map 범위
 		int mapX1 = map.getX();
 		int mapX2 = mapX1 + map.getWidth();
 		int mapY1 = map.getY();
 		int mapY2 = mapY1 + map.getHeight();
 
-		// 최대에서도 맵의 범위내까지 보정
 		if (locX1 < mapX1) {
 			locX1 = mapX1;
 		}
@@ -277,11 +254,10 @@ public class CLocation extends Point {
 			locY2 = mapY2;
 		}
 
-		int diffX = locX2 - locX1; // x방향
-		int diffY = locY2 - locY1; // y방향
+		int diffX = locX2 - locX1;
+		int diffY = locY2 - locY1;
 
 		int trial = 0;
-		// 시행 회수를 범위 최소치에 의해 주기 때문에(위해)의 계산
 		int amax = (int) Math.pow(1 + (max * 2), 2);
 		int amin = (min == 0) ? 0 : (int) Math.pow(1 + ((min - 1) * 2), 2);
 		int trialLimit = 40 * amax / (amax - amin);
@@ -298,21 +274,16 @@ public class CLocation extends Point {
 
 			newLocation.set(newX, newY);
 
-			// if (x.getTileLineDistance(newLocation) < min) {
-			// continue;
-
-			// }
 			int a = Math.max(Math.abs(newLocation.getX() - x), Math
 					.abs(newLocation.getY() - y));
 			if (a < min) {
 				continue;
 			}
-			if (isRandomTeleport) { // 랜덤 텔레포트의 경우
-				if (CCastleLocation.checkInAllWarArea(newX, newY, mapId)) { // 몇개의 성에리어
+			if (isRandomTeleport) {
+				if (CCastleLocation.checkInAllWarArea(newX, newY, mapId)) {
 					continue;
 				}
 
-				// 몇개의 아지트내
 				if (CHouseLocation.isInHouse(newX, newY, mapId)) {
 					continue;
 				}
@@ -324,10 +295,8 @@ public class CLocation extends Point {
 		}
 		return newLocation;
 	}
-	// / 별자리 랜포 수정|
 
 	public static CLocation notOverlap(User pc, CLocation location) {
-		// TODO Auto-generated method stub
 		return null;
 	}
 }

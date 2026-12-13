@@ -1,16 +1,10 @@
+// 출석 보상 수령 결과를 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Attend.UserAttendanceState;
 
-/**
- * SC_ATTENDANCE_REWARD_ACK (0x03EF) — 보상 수령 응답
- *  1 attendance_id int32
- *  2 group_id int32
- *  3 status enum
- *  ⚠ 필드번호는 server 원본 SC_ATTENDANCE_REWARD_ACK의 writeTo 대조 (오류잡을 때 같이)
- */
 public final class SC_ATTENDANCE_REWARD_ACK extends ProtoPacket {
 
     private final int _attendanceId;
@@ -35,8 +29,6 @@ public final class SC_ATTENDANCE_REWARD_ACK extends ProtoPacket {
         w.enumV(3, _status.toInt());
     }
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, int _attendanceId, int _groupId, UserAttendanceState _status) {
         w.int32(1, _attendanceId);
             w.int32(2, _groupId);

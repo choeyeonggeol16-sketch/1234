@@ -1,34 +1,35 @@
+// 지정한 위치에 게임 객체를 생성한다.
 package l1j.server.server.utils;
 
-import l1j.server.server.model.item.CDefinitionScript;
-
-import l1j.server.server.datatables.CObjectDB;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.server.model.world.instance.dungeon.orim.OrimController;
 import l1j.server.server.ActionCodes;
 import l1j.server.server.IdFactory;
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.world.instance.dungeon.tower.bosscontroller.CDominanceSpawn;
 import l1j.server.server.model.Instance.CFieldObject;
-import l1j.server.server.model.Instance.CShopKeeper;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.CShopKeeper;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.model.map.CMap;
-import l1j.server.server.templates.CNPCClassConst;
+import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
+import l1j.server.server.model.world.instance.dungeon.orim.OrimController;
+import l1j.server.server.model.world.instance.dungeon.tower.bosscontroller.CDominanceSpawn;
 import l1j.server.server.shared.GameRandom;
+import l1j.server.server.templates.CNPCClassConst;
 
 public class CSpawnUtil {
 	private static Logger _log = Logger.getLogger(CSpawnUtil.class.getName());
 
-    /** Initialize an already-created dungeon NPC. Publication and door policy remain with the caller. */
     public static void initializeDungeonSpawn(CNPC field, CNPCClassConst npcTemplate, ResultSet rs,
             int mapid, boolean positionFromRow, int x, int y) throws SQLException {
         initializeFromRow(field, npcTemplate, CDefinitionScript.Row.jdbc(rs), mapid, positionFromRow, x, y);
@@ -53,7 +54,6 @@ public class CSpawnUtil {
         field.setSpawnLocation(rs.getString("location"));
     }
 
-	/** Legacy event spawns preserve direction, retry/sleep and the original last-candidate fallback. */
 	public static void prepareLegacyEventSpawn(CNPC npc, int x, int y, short MapId, int Heading, int randomRange) throws InterruptedException {
 		npc.setId(IdFactory.getInstance().nextId());
 		npc.setMap(MapId);
@@ -77,7 +77,6 @@ public class CSpawnUtil {
 		}
 	}
 
-	/** Publish only after any caller-specific door setup has completed. */
 	public static void publishLegacyEventSpawn(CNPC npc, int Heading) {
 		npc.setHomeX(npc.getX());
 		npc.setHomeY(npc.getY());
@@ -85,9 +84,8 @@ public class CSpawnUtil {
 
 		CWorld.getInstance().storeAndEnterWorld(npc);
 
-
 		npc.refreshLight();
-		npc.startChat(CNPC.CHAT_TIMING_APPEARANCE); // 채팅 개시
+		npc.startChat(CNPC.CHAT_TIMING_APPEARANCE);
 	}
 
 	private static boolean isPassableSpawnTile(CNPC npc) {
@@ -97,7 +95,6 @@ public class CSpawnUtil {
 		return map.isInMap(x, y) && map.isPassable(x, y);
 	}
 
-	/** Same near-player placement for the three legacy spawn entrypoints. */
 	private static void preparePlayerSpawn(CNPC npc, User pc, int randomRange) {
 		npc.setId(IdFactory.getInstance().nextId());
 		npc.setMap(pc.getMapId());
@@ -126,7 +123,6 @@ public class CSpawnUtil {
 		npc.setHeading(pc.getHeading());
 	}
 
-	/** Coordinate spawns retain their original sleep, direction and fallback. */
 	private static void prepareCoordinateSpawn(CNPC npc, int x, int y, short map, int randomRange) throws InterruptedException {
 		npc.setId(IdFactory.getInstance().nextId());
 		npc.setMap(map);
@@ -162,11 +158,11 @@ public class CSpawnUtil {
                 npc.dispose();
                 return null;
             }
-			
-			if (npcId == 181164) { //기르타스 큰화염
+
+			if (npcId == 181164) {
 			    SC_WorldPutObject.broadcastNpc(npc);
 			    SC_DoActionGFX.broadcast(npc, 4);
-			    npc.setStatus(4); 
+			    npc.setStatus(4);
 			    SC_WorldPutObject.broadcastNpc(npc);
 			    SC_DoActionGFX.broadcast(npc, 0);
 			    npc.setStatus(0);
@@ -176,16 +172,16 @@ public class CSpawnUtil {
 			}
 			npc.getNpcTemplate().doBornNpc(npc);
 			npc.refreshLight();
-			npc.startChat(CNPC.CHAT_TIMING_APPEARANCE); // 채팅 개시
+			npc.startChat(CNPC.CHAT_TIMING_APPEARANCE);
 			if (0 < timeMillisToDelete) {
-				npc.startTimedDelete(timeMillisToDelete);  
+				npc.startTimedDelete(timeMillisToDelete);
 			}
 		} catch (Exception e) {
 			e.printStackTrace();
 		}
 		return npc;
 	}
-	
+
 	public static CNPC spawn(User pc, int npcId, int randomRange, int timeMillisToDelete, int d) {
 		try {
 			CNPC npc = CObjectDB.CreateNPC(npcId);
@@ -193,10 +189,10 @@ public class CSpawnUtil {
 
 			CWorld.getInstance().storeAndEnterWorld(npc);
 
-			if (npcId == 181164) { // 기르타스 큰화염
+			if (npcId == 181164) {
 				SC_WorldPutObject.broadcastNpc(npc);
 				SC_DoActionGFX.broadcast(npc, 4);
-				npc.setStatus(4); 
+				npc.setStatus(4);
 				SC_WorldPutObject.broadcastNpc(npc);
 				SC_DoActionGFX.broadcast(npc, 0);
 				npc.setStatus(0);
@@ -206,11 +202,11 @@ public class CSpawnUtil {
 			}
 			npc.getNpcTemplate().doBornNpc(npc);
 			npc.refreshLight();
-			npc.startChat(CNPC.CHAT_TIMING_APPEARANCE); // 채팅 개시
+			npc.startChat(CNPC.CHAT_TIMING_APPEARANCE);
 			if (0 < timeMillisToDelete) {
-				npc.startTimedDelete(timeMillisToDelete);  
+				npc.startTimedDelete(timeMillisToDelete);
 			}
-			return npc; 
+			return npc;
 		} catch (Exception e) {
 			e.printStackTrace();
 		}
@@ -226,11 +222,11 @@ public class CSpawnUtil {
                 npc.dispose();
                 return;
             }
-			
-			if (npcId == 181164) { //기르타스 큰화염
+
+			if (npcId == 181164) {
 			    SC_WorldPutObject.broadcastNpc(npc);
 			    SC_DoActionGFX.broadcast(npc, 4);
-			    npc.setStatus(4); 
+			    npc.setStatus(4);
 			    SC_WorldPutObject.broadcastNpc(npc);
 			    SC_DoActionGFX.broadcast(npc, 0);
 			    npc.setStatus(0);
@@ -240,22 +236,22 @@ public class CSpawnUtil {
 			}
 			npc.getNpcTemplate().doBornNpc(npc);
 			npc.refreshLight();
-			npc.startChat(CNPC.CHAT_TIMING_APPEARANCE); // 채팅 개시
+			npc.startChat(CNPC.CHAT_TIMING_APPEARANCE);
 			if (0 < timeMillisToDelete) {
-				npc.startTimedDelete(timeMillisToDelete);  
+				npc.startTimedDelete(timeMillisToDelete);
 			}
 		} catch (Exception e) {
 			e.printStackTrace();
 		}
 	}
-	
+
 	public static void spawngmcmd(User pc, int npcId) {
 		try {
 			CNPC npc = CObjectDB.CreateNPC(npcId);
 			npc.setId(IdFactory.getInstance().nextId());
 			npc.setMap(pc.getMapId());
 			npc.CopyPositionFrom(pc);
-			
+
 			npc.setHomeX(pc.getX());
 			npc.setHomeY(pc.getY());
 			npc.setHeading(pc.getHeading());
@@ -264,20 +260,15 @@ public class CSpawnUtil {
                 npc.dispose();
                 return;
             }
-			
-			
 
 			npc.refreshLight();
-			npc.startChat(CNPC.CHAT_TIMING_APPEARANCE); // 채팅 개시
-			
+			npc.startChat(CNPC.CHAT_TIMING_APPEARANCE);
+
 		} catch (Exception e) {
 			e.printStackTrace();
 		}
 	}
 
-	/** 엔피씨를 스폰한다
-	 * @param x @param y @param map @param npcId @param randomRange
-	 * @param timeMillisToDelete @param movemap (이동시킬 맵을 설정한다 - 안타레이드) */
 	public static void spawn2(int x, int y, short map, int npcId, int randomRange, int timeMillisToDelete, int movemap) {
 		try {
 			CNPC npc = CObjectDB.CreateNPC(npcId);
@@ -287,9 +278,8 @@ public class CSpawnUtil {
 				npc.setHomeX(npc.getX());
 				npc.setHomeY(npc.getY());
 				npc.setHeading(5);
-			
-			
-			if(npcId == 900007 || npcId == 900008 || npcId == 900036 || npcId == 900037 || npcId == 900219 || npcId == 5101 || npcId == 5102){ // 이동할 맵 셋팅
+
+			if(npcId == 900007 || npcId == 900008 || npcId == 900036 || npcId == 900037 || npcId == 900219 || npcId == 5101 || npcId == 5102){
 				CFieldObject fobj = (CFieldObject)npc;
 				fobj.setMoveMapId(movemap);
 			}
@@ -299,15 +289,15 @@ public class CSpawnUtil {
 			npc.getNpcTemplate().doBornNpc(npc);
 			}
 			npc.refreshLight();
-			npc.startChat(CNPC.CHAT_TIMING_APPEARANCE); // 채팅 개시
+			npc.startChat(CNPC.CHAT_TIMING_APPEARANCE);
 			if (0 < timeMillisToDelete) {
-				npc.startTimedDelete(timeMillisToDelete);  
+				npc.startTimedDelete(timeMillisToDelete);
 			}
 		} catch (Exception e) {
 			e.printStackTrace();
 		}
 	}
-	
+
 	public static void spawn3(int x, int y, short MapId, int Heading, int npcId, int randomRange, boolean isUsePainwand,
 			int timeMillisToDelete) {
 		try {
@@ -341,13 +331,13 @@ public class CSpawnUtil {
 			npc.refreshLight();
 			npc.startChat(0);
 			if (timeMillisToDelete > 0) {
-				npc.startTimedDelete(timeMillisToDelete);  
+				npc.startTimedDelete(timeMillisToDelete);
 			}
 		} catch (Exception e) {
 			_log.log(Level.SEVERE, "CSpawnUtil[]Error6", e);
 		}
 	}
-	
+
     private static void showSpawnAction(CNPC npc, boolean fieldBoss) {
         final int action;
         switch (npc.getNpcId()) {
@@ -358,13 +348,13 @@ public class CSpawnUtil {
             }
             default -> { return; }
         }
-        try (var shared = new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
+        try (var shared = new CAsyncSendConstBuffer(
                 SC_DoActionGFX.nativeWriter(npc.getId(), action), Integer.MIN_VALUE, Integer.MAX_VALUE)) {
             try (var neighbors = CWorld.getInstance().GetNeighborUsers(npc, -1)) {
                 for (int index = 0; index < neighbors.size(); index++) {
                     final User player = neighbors.get(index);
                     npc.onPerceive(player);
-                    l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipientBestEffort(shared, player);
+                    CSharedBroadcast.sendRecipientBestEffort(shared, player);
                 }
             }
         } catch (RuntimeException failure) {
@@ -382,26 +372,25 @@ public class CSpawnUtil {
 			npc.setHomeX(npc.getX());
 			npc.setHomeY(npc.getY());
 			npc.setHeading(5);
-			
-			if(npcId == 900007 || npcId == 900008 || npcId == 900036 || npcId == 900037 || npcId == 900219 || npcId == 5101 || npcId == 5102){ // 이동할 맵 셋팅
+
+			if(npcId == 900007 || npcId == 900008 || npcId == 900036 || npcId == 900037 || npcId == 900219 || npcId == 5101 || npcId == 5102){
 				CFieldObject fobj = (CFieldObject)npc;
 				fobj.setMoveMapId(movemap);
 			}
 
 			CWorld.getInstance().storeAndEnterWorld(npc);
 			npc.refreshLight();
-			npc.startChat(CNPC.CHAT_TIMING_APPEARANCE); // 채팅 개시
+			npc.startChat(CNPC.CHAT_TIMING_APPEARANCE);
 			if (0 < timeMillisToDelete) {
-				npc.startTimedDelete(timeMillisToDelete);  
+				npc.startTimedDelete(timeMillisToDelete);
 			}
-			
+
 		} catch (Exception e) {
 			e.printStackTrace();
 		}
 		return npc instanceof CMonster ? (CMonster)npc : null;
 	}
-	
-	/** 이 벤 트 커 멘 드 **/
+
 	public static CNPC Gmspawn(int npcId, int x, int y, short mapid,
 			int heading, int timeMinToDelete) {
 		CNPC npc = null;
@@ -421,23 +410,23 @@ public class CSpawnUtil {
             }
 
 			if (0 < timeMinToDelete) {
-				npc.startTimedDelete(timeMinToDelete);  
+				npc.startTimedDelete(timeMinToDelete);
 			}
 		} catch (Exception e) {
 			e.printStackTrace();
 		}
 		return npc;
 	}
-	
+
 	public static void spawn10(int x, int y, short map, int heading,
 			int npcId, int timeMillisToDelete, CPledge clan) {
 		try {
 			CNPC npc = CObjectDB.CreateNPC(npcId);
-			npc.setId(IdFactory.getInstance().nextId());					
+			npc.setId(IdFactory.getInstance().nextId());
 			npc.setMap(map);
 			npc.setLocation(x, y, map);
 			npc.forwardPosition(heading);
-			
+
 			npc.setHomeX(npc.getX());
 			npc.setHomeY(npc.getY());
 			npc.setHeading(heading);
@@ -451,16 +440,15 @@ public class CSpawnUtil {
 			CWorld.getInstance().storeAndEnterWorld(npc);
 
 			npc.refreshLight();
-			npc.startChat(CNPC.CHAT_TIMING_APPEARANCE); // 채팅 개시
+			npc.startChat(CNPC.CHAT_TIMING_APPEARANCE);
 			if (0 < timeMillisToDelete) {
-				npc.startTimedDelete(timeMillisToDelete);  
+				npc.startTimedDelete(timeMillisToDelete);
 			}
 		} catch (Exception e) {
 			e.printStackTrace();
 		}
 	}
 
-	
 	public static void spawn5(int x, int y, short MapId, int Heading, int npcId, int randomRange, boolean isUsePainwand) {
 		try {
 			CNPC npc = CObjectDB.CreateNPC(npcId);
@@ -491,7 +479,7 @@ public class CSpawnUtil {
 			CWorld.getInstance().storeAndEnterWorld(npc);
 
 			npc.refreshLight();
-			npc.startChat(CNPC.CHAT_TIMING_APPEARANCE); // 채팅 개시
+			npc.startChat(CNPC.CHAT_TIMING_APPEARANCE);
 
 			if (npc.getMapId() == 9101) {
 				if (npcId == 91240) {
@@ -508,12 +496,11 @@ public class CSpawnUtil {
 			_log.log(Level.SEVERE, "CSpawnUtil[]Error3", e);
 		}
 	}
-	
+
 	public static void spawn(CNPC pc, int npcId, int randomRange) {
 		spawn(pc, npcId, randomRange, 0);
 	}
-	
-	//타임밀리
+
 	public static void spawn6(int x, int y, short map, int npcId, int randomRange, int timeMillisToDelete, int movemap) {
 		try {
 			CNPC npc = CObjectDB.CreateNPC(npcId);
@@ -547,16 +534,15 @@ public class CSpawnUtil {
 			CWorld.getInstance().storeAndEnterWorld(npc);
 
 			npc.refreshLight();
-			npc.startChat(CNPC.CHAT_TIMING_APPEARANCE); // 채팅 개시
+			npc.startChat(CNPC.CHAT_TIMING_APPEARANCE);
 			if (0 < timeMillisToDelete) {
-				npc.startTimedDelete(timeMillisToDelete);  
+				npc.startTimedDelete(timeMillisToDelete);
 			}
 		} catch (Exception e) {
 			e.printStackTrace();
 		}
 	}
 
-	
 	public static CNPC spawnCount(int x, int y, short map, int npcId, int randomRange, int timeMillisToDelete, int count) {
 		CNPC npc = null;
 		try {
@@ -597,9 +583,9 @@ public class CSpawnUtil {
 				CWorld.getInstance().storeAndEnterWorld(npc);
 
 				npc.refreshLight();
-				npc.startChat(CNPC.CHAT_TIMING_APPEARANCE); // 채팅 개시
+				npc.startChat(CNPC.CHAT_TIMING_APPEARANCE);
 				if (0 < timeMillisToDelete) {
-					npc.startTimedDelete(timeMillisToDelete);  
+					npc.startTimedDelete(timeMillisToDelete);
 				}
 			}
 		} catch (Exception e) {
@@ -608,7 +594,6 @@ public class CSpawnUtil {
 		return npc;
 	}
 
-	
 	public static void spawn(CNPC pc, int npcId, int randomRange, int timeMillisToDelete) {
 		try {
 			CNPC npc = CObjectDB.CreateNPC(npcId);
@@ -638,24 +623,21 @@ public class CSpawnUtil {
 			npc.setHomeX(npc.getX());
 			npc.setHomeY(npc.getY());
 			npc.setHeading(pc.getHeading());
-			
+
 			CWorld.getInstance().storeAndEnterWorld(npc);
-			
+
 			npc.refreshLight();
-			npc.startChat(CNPC.CHAT_TIMING_APPEARANCE); // 채팅 개시
-			
+			npc.startChat(CNPC.CHAT_TIMING_APPEARANCE);
+
 			if (0 < timeMillisToDelete) {
-				npc.startTimedDelete(timeMillisToDelete);  
+				npc.startTimedDelete(timeMillisToDelete);
 			}
 		} catch (Exception e) {
 			e.printStackTrace();
 		}
 	}
 
-	
-
 	public static void spawn(User pc, int i, int j, int k, boolean b) {
-		// TODO Auto-generated method stub
-		
+
 	}
 }

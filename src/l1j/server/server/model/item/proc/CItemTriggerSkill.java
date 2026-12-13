@@ -1,5 +1,7 @@
+// 아이템으로 발동할 스킬의 회복량과 재사용 간격 등을 정의한다.
 package l1j.server.server.model.item.proc;
 
+import gnu.trove.map.hash.TIntObjectHashMap;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -9,11 +11,9 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 
-import gnu.trove.map.hash.TIntObjectHashMap;
 import l1j.server.server.model.item.EquipmentBaseOptions;
 import l1j.server.server.model.item.ItemScript;
 
-/** Shared immutable armor and accessory trigger definitions. */
 public final class CItemTriggerSkill {
     private static final String FILE_NAME = "item-trigger-skill.txt";
     private static final String PATH_PROPERTY = "rkern.item.triggerSkill";
@@ -70,7 +70,6 @@ public final class CItemTriggerSkill {
         }
     }
 
-    /** Inclusive healing ranges and one chance roll for the paired recovery. */
     public static final class Blessing {
         private final int baseChance;
         private final int chancePerEnchant;
@@ -278,7 +277,6 @@ public final class CItemTriggerSkill {
         ItemScript.readRows(source, reader, row -> {
             final Definition definition = parseDefinition(row);
             equipment.requireRow(false, definition.itemId());
-            // Ignore the obsolete melee entry in older external Valakas magic-armor scripts.
             if (definition.itemId() == 22211 && definition.kind() == Kind.MELEE_CRITICAL) return;
             var existing = parsed.get(definition.itemId());
             if (existing == null) {

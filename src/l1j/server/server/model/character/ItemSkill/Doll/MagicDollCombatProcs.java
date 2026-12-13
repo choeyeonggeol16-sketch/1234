@@ -1,3 +1,4 @@
+// 일반 공격이나 무기 마법이 적중하면 마법인형의 추가 효과를 판정한다.
 package l1j.server.server.model.character.ItemSkill.Doll;
 
 import java.util.logging.Level;
@@ -6,13 +7,12 @@ import java.util.logging.Logger;
 import l1j.server.server.ActionCodes;
 import l1j.server.server.model.CCreature;
 import l1j.server.server.model.Instance.CMagicDoll;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.item.doll.DollRegistry;
 import l1j.server.server.model.item.doll.DollRegistry.CombatProc;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_UseAttackSkill;
 import l1j.server.server.shared.GameRandom;
 
-/** src22 doll on-hit procs, adapted to current doll lifecycle and CIO packets. */
 public final class MagicDollCombatProcs {
     private static final Logger LOG = Logger.getLogger(MagicDollCombatProcs.class.getName());
     private MagicDollCombatProcs() {}
@@ -97,7 +97,6 @@ public final class MagicDollCombatProcs {
         int bonus = GameRandom.next(lo, hi);
         if (bonus <= 0) return 0L;
 
-        // These two dolls retain their original MR critical and Erase behavior.
         if (magicDoll) {
             if (!deferErase) target.consumeWeaponProcErase();
             final int mr = deferErase ? target.GetMDefend() : target.GetMDefendBySkill();

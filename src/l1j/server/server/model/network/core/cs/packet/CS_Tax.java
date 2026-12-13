@@ -1,8 +1,9 @@
+// 성의 세율 변경 요청을 처리한다.
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.world.siege.CCastleSiegeManager;
 
@@ -28,9 +29,6 @@ public final class CS_Tax {
             return;
         }
 
-        /*
-         * 허용 세율: 10 ~ 50
-         */
         if (taxRate < 10
                 || taxRate > 50) {
 
@@ -60,9 +58,6 @@ public final class CS_Tax {
             return;
         }
 
-        /*
-         * 성 소유 혈맹의 군주만 변경 가능.
-         */
         if (!player.isCrown()
                 || clan.getLeaderId()
                         != player.getId()) {

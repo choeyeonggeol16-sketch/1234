@@ -1,3 +1,4 @@
+// NPC가 주운 아이템을 소화할 순서와 처리 시점을 관리한다.
 package l1j.server.server.model.npc.ai;
 
 import java.util.Arrays;
@@ -7,7 +8,6 @@ import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 
-/** L1 digest policy, dispatched by the existing NPC object timer. */
 public final class CItemDigest {
     public static final int TIMER_DIGEST = 0x44494753;
     private static final long RETRY_MS = 500L;
@@ -29,7 +29,6 @@ public final class CItemDigest {
                 && npc.getCurrentHp() > 0;
     }
 
-    /** Legacy callers keep one renewed deadline per item object. */
     public synchronized void Add(final CItem item, final int digestSeconds) {
         if (item == null || digestSeconds <= 0 || !live()) return;
         for (int i = size - 1; i >= 0; --i) {
@@ -38,7 +37,6 @@ public final class CItemDigest {
         Add(item, item.getCount(), digestSeconds);
     }
 
-    /** Record only the committed pickup quantity, not the merged stack. */
     public synchronized void Add(final CItem item, final int acquiredCount,
             final int digestSeconds) {
         if (item == null || acquiredCount <= 0 || digestSeconds <= 0 || !live()) return;
@@ -52,8 +50,6 @@ public final class CItemDigest {
         }
         final int count = Math.min(acquiredCount, current);
         if (count <= 0) return;
-        // Preserve the pre-existing part of a merged stack. Treat intervening
-        // consumption conservatively as consumption of digestible units first.
         long pending = 0L;
         int floor = 0;
         for (int i = 0; i < size; ++i) {
@@ -120,17 +116,14 @@ public final class CItemDigest {
         arm(next);
     }
 
-    /** Compatibility hook: no inventory mutation or expiry scan from callers. */
     public synchronized void CheckExpired() {
         if (size != 0 && armedDeadline == 0L && live()) armNext();
     }
 
-    /** Check before retrying delivery. Only the NPC owner consumes the deadline. */
     public synchronized boolean isArmed(int timerGeneration) {
         return timerGeneration == generation && armedDeadline != 0L && size != 0 && live();
     }
 
-    /** Invoked on the existing NPC owner, independently of active AI. */
     public synchronized void TimerExpired(final int timerGeneration) {
         if (timerGeneration != generation || armedDeadline == 0L) return;
         armedDeadline = 0L;
@@ -162,7 +155,6 @@ public final class CItemDigest {
                         ++i;
                         continue;
                     }
-                    // Do not repeat a mutation whose outcome is unknown.
                     remove(i);
                     throw failure;
                 } catch (RuntimeException | Error failure) {

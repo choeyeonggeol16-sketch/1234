@@ -1,24 +1,22 @@
+// 화면 메뉴에서 보낸 설정과 상점·이동 명령을 처리한다.
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.server.model.item.function.TeleportItemPayment;
-
 import java.nio.charset.Charset;
-import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.TimeZone;
 
 import l1j.server.Config;
-import l1j.server.server.ActionCodes;
 import l1j.server.server.datatables.MapUserTeleportTable;
-import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CParty;
 import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CPledgeJoinSystem;
-import l1j.server.server.model.CParty;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
+import l1j.server.server.model.item.function.TeleportItemPayment;
 import l1j.server.server.model.item.tam.TamFruitUseService;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ActionUI;
 import l1j.server.server.model.network.core.sc.packet.SC_NewCreateItem;
@@ -59,7 +57,6 @@ public final class CS_ActionUi {
 
     private static final Charset MS949 =
             Charset.forName("MS949");
-
 
     private static final int[] SKY_GARDEN_COORDS = {
             32779, 32825,
@@ -269,8 +266,6 @@ public final class CS_ActionUi {
         }
     }
 
-
-
     private static void handleBlessedTeleport(
             User pc,
             byte[] bytes) {
@@ -331,7 +326,7 @@ public final class CS_ActionUi {
                     true,
                     pc.getAutoHunt());
 
-            SC_PacketBox.send(pc, 
+            SC_PacketBox.send(pc,
                             SC_PacketBox.TOWN_TELEPORT,
                             pc);
 
@@ -472,7 +467,7 @@ public final class CS_ActionUi {
                     committed -> SC_NewCreateItem.sendSubtype(pc,
                             SC_NewCreateItem.CLAN_JOIN_MESSAGE, committed ? 0 : 1));
             switch (request) {
-                case SUBMITTED -> { } // The transaction callback sends the result.
+                case SUBMITTED -> { }
                 case WAITING_FOR_APPROVAL, REJECTED ->
                         SC_NewCreateItem.sendSubtype(pc, SC_NewCreateItem.CLAN_JOIN_MESSAGE, 1);
                 case WRONG_PASSWORD ->
@@ -499,7 +494,7 @@ public final class CS_ActionUi {
             return;
         }
 
-        l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendWrittenArrayBestEffort(party.getMembers(),SC_ActionUI.nativeFlagWriter(bytes));
+        CSharedBroadcast.sendWrittenArrayBestEffort(party.getMembers(),SC_ActionUI.nativeFlagWriter(bytes));
     }
 
     private static void handleTamCancel(
@@ -515,7 +510,7 @@ public final class CS_ActionUi {
             int code) {
         final byte[] encoded=SC_SOCIAL_ACTION_NOTI.encodeFields(
                 pc.getId(),actionType,code);
-        l1j.server.server.model.network.core.broadcast.CSharedBroadcast
+        CSharedBroadcast
                 .sendRawSelfAndVisible(pc,encoded);
     }
 
@@ -537,7 +532,6 @@ public final class CS_ActionUi {
         }
     }
 
-
     private static Calendar getRealTime() {
 
         final TimeZone tz =
@@ -558,7 +552,7 @@ public final class CS_ActionUi {
 
             SC_ActionUI.send(pc, SC_ActionUI.PCBANG_SET, false);
 
-            SC_PacketBox.send(pc, 
+            SC_PacketBox.send(pc,
                             SC_PacketBox.UNLIMITED_ICON1,
                             293,
                             false);

@@ -1,3 +1,4 @@
+// 서버 운영 설정을 불러오고 관리한다.
 package l1j.server;
 
 import java.io.FileInputStream;
@@ -10,30 +11,28 @@ import java.util.Properties;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+import l1j.server.server.model.world.event.CFieldCycleSystem;
 import l1j.server.server.model.world.instance.inn.InnHelper;
 import l1j.server.server.shared.PropertyReader;
-import l1j.server.server.shared.arrangement.ArrangeParseeFactory;
-import l1j.server.server.shared.arrangement.ArrangeParser;
 import l1j.server.server.utils.HexHelper;
 import l1j.server.server.utils.IntRange;
 
 public final class Config {
- 
+
 	public static boolean USE_ATTENDANCE_SYSTEM;
 	public static String 랭킹멘트;
 	public static boolean 멘트온오프;
 	public static boolean USE_ACTION_TIME_LOGGING;
 	public static int 랭킹순위;
-	public static int 몹레벨; 
+	public static int 몹레벨;
 	public static boolean 봉인템삭제;
-	
+
 	public static boolean BOSS_DROP_GROUND_ENABLE;
 	public static int PARTY_LOOT_ELIGIBILITY;
 	public static int PARTY_LOOT_RANGE;
 	public static int PARTY_LOOT_MODE;
 	public static boolean PARTY_LOOT_ENABLE;
-	
-	/** 캐릭정보 자동저장 시스템 **/ 
+
 	public static int 혈맹포인트최소;
 	public static int 혈맹포인트최대;
 	public static int 혈맹버프지속시간;
@@ -41,28 +40,24 @@ public final class Config {
 	public static int 방어구비법서확률;
 	public static int AUTOSAVE_INTERVAL;
 	public static int AUTOSAVE_INTERVAL_INVENTORY;
-	/** 캐릭정보 자동저장 시스템 **/
 
 	public static boolean 인형소환유무;
 	public static int 매직실드대기;
-	
-	//해상전 배 액션
+
 	public static int seadunship;
 	public static int seadunshippass;
-	
-	//로테던전
 
 	public static int 배알림;
 	public static int 하이네낚시;
 	public static int 네쥬던전초기화;
 	public static int 네쥬던전체킹;
-	public static int DungeonResetHour;   // [던전초기화 시각 외부화] altsettings: DungeonResetHour
-	public static int DungeonResetMinute; // [던전초기화 시각 외부화] altsettings: DungeonResetMinute
-	
+	public static int DungeonResetHour;
+	public static int DungeonResetMinute;
+
 	public static int 매직실드지속;
 	public static int 매직실드확률;
 	public static boolean AUTO_GM_SHOP;
-	
+
 	public static int 네쥬스턴최소;
 	public static int 네쥬스턴최대;
 	public static int 데페최소;
@@ -93,12 +88,10 @@ public final class Config {
 	public static int 이뮨투함블레이드용기사피;
 	public static int 이뮨투함블레이드환술피;
 	public static int 이뮨투함블레이드전사피;
-	
-	
+
 	public static double 부여주문서1단;
 	public static double 부여주문서2단;
 	public static double 부여주문서3단;
-	
 
 	public static String clanraidmob;
 	public static String clanraidmob2;
@@ -118,7 +111,6 @@ public final class Config {
 	public static int boss9;
 	public static int boss10;
 
-	
 	public static int 이뮨투함블레이드지속;
 	public static int 이뮨투함블레이드대기;
 	public static int 이뮨투함블레이드레벨;
@@ -153,8 +145,7 @@ public final class Config {
 	public static int 엘븐스트라이크양;
 	public static int 엘븐스트라이크음;
 	public static int 엘븐스트라이크배율;
-	
-	
+
 	public static int 쉐도우몬스터;
 	public static int 쉐도우제약;
 	public static int 포텐셜대기시간;
@@ -178,24 +169,24 @@ public final class Config {
 	public static int 고통인챈트;
 	public static int 고통인챈트트;
 	public static int 고통데미지인챈트;
-	
+
 	public static int 결심최소;
 	public static int 결심최대;
 	public static int 결심인챈트;
 	public static int 결심인챈트트;
 	public static int 결심데미지인챈트;
-	
+
 	public static int 환상최소;
 	public static int 환상최대;
 	public static int 환상인챈트;
 	public static int 환상인챈트트;
 	public static int 환상데미지인챈트;
-	
+
 	public static int 고독최소;
 	public static int 고독최대;
 	public static int 고독인챈트;
 	public static int 고독데미지인챈트;
-	
+
 	public static int 수성시간;
 	public static int 일반갯수;
 	public static int 고급갯수;
@@ -216,7 +207,7 @@ public final class Config {
 	public static boolean 마일리지지급여부;
 	public static boolean 공성수배;
 	public static int 마일리지값;
-	
+
 	public static int 불멸가호아덴;
 	public static int 불멸가호아덴1;
 	public static int 불멸가호아덴2;
@@ -224,11 +215,9 @@ public final class Config {
 	public static String 마일리지엔피씨;
 	public static int Neige_Count_Pass;
 	public static int Neige_Myth_Skill;
-	
+
 	public static String STUN_SKILL_RND_TIME;
-	/**환술사 생성 불가**/
 	public static int cantblack;
-	/** 캐릭 생성시 시작 레벨 **/
 	public static int Start_Char_Level;
 	public static boolean FISH_COMS;
 	public static int Fishchance;
@@ -245,7 +234,7 @@ public final class Config {
 	public static int 아인하사드인챈트1;
 	public static int 아인최소1;
 	public static int 아인최대1;
-	
+
 	public static int 그랑카인인챈트;
 	public static int 그랑카인인챈트트;
 	public static int 그랑카인인챈트트1;
@@ -255,10 +244,9 @@ public final class Config {
 	public static int 에바최소;
 	public static int 에바최대;
 	public static int 에바데미지인챈트;
-	
+
 	public static int 에바인챈트1;
-	
-	
+
 	public static int 그랑카인인챈트1;
 	public static int 그랑최소1;
 	public static int 그랑최대1;
@@ -278,22 +266,19 @@ public final class Config {
 	public static int 잠재력영웅영웅확률;
 	public static int 잠재력고급될확률;
 	public static int 잠재력희귀될확률;
-	
+
 	public static int 잠재력희귀희귀확률;
-	
+
 	public static int 잠재력영웅확률;
-	
+
 	public static int 인형PVP감소수치;
-	//TODO 경험치 보호 버프
 	public static int Start_Char_Boho;
-	
+
 	public static int FISH_TIME1;
 	public static int FISH_TIME2;
 	public static int FISH_EXP1;
 	public static int FISH_EXP2;
-	
-	
-	/** 서버관리 스레드 **/
+
 	public static double STUNHIT_TO_LEVELL;
 	public static double STUNHIT_TO_LEVEL11;
 	public static double 가드확률;
@@ -303,67 +288,45 @@ public final class Config {
 
 	public static boolean IS_VALIDSHOP;
 	public static boolean IS_VALIDITEMID;
-	
-	/** 로봇시스템 **/
-	/** 로봇시스템 **/
 
-	/** 랭킹진입물약 외부화 **/
 	public static boolean METICE_CLAN_ATTACK_CUTTER;
-	/** 11이상 인챈아이템을 무조건 증발되게할것인가 **/
 	public static boolean MASTERENCHANTMESS;
-	
 
 	public static int 약점노출;
 
-	
 	public static int New_Cha;
 	public static int New_Cha1;
 	public static int Npc_Location;
 	public static int Boss_Location;
 	public static int 아덴상점타입;
 	public static double 아덴상점엔샵아덴샵설정;
-	
-	/** 행운의상점 이벤트 **/
 
-	// 룸티스 검은빛 귀걸이 데미지추가 추가확률
-	public static int FEATHER_SHOP_NUM; // 깃털 상점 사용갯수제한
-	public static int FEATHERTIME; // 깃털지급시간
+	public static int FEATHER_SHOP_NUM;
+	public static int FEATHERTIME;
 
-	// 강화버프(활력,공격,마법,홀드,스턴,방어)시간외부화
-	// 강화버프_활력, 강화버프_공격, 강화버프_방어, 강화버프_마법, 강화버프_스턴, 강화버프_홀드
 	public static boolean ACCOUNT_N_BUFF;
 	public static int LIMIT_N_BUFF;
 	public static int TIME_N_BUFF;
 
-	/** NPC 물리데미지/ 마법데미지 **/
 	public static int YN_pclevel;
 	public static int 수배금액;
 	public static int SCARELEVEL;
 	public static int Characters_CharSlot;
 
-	/** 고대무기류 **/
-
-
 	public static int Tam_Time;
-	
+
 	public static String 맵번호;
-	
+
 	public static String BossAreaAttrBossIds;
 	public static String ItemListId;
 
 	public static String BossAreaDropBossIds2;
 	public static String BossAreaDropBossIds3;
-	/** 서버매니저 **/
 	public static boolean shutdownCheck = false;
-	/** 서버매니저 **/
 
-	/** Debug/release mode */
 	public static boolean STANDBY_SERVER = false;
 	public static boolean TARGETGFX = false;
 
-	/** Thread pools size */
-
-	/** Server control */
 	public static String 수배멘트;
 	public static String 수배멘트1;
 	public static int 수배번호;
@@ -381,12 +344,11 @@ public final class Config {
 	public static int CHAR_PASSWORD_MAXIMUM_FAILCOUNT;
 
 	public static int PC_RECOGNIZE_RANGE;
-	
+
 	public static boolean CHARACTER_CONFIG_IN_SERVER_SIDE;
 	public static boolean ALLOW_2PC;
 	public static int LEVEL_DOWN_RANGE;
 
-	/** Rate control */
 	public static volatile double RATE_XP;
 	public static double RATE_XP_CLAUDIA;
 	public static volatile double RATE_LAWFUL;
@@ -408,15 +370,10 @@ public final class Config {
 	public static int FEATHER_NUM1;
 	public static int FEATHER_NUM2;
 	public static int 탐갯수;
-//	public static int 탐혈맹갯수;
-	//public static int 탐성혈갯수;
 
-	/** 이벤트양말 지급 **/
-	//public static boolean 탐지급;
 	public static boolean 깃털지급;
 	public static int 깃털번호;
 	public static int 내성배율;
-	/** AltSettings control */
 	public static volatile short GLOBAL_CHAT_LEVEL;
 	public static short WHISPER_CHAT_LEVEL;
 	public static short To_ChatLevel;
@@ -440,12 +397,11 @@ public final class Config {
 	public static int ALT_BASETOWN_MIN_ID;
 	public static int ALT_BASETOWN_MAX_ID;
 	public static boolean ALT_BEGINNER_BONUS;
-	public static int CLAN_COUNT; // 혈맹버프 인원
+	public static int CLAN_COUNT;
 	public static int Crown_Level;
 	public static double 성혈경험치;
 	public static int 라던입장레벨;
 
-	/** 새로추가 **/
 	public static int 경험치지급단;
 	public static int 키링크;
 	public static String ChangeItemList1;
@@ -468,7 +424,6 @@ public final class Config {
 	public static String ChangeItemList18;
 	public static String ChangeItemList19;
 	public static String ChangeItemList20;
-	/** 기운류 아이템 세부화 **/
 	public static int 신규혈맹보호레벨;
 	public static int 신규혈맹클랜;
 	public static int 신규혈맹엠블런;
@@ -477,9 +432,9 @@ public final class Config {
 	public static boolean SysMsg1;
 	public static boolean POLY_EVENT1;
 	public static boolean POLY_EVENT;
-	public static int 선포레벨; // 선포레벨
-	public static int 혈맹접속인원; // 혈맹접속인원
-	public static boolean Arden = false;// 아덴상점 점검 유무
+	public static int 선포레벨;
+	public static int 혈맹접속인원;
+	public static boolean Arden = false;
 	public static int ALT_WAR_TIME;
 	public static int ALT_WAR_TIME_UNIT;
 	public static int ALT_WAR_INTERVAL;
@@ -497,36 +452,30 @@ public final class Config {
 	public static int GMCODE;
 	public static int SUB_GMCODE;
 	public static int NEW_PLAYER;
-	public static int PC_SHOP; 
-	public static boolean Use_Show_Announcecycle; // 추가
-	public static int Show_Announcecycle_Time; // 추가
+	public static int PC_SHOP;
+	public static boolean Use_Show_Announcecycle;
+	public static int Show_Announcecycle_Time;
 
-	//카드 
 	public static int hero_cost;
 	public static int legend_cost;
 	public static int myth_cost;
 	public static int legend_per;
 	public static int myth_per;
 	public static int sole_per;
-	
+
 	public static int legend_per_potion;
 	public static int myth_per_potion;
 	public static int sole_per_potion;
-	//합성 제한
-	
+
 	public static int myth_possible;
 	public static int sole_possible;
-	
-	/** CharSettings control */
+
 	public static double MAGIC_REDUCTION_RATION;
-	
+
 	public static volatile int LIMITLEVEL;
-	
-	/*
-	 * public static int MAX_LEVEL; public static int MAX_LEVEL_EXP = -1;
-	 */
+
 	public static int ACLEVEL;
-	
+
 	public static int LV50_EXP;
 	public static int LV51_EXP;
 	public static int LV52_EXP;
@@ -578,7 +527,6 @@ public final class Config {
 	public static int LV98_EXP;
 	public static int LV99_EXP;
 	public static int 영웅유물;
-	/** ServerCodes.properties 설정 **/ // TODO
 	public static boolean IS_PARTY_EXP;
 	public static double ADD_PARTY_EXP;
 	public static int Tax_Rate;
@@ -588,20 +536,17 @@ public final class Config {
 	public static int ExpPo;
 	public static int ExpPo1;
 	public static int ExpPo2;
-	
-	// TODO Magic.properties
+
 	public static long SPELL_NETWORK_TOLERANCE;
-	
+
 	public static boolean WALK_POSITION_CHECK;
 	public static long WALK_NETWORK_TOLERANCE;
 	public static int WALK_DELAY_OVER_PENDING;
-	
-	//TODO 새로운 스킬 공식 변경
-	
+
 	public static double WIND_SHACKLET;
 	public static double 아머기본;
 	public static double 아머곱연산확률;
-	public static double FEAR_T; 
+	public static double FEAR_T;
 	public static double HORROR_OF_DEATHT;
 	public static double CONFUSION_PHANTASMT;
 	 public static double ngstunpoint;
@@ -618,38 +563,24 @@ public final class Config {
 	public static int TurnChant75UP;
 	public static int TurnChant65UP;
 	public static int TurnChant64UP;
-	
+
 	public static double Counter;
-	
 
-	/** 특수 인챈트 시스템 **/
+	public static int SEASON_REWARD_LEVEL;
+	public static int SEASON_REWARD_EFFECT;
 
-	/**
-	 * 서포터 명령어 설정
-	 */
-	public static int SEASON_REWARD_LEVEL;          // 보상 수령 가능 레벨
-	public static int SEASON_REWARD_EFFECT;         // 수령 시 출력될 이펙트 번호
-	
-	public static int STARTER_REWARD_LEVEL;         // 보급품상자 시작 레벨
-	
-	/** 특수 인챈트 시스템 **/
+	public static int STARTER_REWARD_LEVEL;
 
-	/** Configuration files */
 	public static final String SERVER_CONFIG_FILE = "./config/server.properties";
 	public static final String RATES_CONFIG_FILE = "./config/rates.properties";
 	public static final String ALT_SETTINGS_FILE = "./config/altsettings.properties";
 	public static final String CHAR_SETTINGS_CONFIG_FILE = "./config/charsettings.properties";
 	public static final String ServerCodes_SETTINGS_CONFIG_FILE = "./config/ServerCodes.properties";
 	public static final String Magic_SETTINGS_CONFIG_FILE = "./config/Magic.properties";
-	/** 특수 인챈트 시스템 **/
 	public static final String MAGIC_ENCHANT_SETTINGS_CONFIG_FILE = "./config/magicenchant.properties";
 	public static final String DOLL_SETTINGS_CONFIG_FILE = "./config/Dollenchant.properties";
-	
-	/** 그 외의 설정 */
 
-	// NPC로부터 들이마실 수 있는 MP한계
 	public static final int MANA_DRAIN_LIMIT_PER_NPC = 40;
-
 
 	public static double CRAFT_INCREASE_PROB_BYMILLION;
 
@@ -660,7 +591,6 @@ public final class Config {
 	public static int ALCHEMY_NOTIFY_LEVEL;
 	public static int[] CRAFT_VERSION_HASH;
 
-	//
 	public static void loadCraftConfig() {
 		PropertyReader reader = new PropertyReader("./config/mj_craftinfo.properties");
 		CRAFT_INCREASE_PROB_BYMILLION = reader.readDouble("CraftIncreaseProbByMillionPercent", "1.00");
@@ -688,20 +618,16 @@ public final class Config {
 	}
 
 	public static void load() {
-		// TODO server.properties 셋팅
 		try {
 			loadCraftConfig();
 
 			Properties serverSettings = loadProperties(SERVER_CONFIG_FILE);
 
-			/** 캐릭정보 자동저장 시스템 **/
 			AUTOSAVE_INTERVAL = Integer.parseInt(serverSettings.getProperty("AutosaveInterval", "1200"), 10);
 
 			\u0041\u0055\u0054\u004F\u0053\u0041\u0056\u0045\u005F\u0049\u004E\u0054\u0045\u0052\u0056\u0041\u004C\u005F\u0049\u004E\u0056\u0045\u004E\u0054\u004F\u0052Y = Integer
 					.parseInt(serverSettings.getProperty("AutosaveIntervalOfInventory", "300"), 10);
-			/** 캐릭정보 자동저장 시스템 **/
 
-			
 			TARGETGFX = Boolean.parseBoolean(serverSettings.getProperty("Targetgfx", "true"));
 			STANDBY_SERVER = Boolean.parseBoolean(serverSettings.getProperty("StandbyServer", "true"));
 			GAME_SERVER_MENT = new String(serverSettings.getProperty("GAMESERVERMENT", "서버").getBytes("ISO-8859-1"),
@@ -722,14 +648,12 @@ public final class Config {
 			LEVEL_DOWN_RANGE = Integer.parseInt(serverSettings.getProperty("LevelDownRange", "0"));
 
 			USE_ATTENDANCE_SYSTEM = Boolean.parseBoolean(serverSettings.getProperty("UseAttendanceSystem", "true").trim());
-			
-			
+
 		} catch (Exception e) {
 			e.printStackTrace();
 			throw new Error("Failed to Load " + SERVER_CONFIG_FILE + " File.");
 		}
 
-		// TODO rate.properties 셋팅
 		try {
 			Properties rateSettings = new Properties();
 			try (FileReader reader = new FileReader(RATES_CONFIG_FILE)) {
@@ -744,7 +668,7 @@ public final class Config {
 			RATE_LAWFUL = Double.parseDouble(rateSettings.getProperty("RateLawful", "1.0"));
 			RATE_KARMA = Double.parseDouble(rateSettings.getProperty("RateKarma", "1.0"));
 			RATE_DROP_ADENA = Double.parseDouble(rateSettings.getProperty("RateDropAdena", "1.0"));
-			
+
 			RATE_DROP_ITEMS = Double.parseDouble(rateSettings.getProperty("RateDropItems", "1.0"));
 			RATE_WEIGHT_LIMIT = Double.parseDouble(rateSettings.getProperty("RateWeightLimit", "1"));
 			RATE_WEIGHT_LIMIT_PET = Double.parseDouble(rateSettings.getProperty("RateWeightLimitforPet", "1"));
@@ -765,21 +689,14 @@ public final class Config {
 			FEATHERTIME = Integer.parseInt(rateSettings.getProperty("featherTime", "15"));
 			Tam_Time = Integer.parseInt(rateSettings.getProperty("TamTime", "15"));
 			탐갯수 = Integer.parseInt(rateSettings.getProperty("TamNum", "6"));
-		//	탐혈맹갯수 = Integer.parseInt(rateSettings.getProperty("TamNum1", "6"));
-		//	탐성혈갯수 = Integer.parseInt(rateSettings.getProperty("TamNum2", "6"));
-		//	탐지급 = Boolean.parseBoolean(rateSettings.getProperty("Tamonoff", "false"));
 			깃털지급 = Boolean.parseBoolean(rateSettings.getProperty("Featheronoff", "false"));
 			깃털번호 = Integer.parseInt(rateSettings.getProperty("Featheritem", "1"));
-			
-			
-			// TODO 경험치 세부화
 
 		} catch (Exception e) {
 			e.printStackTrace();
 			throw new Error("Failed to Load " + RATES_CONFIG_FILE + " File.");
 		}
 
-		// TODO altsettings.properties 셋팅
 		try {
 			Properties altSettings = loadProperties(ALT_SETTINGS_FILE);
 			ChangeItemList1 = altSettings.getProperty("ChangeItem1", "");
@@ -803,7 +720,7 @@ public final class Config {
 			ChangeItemList18 = altSettings.getProperty("ChangeItem18", "");
 			ChangeItemList19 = altSettings.getProperty("ChangeItem19", "");
 			ChangeItemList20 = altSettings.getProperty("ChangeItem20", "");
-			
+
 			AUTO_GM_SHOP = Boolean.parseBoolean(altSettings.getProperty("AutoGMShop", "false"));
 
 			SysMsg = Boolean.parseBoolean(altSettings.getProperty("Sys_Msg", "false"));
@@ -813,20 +730,19 @@ public final class Config {
 			BossAreaAttrBossIds = altSettings.getProperty("BossAreaAttrBossIds", "");
 			ItemListId = altSettings.getProperty("Item_Listid", "");
 			맵번호 = altSettings.getProperty("Mapnum", "");
-			
+
 			ItemDrops = Boolean.parseBoolean(altSettings.getProperty("ItemDrop", "false"));
-			
+
 			BOSS_DROP_GROUND_ENABLE = Boolean.parseBoolean(altSettings.getProperty("BossDropGroundEnable", "true"));
 			PARTY_LOOT_ELIGIBILITY = Integer.parseInt(altSettings.getProperty("PartyLootEligibility", "0"));
 			PARTY_LOOT_RANGE = Integer.parseInt(altSettings.getProperty("PartyLootRange", "14"));
 			PARTY_LOOT_MODE = Integer.parseInt(altSettings.getProperty("PartyLootMode", "1"));
 			PARTY_LOOT_ENABLE = Boolean.parseBoolean(altSettings.getProperty("PartyLootEnable", "true"));
-			
+
 			랭킹순위 = Integer.parseInt(altSettings.getProperty("RK", "8"));
 			BossAreaDropBossIds3 = altSettings.getProperty("BoxList", "");
 			BossAreaDropBossIds2 = altSettings.getProperty("BoxItemList", "");
 			InnHelper.USAGECOUNT = Integer.parseInt(altSettings.getProperty("InnMaximumCount", "20"));
-			
 
 			USE_ACTION_TIME_LOGGING = Boolean.parseBoolean(altSettings.getProperty("UseActionTimeLogging", "false"));
 			Neige_Count_Pass = Short.parseShort(altSettings.getProperty("NegieCount", "1"));
@@ -837,9 +753,9 @@ public final class Config {
 			WHISPER_CHAT_LEVEL = Short.parseShort(altSettings.getProperty("WhisperChatLevel", "7"));
 			To_ChatLevel = Short.parseShort(altSettings.getProperty("ToChatLevel", "1"));
 			BoardLevel = Integer.parseInt(altSettings.getProperty("BoardLevel", "70"));
-			
+
 			AUTO_LOOT = Byte.parseByte(altSettings.getProperty("AutoLoot", "2"));
-			
+
 			CLAN_COUNT = Integer.parseInt(altSettings.getProperty("Clancount", "5"));
 			혈맹버프퍼센트 = Double.parseDouble(altSettings.getProperty("Clanexp", "5"));
 			Crown_Level = Integer.parseInt(altSettings.getProperty("CrownLevel", "1"));
@@ -867,7 +783,7 @@ public final class Config {
 			신규혈맹엠블런 = Integer.parseInt(altSettings.getProperty("NewClanEMB", "1"));
 			신규혈맹이름 = altSettings.getProperty("NewClanName", "중립");
 			FISH_COMS = Boolean.parseBoolean(altSettings.getProperty("FishSys", "false"));
-			
+
 			\uC9C0\uAE09\uC728 =  Integer.parseInt(altSettings.getProperty("\u0067\u0069\u0076\u0065\u0031", "900075"));
 
 			boss1 = Integer.parseInt(altSettings.getProperty("boss1", "1"));
@@ -880,22 +796,21 @@ public final class Config {
 			boss8 = Integer.parseInt(altSettings.getProperty("boss8", "1"));
 			boss9 = Integer.parseInt(altSettings.getProperty("boss9", "1"));
 			boss10 = Integer.parseInt(altSettings.getProperty("boss10", "1"));
-			
+
 			hero_cost = Integer.parseInt(altSettings.getProperty("hero_cost", "1"));
 			legend_cost = Integer.parseInt(altSettings.getProperty("legend_cost", "1"));
 			myth_cost = Integer.parseInt(altSettings.getProperty("myth_cost", "1"));
 			legend_per = Integer.parseInt(altSettings.getProperty("legend_per", "1"));
 			myth_per = Integer.parseInt(altSettings.getProperty("myth_per", "1"));
 			sole_per =  Integer.parseInt(altSettings.getProperty("sole_per", "1"));
-			
+
 			legend_per_potion = Integer.parseInt(altSettings.getProperty("legend_per_potion", "1"));
 			myth_per_potion = Integer.parseInt(altSettings.getProperty("myth_per_potion", "1"));
 			sole_per_potion =  Integer.parseInt(altSettings.getProperty("sole_per_potion", "1"));
-			
+
 			myth_possible = Integer.parseInt(altSettings.getProperty("myth_possible", "1"));
 			sole_possible = Integer.parseInt(altSettings.getProperty("sole_possible", "1"));
-			
-			
+
 			clanraidmob = altSettings.getProperty("clanraidmob", "");
 			clanraidmob2 = altSettings.getProperty("clanraidmob2", "");
 			clanraidmob3 = altSettings.getProperty("clanraidmob3", "");
@@ -903,10 +818,10 @@ public final class Config {
 			clanraidmob5 = altSettings.getProperty("clanraidmob5", "");
 			clanraidmobboss = altSettings.getProperty("clanraidmobboss", "");
 			mobboss = altSettings.getProperty("clanraidmobboss", "");
-			
+
 			Fishchance = Integer.parseInt(altSettings.getProperty("fish12", "1"));
 			Fishchance1 = Integer.parseInt(altSettings.getProperty("fish13", "1"));
-			
+
 			마일리지엔피씨 = altSettings.getProperty("Mm1", "");
 			마일리지지급여부 = Boolean.parseBoolean(altSettings.getProperty("Mm2", "false"));
 			마일리지값 = Integer.parseInt(altSettings.getProperty("Mm3",
@@ -948,19 +863,18 @@ public final class Config {
 			FISH_TIME2 = Integer.parseInt(altSettings.getProperty("Fishtime2", "10"));
 			FISH_EXP1 = Integer.parseInt(altSettings.getProperty("Fishexp1", "10"));
 			FISH_EXP2 = Integer.parseInt(altSettings.getProperty("Fishexp2", "10"));
-			
+
 			seadunship = Integer.parseInt(altSettings.getProperty("seadunship", "0"));
 			seadunshippass = Integer.parseInt(altSettings.getProperty("seadunshippass", "0"));
 
-			l1j.server.server.model.world.event.CFieldCycleSystem.LoadInitialOpen(altSettings);
+			CFieldCycleSystem.LoadInitialOpen(altSettings);
 			배알림 = Integer.parseInt(altSettings.getProperty("neigeship", "0"));
 			하이네낚시 = Integer.parseInt(altSettings.getProperty("neshenie", "0"));
 			네쥬던전초기화 = Integer.parseInt(altSettings.getProperty("nedungeon", "0"));
 			네쥬던전체킹 = Integer.parseInt(altSettings.getProperty("neduncheck", "0"));
-			// [던전초기화 시각 외부화] 기본 08:59 (기존 하드코딩 값)
 			DungeonResetHour = Integer.parseInt(altSettings.getProperty("DungeonResetHour", "8"));
 			DungeonResetMinute = Integer.parseInt(altSettings.getProperty("DungeonResetMinute", "59"));
-			
+
 			ALT_FISHEVENT = Boolean.parseBoolean(altSettings.getProperty("FishEvent", "true"));
 			ALT_WAR_INTERVAL = Integer.parseInt(strWar);
 			캐릭터시작점 = Boolean.parseBoolean(altSettings.getProperty("Newpoint", "true"));
@@ -991,8 +905,7 @@ public final class Config {
 			PC_SHOP = Integer.parseInt(altSettings.getProperty("Pcshop", "0"));
 			인형소환유무 = Boolean.parseBoolean(altSettings.getProperty("Dollss", "true"));
 			봉인템삭제 = Boolean.parseBoolean(altSettings.getProperty("blockitem", "true"));
-			
-			
+
 			SEASON_REWARD_LEVEL = Integer.parseInt(altSettings.getProperty("SeasonLevel", "80"));
 			SEASON_REWARD_EFFECT = Integer.parseInt(altSettings.getProperty("SeasonEffectId", "7976"));
 			STARTER_REWARD_LEVEL = Integer.parseInt(altSettings.getProperty("StartLevel", "70"));
@@ -1002,13 +915,11 @@ public final class Config {
 			throw new Error("Failed to Load " + ALT_SETTINGS_FILE + " File.");
 		}
 
-		// TODO charsettings.properties 셋팅
 		try {
 			Properties charSettings = loadProperties(CHAR_SETTINGS_CONFIG_FILE);
 
 			MAGIC_REDUCTION_RATION = Double.parseDouble(charSettings.getProperty("MagicReductionRation", "1.3"));
-			
-			
+
 			라우풀1 = Integer.parseInt(charSettings.getProperty("LWP1", "1"));
 			라우풀2 = Integer.parseInt(charSettings.getProperty("LWP2", "1"));
 			라우풀3 = Integer.parseInt(charSettings.getProperty("LWP3", "1"));
@@ -1017,14 +928,9 @@ public final class Config {
 			라우풀6 = Integer.parseInt(charSettings.getProperty("LWP6", "1"));
 			라우풀7 = Integer.parseInt(charSettings.getProperty("LWP7", "1"));
 			라우풀8 = Integer.parseInt(charSettings.getProperty("LWP8", "1"));
-			
-			
+
 			LIMITLEVEL = Integer.parseInt(charSettings.getProperty("LimitLevel", "99"));
-		    
-			/*
-			 * MAX_LEVEL = Integer.parseInt(charSettings.getProperty("maxLevel",
-			 * "90")); MAX_LEVEL_EXP = ExpTable.getExpByLevel(MAX_LEVEL) + 5;
-			 */
+
 			ACLEVEL = Integer.parseInt(charSettings.getProperty("aclevel", "200"));
 
 			PER_DODGE = Integer.parseInt(charSettings.getProperty("DodgePercent", "33"));
@@ -1083,28 +989,26 @@ public final class Config {
 			throw new Error("Failed to Load " + CHAR_SETTINGS_CONFIG_FILE + " File.");
 		}
 
-		// TODO Magic.properties 셋팅
 		try {
 			Properties Magic = loadProperties(Magic_SETTINGS_CONFIG_FILE);
 
 			SPELL_NETWORK_TOLERANCE = Long.parseLong(Magic.getProperty("SpellNetworkTolerance", "10L"));
-			
+
 			WALK_POSITION_CHECK = Boolean.parseBoolean(Magic.getProperty("WalkPositionCheck", "true"));
 			WALK_NETWORK_TOLERANCE = Long.parseLong(Magic.getProperty("WalkNetworkTolerance", "19"));
 			WALK_DELAY_OVER_PENDING = Math.max(2, Integer.parseInt(Magic.getProperty("WalkDelayOverPending", "3")));
-			
+
 		    STUN_SKILL_RND_TIME = Magic.getProperty("StunSkillRndTime", "1000,1400,1800,2200,2600,3000,3400,3800");
-			 
+
 			 ngstunpoint = Double.parseDouble(Magic.getProperty("ngstunpoint", "1"));
 			 ngmgpoint = Double.parseDouble(Magic.getProperty("ngmgpoint", "1"));
 			 ngsdefault = Integer.parseInt(Magic.getProperty("ngsdefault", "1"));
 			 nggdefault = Integer.parseInt(Magic.getProperty("nggdefault", "1"));
 			 ngslvpoint = Integer.parseInt(Magic.getProperty("ngslvpoint", "1"));
-			 
+
 			 ngmtunpoint = Double.parseDouble(Magic.getProperty("ngmtunpoint", "1"));
 			 ngmdefault = Integer.parseInt(Magic.getProperty("ngmdefault", "1"));
 			 ngmlvpoint = Integer.parseInt(Magic.getProperty("ngmlvpoint", "1"));
-				//TODO 신규 적중/내성에 대한 외부화
 
 			WIND_SHACKLET = Double.parseDouble(Magic.getProperty("WINDSHACKLET", "1"));
 			아머곱연산확률 = Double.parseDouble(Magic.getProperty("ARMORBRAKET77", "1"));
@@ -1113,12 +1017,11 @@ public final class Config {
 
 			HORROR_OF_DEATHT = Double.parseDouble(Magic.getProperty("HORROROFDEATHT", "1"));
 			CONFUSION_PHANTASMT = Double.parseDouble(Magic.getProperty("CONFUSIONPHANTASMT", "1"));
-	
+
 			STUNHIT_TO_LEVELL = Double.parseDouble(Magic.getProperty("StunHitToLevell", "5"));
 			CHARACTER_MAGICHIT_RATE = Double.parseDouble(Magic.getProperty("CharacterMagicHitRate", "0.01"));
 			가드확률 = Double.parseDouble(Magic.getProperty("GUARDBREAKT1", "50.0"));
-			
-			
+
 			게일디버프  = Double.parseDouble(Magic.getProperty("Gdbf", "0.5"));
 			BONE_BREAK = Double.parseDouble(Magic.getProperty("BONEBREAK", "1"));
 			DISINT_CHAOTIC_WEIGHT = Integer.parseInt(Magic.getProperty("DisInt_Chaotic_Weight", "5000"));
@@ -1126,7 +1029,7 @@ public final class Config {
 			TurnChant75UP = Integer.parseInt(Magic.getProperty("turnchant75up", "1"));
 			TurnChant65UP = Integer.parseInt(Magic.getProperty("turnchant65up", "1"));
 			TurnChant64UP = Integer.parseInt(Magic.getProperty("turnchant64up", "1"));
-		    
+
 		    버서크시간 = Integer.parseInt(Magic.getProperty("BSK", "15"));
 		    버서크대기시간 = Integer.parseInt(Magic.getProperty("BSK1", "15"));
 		    프라임대기시간 = Integer.parseInt(Magic.getProperty("Prime", "10"));
@@ -1151,69 +1054,59 @@ public final class Config {
 			그랑최대 = Integer.parseInt(Magic.getProperty("GRmax", "2"));
 			그랑카인인챈트트 = Integer.parseInt(Magic.getProperty("GRenchantt", "2"));
 			그랑카인인챈트트1 = Integer.parseInt(Magic.getProperty("GRenchant11", "2"));
-			
-			
+
 			카배회복량 = Double.parseDouble(Magic.getProperty("CBmaster", "2"));
-			
+
 			고통최소 = Integer.parseInt(Magic.getProperty("GT1", "2"));
 			고통최대 = Integer.parseInt(Magic.getProperty("GT2", "2"));
 			고통인챈트 = Integer.parseInt(Magic.getProperty("GT3", "2"));
 			고통인챈트트 = Integer.parseInt(Magic.getProperty("GT4", "2"));
 			고통데미지인챈트 = Integer.parseInt(Magic.getProperty("GT5", "2"));
-			
+
 			결심최소 = Integer.parseInt(Magic.getProperty("GS1", "2"));
 			결심최대 = Integer.parseInt(Magic.getProperty("GS2", "2"));
 			결심인챈트 = Integer.parseInt(Magic.getProperty("GS3", "2"));
 			결심인챈트트 = Integer.parseInt(Magic.getProperty("GS4", "2"));
 			결심데미지인챈트 = Integer.parseInt(Magic.getProperty("GS5", "2"));
-			
+
 			환상최소 = Integer.parseInt(Magic.getProperty("GH1", "2"));
 			환상최대 = Integer.parseInt(Magic.getProperty("GH2", "2"));
 			환상인챈트 = Integer.parseInt(Magic.getProperty("GH3", "2"));
 			환상인챈트트 = Integer.parseInt(Magic.getProperty("GH4", "2"));
 			환상데미지인챈트 = Integer.parseInt(Magic.getProperty("GH5", "2"));
-			
+
 			고독최소 = Integer.parseInt(Magic.getProperty("GQ1", "2"));
 			고독최대 = Integer.parseInt(Magic.getProperty("GQ2", "2"));
 			고독인챈트 = Integer.parseInt(Magic.getProperty("GQ3", "2"));
 			고독데미지인챈트 = Integer.parseInt(Magic.getProperty("GQ5", "2"));
-			
-			
+
 			데페최소 = Integer.parseInt(Magic.getProperty("DPmin", "2"));
 			본브최소 = Integer.parseInt(Magic.getProperty("BBmin", "2"));
 			네쥬스턴최소 = Integer.parseInt(Magic.getProperty("nesmin", "20"));
 			네쥬스턴최대 = Integer.parseInt(Magic.getProperty("nesmax", "60"));
 			아인하사드인챈트트 = Integer.parseInt(Magic.getProperty("Inenchantt", "2"));
 			아인하사드인챈트트1 = Integer.parseInt(Magic.getProperty("Inenchant11", "2"));
-			
-			
+
 			에바인챈트 = Integer.parseInt(Magic.getProperty("EVenchant", "2"));
 			에바최소 = Integer.parseInt(Magic.getProperty("EVmin", "2"));
 			에바최대 = Integer.parseInt(Magic.getProperty("EVmax", "2"));
 			에바데미지인챈트 = Integer.parseInt(Magic.getProperty("EVenchantdmg", "2"));
-			
-			
+
 			그랑카인인챈트1 = Integer.parseInt(Magic.getProperty("GRenchant1", "2"));
 			그랑최소1 = Integer.parseInt(Magic.getProperty("GRmin1", "2"));
 			그랑최대1 = Integer.parseInt(Magic.getProperty("GRmax1", "2"));
 			내성배율 = Integer.parseInt(Magic.getProperty("Res1", "2"));
-			
-			
-			
-			
-			
-			
+
 			쉐도우기본 = Integer.parseInt(Magic.getProperty("SDW1", "2"));
 			쉐도우양 = Integer.parseInt(Magic.getProperty("SDW2", "2"));
 			쉐도우음 = Integer.parseInt(Magic.getProperty("SDW3", "2"));
 			쉐도우제약 = Integer.parseInt(Magic.getProperty("SDW7", "2"));
 			쉐도우몬스터  = Integer.parseInt(Magic.getProperty("SDW6", "2"));
-			 
+
 			매직실드대기 = Integer.parseInt(Magic.getProperty("MagicS", "10"));
 			매직실드지속 = Integer.parseInt(Magic.getProperty("MagicSS", "10"));
 			매직실드확률 = Integer.parseInt(Magic.getProperty("MagicS1", "10"));
-		
-			
+
 			엘븐스트라이크몬스터 = Integer.parseInt(Magic.getProperty("EVS5", "10"));
 			엘븐스트라이크대기 = Integer.parseInt(Magic.getProperty("EVS", "10"));
 			엘븐스트라이크기본 = Integer.parseInt(Magic.getProperty("EVS1", "2"));
@@ -1221,46 +1114,42 @@ public final class Config {
 			엘븐스트라이크음 = Integer.parseInt(Magic.getProperty("EVS3", "2"));
 			STUN_SKILL_RND_TIME111 = Magic.getProperty("StunSkillRndTime111", "1000,1400,1800,2200,2600,3000,3400,3800");
 			엘븐스트라이크배율  = Integer.parseInt(Magic.getProperty("EVS4", "2"));
-			
-			
+
 			어벤저대기   = Integer.parseInt(Magic.getProperty("AVG1", "2"));
 			어벤저확률  = Integer.parseInt(Magic.getProperty("AVG", "2"));
 			어벤저배율  = Integer.parseInt(Magic.getProperty("AVG2", "2"));
-			
+
 			데몰리션엠피   = Integer.parseInt(Magic.getProperty("DM4", "2"));
 			데몰리션대기   = Integer.parseInt(Magic.getProperty("DM1", "2"));
 			데몰리션대미지   = Integer.parseInt(Magic.getProperty("DM3", "2"));
 			STUNHIT_TO_LEVEL11 = Double.parseDouble(Magic.getProperty("StunHitToLevel11", "5"));
 			데페기본확률  = Double.parseDouble(Magic.getProperty("DM2", "1"));
-			
+
 			STUN_SKILL_RND_TIME11 = Magic.getProperty("StunSkillRndTime11", "1000,1400,1800,2200,2600,3000,3400,3800");
-			
+
 			리버레이션절감  = Double.parseDouble(Magic.getProperty("RV", "0.5"));
 			리버레이션대기   = Integer.parseInt(Magic.getProperty("RV1", "2"));
 			리버레이션지속   = Integer.parseInt(Magic.getProperty("RV2", "2"));
 			매스이뮨대기시간  = Integer.parseInt(Magic.getProperty("MSIM", "2"));
-			
-			
+
 			버닝샷   = Integer.parseInt(Magic.getProperty("BN", "2"));
 			버닝샷대기   = Integer.parseInt(Magic.getProperty("BNwait", "2"));
 			버닝샷칸   = Integer.parseInt(Magic.getProperty("BN12", "2"));
 			버닝샷대미지  = Double.parseDouble(Magic.getProperty("BN13", "2"));
-			
+
 			매스이뮨엠피  = Integer.parseInt(Magic.getProperty("MSIM1", "2"));
 			매스이뮨마돌  = Integer.parseInt(Magic.getProperty("MSIM2", "2"));
 			메디테이션엠피   = Integer.parseInt(Magic.getProperty("MEDI", "2"));
 			메디테이션엠피1   = Integer.parseInt(Magic.getProperty("MEDI1", "2"));
-			
+
 			비전대기시간  = Integer.parseInt(Magic.getProperty("VSw", "2"));
 			비전엠피  = Integer.parseInt(Magic.getProperty("VSmp", "2"));
-			
+
 			이뮨투함블레이드레벨  = Integer.parseInt(Magic.getProperty("IMB", "2"));
-			
-			
+
 			이뮨투함블레이드대기  = Integer.parseInt(Magic.getProperty("IMB1", "2"));
 			이뮨투함블레이드지속  = Integer.parseInt(Magic.getProperty("IMB2", "2"));
-			
-			
+
 			이뮨투함블레이드군주피  = Integer.parseInt(Magic.getProperty("IMB3", "2"));
 			이뮨투함블레이드기사피  = Integer.parseInt(Magic.getProperty("IMB4", "2"));
 			이뮨투함블레이드요정피  = Integer.parseInt(Magic.getProperty("IMB5", "2"));
@@ -1269,7 +1158,7 @@ public final class Config {
 			이뮨투함블레이드용기사피  = Integer.parseInt(Magic.getProperty("IMB8", "2"));
 			이뮨투함블레이드환술피  = Integer.parseInt(Magic.getProperty("IMB9", "2"));
 			이뮨투함블레이드전사피  = Integer.parseInt(Magic.getProperty("IMB10", "2"));
-			
+
 			몹레벨  = Integer.parseInt(Magic.getProperty("Moblv", "60"));
 		} catch (Exception e) {
 			_log.log(Level.SEVERE, "Config.에서 에러가 발생했습니다.", e);
@@ -1285,15 +1174,9 @@ public final class Config {
 			IS_CHECKBOX_RULES_USE = Boolean.parseBoolean(ServerCodes.getProperty("IsCheckBoxRulesUse", "true"));
 			IS_VALIDSHOP = Boolean.parseBoolean(ServerCodes.getProperty("IsValidShopSystem", "true"));
 			IS_VALIDITEMID = Boolean.parseBoolean(ServerCodes.getProperty("IsValidItemId", "true"));
-			// TODO ServerCodes.properties 셋팅
 			Arden = Boolean.parseBoolean(ServerCodes.getProperty("ArdenTo", "false"));
 			아덴상점엔샵아덴샵설정 = Double.parseDouble(ServerCodes.getProperty("Adentype", "5"));
 			MASTERENCHANTMESS = Boolean.parseBoolean(ServerCodes.getProperty("MasterEnchantMess", "true"));
-
-
-
-
-
 
 			방어구비법서확률 = Integer.parseInt(ServerCodes.getProperty("Armoruprate", "30"));
 
@@ -1312,12 +1195,6 @@ public final class Config {
 			Characters_CharSlot = Integer.parseInt(ServerCodes.getProperty("CharactersCharSlot", "3"));
 			YN_pclevel = Integer.parseInt(ServerCodes.getProperty("YNpclevel", "3"));
 			수배금액 = Integer.parseInt(ServerCodes.getProperty("Huntprice", "3"));
-			/** 고대의서 **/
-
-
-
-
-
 
 			투견최소랜덤데미지 = Integer.parseInt(ServerCodes.getProperty("DogMIN", "100"));
 			투견최대랜덤데미지 = Integer.parseInt(ServerCodes.getProperty("DogMAX", "100"));
@@ -1326,8 +1203,7 @@ public final class Config {
 			바포시스템 = Boolean.parseBoolean(ServerCodes.getProperty("Bapo1", "true"));
 			POLY_EVENT1 = Boolean.parseBoolean(ServerCodes.getProperty("PolyEvent1", "false"));
 			POLY_EVENT = Boolean.parseBoolean(ServerCodes.getProperty("PolyEvent", "false"));
-			/** 새로추가 **/
-			키링크 = Integer.parseInt(ServerCodes.getProperty("KingD", "12"));// 키링크
+			키링크 = Integer.parseInt(ServerCodes.getProperty("KingD", "12"));
 			Tax_Rate = Integer.parseInt(ServerCodes.getProperty("TaxRate", "10"));
 			Tax_RateMin = Integer.parseInt(ServerCodes.getProperty("TaxRateMin", "10"));
 			Tax_RateMax = Integer.parseInt(ServerCodes.getProperty("TaxRateMax", "10"));
@@ -1339,7 +1215,7 @@ public final class Config {
 
 			IS_PARTY_EXP = Boolean.parseBoolean(ServerCodes.getProperty("IsPartyExp", "false"));
 			ADD_PARTY_EXP = Double.parseDouble(ServerCodes.getProperty("AddPartyExp", "1.0"));
-			
+
 			혈맹포인트여부 = Boolean.parseBoolean(ServerCodes.getProperty("Clanpoint", "true"));
 			혈맹포인트여부2 = Boolean.parseBoolean(ServerCodes.getProperty("Clanpoint2", "true"));
 			보스한입상자번호 = Integer.parseInt(ServerCodes.getProperty("Clanpointcount2", "10"));
@@ -1357,31 +1233,21 @@ public final class Config {
 			_log.log(Level.SEVERE, "Config.에서 에러가 발생했습니다.", e);
 			throw new Error("Failed to Load " + ServerCodes_SETTINGS_CONFIG_FILE + " File.");
 		}
-		/** 특수 인챈트 시스템 **/
 		try {
 			Properties MagicEnchantSettings = loadProperties(MAGIC_ENCHANT_SETTINGS_CONFIG_FILE);
-			
+
 			부여주문서1단  = Double.parseDouble(MagicEnchantSettings.getProperty("enchantcar1", "0.5"));
 			부여주문서2단  = Double.parseDouble(MagicEnchantSettings.getProperty("enchantcar2", "0.5"));
 			부여주문서3단  = Double.parseDouble(MagicEnchantSettings.getProperty("enchantcar3", "0.5"));
-
-			
-
-
-			// TODO ServerCodes.properties 셋팅
 
 		} catch (Exception e) {
 			_log.log(Level.SEVERE, "Config.에서 에러가 발생했습니다.", e);
 			throw new Error("Failed to Load " + MAGIC_ENCHANT_SETTINGS_CONFIG_FILE + " File.");
 		}
-		/** 특수 인챈트 시스템 **/
 
-		
 		try {
 			Properties DollSettings = loadProperties(DOLL_SETTINGS_CONFIG_FILE);
-			
-			
-			//잠재력활성화 = Boolean.parseBoolean(DollSettings.getProperty("Dollonoff", "true"));
+
 			일반갯수 =  Integer.parseInt(DollSettings.getProperty("Dollcount1", "0"));
 			고급갯수 =  Integer.parseInt(DollSettings.getProperty("Dollcount2", "0"));
 			희귀갯수 =  Integer.parseInt(DollSettings.getProperty("Dollcount3", "0"));
@@ -1395,14 +1261,14 @@ public final class Config {
 			잠재력성공1 = Boolean.parseBoolean(DollSettings.getProperty("Dollsuc1", "false"));
 			영웅등급멘트 = Boolean.parseBoolean(DollSettings.getProperty("Dollmm", "false"));
 			전설등급멘트 = Boolean.parseBoolean(DollSettings.getProperty("Dollnn", "false"));
-			
+
 			잠재력고급될확률 =  Integer.parseInt(DollSettings.getProperty("DollK6", "0"));
 			잠재력희귀될확률 =  Integer.parseInt(DollSettings.getProperty("DollK7", "0"));
-			
+
 			잠재력희귀희귀확률 =  Integer.parseInt(DollSettings.getProperty("DollK9", "0"));
-			
+
 			잠재력영웅확률 =  Integer.parseInt(DollSettings.getProperty("DollK10", "0"));
-			
+
 			잠재력영웅될확률 =  Integer.parseInt(DollSettings.getProperty("DollK11", "0"));
 			잠재력영웅영웅확률 =  Integer.parseInt(DollSettings.getProperty("DollK12", "0"));
 			잠재력없음영웅확률 =  Integer.parseInt(DollSettings.getProperty("DollK15", "0"));
@@ -1434,7 +1300,6 @@ public final class Config {
 	}
 
 	public static boolean setParameterValue(String pName, String pValue) {
-		/** server.properties **/
 		if (pName.equalsIgnoreCase("GameserverName")) {
 			try {
 				GAME_SERVER_NAME = new String(pValue.getBytes("ISO-8859-1"), "euc-kr");

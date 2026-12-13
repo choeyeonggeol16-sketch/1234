@@ -1,3 +1,4 @@
+// 캐릭터의 화면 설정을 저장한다.
 package l1j.server.server.model.network.core.cs.packet;
 
 import java.sql.SQLException;
@@ -21,7 +22,6 @@ public final class CS_SaveIo {
         if (client == null) {
             return;
         }
-
 
         if (!Config.CHARACTER_CONFIG_IN_SERVER_SIDE) {
             return;

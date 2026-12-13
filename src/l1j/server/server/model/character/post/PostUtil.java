@@ -1,12 +1,16 @@
+// 우편 목록을 불러와 요청한 캐릭터에게 전송한다.
 package l1j.server.server.model.character.post;
 
+import gnu.trove.set.hash.TIntHashSet;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.sql.Types;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.logging.Level;
@@ -18,9 +22,9 @@ import l1j.server.server.IdFactory;
 import l1j.server.server.model.CExcludingList;
 import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CPledge.ClanMember;
-import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_LetterList;
@@ -28,8 +32,8 @@ import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.storage.CacheD;
 import l1j.server.server.storage.CUserDb;
+import l1j.server.server.storage.CacheD;
 import l1j.server.server.storage.cached.CTransaction;
 
 public final class PostUtil {
@@ -128,17 +132,13 @@ public final class PostUtil {
         if (target != null) target.InvalidatePostInfo();
     }
 
-    /** Resolve once at request admission, including offline characters. The ordered
-     * transaction also checks this name against the same ID under a row lock. */
     public static int resolveRecipientId(String name) {
         final var recipient = CUserDb.getInstance().getUniqueCharNameIgnoringCase(name);
         return recipient == null ? 0 : recipient.getId();
     }
 
-    /** Common lane only for multi-recipient atomic deliveries. */
     public static final int MAIL_ORDER_KEY = CacheD.accountOrderKey("$letter-global");
 
-    /** This FIFO remains attached to the same character across name changes. */
     public static int mailboxOrderKey(int receiverId) {
         if (receiverId <= 0) throw new IllegalArgumentException("Missing mail receiver");
         return CacheD.accountOrderKey("$letter-mailbox/", receiverId);
@@ -191,7 +191,7 @@ public final class PostUtil {
         if (clan == null || clan.getClanMemberList() == null
                 || (!sender.isGm() && sender.getClanid() != clan.getClanId())) return;
         List<CPost> letters=new ArrayList<>();
-        final var ids = new gnu.trove.set.hash.TIntHashSet();
+        final var ids = new TIntHashSet();
         long date=System.currentTimeMillis();
         for (ClanMember member : clan.getClanMemberList()) {
             if (member==null || member.memberId==sender.getId() || !ids.add(member.memberId)) continue;
@@ -203,9 +203,6 @@ public final class PostUtil {
         if (!letters.isEmpty()) sendBatch(sender, letters, 1_000, MAIL_ORDER_KEY, clan.getClanId());
     }
 
-    /** The global batch has to reserve each recipient's FIFO as one transaction.
-     * Sorting/deduplicating keys avoids repeated ownership entries in CacheD.
-     */
     private static int[] recipientLanes(List<CPost> letters, int primaryKey, int senderId) {
         int[] keys = new int[letters.size()];
         int length = 0;
@@ -223,12 +220,8 @@ public final class PostUtil {
     }
 
     private static void sendBatch(User sender, List<CPost> letters, int price, int mailKey, int clanId) {
-        // A clan batch reserves every recipient lane before its single receipt
-        // so list/read/save/delete cannot overtake its committed INSERTs.
         final int[] recipients = mailKey == PostUtil.MAIL_ORDER_KEY
                 ? recipientLanes(letters,mailKey,sender.getId()) : null;
-        // The fee and every recipient insert share ONE receipt and connection.
-        // No live inventory, post delay or success notification changes here.
         try (CInventoryTransaction tx=CInventoryTransaction.beginOrderedResource(sender,mailKey,
                 recipients == null ? NO_RECIPIENT_LANES : recipients)) {
             if (!tx.debit(CItemId.ADENA,price)) {
@@ -280,9 +273,6 @@ public final class PostUtil {
                 && client.getActiveChar()==pc && pc.getSessionStamp()==stamp;
     }
 
-    /** Owner-qualified idempotent metadata operations, on an existing DB worker.
-     * This does not change game state; only prepared packets cross back to SEND.
-     */
     private static void submitMailSql(User pc,CTransaction.Mutation action,
             Runnable afterCommit) {
         final CUserSocket session=pc.getNetConnection();
@@ -382,9 +372,6 @@ public final class PostUtil {
             }
         },()->SC_LetterList.sendState(pc,64,id,kept[0]));
     }
-    /** Lock the recipient character, not just existing mail rows: empty mailboxes
-     * must also serialize count+insert across concurrent writers.
-     */
     private static final String LOCK_RECIPIENT = "SELECT char_name,ClanID FROM characters WHERE objid=? FOR UPDATE";
     private static final String COUNT_MAIL = "SELECT COUNT(*) FROM letter WHERE receiver_id=? AND template_id=?";
 
@@ -429,7 +416,7 @@ public final class PostUtil {
             ordered = letters;
         } else {
             ordered = new ArrayList<>(letters);
-            ordered.sort(java.util.Comparator.comparingInt(CPost::receiverId));
+            ordered.sort(Comparator.comparingInt(CPost::receiverId));
         }
         try (PreparedStatement recipient = con.prepareStatement(LOCK_RECIPIENT);
              PreparedStatement count = con.prepareStatement(COUNT_MAIL);
@@ -477,7 +464,7 @@ public final class PostUtil {
         ps.setInt(6, letter.type());
         ps.setString(7, letter.subject());
         ps.setString(8, letter.content());
-        if (senderId == 0) ps.setNull(9, java.sql.Types.INTEGER);
+        if (senderId == 0) ps.setNull(9, Types.INTEGER);
         else ps.setInt(9, senderId);
         ps.setInt(10, letter.receiverId());
         if (ps.executeUpdate() != 1) throw new SQLException("Mail INSERT did not write exactly one row");
@@ -524,10 +511,6 @@ public final class PostUtil {
                 receiverId, type, subject, content), owner, afterCommit);
     }
 
-    /** Physical character letter: SQL stays inside the item command's receipt.
-     * If metadata is already absent, the item may still be retired. A row
-     * belonging to another receiver is never erased by this item.
-     */
     public static void deleteOwnedItemLetter(Connection con, int id, int receiver) throws SQLException {
         if (id <= 0 || receiver <= 0)
             throw new SQLException("Invalid linked letter receiver");
@@ -538,16 +521,11 @@ public final class PostUtil {
             ps.setInt(2, receiver);
             int changed = ps.executeUpdate();
             if (changed == 1) {
-                // The caller still owns the mailbox FIFO through commit. A
-                // rollback only evicts headers, and never publishes new rows.
                 Invalidate(receiver);
                 return;
             }
             if (changed > 1) throw new SQLException("Duplicate letter identity: " + id);
         }
-        // Zero matched rows is either an already-deleted letter or an owner
-        // mismatch. Reject the mismatch; otherwise the character item could
-        // disappear while another player's mail survives.
         try (PreparedStatement ps = con.prepareStatement(
                 "SELECT receiver_id FROM letter WHERE item_object_id=? FOR UPDATE")) {
             ps.setInt(1, id);
@@ -558,10 +536,6 @@ public final class PostUtil {
         }
     }
 
-    /** Legacy ID-only cleanup: resolve the receiver asynchronously, then
-     * submit the deletion under its actual mailbox FIFO rather than the
-     * unrelated global lane. Packet handlers use recipient-bound SQL instead.
-     */
     public static void DeleteLinkedPost(int id) {
         if (id <= 0) return;
         CacheD.getInstance().submitDbJobRetryOrdered(0, () -> {
@@ -573,7 +547,7 @@ public final class PostUtil {
                 try (ResultSet rows = ps.executeQuery()) {
                     if (!rows.next()) return;
                     receiver = rows.getInt(1);
-                    if (receiver <= 0) return; // Never discard quarantined mail.
+                    if (receiver <= 0) return;
                 }
             } catch (SQLException failure) {
                 throw new IllegalStateException("Mail cleanup receiver lookup failed", failure);

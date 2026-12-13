@@ -1,3 +1,4 @@
+// 남은 보너스 능력치를 순차적으로 배분한다.
 package l1j.server.server.utils;
 
 import java.util.logging.Level;

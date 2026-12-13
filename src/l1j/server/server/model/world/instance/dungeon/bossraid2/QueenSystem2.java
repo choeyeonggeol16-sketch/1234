@@ -1,3 +1,4 @@
+// 혈맹 레이드의 중복 입장을 막고 전용 던전을 시작한다.
 package l1j.server.server.model.world.instance.dungeon.bossraid2;
 
 import java.util.concurrent.ConcurrentHashMap;

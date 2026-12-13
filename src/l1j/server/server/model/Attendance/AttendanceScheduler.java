@@ -1,3 +1,4 @@
+// 출석 날짜가 바뀌는 시각을 계산하고 출석 상태를 갱신한다.
 package l1j.server.server.model.Attendance;
 
 import java.util.Calendar;
@@ -56,8 +57,6 @@ public final class AttendanceScheduler implements CTimeListener {
             if (wall < day) return null;
             final long latest = day + Math.floorDiv(wall - day, intervalMillis) * intervalMillis;
             final long estimate = latest == day ? cutoffNanos : nano - TimeUnit.MILLISECONDS.toNanos(wall - latest);
-            // An adjustment to the wall clock must not put the cut before the old
-            // monotonic timer or retroactively credit time after an instant jump.
             return new Boundary(latest, Math.min(nano, Math.max(cutoffNanos, estimate)));
         }
     }
@@ -202,7 +201,6 @@ public final class AttendanceScheduler implements CTimeListener {
         }
     }
 
-    // Call before and after an eligibility change so neither side borrows the other's time.
     public void settle(User pc) {
         settle(pc, false);
     }
@@ -316,8 +314,6 @@ public final class AttendanceScheduler implements CTimeListener {
             accrue(now, due);
             if (due != null && (published || saving) && due.day() > appliedDay) {
                 if (appliedDay == 0L) flushTime(false);
-                // A departing account persists its own side of the cut even if
-                // the global calendar write is awaiting retry.
                 data.advanceElapsedDay(pc, due.day());
                 appliedDay = due.day();
             }

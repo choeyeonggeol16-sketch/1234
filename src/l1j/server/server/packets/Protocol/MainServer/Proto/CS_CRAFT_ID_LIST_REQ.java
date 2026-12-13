@@ -1,16 +1,12 @@
+// 제작 항목 번호 조회 요청을 처리한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 
-/**
- * CS_CRAFT_ID_LIST_REQ (0x0038)
- *  1 npc_id int32 [required]
- */
 public final class CS_CRAFT_ID_LIST_REQ {
 
-    /** eCraftIdListReqResultType  */
     private static final int RP_ERROR_INVALID_NPC_ID	= 1;
     private static final int RP_ERROR_OUT_OF_RANGE	= 2;
     private static final int RP_ERROR_UNKNOWN		= 9999;
@@ -18,7 +14,6 @@ public final class CS_CRAFT_ID_LIST_REQ {
     private CS_CRAFT_ID_LIST_REQ() {}
 
     public static void handleRequest(CUserSocket client, ProtoReader r) {
-        // ── 파싱 ──
         int npcId = 0;
         while (!r.isAtEnd()) {
             int tag = r.tag();
@@ -32,7 +27,6 @@ public final class CS_CRAFT_ID_LIST_REQ {
             }
         }
 
-        // ── 실행 ──
         User pc = null;
         try {
             pc = client.getActiveChar();
@@ -51,7 +45,7 @@ public final class CS_CRAFT_ID_LIST_REQ {
                 return;
             }
 
-            l1j.server.server.packets.Protocol.MainServer.Proto.Proto.sendRaw(pc, data);
+            Proto.sendRaw(pc, data);
         } catch (Exception e) {
             e.printStackTrace();
             if (pc != null)
@@ -59,7 +53,6 @@ public final class CS_CRAFT_ID_LIST_REQ {
         }
     }
 
-    /** 에러 응답 — eResult만 세팅 */
     private static void sendError(User pc, int resultCode) {
         final ProtoWriter w = Proto.begin(pc, ProtoMsg.SC_CRAFT_ID_LIST_ACK,
                 8 + ProtoWriter.varintLenOf(resultCode));

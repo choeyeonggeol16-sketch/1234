@@ -1,28 +1,17 @@
+// 좌표 이동 주문서로 지정한 위치에 캐릭터를 이동시킨다.
 package l1j.server.server.model.item.function;
+
+import static l1j.server.server.model.item.function.CreatureItemActions.cancelAbsoluteBarrier;
 
 import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
-import l1j.server.server.model.character.skill.CSkillUse;
-import l1j.server.server.model.item.cooking.CCooking;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.templates.CEtcItem;
-import static l1j.server.server.model.item.function.CreatureItemActions.cancelAbsoluteBarrier;
-import static l1j.server.server.model.item.function.WarriorSkillBookItems.전사스킬;
-import static l1j.server.server.model.item.function.SpellBookItems.SpellBook1;
-import static l1j.server.server.model.item.function.SpellBookItems.SpellBook3;
-import static l1j.server.server.model.item.function.SpellBookItems.SpellBook4;
-import static l1j.server.server.model.item.function.SpellBookItems.SpellBook5;
-import static l1j.server.server.model.item.function.SpellBookItems.SpellBook6;
-import static l1j.server.server.model.item.function.SpellBookItems.useElfSpellBook;
-import static l1j.server.server.model.item.function.SpellBookItems.useSpellBook;
-import static l1j.server.server.model.item.function.FurniturePlacementItems.useFurnitureItem;
 
-/** Default-path item domain, extracted without changing action branch bodies. */
 final class WorldDestinationItems {
     private WorldDestinationItems() {}
 
@@ -62,7 +51,6 @@ final class WorldDestinationItems {
             }
                 return ItemActionResult.STOP;
     }
-    /** Coordinate-targeted administrator wand (42501); ownership is not authorization. */
     static ItemActionResult handlePointTeleport(ItemActionContext use) {
         User pc = use.player();
         if (!pc.isGm()) return ItemActionResult.STOP;

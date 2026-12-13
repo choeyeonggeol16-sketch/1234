@@ -1,3 +1,4 @@
+// 배틀필드 진행에 경기 정보와 보상 규칙을 연결한다.
 package l1j.server.server.model.character.combat.arena.games;
 
 import l1j.server.server.model.character.combat.arena.CombatInformation;
@@ -10,11 +11,11 @@ public class BattleFieldObserver extends CombatObserver{
 			.set_combat_info(combat_info)
 			.set_rewards(rewards);
 	}
-	
+
 	public static BattleFieldObserver newInstance(){
 		return new BattleFieldObserver();
 	}
-	
+
 	protected BattleFieldObserver(){
 		super();
 	}

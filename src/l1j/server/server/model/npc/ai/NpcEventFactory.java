@@ -1,27 +1,28 @@
+// NPC가 주변 캐릭터를 발견하거나 공격받을 때 전달할 이벤트를 만든다.
 package l1j.server.server.model.npc.ai;
 
 import java.util.ArrayList;
 
 import l1j.server.Config;
+import l1j.server.server.model.CCreature;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CCastleGuard;
-import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CGuard;
 import l1j.server.server.model.Instance.CGuardian;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.CNPC;
-import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CScarecrow;
 import l1j.server.server.model.Instance.CSummon;
-import l1j.server.server.model.CCreature;
-import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.npc.spawn.group.CMobGroupInfo;
-import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.ai.core.WorldCollisionHash;
 import l1j.server.server.model.character.skill.CSkillId;
-import l1j.server.server.templates.CNPCClassConst;
+import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.npc.ai.action.CNpcGetItemAction;
 import l1j.server.server.model.npc.ai.action.dMoveTo;
-import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.npc.spawn.group.CMobGroupInfo;
+import l1j.server.server.templates.CNPCClassConst;
 import l1j.server.server.types.Point;
 
 public final class NpcEventFactory {
@@ -47,8 +48,6 @@ public final class NpcEventFactory {
     }
 
     public static CNPCEvent CreateHateEvent(CNPC npc, CCreature creature, int hate) {
-        // CPet issues orders through this legacy entry point. Other NPCs may
-        // receive exactly the same signed integer as ordinary hate.
         final byte id = npc instanceof CPet && (hate == CPet.PET_ATTACK || hate == CPet.PET_PULL_BACK)
                 ? CNPCEvent.PET_COMMAND : CNPCEvent.HATE;
         return CNPCEvent.Create(id, creature, hate, npc.npcEventEpoch());
@@ -62,7 +61,6 @@ public final class NpcEventFactory {
         return CNPCEvent.Create(CNPCEvent.CLOAK_FOCUS, wearer, CNPC.HATE_EVENT_CLOAK_FOCUS, monster.npcEventEpoch());
     }
 
-    /** L1 flying-monster requests reuse the existing pooled NPC inbox. */
     public static void requestAirFood(final CNPC npc) {
         if (!CNpcGetItemAction.canSearchFromAir(npc)) return;
         postAirEvent(npc, npc, CNPCEvent.AIR_FOOD, CNPC.HATE_EVENT_AIR_FOOD);
@@ -73,7 +71,6 @@ public final class NpcEventFactory {
                 || npc.getCurrentHp() <= 0
                 || npc.getHiddenStatus() == CNPC.HIDDEN_STATUS_NONE
                 || npc.getMapId() != pc.getMapId()) return;
-        // Existing pooled landing event now also covers the underground state.
         postAirEvent(npc, pc, CNPCEvent.AIR_LAND, CNPC.HATE_EVENT_AIR_LAND);
     }
 
@@ -93,10 +90,6 @@ public final class NpcEventFactory {
         if (!npc.aiEngineIsRunning()) npc.onNpcAI();
     }
 
-    /*
-     * owner-side primitive AI events.
-     * 객체 event를 만들지 않고 CNPC field에 coalesce한다.
-     */
     public static final int EVENT_BLOCKED_RETARGET = 1;
 
     private static final int BLOCKED_RETARGET_RANGE = 4;
@@ -112,7 +105,6 @@ public final class NpcEventFactory {
     private static final WorldCollisionHash COLLISION =
             WorldCollisionHash.getInstance();
 
-    /* 테스트 끝나면 false. 길막 사건 자체만 찍으므로 tick spam은 없다. */
     private static final boolean DEBUG_BLOCKED_RETARGET = false;
 
 	private static final boolean PREFER_CHAOS = true;
@@ -125,8 +117,6 @@ public final class NpcEventFactory {
 			{ 2786, 2796 }
 	};
 
-    // Each template has one role. A positive result is an exclusive target
-    // template id. Negative values distinguish factions and passive targets.
     private static final int NONE = 0;
     private static final int TARGET_ONLY = -1;
     private static final int F_PRIEST = -2;
@@ -139,7 +129,6 @@ public final class NpcEventFactory {
         if (id >= 5000119 && id <= 5000126) return F_ISLE_MON;
         if (id >= 5100000 && id <= 5100016) return F_GATE_A;
         if (id >= 7200008 && id <= 7200020) return 7200003;
-        // Adjacent duel pairs 08/09 through 14/15 attack each other.
         if (id >= 50000008 && id <= 50000015) return id ^ 1;
         return switch (id) {
             case 45570, 45571, 45582, 45587, 45605, 45685 -> F_PRIEST;
@@ -148,7 +137,6 @@ public final class NpcEventFactory {
             case 14905, 14907 -> 7200003;
             case 50000004 -> 50000003;
             case 50000006 -> 50000007;
-            // These must also trigger a scan when the target itself moves.
             case 7200003, 50000003, 50000007 -> TARGET_ONLY;
             default -> NONE;
         };
@@ -159,10 +147,6 @@ public final class NpcEventFactory {
         return other < TARGET_ONLY && other != relation;
     }
 
-	/*
-	 * NpcAiTicker worker별로 사실상 하나씩 생성되어 계속 재사용.
-	 * 조회할 때마다 ArrayList 만드는 GC 제거.
-	 */
     private static final int RETAINED_HATE_TARGETS = 512;
     private static final ThreadLocal<ArrayList<CCreature>> HATE_TARGET_BUFFER = ThreadLocal.withInitial(() -> new ArrayList<>(16));
 
@@ -170,7 +154,6 @@ public final class NpcEventFactory {
     private static final int CLAN_HELP_RANGE_TILES = 12;
     private static final int CLAN_HELP_RANGE_SQ =
             CLAN_HELP_RANGE_TILES * CLAN_HELP_RANGE_TILES;
-
 
     private NpcEventFactory() {}
 
@@ -189,12 +172,6 @@ public final class NpcEventFactory {
 		npc.seeCreature(creature);
 	}
 
-	/**
-	 * 실제 movement lane을 몸으로 막은 PC/Pet/Summon/Companion을 찾는다.
-	 *
-	 * 이건 일반 타겟 검색이 아니다. 실제 occupancy body-block 예외만 처리한다.
-	 * 반환된 대상은 다음 DesirePQ arbitration에서 우선되도록 승격한다.
-	 */
 	public static CCreature addBlockedBodyAttackDesire(
 			CMonster npc,
 			CCreature currentTarget,
@@ -278,9 +255,6 @@ public final class NpcEventFactory {
 			return null;
 		}
 
-        // A physical body can be unattackable (notably an invisible pet,
-        // summon, or companion).  Only register it as hate if the identical
-        // target-validation path accepted the ATTACK desire.
         if (!CDesirePQ.promotePhysicalBlocker(
                 npc, blocker, nowMs)) {
             return null;
@@ -289,12 +263,6 @@ public final class NpcEventFactory {
         return blocker;
 	}
 
-	/**
-	 * 길이 막혔을 때 기존 DesirePQ에 없던 '뒤의 PC'도 인식한다.
-	 *
-	 * world scan은 하지 않는다. 이미 이 NPC가 알고 있는 object만 한 번 순회한다.
-	 * PC만 대상이며 GM/GM-invis/ghost/shop/dead/invisible-not-detectable은 제외한다.
-	 */
 	public static CCreature addBlockedPlayerAttackDesire(
 			CMonster npc,
 			CCreature currentTarget,
@@ -363,8 +331,6 @@ public final class NpcEventFactory {
 				|| pc.getMapId() != npc.getMapId()
 				|| pc.isDead()
 				|| pc.getCurrentHp() <= 0
-			//	|| pc.isGm()
-			//	|| pc.isGmInvis()
 				|| pc.isGhost()
 				|| pc.isPrivateShop()) {
 
@@ -463,12 +429,6 @@ public final class NpcEventFactory {
 		return blocker;
 	}
 
-	/**
-	 * MOVE_TO_TARGET이 실제 creature body에 막혔다는 사건만 기록한다.
-	 *
-	 * 여기서는 target/hate를 변경하지 않는다.
-	 * producer는 AI owner의 MOVE action이므로 별도 queue/object가 필요 없다.
-	 */
 	public static boolean queueBlockedRetarget(
 			CNPC npc,
 			CCreature currentTarget,
@@ -500,12 +460,6 @@ public final class NpcEventFactory {
 		return true;
 	}
 
-	/**
-	 * CNpcAI owner-side consume.
-	 *
-	 * old target이 아직 그대로일 때만 blocked-retarget을 적용한다.
-	 * stale event가 새 hate target을 덮어쓰지 않게 target id를 검증한다.
-	 */
 	public static boolean consumeBlockedRetarget(
 			CNPC npc,
 			int blockedTargetId,
@@ -535,12 +489,6 @@ public final class NpcEventFactory {
 		final CMonster monster =
 				(CMonster) npc;
 
-		/*
-		 * 1순위:
-		 * 실제로 지금 진행을 막고 있는 body를 collision occupancy에서 직접 찾는다.
-		 * 길막 사건인데 주변 knownObjects를 다시 뒤지는 게 아니라,
-		 * 사건의 원인 객체를 먼저 AI 판단 대상으로 올린다.
-		 */
 		CCreature candidate =
 				findActualBlockerCandidate(
 						monster,
@@ -548,10 +496,6 @@ public final class NpcEventFactory {
 						blockType,
 						nowMs);
 
-		/*
-		 * 실제 blocker가 공격 불가 대상이면 기존 retained/known 후보에서
-		 * 가까운 대체 타겟을 한 번 더 찾는다.
-		 */
 		if (candidate == null) {
 			candidate =
 					findBlockedRetargetCandidate(
@@ -589,24 +533,6 @@ public final class NpcEventFactory {
 		return true;
 	}
 
-	/**
-	 * 예전에 CMoveToTargetAction 안에 있던 blocked retarget 후보 판정을
-	 * AI 판단 영역으로 이동한 것.
-	 *
-	 * 현재 target은 제외하고 PC/Pet/Summon/Companion 중
-	 * range 안의 가장 가까운 visible 후보를 고른다.
-	 *
-	 * world scan 없음. knownObjects 1회 순회.
-	 */
-	/**
-	 * 실제 길막 body를 우선 찾는다.
-	 *
-	 * MOVE_PC  -> TileOccupancy의 PC occupier id
-	 * MOVE_NPC -> TileOccupancyNpc의 NPC occupier id
-	 *
-	 * 현재 target 방향을 우선으로 8방향 bounded probe.
-	 * 객체/컬렉션 생성 없음.
-	 */
 	private static CCreature findActualBlockerCandidate(
 			CMonster npc,
 			CCreature current,
@@ -699,15 +625,6 @@ public final class NpcEventFactory {
 		return null;
 	}
 
-	/**
-	 * blocker 자체가 공격 불가였을 때의 fallback.
-	 *
-	 * Monster는 이미 SEE_CREATURE owner drain에서 공격 가능한 후보를
-	 * 헤이트 목록에 0 값으로 남아 있다.
-	 *
-	 * 따라서 BLOCKED_RETARGET에서 knownObjects를 다시 뒤지지 않는다.
-	 * 현재 target만 제외하고 retained target 후보 중 가장 가까운 visible 대상을 고른다.
-	 */
 	private static CCreature findBlockedRetargetCandidate(
 	        CMonster npc,
 	        CCreature current,
@@ -777,19 +694,6 @@ public final class NpcEventFactory {
         }
 	}
 
-	/**
-	 * BLOCKED_RETARGET 전용 공격 가능 판정.
-	 *
-	 * PC:
-	 * - 이미 hate 후보면 허용
-	 * - 아니면 기존 player sight 규칙 통과 시 허용
-	 *
-	 * Pet/Summon/Companion:
-	 * - 실제 body blocker면 살아있는 개체를 허용
-	 *
-	 * 일반 NPC:
-	 * - faction/duel/immediate 등 기존 NPC 적대 규칙을 그대로 사용
-	 */
 	private static boolean isBlockedRetargetCandidate(
 			CMonster npc,
 			CCreature target,
@@ -804,9 +708,6 @@ public final class NpcEventFactory {
 			return false;
 		}
 
-        // Retained hate is not a bypass around visibility.  An invisible
-        // target may remain in hate after it disappears, but cannot become
-        // a new blocked-retarget choice without the monster's COI detection.
         if (target.isInvisble()
                 && (npc.getNpcTemplate() == null
                     || !npc.getNpcTemplate().is_agrocoi())) {
@@ -816,13 +717,6 @@ public final class NpcEventFactory {
 		if (target instanceof User) {
 			final User pc =
 					(User) target;
-
-//			if (pc.isGm()
-//					|| pc.isGhost()
-//					|| pc.isGmInvis()
-//					|| pc.isPrivateShop()) {
-//				return false;
-//			}
 
 			if (npc.GetHateInfoListOrEmpty().ContainsCreature(pc)) {
 				return true;
@@ -864,11 +758,6 @@ public final class NpcEventFactory {
 		return Integer.toString(blockType);
 	}
 
-
-	/**
-	 * searchTarget polling을 제거한 NPC 종류.
-	 * 다음 subclass를 event-only로 옮길 때 여기만 추가하면 CNpcAI도 같이 따라간다.
-	 */
 	public static boolean usesEventTargeting(CNPC npc) {
 		return npc instanceof CMonster
 				|| npc instanceof CGuard
@@ -876,9 +765,6 @@ public final class NpcEventFactory {
 				|| npc instanceof CGuardian;
 	}
 
-	/**
-	 * SEE_CREATURE owner-side 공통 후보 판정.
-	 */
 	public static boolean isSightTargetCandidate(
 			CNPC npc,
 			CCreature target,
@@ -909,7 +795,6 @@ public final class NpcEventFactory {
 		return false;
 	}
 
-
     public static CNPCEvent CreateHelpEvent(final CNPC helper,
             final CCreature attacker) {
         return CNPCEvent.Create(CNPCEvent.GROUP_LINK, attacker, CNPC.HATE_EVENT_GROUP_LINK,
@@ -927,7 +812,6 @@ public final class NpcEventFactory {
         helper.onNpcAI();
     }
 
-    /** L1 MP damage and guardian awareness keep their non-damage assist contract. */
     public static void OnClanAwareness(final CNPC source,
             final CCreature attacker) {
         if (!CanRequestHelp(source, attacker)) return;
@@ -1021,7 +905,6 @@ public final class NpcEventFactory {
         }
         if (groupId == 0) return;
 
-        // Legacy ID-only links have no group object; retain the original query.
         final var grid = CWorld.getInstance().getClusterGrid();
         final var nearby = grid.borrowNearby(source, -1);
 
@@ -1050,10 +933,6 @@ public final class NpcEventFactory {
                     continue;
                 }
 
-                /*
-                 * Preserve existing L1 group-link contract as a separate
-                 * zero-hate awareness event.  No CLAN_ATTACKED multiplier.
-                 */
                 NotifyHelp(helper, attacker);
             }
 
@@ -1081,7 +960,6 @@ public final class NpcEventFactory {
     public static int retailClanHelpRangeWorld() {
         return RETAIL_CLAN_HELP_RANGE_WORLD;
     }
-
 
     private static final int CLOAK_FOCUS_RADIUS = 4;
 
@@ -1113,7 +991,6 @@ public final class NpcEventFactory {
         }
     }
 
-    /** Only a confirmed walk in an active cloak revisits already known nearby NPCs. */
     public static void onCloakedPlayerWalk(User pc) {
         var nearby = pc.borrowKnownObjects();
         try {
@@ -1151,11 +1028,6 @@ public final class NpcEventFactory {
                 && terrain.isRayTraceable(sx, sy, tx, ty);
     }
 
-	/**
-	 * Re-issue the one-shot SEE event only when invisibility really ends.
-	 * Existing AOI known-object membership does not call onPerceive() twice.
-	 * No periodic scan or off-owner NPC state mutation is introduced.
-	 */
 	public static void onPlayerVisibilityRestored(final User pc) {
         if (pc == null || pc.isInvisble()) return;
         pc.clearCloakInvisibility();
@@ -1209,10 +1081,6 @@ public final class NpcEventFactory {
         }
     }
 
-	/**
-	 * Player -> Monster SeeCreature event.
-	 * 이미 AOI가 건네준 단일 PC만 판정한다. 주변 player scan 없음.
-	 */
 	public static void onSeePlayer(
 			CMonster npc,
 			User pc) {
@@ -1224,20 +1092,11 @@ public final class NpcEventFactory {
         if (pc.isCloakInvisible()) postCloakFocus(npc, pc);
         if (!isMonsterOnPlayerScreen(npc, pc)) return;
 
-		/*
-		 * Most ordinary monsters enter warrior_aggressive::SEE_CREATURE only
-		 * when their DB aggro flag is set. Other legacy L1 aggro conditions
-		 * (shape, sprite, chaotic player or a special map) remain exceptions.
-		 * Evaluate those rules before dropping the one-shot AOI event.
-		 */
 		final CNPCClassConst template = npc.getNpcTemplate();
 		if (template == null) {
 			return;
 		}
 
-		// Ordinary passive monsters still do not start pre-emptive attacks.
-		// Their exceptional L1 rules (shape/class/chaotic/map) must not be
-		// suppressed before the owner-side sight candidate check, however.
 		if (!template.is_agro()
 				&& !isPlayerTargetCandidate(npc, pc,
 						System.currentTimeMillis())) {
@@ -1247,7 +1106,6 @@ public final class NpcEventFactory {
 		seeCreature(npc, pc);
 	}
 
-    /** A known monster can cross the player's screen boundary inside the wider AOI. */
     public static void retryKnownAggression(
             CMonster monster, User pc, boolean enteredScreen) {
         if (canRetryAggression(monster)
@@ -1257,7 +1115,6 @@ public final class NpcEventFactory {
         }
     }
 
-    /** The return action drops combat events. Reacquire a still-visible player once it retires. */
     public static void onAggressiveMonsterReturned(CMonster monster) {
         if (!canRetryAggression(monster) || !monster.getNpcTemplate().is_agro()) return;
         final CWorld world = CWorld.getInstance();
@@ -1303,13 +1160,6 @@ public final class NpcEventFactory {
                 && pc.canSeeObject(monster);
     }
 
-	/**
-	 * NPC spawn/move event.
-	 *
-	 * 일반 NPC/몬스터는 needsNpcRelationEvent에서 즉시 끝난다.
-	 * 실제 주변 query는 faction/duel/immediate 관계에 참가하는 소수 NPC만 수행한다.
-	 * 양방향을 한 번에 검사하므로 moved가 공격자든 피공격자든 관계를 놓치지 않는다.
-	 */
 	public static void onNpcWorldEvent(CNPC moved) {
 		if (moved == null
 				|| moved.isDead()
@@ -1320,13 +1170,6 @@ public final class NpcEventFactory {
 		final boolean relationEvent =
 				needsNpcRelationEvent(moved);
 
-		/*
-		 * L1GuardInstance의 기존 searchTarget()은 map 1708에서
-		 * L1MonsterInstance만 찾았다.
-		 *
-		 * 이제 guard/monster의 spawn/move world event에서만
-		 * 주변 관계를 확인한다.
-		 */
 		final boolean guardEvent =
 				moved.getMapId() == 1708
 				&& (moved instanceof CGuard
@@ -1356,12 +1199,6 @@ public final class NpcEventFactory {
 					continue;
 				}
 
-				/*
-				 * Guard ↔ Monster SeeCreature.
-				 *
-				 * 외부/world thread에서는 target을 직접 바꾸지 않는다.
-				 * seeCreature() -> CNPCEvent -> AI owner에서 반영한다.
-				 */
 				if (guardEvent) {
 					if (moved instanceof CGuard
 							&& other instanceof CMonster) {
@@ -1387,9 +1224,6 @@ public final class NpcEventFactory {
 					}
 				}
 
-				/*
-				 * 아래는 기존 Monster faction/duel/immediate 관계.
-				 */
 				if (!relationEvent
 						|| !needsNpcRelationEvent(other)
 						|| other.isDead()
@@ -1420,7 +1254,6 @@ public final class NpcEventFactory {
 		}
 	}
 
-	/** 단일 NPC candidate 판정. 주변 검색 없음. */
 	public static boolean isNpcTargetCandidate(
 			CMonster npc,
 			CNPC target) {
@@ -1442,7 +1275,6 @@ public final class NpcEventFactory {
         return target instanceof CMonster monster && monster.getHiddenStatus() == 0;
     }
 
-	/** owner drain에서 SEE sentinel을 검증할 때 사용. */
 	public static boolean isSightTargetCandidate(
 			CMonster npc,
 			CCreature target,
@@ -1462,10 +1294,6 @@ public final class NpcEventFactory {
 		return false;
 	}
 
-	/**
-	 * zero-hate SeeCreature 후보끼리만 비교한다.
-	 * 실제 hate가 생긴 target은 CNpcAI에서 이 비교 자체를 하지 않는다.
-	 */
 	public static boolean isBetterSightTarget(
 			CMonster npc,
 			CCreature candidate,
@@ -1484,7 +1312,6 @@ public final class NpcEventFactory {
 		final boolean candidateNpc = candidate instanceof CNPC;
 		final boolean currentNpc = current instanceof CNPC;
 
-		/* 기존 searchTarget(): NPC target을 PC보다 먼저 찾았다. */
 		if (candidateNpc != currentNpc) {
 			return candidateNpc;
 		}
@@ -1521,8 +1348,6 @@ public final class NpcEventFactory {
         return relation == F_GATE_A ? 2 : 1;
     }
 
-    /** Keep the original grid order. Exclusive targets and gate enemies can
-     * include scarecrows. Normal faction enemies must be visible monsters. */
     public static CNPC findNpcTarget(CMonster npc) {
         final int relation = relationOf(npc.getNpcId());
         if (relation == NONE || relation == TARGET_ONLY) return null;
@@ -1549,17 +1374,6 @@ public final class NpcEventFactory {
         }
     }
 
-	/**
-	 * SeeCreature 전용 단일 PC 판정.
-	 *
-	 * 주변을 검색하지 않는다.
-	 * onPerceive()로 이미 들어온 PC 한 명만 기존 선공 규칙으로 검사한다.
-	 *
-	 * 중요:
-	 * - 헤이트 목록과 현재 대상은 여기서 바꾸지 않는다.
-	 * - 외부 thread에서 호출되어도 NPC owner state를 직접 변경하지 않는다.
-	 * - 실제 target 반영은 setHate() -> CNpcAI owner drain에서 수행한다.
-	 */
 	public static boolean isPlayerTargetCandidate(
 			CMonster npc,
 			User pc,
@@ -1576,8 +1390,6 @@ public final class NpcEventFactory {
 		if (pc.getMapId() != npc.getMapId()
 				|| pc.getCurrentHp() <= 0
 				|| pc.isDead()
-//				|| pc.isGm()
-//				|| pc.isGmInvis()
 				|| pc.isGhost()
 				|| pc.isPrivateShop()) {
 			return false;
@@ -1668,10 +1480,9 @@ public final class NpcEventFactory {
 			}
 		}
 
-
 		return true;
 	}
-	
+
 	private static final int GUARD_HELP_RANGE = 12;
 	private static final int GUARD_HELP_RANGE_SQ =
 	        GUARD_HELP_RANGE * GUARD_HELP_RANGE;
@@ -1715,10 +1526,6 @@ public final class NpcEventFactory {
 	                continue;
 	            }
 
-	            /*
-	             * 마을 경비는 마을 경비끼리,
-	             * 성 경비는 성 경비끼리만 지원.
-	             */
 	            if (townGuard) {
 	                if (!(obj instanceof CGuard)) {
 	                    continue;
@@ -1746,10 +1553,6 @@ public final class NpcEventFactory {
 	                continue;
 	            }
 
-	            /*
-	             * 직접 _target 수정 금지.
-	             * helper AI owner에게 공격자 hate event만 전달.
-	             */
 	            helper.setHate(attacker, 1);
 	            helper.onNpcAI();
 	        }
@@ -1757,7 +1560,6 @@ public final class NpcEventFactory {
 	        grid.releaseNearby(nearby);
 	    }
 	}
-
 
 	private static boolean matchClassGfx(
 			int gfx,
@@ -1774,6 +1576,5 @@ public final class NpcEventFactory {
 
 		return gfx == sprite;
 	}
-
 
 }

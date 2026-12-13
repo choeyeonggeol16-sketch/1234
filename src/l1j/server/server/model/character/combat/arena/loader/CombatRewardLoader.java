@@ -1,18 +1,18 @@
+// 경기 결과별 보상 목록을 불러와 제공한다.
 package l1j.server.server.model.character.combat.arena.loader;
-
-import l1j.server.server.model.item.CDefinitionScript;
 
 import java.util.HashMap;
 import java.util.LinkedList;
 
 import l1j.server.server.model.character.combat.arena.CombatEGameType;
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.model.item.reward.AbstractReward;
 
 public class CombatRewardLoader{
 	private static final String[] REWARD_KIND = new String[]{
 		"WINNER_KEEP", "WINNER_DEAD", "LOSER_KEEP", "LOSER_DEAD"
 	};
-	
+
 	private static CombatRewardLoader _instance;
 	public static CombatRewardLoader getInstance(){
 		if(_instance == null)
@@ -33,7 +33,7 @@ public class CombatRewardLoader{
 	private CombatRewardLoader(){
 		_rewards = load();
 	}
-	
+
 	private HashMap<Integer, AbstractReward[][]> load(){
 		CombatEGameType[] g_types = CombatEGameType.values();
 		int types_size = g_types.length;
@@ -42,11 +42,11 @@ public class CombatRewardLoader{
 		for(int i = types_size - 1; i>=0; --i){
 			if(g_types[i].equals(CombatEGameType.NONE))
 				continue;
-			
+
 			final int type_index = i;
 			AbstractReward[][] reward_2d = new AbstractReward[REWARD_KIND.length][];
 			rewards.put(g_types[type_index].to_int(), reward_2d);
-			
+
 			for(int k=REWARD_KIND.length - 1; k>=0; --k){
 				final int kind_index = k;
 				try (var rs = CDefinitionScript.open("combat_rewards")) {
@@ -62,7 +62,7 @@ public class CombatRewardLoader{
 				} catch (Exception failure) {
 					throw new IllegalStateException("Cannot load CombatRewardLoader definitions", failure);
 				}
-				
+
 			}
 		}
 		return rewards;
@@ -71,7 +71,7 @@ public class CombatRewardLoader{
 	public AbstractReward[][] get(CombatEGameType g_type){
 		return _rewards.get(g_type.to_int());
 	}
-	
+
 	public void dispose(){
 		if(_rewards != null){
 			_rewards.clear();

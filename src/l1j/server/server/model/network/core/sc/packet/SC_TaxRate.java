@@ -1,11 +1,12 @@
+// 성에 적용된 세율을 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
+import l1j.server.Config;
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
-import l1j.server.Config;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 
 public final class SC_TaxRate {
 

@@ -1,29 +1,18 @@
+// NPC의 기술 사용 요청을 평가하고 조건에 맞을 때 기술을 사용한다.
 package l1j.server.server.model.npc.ai.action;
 
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.CNPC;
-import l1j.server.server.model.CCreature;
 import l1j.server.server.model.character.effect.action.EffectModel;
 import l1j.server.server.model.character.effect.action.loader.EffectModelLoader;
 import l1j.server.server.model.npc.ai.CDesirePQ;
 
-/**
- * NPC combat skill/effect action primitive.
- *
- * The old CAttackAction embedded this exact Effect -> Skill decision. It is
- * split out so combat ability execution has its own reference design action boundary,
- * while preserving the existing probability/order/sleep semantics.
- *
- * It intentionally does not introduce a new persistent current-action state;
- * CSkillAction2 already owns the existing cast-complete contract and wakes AI
- * through CNPC.endCast().
- */
 public final class dUseSkill {
 
     private dUseSkill() {
     }
 
-    /** Execute exactly the skill selected by the reference design desire queue. */
     public static void onDesireTick(final CNPC creature) {
         if (creature == null
                 || CNpcController.currentAction(creature)
@@ -45,13 +34,10 @@ public final class dUseSkill {
                 && !target.isDead()
                 && target.getCurrentHp() > 0
                 && target.getMapId() == monster.getMapId()
-                // A targetId of zero is the reference design self-cast sentinel.
-                // Enemy visibility filtering must not suppress a self skill.
                 && (targetId == 0 || !target.isInvisble()
                         || monster.getNpcTemplate().is_agrocoi())
                 && CSkillAction2.skillUseSelected(monster, target, skillId)) {
             CNpcController.sleep(monster, CSkillAction2.getSleepTime(monster));
-            // CSkillAction2 returns the final accepted result synchronously.
             CDesirePQ.UseSkillFinished(monster, targetId, skillId, true);
         } else {
             CDesirePQ.removeUseSkillDesire(monster, targetId, skillId);

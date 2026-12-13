@@ -1,3 +1,4 @@
+// 서버의 상태와 진단 정보를 관리 창에 표시한다.
 package l1j.server.swing;
 
 import java.awt.BorderLayout;
@@ -5,18 +6,28 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
+import java.io.IOException;
 import java.time.LocalTime;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
-import javax.swing.*;
+
+import javax.swing.BorderFactory;
+import javax.swing.JButton;
+import javax.swing.JDialog;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTabbedPane;
+import javax.swing.JTextArea;
+import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 import l1j.server.diagnostics.CCrashReport;
 import l1j.server.diagnostics.CProfile;
 import l1j.server.diagnostics.CQueryStat;
 import l1j.server.diagnostics.CReport;
 import l1j.server.diagnostics.CWorldReport;
 
-/** One modeless window, a single bounded worker and no background UI polling of the world. */
 final class CL2StatusWnd extends JDialog {
     private static final long serialVersionUID = 1L;
     static final int PERF = 0, WORLD = 1, MEMORY = 2, PACKETS = 3, QS = 4, INCIDENT = 5;
@@ -41,7 +52,6 @@ final class CL2StatusWnd extends JDialog {
     private final Timer timer = new Timer(1000, e -> OnRefresh());
     private volatile boolean closed;
     private boolean busy, deferred, running;
-    // These fields are owned by the report worker, never by a game thread.
     private long owner;
     private long[] classWork;
     private String before = "", comparison = "";
@@ -98,7 +108,6 @@ final class CL2StatusWnd extends JDialog {
         toFront();
         timer.start();
         if (begin && !busy) {
-            // Select the tab without submitting two jobs.
             busy = true;
             tabs.setSelectedIndex(view);
             busy = deferred = false;
@@ -154,7 +163,7 @@ final class CL2StatusWnd extends JDialog {
         });
     }
 
-    private String Execute(int action) throws java.io.IOException {
+    private String Execute(int action) throws IOException {
         if (action == START && !closed && !CProfile.IsActive()) {
             String baseline = CReport.ReportMemory();
             classWork = CWorldReport.GetClassWork();
@@ -200,12 +209,8 @@ final class CL2StatusWnd extends JDialog {
             timer.stop();
             if (getOwner() instanceof chocco parent) parent.ReleaseStatusWindow(this);
             worker.getQueue().clear();
-            // A start may still be warming up JDBC proxies. Serialize cancellation
-            // after that job and never wait for it on Swing's event thread.
             worker.execute(() -> CProfile.CancelProfile(owner));
             worker.shutdown();
-            // CachedPainter may keep a button or scrollbar in a SoftReference.
-            // Detach both the action callbacks and the parent chain on disposal.
             chocco.ReleaseButtons(start, stop, refresh, reset, save);
             for (var listener : tabs.getChangeListeners()) tabs.removeChangeListener(listener);
             text.setText("");

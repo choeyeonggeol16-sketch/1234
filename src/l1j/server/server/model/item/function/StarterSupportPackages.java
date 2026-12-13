@@ -1,10 +1,11 @@
+// 신규 지원 패키지에 포함할 아이템을 준비한다.
 package l1j.server.server.model.item.function;
 
 import java.util.ArrayList;
-import l1j.server.server.model.inventory.CInventoryTransaction;
-import l1j.server.server.model.Instance.User;
 
-/** Support package entrypoint; shared recipe staging preserves its original scope. */
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+
 final class StarterSupportPackages {
     private StarterSupportPackages() {}
 

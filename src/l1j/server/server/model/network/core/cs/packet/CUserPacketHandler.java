@@ -1,50 +1,51 @@
+// 사용자가 보낸 패킷을 종류별 처리기로 전달한다.
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.server.model.AreaBasedRule;
-import l1j.server.server.model.item.function.TelBook;
-import l1j.server.server.model.network.buffer.Disassemble;
-
-import l1j.server.server.model.character.transform.CTransformForModeChange;
 import java.util.ArrayList;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+
 import l1j.server.server.ActionCodes;
+import l1j.server.server.datatables.NoTradable;
+import l1j.server.server.logd.CLogD;
+import l1j.server.server.logd.CLogD.ItemActionType;
+import l1j.server.server.model.AreaBasedRule;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CMagicDoll;
+import l1j.server.server.model.Instance.CPet;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.companion.instance.CPetDB;
 import l1j.server.server.model.character.fishing.CFishingController;
+import l1j.server.server.model.character.post.PostUtil;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
+import l1j.server.server.model.character.transform.CTransformForModeChange;
+import l1j.server.server.model.inventory.CInventory;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.inventory.CTrade;
+import l1j.server.server.model.item.CItemId;
+import l1j.server.server.model.item.function.ExtendedItemActions;
+import l1j.server.server.model.item.function.TelBook;
+import l1j.server.server.model.network.buffer.Disassemble;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_Disconnect;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionShop;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
-import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
-import l1j.server.server.model.shop.PlayerPrivateStore;
-import l1j.server.server.model.shop.dynamic.DynamicShopItem;
-import l1j.server.server.model.inventory.CTrade;
-import l1j.server.server.model.item.CItemId;
-import l1j.server.server.model.character.post.PostUtil;
-import l1j.server.server.datatables.NoTradable;
-import l1j.server.server.model.inventory.CInventory;
-import l1j.server.server.model.inventory.CInventoryTransaction;
-import l1j.server.server.model.Instance.CPet;
-import l1j.server.server.model.Instance.CMagicDoll;
-import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.model.character.companion.instance.CPetDB;
-import l1j.server.server.logd.CLogD.ItemActionType;
-import l1j.server.server.logd.CLogD;
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CWorld;
-import l1j.server.server.model.item.function.ExtendedItemActions;
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
+import l1j.server.server.model.shop.PlayerPrivateStore;
+import l1j.server.server.model.shop.dynamic.DynamicShopItem;
+import l1j.server.server.packets.Protocol.MainServer.PlaySupport.window.PlaySupportWindow;
 
 public final class CUserPacketHandler {
     private CUserPacketHandler() {}
 
-    // Synchronous on the already admitted execution context; never enqueue again.
     static void OnNpcActionPacket(CUserSocket client, int objId, String command,
             String argument, byte[] actionData) {
         HtmlCmdHandler.handle(client, objId, command, argument, actionData);
@@ -59,7 +60,6 @@ public final class CUserPacketHandler {
         OnUseItemPacket0(client, itemObjid, targetId, x, y, name, skillId, request);
     }
 
-    /** OFF DestroyItem -> User::OnDestroyItemPacket. L1 keeps its multi-item wire format. */
     static void OnDestroyItemPacket(CUserSocket client, int length, int objectId, int count, int[] pairs) {
         if (client == null || length <= 0 || length > 100) return;
         final User pc = client.getActiveChar();
@@ -71,7 +71,6 @@ public final class CUserPacketHandler {
             if (objectId <= 0 || count < 0) return;
         } else {
             if (pairs == null || pairs.length != (length << 1)) return;
-            // A row may appear only once in one destroy request. No partial batch.
             for (int i = 0; i < pairs.length; i += 2) {
                 if (pairs[i] <= 0 || pairs[i + 1] < 0) return;
                 for (int j = 0; j < i; j += 2)
@@ -100,8 +99,6 @@ public final class CUserPacketHandler {
                 return false;
             }
         }
-        // Deployed furniture owns a live world object. Require retrieval first;
-        // the receipt also checks the persisted placement under the SQL lock.
         if (item.getItemId() >= 41383 && item.getItemId() <= 41400
                 && !CWorld.getInstance().findFurnitureByItem(item.getId()).isEmpty()) {
             SC_SystemMessage.send(pc, "설치된 가구를 회수한 뒤 삭제해 주세요.");
@@ -110,13 +107,11 @@ public final class CUserPacketHandler {
         return true;
     }
 
-    /** Prepare all deletions under one owner gate; nothing visible changes before COMMIT.
-     * The existing mailbox lane also orders physical letter deletion against mail operations. */
     private static void RequestDestroyItem(User pc, int length, int objectId, int count, int[] pairs) {
         final CInventoryTransaction receipt;
         try {
             receipt = CInventoryTransaction.begin(pc, PostUtil.mailboxOrderKey(pc.getId()));
-        } catch (IllegalStateException | java.util.concurrent.RejectedExecutionException unavailable) {
+        } catch (IllegalStateException | RejectedExecutionException unavailable) {
             return;
         }
         try (receipt) {
@@ -127,7 +122,6 @@ public final class CUserPacketHandler {
                 final int requested = length == 1 ? count : pairs[(i << 1) + 1];
                 final CItem item = pc.getInventory().GetByServerID(id);
                 if (!CanDestroyItem(pc, item)) return;
-                // The L1 client uses zero to request deletion of the entire stack.
                 final int amount = requested == 0 ? item.getCount() : requested;
                 if (amount <= 0 || amount > item.getCount() || amount > CInventory.MAX_AMOUNT
                         || (!item.isStackable() && amount != 1)) return;
@@ -137,29 +131,22 @@ public final class CUserPacketHandler {
             }
             receipt.onFailure(() -> SC_SystemMessage.send(pc, "아이템 삭제에 실패했습니다."));
             receipt.commit(() -> DestroyItemReturn(pc, items, amounts));
-        } catch (IllegalStateException | java.util.concurrent.RejectedExecutionException unavailable) {
+        } catch (IllegalStateException | RejectedExecutionException unavailable) {
             SC_SystemMessage.send(pc, "아이템 삭제에 실패했습니다.");
         }
     }
 
-    /** Only the confirmed CacheD/CIO reply may report successful deletion.
-     * CInventoryTransaction has already applied counts/removal and inventory packets. */
     private static void DestroyItemReturn(User pc, CItem[] items, int[] amounts) {
         for (int i = 0; i < items.length; i++)
             CLogD.getInstance().addItemAction(ItemActionType.Delete, pc, items[i], amounts[i]);
         pc.refreshLight();
     }
 
-    // Do not add a second pending flag or release it on DB submission.
-    public static l1j.server.server.model.inventory.CInventoryTransaction CheckAndSetPendingUseETCItem(
+    public static CInventoryTransaction CheckAndSetPendingUseETCItem(
             User pc, int resourceKey) {
-        return l1j.server.server.model.inventory.CInventoryTransaction.begin(pc, resourceKey);
+        return CInventoryTransaction.begin(pc, resourceKey);
     }
 
-    // Called only after the existing CacheD receipt and owner-CIO replay succeed.
-    // Inventory images and the FIFO owner-apply barrier have been retired.
-    // Do not require the old gate here: legacy effects may legitimately reserve
-    // a new receipt or change equipment, and must not borrow a replay bypass.
     static void OnReplyUseItemPacket(User pc, Runnable afterCommitted) {
         if (afterCommitted != null) afterCommitted.run();
     }
@@ -178,14 +165,11 @@ public final class CUserPacketHandler {
 				|| CWorld.getInstance().findObject(pc.getId()) != pc) return;
 		final CItem itemInstance = pc.getInventory().GetByServerID(itemObjid);
 
-        // This item only opens an owned settings window. It has no item effects,
-        // consumption, transfer or PSS start, so it must not enter effect gates.
-        if (l1j.server.server.packets.Protocol.MainServer.PlaySupport.window.PlaySupportWindow.tryOpenItem(client, pc, itemInstance)) return;
+        if (PlaySupportWindow.tryOpenItem(client, pc, itemInstance)) return;
 		if (pc.isDead() || pc.isGhost() || pc.getMapId() == 5166) {
 			return;
 		}
 
-        // Reject before effects, charges, materials or direct item setters.
         if (pc.isItemTransferBusy() || pc.isTradeResolving() || pc.getTradeID() != 0) return;
 
 		if (!CanUseItem(pc, itemInstance)) return;
@@ -222,7 +206,6 @@ public final class CUserPacketHandler {
         ExtendedItemActions.use(client, pc, item, itemObjectId, targetId, x, y, name, skillId);
     }
 
-
     private static final Logger PRIVATE_STORE_LOG = Logger.getLogger(CUserPacketHandler.class.getName());
 
     private static final int MAX_SHOP_ITEMS = PlayerPrivateStore.MAX_ITEMS_PER_SIDE;
@@ -237,9 +220,6 @@ public final class CUserPacketHandler {
             22248, 22249
     };
 
-
-    /** The L1 client submits both store lists in one packet. The OFF User
-     * admission and list-set/quit roles are kept without inventing a manage packet. */
     static void OnPrivateStorePacket(CUserSocket client, int type, byte[] data) {
         OnPrivateStorePacket(client, type, data, null, false);
     }
@@ -256,8 +236,6 @@ public final class CUserPacketHandler {
         final int stamp = pc.getSessionStamp();
         if (!pc.isItemTransferSession(client, stamp)) return;
 
-        // Both packet forms already own their decoded arrays. Resolve listings
-        // against live inventory under the controller's gate, in action order.
         final var controller = pc.getCreatureController();
         final boolean accepted;
         if (type == 1) {
@@ -318,10 +296,6 @@ public final class CUserPacketHandler {
         PlayerShopTransactions.execute(customer, shop, purchase, size, first, rest);
     }
 
-    // =========================================================
-    // OPEN
-    // =========================================================
-
     private static void SetPrivateStoreList(User pc, CUserSocket session, int stamp, byte[] data) {
 
         if (data == null || data.length < 4) {
@@ -330,9 +304,6 @@ public final class CUserPacketHandler {
 
         int cursor = 0;
 
-        /*
-         * H sellCount
-         */
         if (!has(data, cursor, 2)) {
             return;
         }
@@ -399,7 +370,6 @@ public final class CUserPacketHandler {
             sells.add(DynamicShopItem.create(item, count, price, false));
         }
 
-        
         if (!has(data, cursor, 2)) {
             return;
         }
@@ -442,8 +412,6 @@ public final class CUserPacketHandler {
         CompletePrivateStoreOpen(pc, session, stamp, sells, buys, chat, resolveShopPoly(chat), false);
     }
 
-    /** The inventory object specifies the item condition. The requested amount is
-     * independent of the sample stack, and settlement checks actual stock and adena. */
     private static boolean SetPrivateStoreBuyList(User pc, ArrayList<DynamicShopItem> sells,
             ArrayList<DynamicShopItem> buys, int id, int price, int amount, boolean actionUi) {
         if (buys.size() >= MAX_SHOP_ITEMS) {
@@ -454,7 +422,7 @@ public final class CUserPacketHandler {
         if (id <= 0 || sample == null || sample.getId() != id || sample.getItem() == null
                 || sample.getCount() <= 0 || amount <= 0 || price <= 0
                 || sample.getItemId() == CItemId.ADENA || (long) price * amount > CInventory.MAX_AMOUNT
-                || (!actionUi && sample.getBless() >= 128) // Legacy invalid-request response.
+                || (!actionUi && sample.getBless() >= 128)
                 || (!sample.isStackable() && amount != 1)
                 || containsListing(sells, id) || containsListing(buys, id)) {
             SC_Disconnect.send(pc);
@@ -470,7 +438,6 @@ public final class CUserPacketHandler {
         return true;
     }
 
-    /** ActionUI uses explicit entry tags and a separate skin string, not the old wire layout. */
     private static void SetPrivateStoreList(User pc, CUserSocket session, int stamp,
             CS_ActionUi.ShopPayload payload) {
         if (payload == null || payload.count <= 0 || payload.count > MAX_SHOP_ITEMS * 2
@@ -530,8 +497,6 @@ public final class CUserPacketHandler {
         if (!pc.isItemTransferSession(session, stamp) || !CanOpenPrivateStore(pc, actionUi)) return;
         if (!PublishPrivateStoreList(pc, session, stamp, sells, buys, chat)) return;
         if (actionUi) {
-            // Same ActionUI morph semantics as before; after accepted list and
-            // under the reentrant gate, never against a rejected registration.
             pc.CancelTransform();
         }
         final CUserSocket client = session;
@@ -548,10 +513,6 @@ public final class CUserPacketHandler {
         SC_WorldPutObject.broadcastPc(pc);
         pc.curePoison();
     }
-
-    // =========================================================
-    // CLOSE
-    // =========================================================
 
     private static void QuitPrivateStore(User pc) {
         if (!RemovePrivateStoreList(pc)) return;
@@ -571,7 +532,6 @@ public final class CUserPacketHandler {
         }
     }
 
-    /** Caller owns the same inventory gate as store admission and settlement. */
     static boolean RemovePrivateStoreList(User pc) {
         final CUserSocket session = pc.getNetConnection();
         final int stamp = pc.getSessionStamp();
@@ -590,10 +550,6 @@ public final class CUserPacketHandler {
             if (list.get(i).objId == objectId) return true;
         return false;
     }
-
-    // =========================================================
-    // VALIDATION
-    // =========================================================
 
     private static boolean hasEquippedRune(User pc) {
 
@@ -625,10 +581,6 @@ public final class CUserPacketHandler {
 
         return false;
     }
-
-    // =========================================================
-    // CHAT -> POLY (상점 스킨 변신)
-    // =========================================================
 
     private static int resolveShopPoly(String skin) {
         if (skin == null || skin.length() != 10 || !skin.regionMatches(true, 0, "tradezone", 0, 9)) return 0;
@@ -692,19 +644,9 @@ public final class CUserPacketHandler {
         return false;
     }
 
-    // =========================================================
-    // WIRE (네트워크 버퍼 읽기)
-    // =========================================================
-
     private static boolean has(byte[] data, int offset, int length) {
         return offset >= 0 && length >= 0 && offset <= data.length - length;
     }
-
-
-
-    // =========================================================
-    // COMMON (공통 유틸리티)
-    // =========================================================
 
     private static void stopFishing(User pc) {
         CFishingController.getInstance().CancelFishing(pc, 2120, false);

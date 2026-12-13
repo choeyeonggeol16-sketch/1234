@@ -1,5 +1,5 @@
+// 완료한 업적과 보상 수령 상태를 담는다.
 package l1j.server.server.packets.Protocol.MainServer.Proto.MonsterBook;
-
 
 public class CompletedAchievement {
     public static CompletedAchievement newInstance(int achievement_id){
@@ -17,7 +17,7 @@ public class CompletedAchievement {
     private int _achievement_id;
     private long _completed_time;
     private boolean _get_reward;
-    private boolean _has; 
+    private boolean _has;
 
     private CompletedAchievement(){}
 

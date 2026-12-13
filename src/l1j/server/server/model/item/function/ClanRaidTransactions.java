@@ -1,14 +1,15 @@
+// 혈맹 레이드 아이템의 사용 장소를 확인하고 보스 소환을 처리한다.
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.datatables.CObjectDB;
 import l1j.server.Config;
-import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.item.function.SpecialConsumableRouter.Result;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.utils.CSpawnUtil;
-import l1j.server.server.model.item.function.SpecialConsumableRouter.Result;
 
 final class ClanRaidTransactions {
     private ClanRaidTransactions() {}
@@ -39,8 +40,6 @@ final class ClanRaidTransactions {
             return Result.RETURN;
         }
 
-        // Preserve the original boss selection and the entrance position.
-        // The latter must not be read after a possibly deferred teleport.
         final int bossId = bossIds[GameRandom.nextInt(bossIds.length)];
         if (CObjectDB.LoadNPC().getTemplate(portalNpcId) == null
                 || CObjectDB.LoadNPC().getTemplate(bossId) == null) {
@@ -55,8 +54,6 @@ final class ClanRaidTransactions {
 
         try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, item.getId())) {
             if (!tx.debit(item, 1)) return Result.RETURN;
-            // A stack retains its original item identity. Update its delay
-            // within the same durable receipt, never on a failed use.
             if (item.getCount() > 1) {
                 final long used = System.currentTimeMillis();
                 tx.change(item, image -> image.SetLastUsedMillis(used));

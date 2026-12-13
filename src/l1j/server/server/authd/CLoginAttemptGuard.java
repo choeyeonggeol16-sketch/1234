@@ -1,20 +1,17 @@
+// 반복되는 로그인 시도를 제한한다.
 package l1j.server.server.authd;
-
-import java.time.Duration;
-import java.util.concurrent.atomic.AtomicInteger;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
+import java.time.Duration;
+import java.util.concurrent.atomic.AtomicInteger;
 
-/**
- * 로그인 무차별 대입 방지 — IP당 비번 실패 누적, 1분 내 5회 실패 시 차단.
- */
 public final class CLoginAttemptGuard {
 
     private static final int MAX_FAILS = 5;
 
     private static final Cache<String, AtomicInteger> FAILS = Caffeine.newBuilder()
-            .expireAfterWrite(Duration.ofMinutes(1))   // 실패 기록 1분 후 자동 소멸
+            .expireAfterWrite(Duration.ofMinutes(1))
             .maximumSize(100_000)
             .build();
 

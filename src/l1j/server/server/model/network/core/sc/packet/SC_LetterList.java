@@ -1,3 +1,4 @@
+// 우편함에 표시할 편지 목록을 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import java.util.List;
@@ -8,7 +9,6 @@ import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.post.CPost.Header;
 import l1j.server.server.model.network.buffer.Assemble;
 
-/** Encodes the existing L1 mail operations from already-authorized data. */
 public final class SC_LetterList {
     public static final int TYPE_RECEIVE = 0;
 
@@ -69,7 +69,6 @@ public final class SC_LetterList {
         return 2L * text.length() + (doubled ? 2L : 1L);
     }
 
-    // Assemble.writeSS reserves twice the MS949 byte count before writing compact pairs.
     private static long wideWriteCapacity(String text) { return 4L * text.length() + 2L; }
 
     private static boolean send(User pc, long capacity, Consumer<Assemble> write) {

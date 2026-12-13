@@ -1,10 +1,11 @@
+// 오림 던전에서 전투 참가자를 선정하고 전투와 종료 연출을 진행한다.
 package l1j.server.server.model.world.instance.dungeon.orim;
 
 import java.util.ArrayList;
 import java.util.Iterator;
 
-import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_NpcChatPacket;
@@ -37,12 +38,10 @@ class OrimFight extends Thread {
 	@Override
 	public void run() {
 		try {
-			// A delayed worker must never select players from a later voyage.
 			if (!room.isCurrentRoom()) return;
 			summonChar = selectMember();
 			if (summonChar != null) fight();
 		} finally {
-			// A skipped or failed fight must not pin actors or return a spent Thread.
 			summonChar = null;
 			oldin = null;
 			_mimikList.clear();
@@ -169,7 +168,7 @@ class OrimFight extends Thread {
 			Object obj = localIterator.next();
 			if ((obj instanceof CNPC)) {
 				Npc = (CNPC) obj;
-				if ((Npc.getNpcTemplate().get_npcId() != 91243) && (Npc.getNpcTemplate().get_npcId() != 91235)) 
+				if ((Npc.getNpcTemplate().get_npcId() != 91243) && (Npc.getNpcTemplate().get_npcId() != 91235))
 					continue;
 				Npc.deleteMe();
 			}

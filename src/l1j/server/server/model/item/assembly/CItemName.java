@@ -1,3 +1,4 @@
+// 아이템 상태와 수량을 반영해 화면에 표시할 이름을 만든다.
 package l1j.server.server.model.item.assembly;
 
 import l1j.server.server.model.Instance.CItem;
@@ -31,7 +32,7 @@ final class CItemName {
         final int itemType = template.getType();
         final int itemId = template.getItemId();
 
-        if (itemType2 == 0 && itemType == 2) { // light
+        if (itemType2 == 0 && itemType == 2) {
             if (item.isNowLighting()) {
                 name.append(" ($10)");
             }
@@ -49,7 +50,7 @@ final class CItemName {
                 name.append(" ($9)");
             } else if (itemType2 == 2) {
                 name.append(" ($117)");
-            } else if (itemType2 == 0 && itemType == 11) { // petitem
+            } else if (itemType2 == 0 && itemType == 11) {
                 name.append(" ($117)");
             }
         }

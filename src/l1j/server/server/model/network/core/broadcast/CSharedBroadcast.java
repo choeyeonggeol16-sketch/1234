@@ -1,3 +1,4 @@
+// 한 번 조립한 패킷을 여러 수신자에게 전송한다.
 package l1j.server.server.model.network.core.broadcast;
 
 import java.nio.BufferOverflowException;
@@ -13,12 +14,12 @@ import java.util.logging.Logger;
 
 import l1j.server.Config;
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CPledge;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.map.CWorldMap;
 import l1j.server.server.model.network.core.connection.CIOBufferEx;
@@ -26,12 +27,8 @@ import l1j.server.server.model.network.core.connection.CIOBufferPool;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.types.Point;
 
-/** One immutable encoded frame, shared across every eligible recipient.
- * Packet-specific old serializers are never invoked during broadcast.
- */
 public final class CSharedBroadcast {
     private CSharedBroadcast() {}
-    // L1-specific formatting selectors for the existing Native Assemble bridge.
     private static final int FORMAT_ACTION = 1;
     private static final int FORMAT_MOVE = 2;
     public static final int FORMAT_HEADING = 3;
@@ -40,7 +37,6 @@ public final class CSharedBroadcast {
     public static final int FORMAT_REMOVE_OBJECT = 6;
     public static final int FORMAT_SKILL_SOUND = 7;
     public static final int FORMAT_EFFECT_LOCATION = 8;
-    // Additional fixed L1 formats.
     public static final int FORMAT_LIGHT = 9;
     public static final int FORMAT_POISON = 10;
     public static final int FORMAT_HP_METER = 11;
@@ -76,10 +72,6 @@ public final class CSharedBroadcast {
     public static final int FORMAT_ARROWSKILL = 41;
     public static final int FORMAT_ATTACKSKILL = 42;
     public static final int FORMAT_KEYLINK_TARGET = 43;
-    /**
-     * L1 combat variants need up to eleven integer fields, still assembled
-     * directly into one Native pool slab without any Java wire array.
-     */
     public static void sendExtended(
             CWorldObject anchor, int kind, int opcode,
             int p0,int p1,int p2,int p3,int p4,int p5,
@@ -90,7 +82,6 @@ public final class CSharedBroadcast {
         }
     }
 
-    /** Encode once in a pooled plaintext slot after finding a connected viewer. */
     public static void sendFormatted(
             CWorldObject anchor, int format, int opcode,
             int p0, int p1, int p2, int p3,
@@ -103,7 +94,6 @@ public final class CSharedBroadcast {
         if (anchor instanceof User player && !player.isGmInvis()) {
             final int configuredRange = Config.PC_RECOGNIZE_RANGE;
             final int radius = configuredRange == -1 ? Point.SCREEN_RADIUS : configuredRange;
-            // The viewport can be asymmetric. Check visibility from the receiver's position.
             sendFormatted(anchor, format, opcode, objectId, mode, time, 0, fast, radius,
                     viewer -> viewer.canSeeObject(anchor));
         } else {
@@ -167,7 +157,6 @@ public final class CSharedBroadcast {
                 try {
                     if (pc.getId() == senderId || !socket.isClientConnected()
                             || !matchesScope(socket, pc, terrain, anchor, scopeRadius, null, 0)) continue;
-                    // The FIFO admission copies the bytes before returning.
                     if (optional) socket.sendFrozenWireBestEffort(source.buffer());
                     else socket.sendFrozenWire(source.buffer());
                 } catch (RuntimeException failure) {
@@ -195,11 +184,6 @@ public final class CSharedBroadcast {
         }
     }
 
-    /**
-     * Encodes once directly into an reference design Native pooled CIOBufferEx.
-     * The encoder is invoked only after a connected viewer is eligible.
-     * A failed source acquire/encode/commit never silently drops a broadcast.
-     */
     @FunctionalInterface
     public interface NativeWireWriter {
         void write(ByteBuffer output);
@@ -208,7 +192,6 @@ public final class CSharedBroadcast {
     private static final Charset MS949 =
             Charset.forName("MS949");
 
-    /** Exact MS949 replacement behavior of legacy String.getBytes(MS949). */
     public static void writeMS949(ByteBuffer out,String text) {
         final var encoder=MS949.newEncoder()
                 .onMalformedInput(CodingErrorAction.REPLACE)
@@ -231,8 +214,6 @@ public final class CSharedBroadcast {
         sendWritten(anchor, writer, radius, filter, true);
     }
 
-    // Both legacy modes share the same neighbor query. No filter or encoder
-    // executes under a world cell lock.
     private static void sendWritten(CWorldObject anchor, NativeWireWriter writer,
             int radius, Predicate<User> filter, boolean optional) {
         if (anchor == null || writer == null) return;
@@ -275,7 +256,6 @@ public final class CSharedBroadcast {
         }
     }
 
-    /** Recipient socket lookup for the reference design visual fanouts. */
     private static CUserSocket eligibleBroadcastSocket(User pc) {
         if (pc == null) return null;
         final CUserSocket socket = pc.getNetConnection();
@@ -300,12 +280,6 @@ public final class CSharedBroadcast {
         return terrain != null && CWorldMap.getInstance().findMap(terrain.getId()) == terrain;
     }
 
-    /**
-     * Visual/notificational SEND boundary for paths whose game-state progress
-     * must not depend on optional socket delivery. Normal sendRecipient keeps
-     * its strict error contract. No alternate serializer or SEND route.
-     * Rate-limit exceptional logs during global Native-pool pressure.
-     */
     private static final Logger OPTIONAL_NOTICE_LOG =
             Logger.getLogger(CSharedBroadcast.class.getName());
     private static final AtomicLong OPTIONAL_NOTICE_FAILURES =
@@ -328,15 +302,6 @@ public final class CSharedBroadcast {
                     "Optional shared broadcast failed (count="+failures+")",failure);
     }
 
-    /**
-     * Per-recipient failure isolation for optional, identical visual notices.
-     * Do not stop the remaining recipients when one disconnected/failed socket
-     * raises.  Keep one lazily encoded Native source and the original traversal
-     * order (including duplicates), with no alternate serialization path.
-     */
-    /** One invalid source is a broadcast-wide failure, not 5,000 independent
-     * recipient failures.  Allocated only on the exceptional slow path.
-     */
     private static final class UnavailableOptionalSource extends RuntimeException {
         private static final long serialVersionUID = 1L;
         UnavailableOptionalSource(RuntimeException cause) { super(cause); }
@@ -359,9 +324,6 @@ public final class CSharedBroadcast {
             logOptionalNoticeFailure(failure);
             return shared;
         }
-        // The caller owns a source only after this helper returns it. If a
-        // fatal failure escapes the FIRST send, its newly allocated Native
-        // source would otherwise be lost without a matching producer release.
         CAsyncSendConstBuffer first=null;
         try {
             if(shared==null) {
@@ -372,9 +334,6 @@ public final class CSharedBroadcast {
             if (terrain == null && anchor == null) shared.sendBestEffort(socket, recipient);
             else shared.sendScoped(socket, pc, terrain, anchor, -1, teamId, true);
         } catch(RuntimeException failure) {
-            // No frozen plaintext exists after an encoder/acquire/seal error.
-            // Trying the same broken writer on every later recipient multiplies
-            // Native pool traffic and can stall a whole-world broadcast.
             if(shared!=null && !shared.hasFrozenSource()) {
                 if(first!=null) {
                     try { first.close(); }
@@ -398,7 +357,6 @@ public final class CSharedBroadcast {
         return shared;
     }
 
-    /** Optional visual-only broadcast. No fallback or packet duplication. */
     public static void sendWrittenRecipientsBestEffort(
             Iterable<? extends User> recipients,NativeWireWriter writer) {
         if(recipients==null||writer==null)return;
@@ -407,7 +365,6 @@ public final class CSharedBroadcast {
             for (User pc : recipients)
                 shared = sendWrittenOptionalTo(shared, pc, writer);
         } catch (UnavailableOptionalSource invalid) {
-            // Already logged once at the failed source. Do not retry it.
         } catch (RuntimeException failure) {
             logOptionalNoticeFailure(failure);
         } finally { closeOptional(shared); }
@@ -420,7 +377,6 @@ public final class CSharedBroadcast {
             for(User pc:members)
                 shared=sendWrittenOptionalTo(shared,pc,writer);
         } catch (UnavailableOptionalSource invalid) {
-            // Source has already been released by the helper.
         } finally { closeOptional(shared); }
     }
 
@@ -434,7 +390,7 @@ public final class CSharedBroadcast {
                 for (User pc : first)
                     shared = sendWrittenOptionalTo(shared, pc, writer);
             } catch (UnavailableOptionalSource invalid) {
-                return; // Do not retry a broken writer in the next group.
+                return;
             } catch (RuntimeException failure) {
                 logOptionalNoticeFailure(failure);
             }
@@ -459,18 +415,16 @@ public final class CSharedBroadcast {
                     if (pc.isPrivateShop() || !pc.is_world()) continue;
                     shared = sendWrittenOptionalTo(shared, pc, writer);
                 } catch (UnavailableOptionalSource invalid) {
-                    return; // A broken writer has no valid packet for later recipients.
+                    return;
                 } catch (RuntimeException failure) {
                     logOptionalNoticeFailure(failure);
                 }
             }
         } catch (RuntimeException failure) {
-            // Includes a failure to obtain or traverse the world collection.
             logOptionalNoticeFailure(failure);
         } finally { closeOptional(shared); }
     }
 
-    /** Failure of one GM notification never skips the next GM. */
     public static void sendWrittenAllGmsBestEffort(NativeWireWriter writer) {
         if(writer==null)return;
         CAsyncSendConstBuffer shared=null;
@@ -481,7 +435,7 @@ public final class CSharedBroadcast {
                     if (pc.isGm())
                         shared = sendWrittenOptionalTo(shared, pc, writer);
                 } catch (UnavailableOptionalSource invalid) {
-                    return; // A broken writer has no valid packet for later recipients.
+                    return;
                 } catch (RuntimeException failure) {
                     logOptionalNoticeFailure(failure);
                 }
@@ -497,9 +451,6 @@ public final class CSharedBroadcast {
         catch (RuntimeException failure) { logOptionalNoticeFailure(failure); }
     }
 
-    /** Optional object-list notice. Keep the input's order, PC filtering and
-     * duplicates; one bad socket does not suppress the next participant.
-     */
     public static void sendWrittenObjectPlayersBestEffort(
             Iterable<? extends CWorldObject> objects,NativeWireWriter writer) {
         if(objects==null||writer==null)return;
@@ -509,13 +460,11 @@ public final class CSharedBroadcast {
                 if(object instanceof User pc)
                     shared=sendWrittenOptionalTo(shared,pc,writer);
         } catch(UnavailableOptionalSource invalid) {
-            // Broken plaintext; no valid frame to fan out.
         } catch(RuntimeException failure) {
             logOptionalNoticeFailure(failure);
         } finally { closeOptional(shared); }
     }
 
-    /** Identical unscoped notices to the original visible-player list. */
     public static void BroadcastToNeighbor(CWorldObject anchor, int radius, NativeWireWriter writer) {
         if (anchor == null || writer == null || radius < -1) return;
         final CWorld world = CWorld.getInstance();
@@ -541,7 +490,6 @@ public final class CSharedBroadcast {
                 : sendWrittenTo(shared, pc, writer, terrain, anchor, null);
     }
 
-    // A self-send can run the writer, so take the neighbor snapshot after it.
     private static void sendSelfAndVisible(CCreature anchor, NativeWireWriter writer, boolean optional) {
         if (anchor == null || writer == null) return;
         final CMap terrain = anchor.getMap();
@@ -572,8 +520,6 @@ public final class CSharedBroadcast {
         sendNestedVisible(origin, writer, false);
     }
 
-    // Keep recipient order and repeats across anchors. Neither list is shared
-    // with a writer that re-enters the broadcast path.
     private static void sendNestedVisible(CWorldObject origin, NativeWireWriter writer, boolean optional) {
         if (origin == null || writer == null) return;
         final CMap terrain = origin.getMap();
@@ -615,7 +561,6 @@ public final class CSharedBroadcast {
                 && world.findObject(anchor.getId()) == anchor && CTLMFilter.nearby(origin, anchor, -1, true);
     }
 
-    /** Optional team notice: identical recipient-major order and team filter. */
     public static void sendWrittenMapTeamBestEffort(
             int mapId,int teamId,NativeWireWriter writer) {
         if (writer != null) sendWrittenMapTeamBestEffort(CWorldMap.getInstance().findMap(mapId), teamId, writer);
@@ -649,7 +594,6 @@ public final class CSharedBroadcast {
         } finally { closeOptional(shared); }
     }
 
-    /** Literal recipient order, including duplicates and self: no AOI override. */
     public static void sendWrittenRecipients(
             Iterable<? extends User> recipients,NativeWireWriter writer) {
         if(recipients==null||writer==null)return;
@@ -669,7 +613,6 @@ public final class CSharedBroadcast {
         }
     }
 
-    /** writeS2 exact MS949 byte count, with Native pooled direct output. */
     public static void writeMS949S2(ByteBuffer out,String msg) {
         final int lenPos=out.position();
         out.put((byte)0);
@@ -719,8 +662,6 @@ public final class CSharedBroadcast {
         }
     }
 
-    // One Native pool source across explicit CWorldObject recipients. Reuse the
-    // phase76 combat formatter; no AOI/self filter or duplicate suppression.
     public static void sendExtendedObjects(Iterable<? extends CWorldObject> objects,
             int kind,int opcode,int p0,int p1,int p2,int p3,int p4,int p5,
             int p6,int p7,int p8,int p9,int p10) {
@@ -757,8 +698,6 @@ public final class CSharedBroadcast {
         }
     }
 
-    // One lazily assembled immutable source; self is sent first, then every
-    // original AOI member (including duplicates). No ExceptSelf suppression.
     private static CAsyncSendConstBuffer sendWrittenTo(
             CAsyncSendConstBuffer shared,User pc,NativeWireWriter writer) {
         return sendWrittenTo(shared, pc, writer, null, null, null);
@@ -769,9 +708,6 @@ public final class CSharedBroadcast {
         final CUserSocket socket = eligibleBroadcastSocket(pc);
         if (socket == null) return shared;
         if(shared==null) {
-            // If the first recipient raises after Native allocation, the
-            // caller cannot yet own this just-created source. Release it here
-            // before rethrowing; subsequent shared sources remain caller-owned.
             final CAsyncSendConstBuffer first=new CAsyncSendConstBuffer(
                     writer,Integer.MIN_VALUE,Integer.MAX_VALUE);
             try {
@@ -791,8 +727,6 @@ public final class CSharedBroadcast {
         return shared;
     }
 
-    // Ground item AOI: do not make the item 'known' until SEND was admitted.
-    // Preserve the visible-list borrow, all duplicate entries and recipient FIFO.
     public static int sendWrittenGroundItem(
             CItem item,
             boolean addKnownObject,NativeWireWriter writer) {
@@ -802,14 +736,11 @@ public final class CSharedBroadcast {
         CAsyncSendConstBuffer shared=null;
         final CWorld world=CWorld.getInstance();
         final int range=Config.PC_RECOGNIZE_RANGE;
-        // L1's screen test is directional: user -> item, not item -> user.
         final List<User> visible=world.borrowVisiblePlayerFast(item,range<0?22:range);
         try {
             for(User pc:visible) {
                 if(pc==null||pc.isLogoutStarted()||!pc.canSeeObject(item))continue;
                 final int sightEpoch=pc.groundSightEpoch();
-                // Do not send ground sprites before the client's map/self
-                // initialization has completed or during a teleport reset.
                 if((sightEpoch&1)==0)continue;
                 final CUserSocket socket;
                 try { socket=eligibleBroadcastSocket(pc); }
@@ -828,8 +759,6 @@ public final class CSharedBroadcast {
                     admitted = shared.sendGroundScoped(socket, pc, terrain, item, sightEpoch, addKnownObject);
                 }
                 catch(RuntimeException failure) {
-                    // The writer is lazy: failure before source freeze is
-                    // a broadcast-wide invalid packet, not a bad recipient.
                     if(!shared.hasFrozenSource())throw failure;
                     if(addKnownObject&&pc.groundSightEpoch()==sightEpoch)pc.markGroundSightRetry();
                     logOptionalNoticeFailure(failure);
@@ -849,8 +778,6 @@ public final class CSharedBroadcast {
         return viewers;
     }
 
-
-    /** Native-pooled fanout to the original explicit CWorldObject sequence. */
     public static void sendWrittenObjectPlayers(
             Iterable<? extends CWorldObject> objects, NativeWireWriter writer) {
         if(objects==null||writer==null)return;
@@ -861,7 +788,6 @@ public final class CSharedBroadcast {
         } finally { if(shared!=null)shared.close(); }
     }
 
-    /** Array traversal without an allocating adapter. */
     public static void sendWrittenArray(User[] members,NativeWireWriter writer) {
         if(members==null||writer==null)return;
         CAsyncSendConstBuffer shared=null;
@@ -870,7 +796,6 @@ public final class CSharedBroadcast {
         } finally { if(shared!=null)shared.close(); }
     }
 
-    /** The first recipient list is drained before the second, including duplicates. */
     public static void sendWrittenGroups(
             Iterable<? extends User> first,
             Iterable<? extends User> second,NativeWireWriter writer) {
@@ -905,11 +830,6 @@ public final class CSharedBroadcast {
         } finally { if(shared!=null)shared.close(); }
     }
 
-    /** Rare >16KiB area attack: freeze ONE immutable off-heap wire frame.
-     * Source is copied into the existing direct CIO FIFO lease per socket;
-     * no Java byte[] broadcaster, no worker, no duplicate-suppression.
-     * This preserves self-first followed by exact visible-player traversal.
-     */
     public static void sendWrittenLargeSelfAndVisible(
             CCreature anchor,
             int length,NativeWireWriter writer) {
@@ -935,7 +855,6 @@ public final class CSharedBroadcast {
         if (socket == null) return;
         try { shared.sendScoped(socket, pc, terrain, anchor, -1, null, true); }
         catch (RuntimeException failure) {
-            // Only a frozen frame can safely be reused for the remaining recipients.
             if (!shared.hasFrozenSource()) throw failure;
             logOptionalNoticeFailure(failure);
         }
@@ -964,10 +883,6 @@ public final class CSharedBroadcast {
         }
     }
 
-    /** World-wide public notices: isolate one socket's enqueue failure, not
-     * a broken packet writer. All successful recipients retain their original
-     * order and share a single frozen Native source. No alternate SEND route.
-     */
     public static void sendWrittenAll(NativeWireWriter writer) {
         if (writer == null) return;
         try {
@@ -977,17 +892,12 @@ public final class CSharedBroadcast {
         }
     }
 
-    /** Proto.sendRaw payload already has its opcode and trailer but no
-     * 2-byte framing. Freeze it once, write straight into the Native slab.
-     * Protocol-valid >16KiB payload uses existing direct FIFO.
-     */
     public static CAsyncSendConstBuffer openRaw(byte[] encoded) {
         if (encoded == null || encoded.length == 0
                 || encoded.length > CIOBufferPool.MAX_WIRE_BYTES - CIOBufferPool.HEADER_BYTES) return null;
         return fromRawSnapshot(encoded.clone());
     }
 
-    /** Transfers an exclusively owned, finished payload. The caller must never mutate it again. */
     public static CAsyncSendConstBuffer openOwnedRaw(byte[] encoded) {
         if (encoded == null || encoded.length == 0
                 || encoded.length > CIOBufferPool.MAX_WIRE_BYTES - CIOBufferPool.HEADER_BYTES) return null;
@@ -1001,7 +911,6 @@ public final class CSharedBroadcast {
                 wireLength > CIOBufferPool.SMALL_SEND_BYTES ? wireLength : 0);
     }
 
-    /** Array fanout without an iterable adapter, one frame for all members. */
     public static void sendRawArray(User[] recipients,byte[] encoded) {
         if(recipients==null || recipients.length==0)return;
         sendRawArray(recipients, openRaw(encoded));
@@ -1046,12 +955,6 @@ public final class CSharedBroadcast {
         if (socket != null) shared.sendScoped(socket, pc, terrain, anchor, -1, null, false);
     }
 
-            /**
-     * Send identical frames in recipient-major order. Previous behavior was
-     * for each visible PC: send all display effects in input array order.
-     * Team filtering, map iteration order, and socket FIFO are unchanged.
-     * This method never serializes inside the recipient iteration.
-     */
     public static void sendWrittenMapTeam(int mapId,int teamId,NativeWireWriter writer) {
         if (writer != null) sendWrittenMapTeam(CWorldMap.getInstance().findMap(mapId), teamId, writer);
     }
@@ -1100,11 +1003,9 @@ public final class CSharedBroadcast {
                         if (!source.sendScoped(socket,pc,terrain,null,-1,expectedTeam,true)) break;
                     }
                     catch(RuntimeException failure) {
-                        // Invalid source is fatal for the entire effect set;
-                        // a single failed recipient must not skip the next team member.
                         if(!source.hasFrozenSource())throw failure;
                         logOptionalNoticeFailure(failure);
-                        break; // stop this recipient's remaining frames only
+                        break;
                     }
                 }
             }
@@ -1116,8 +1017,6 @@ public final class CSharedBroadcast {
         }
     }
 
-    /** Always release every Native source; a failed release must not strand
-     * the remaining frames or conceal an earlier SEND/encode failure. */
     private static void closeAllFrameSources(
             CAsyncSendConstBuffer[] sources, Throwable pending) {
         Throwable failure = pending;
@@ -1135,10 +1034,6 @@ public final class CSharedBroadcast {
         }
     }
 
-            /** One recipient of an already opened native shared frame. Allows
-     * side effects or other packets between fanout recipients without
-     * changing per-client FIFO ordering or allocating new lists.
-     */
     public static void sendRecipient(CAsyncSendConstBuffer shared,User pc) {
         if (shared == null) return;
         final CUserSocket socket = eligibleBroadcastSocket(pc);

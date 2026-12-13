@@ -1,18 +1,19 @@
+// 성향 물약 사용 조건을 확인하고 성향 변경을 저장한다.
 package l1j.server.server.model.item.function;
-
-
-import static l1j.server.server.model.item.function.CreatureItemActions.*;
 
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.Config;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.storage.CacheD;
+import l1j.server.server.storage.cached.CUser;
 
 public final class LawfulPotionTransactions {
     private static final Logger ITEM_USE2_LOG = CreatureItemActions.ITEM_USE2_LOG;
@@ -23,7 +24,6 @@ public final class LawfulPotionTransactions {
             return;
         final int itemId = input.getItemId();
         if (itemId != 490028 && itemId != 490029) return;
-        // addLawful() refuses to act during standby. Do not consume the potion.
         if (Config.STANDBY_SERVER) return;
         final int before = pc.getLawful();
         if (itemId == 490028 && before >= 32767) {
@@ -35,16 +35,13 @@ public final class LawfulPotionTransactions {
             return;
         }
         if (before < -32768 || before > 32767) return;
-        // Both legacy +70000 / -70000 operations always clamp to the limit.
         final int next = itemId == 490028 ? 32767 : -32768;
         final int characterId = pc.getId();
         try {
-            // Flush the earlier character snapshot before the durable item+stat
-            // receipt so a delayed save cannot restore the old lawful value.
             CacheD.getInstance().saveCharacter(
-                    new l1j.server.server.storage.cached.CUser.CharacterSnapshot(pc));
-            try (l1j.server.server.model.inventory.CInventoryTransaction tx =
-                    l1j.server.server.model.inventory.CInventoryTransaction.begin(pc, input.getId())) {
+                    new CUser.CharacterSnapshot(pc));
+            try (CInventoryTransaction tx =
+                    CInventoryTransaction.begin(pc, input.getId())) {
                 if (!tx.debit(input, 1)) return;
                 tx.requireTables("characters");
                 tx.sql(con -> {
@@ -68,13 +65,13 @@ public final class LawfulPotionTransactions {
                         if (itemId == 490028) SC_ServerMessage.send(pc, 674);
                         else pc.sendPackets("영혼이 지저분해 지는것을 느낍니다.");
                     } catch (RuntimeException noticeFailure) {
-                        ITEM_USE2_LOG.log(java.util.logging.Level.WARNING,
+                        ITEM_USE2_LOG.log(Level.WARNING,
                                 "Committed lawful potion notice failed", noticeFailure);
                     }
                 });
             }
         } catch (RuntimeException failure) {
-            ITEM_USE2_LOG.log(java.util.logging.Level.WARNING,
+            ITEM_USE2_LOG.log(Level.WARNING,
                     "Lawful potion prepare failed: " + characterId, failure);
             SC_SystemMessage.send(pc, "성향 물약 사용을 처리하지 못했습니다.");
         }

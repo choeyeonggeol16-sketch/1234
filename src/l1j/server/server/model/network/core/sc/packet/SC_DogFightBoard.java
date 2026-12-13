@@ -1,13 +1,14 @@
+// 투견 경기 게시판의 대진 정보를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import java.util.ArrayList;
 
+import l1j.server.server.Opcodes;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.combat.arena.dogfight.game.DogFightGame;
 import l1j.server.server.model.character.combat.arena.dogfight.history.DogFightHistory;
 import l1j.server.server.model.character.combat.arena.dogfight.history.DogFightTicketInfo;
 import l1j.server.server.model.character.combat.arena.dogfight.instance.CDogFightFighter;
-import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import l1j.server.server.model.network.core.connection.CUserSocket;
@@ -22,7 +23,6 @@ public final class SC_DogFightBoard {
         final CUserSocket connection = socket;
         if (connection == null || !connection.isClientConnected()) return false;
 
-        // Serialize a stable field snapshot; preserve the old 15-variable hypertext layout.
         final int count = tickets == null ? 0 : tickets.size();
         if (count > 8192) return false;
         final int maxFields = count == 2 ? 17 : count * 4 + Math.max(0, 5 - count) * 3;

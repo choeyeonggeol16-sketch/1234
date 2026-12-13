@@ -1,3 +1,4 @@
+// 이벤트별 확정 및 확률 제작 결과를 묶는다.
 package l1j.server.server.packets.Protocol.MainServer.Proto.Craft;
 
 import java.io.IOException;
@@ -6,11 +7,6 @@ import java.util.LinkedList;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Stream.ProtoInputStream;
 
-/**
- * 제작 이벤트 결과 그룹
- * 1 event_id / 2 prob_count / 3 non_prob_count
- * 4 output_prob_items(repeated msg) / 5 output_items(repeated msg)
- */
 public class CraftEvent {
 
     private int _eventId;
@@ -19,7 +15,6 @@ public class CraftEvent {
     private LinkedList<CraftOutputItem> _outputProbItems;
     private LinkedList<CraftOutputItem> _outputItems;
 
-    // getter/setter
     public int get_eventId(){ return _eventId; }
     public void set_eventId(int v){ _eventId = v; }
     public int get_probCount(){ return _probCount; }

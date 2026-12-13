@@ -1,18 +1,23 @@
+// 발라카스 레이드의 특수 효과와 전투 단계, 종료 후 정리를 관리한다.
 package l1j.server.server.model.world.instance.raid.objects;
 
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.TimerTask;
 
 import l1j.server.server.ActionCodes;
-import l1j.server.server.model.world.instance.CInstantZoneEvents;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_DisplayEffect;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_EffectLocation;
 import l1j.server.server.model.network.core.sc.packet.SC_NpcChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
+import l1j.server.server.model.world.instance.CInstantZoneEvents;
 import l1j.server.server.model.world.instance.raid.RaidObject;
 import l1j.server.server.model.world.instance.raid.RaidType;
 import l1j.server.server.model.world.instance.raid.boss.skill.RaidBossCombo;
@@ -26,16 +31,16 @@ public class RaidValakas extends RaidObject{
 		"$25548",
 		"$25549",
 	};
-	
+
 	private static final String[] s_startMessagesValakas = new String[]{
 		"\\fA$25533",
 		"\\fA$25534",
 		"\\fA$25535",
 	};
-	
+
 	private static final int s_blackDisplay = SC_DisplayEffect.BLACK_DISPLAY;
 	private static final int s_valaksDisplay = SC_DisplayEffect.VALAKAS_BORDER_DISPLAY;
-	
+
 	public RaidValakas(User owner, RaidType type){
 		super(owner, type);
 	}
@@ -43,29 +48,29 @@ public class RaidValakas extends RaidObject{
 	@Override
 	public void init(){
 		super.init();
-		
-		if(_fires == null || _fires.size() <= 0){	
+
+		if(_fires == null || _fires.size() <= 0){
 			if(RaidLoadManager.MRS_SP_VALAKAS_GROUNDFIRE_IS_POSSPAWN)
 				_fires =  createFires2();
 			else
 				_fires =  createFires();
 		}
 	}
-	
+
 	@Override
 	protected void resetRaid(){
 		clearProductFlags();
 		super.resetRaid();
-		
-		if(_fires == null || _fires.size() <= 0){	
+
+		if(_fires == null || _fires.size() <= 0){
 			if(RaidLoadManager.MRS_SP_VALAKAS_GROUNDFIRE_IS_POSSPAWN)
 				_fires =  createFires2();
 			else
 				_fires =  createFires();
 		}
 	}
-	
-    private final java.util.Set<User> productMembers = new java.util.HashSet<>();
+
+    private final Set<User> productMembers = new HashSet<>();
 
     @Override
     public void LeaveZoneWithoutTeleport(User pc) {
@@ -91,18 +96,16 @@ public class RaidValakas extends RaidObject{
 
 	private RaidNpcSpawn createSpawn(int npcId, int type, int numOfSpawn, int range, int heading){
 		return new RaidNpcSpawn(
-				npcId, 
-				type, 
-				numOfSpawn, 
+				npcId,
+				type,
+				numOfSpawn,
 				_bossSpawn.getLeft() - range,
 				_bossSpawn.getTop() - range,
 				_bossSpawn.getLeft() + range,
 				_bossSpawn.getTop() + range,
 				0);
 	}
-	
-	
-	
+
 	private RaidNpcSpawn _dustRain = null;
 	private CNPC createDustRain(){
 		if(_dustRain == null){
@@ -113,10 +116,10 @@ public class RaidValakas extends RaidObject{
 					0,
 					0);
 		}
-		
+
 		return _dustRain.spawn(getCopyMapId());
 	}
-	
+
 	private RaidNpcSpawn _valakasEye = null;
 	private CNPC createValakasEye(){
 		if(_valakasEye == null){
@@ -127,22 +130,21 @@ public class RaidValakas extends RaidObject{
 					0,
 					0);
 		}
-		
+
 		return _valakasEye.spawn(getCopyMapId());
 	}
-	
+
 	private long _startMeteorEffect = 0L;
 	private void createStartMeteor(){
 		if(_startMeteorEffect == 0L){
-			// [TEST] 3.8 클라이언트 크래시 방지 - effectId 15930(메테오, 10000 이상 미지원) → 4842(화염진)으로 교체
 		_startMeteorEffect = SC_EffectLocation.pack(_bossSpawn.getLeft(), _bossSpawn.getTop(), 4842);
 		}
-		
+
 		final var members = _users;
 		int size = members.size();
 		User pc = null;
 		final long meteor = _startMeteorEffect;
-		var shared = new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
+		var shared = new CAsyncSendConstBuffer(
 				SC_EffectLocation.nativeWriter((int) (meteor >> 32) & 0xffff,
 						(int) (meteor >> 16) & 0xffff, (int) meteor & 0xffff),
 				Integer.MIN_VALUE, Integer.MAX_VALUE);
@@ -151,16 +153,16 @@ public class RaidValakas extends RaidObject{
 				pc = members.get(i);
 				if(pc == null || pc.getMapId() != _boss.getMapId())
 					continue;
-			l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipientBestEffort(shared, pc);
+			CSharedBroadcast.sendRecipientBestEffort(shared, pc);
 				if(pc.isDead())
 					continue;
 				pc.receiveDamage(_boss, 100);
 			}
 		 } finally {
-            l1j.server.server.model.network.core.broadcast.CSharedBroadcast.closeOptional(shared);
+            CSharedBroadcast.closeOptional(shared);
         }
 	}
-	
+
 	private ArrayList<CNPC> _fires;
 	@Override
 	protected void readyRaid() {
@@ -169,45 +171,42 @@ public class RaidValakas extends RaidObject{
 		int				mid		= getCopyMapId();
 		try{
 			Thread.sleep(RaidLoadManager.MRS_SP_VALAKAS_READY_TIME);
-			
+
 			if(_users == null)
 				return;
-			
+
 			size = _users.size();
-			
+
 			for(int i=0; i<s_startMessages.length; i++){
 				Thread.sleep(RaidLoadManager.MRS_MESSAGE_DELAY);
-				var shared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
+				var shared=new CAsyncSendConstBuffer(
                     SC_PacketBox.nativeGreenWriter(s_startMessages[i]),
                     Integer.MIN_VALUE,Integer.MAX_VALUE);
 try {
                     for(User member : _users){
 					pc = member;
 					if(pc != null && pc.getMapId() == mid){
-						l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipientBestEffort(shared,pc);
-						
-						// [TEST] 3.8 클라이언트 크래시 방지 - s_quakeDisplay(화면 흔들림) 차단
-						//if(i == 0)
-						//	s_quakeDisplay.send(pc);
+						CSharedBroadcast.sendRecipientBestEffort(shared,pc);
+
 					}
 				}
                 } finally {
-    l1j.server.server.model.network.core.broadcast.CSharedBroadcast.closeOptional(shared);
+    CSharedBroadcast.closeOptional(shared);
 }
 			}
 			Thread.sleep(RaidLoadManager.MRS_MESSAGE_DELAY);
 			CNPC npc = null;
-			
-			var blackShared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
+
+			var blackShared=new CAsyncSendConstBuffer(
                     SC_DisplayEffect.nativeWriter(s_blackDisplay),
                     Integer.MIN_VALUE,Integer.MAX_VALUE);
-var valakasShared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
+var valakasShared=new CAsyncSendConstBuffer(
                     SC_DisplayEffect.nativeWriter(s_valaksDisplay),
                     Integer.MIN_VALUE,Integer.MAX_VALUE);
 try {
             for(int i=0; i<s_startMessagesValakas.length; i++){
 				Thread.sleep(RaidLoadManager.MRS_MESSAGE_DELAY);
-				var shared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
+				var shared=new CAsyncSendConstBuffer(
                     SC_PacketBox.nativeGreenWriter(s_startMessagesValakas[i]),
                     Integer.MIN_VALUE,Integer.MAX_VALUE);
 try {
@@ -215,15 +214,15 @@ try {
 					pc = member;
 					if(pc != null && pc.getMapId() == mid){
 						if(i == 0){
-							l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipientBestEffort(blackShared,pc);
+							CSharedBroadcast.sendRecipientBestEffort(blackShared,pc);
 							Thread.sleep(500);
-							l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipientBestEffort(valakasShared,pc);
+							CSharedBroadcast.sendRecipientBestEffort(valakasShared,pc);
 						}
-						l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipientBestEffort(shared,pc);
+						CSharedBroadcast.sendRecipientBestEffort(shared,pc);
 					}
 				}
                 } finally {
-    l1j.server.server.model.network.core.broadcast.CSharedBroadcast.closeOptional(shared);
+    CSharedBroadcast.closeOptional(shared);
 }
 				if(i == 0){
 					npc = createDustRain();
@@ -231,12 +230,12 @@ try {
 						Thread.sleep(1000);
 						npc.deleteMe();
 						npc = null;
-					}					
+					}
 				}
 			}
         } finally {
-    l1j.server.server.model.network.core.broadcast.CSharedBroadcast.closeOptional(valakasShared);
-    l1j.server.server.model.network.core.broadcast.CSharedBroadcast.closeOptional(blackShared);
+    CSharedBroadcast.closeOptional(valakasShared);
+    CSharedBroadcast.closeOptional(blackShared);
 }
 			Thread.sleep(RaidLoadManager.MRS_MESSAGE_DELAY);
 			npc	= createValakasEye();
@@ -246,14 +245,7 @@ try {
 				npc = null;
 			}
 			Thread.sleep(RaidLoadManager.MRS_MESSAGE_DELAY);
-			
-			// [TEST] 3.8 클라이언트 크래시 방지 - s_quakeDisplay(화면 흔들림) 차단
-			//for(int i=0; i<size; i++){
-			//	pc = _users.get(i);
-			//	if(pc != null && pc.getMapId() == mid)
-			//		pc.sendPackets(s_quakeDisplay,false);
-			//}
-			
+
 			if (_state != RS_READY || CInstantZoneEvents.isStopping()) return;
 			if(_bossSpawn != null){
 				_boss = _bossSpawn.spawnBoss(getCopyMapId());
@@ -281,37 +273,35 @@ try {
 			long cur				= 0;
 			RaidBossSkill skill 	= null;
 			RaidBossCombo combo	= null;
-			
-			
+
 			perToHp = ((double)_boss.getMaxHp() / 100D);
 			if(_skills != null)
 				ssize = _skills.size();
-			
+
 			if(_combos != null)
 				csize = _combos.size();
-			
+
 			while (_state == RS_START && !CInstantZoneEvents.isStopping()) {
 				Thread.sleep(RaidLoadManager.MRS_THREAD_CLOCK);
-				
-				// 한번 더 검사.
+
 				if (_state != RS_START || CInstantZoneEvents.isStopping())
 					return;
-				
+
 				if(!isInRaid()){
 					requestReset();
 					return;
 				}
-				
+
 				if(_boss == null)
 					continue;
-				
+
 				if(_boss.isDead()){
 					successRaid();
 					waitClose();
 					closeRaid();
 					return;
 				}
-				
+
 				cur = System.currentTimeMillis();
 				if(cur - startTime >= RaidLoadManager.MRS_SP_VALAKAS_PRODUCT_TIME){
 					startTime = cur;
@@ -320,7 +310,7 @@ try {
 					Thread.sleep(3000);
 					continue;
 				}
-				
+
 				if(csize != 0 && (++count % RaidLoadManager.MRS_CB_COUNT) == 0){
 					combo = _combos.get(GameRandom.nextInt(csize));
 					phase = combo.getPhase();
@@ -329,7 +319,7 @@ try {
 						continue;
 					}
 				}
-				
+
 				if(ssize != 0 && GameRandom.nextInt(100) <= RaidLoadManager.MRS_BS_USE_RATE){
 					skill = _skills.get(GameRandom.nextInt(ssize));
 					skill.action(_boss, _users);
@@ -342,7 +332,7 @@ try {
 			e.printStackTrace();
 		}
 	}
-	
+
 	private void bombHp(CNPC npc){
 		final var members = _users;
 		int size = members.size();
@@ -353,10 +343,10 @@ try {
 			pc = members.get(i);
 			if(pc == null || pc.isDead() || pc.getMapId() != _boss.getMapId())
 				continue;
-			
+
 			cx = Math.abs(pc.getX() - npc.getX());
 			cy = Math.abs(pc.getY() - npc.getY());
-			
+
 			if(cx <= RaidLoadManager.MRS_SP_VALAKAS_ABSORB_RANGE && cy <= RaidLoadManager.MRS_SP_VALAKAS_ABSORB_RANGE){
 				pc.receiveDamage(npc, RaidLoadManager.MRS_SP_VALAKAS_ABSORB_HPDRAIN);
 				SC_DoActionGFX.send(pc.getNetConnection(), pc.getId(), ActionCodes.ACTION_Damage);
@@ -364,7 +354,7 @@ try {
 			}
 		}
 	}
-	
+
 	private void bombMp(CNPC npc){
 		final var members = _users;
 		int size = members.size();
@@ -375,10 +365,10 @@ try {
 			pc = members.get(i);
 			if(pc == null || pc.isDead() || pc.getMapId() != _boss.getMapId())
 				continue;
-			
+
 			cx = Math.abs(pc.getX() - npc.getX());
 			cy = Math.abs(pc.getY() - npc.getY());
-			
+
 			if(cx <= RaidLoadManager.MRS_SP_VALAKAS_ABSORB_RANGE && cy <= RaidLoadManager.MRS_SP_VALAKAS_ABSORB_RANGE){
 				pc.setCurrentMp(pc.getCurrentMp() - RaidLoadManager.MRS_SP_VALAKAS_ABSORB_MPDRAIN);
 				SC_DoActionGFX.send(pc.getNetConnection(), pc.getId(), ActionCodes.ACTION_Damage);
@@ -386,31 +376,31 @@ try {
 			}
 		}
 	}
-	
+
 	class SpawnProductTask extends TimerTask{
 		private ArrayList<CNPC> _mpAbsorb;
 		private ArrayList<CNPC> _hpAbsorb;
-		
+
 		public SpawnProductTask(){
 			if(_users == null || _users.size() <= 0)
 				return;
-			
+
 			int mid = getCopyMapId();
 			RaidNpcSpawn sp = createSpawn(
-					RaidLoadManager.MRS_SP_VALAKAS_MPABSORB_ID, 
+					RaidLoadManager.MRS_SP_VALAKAS_MPABSORB_ID,
 					RaidNpcSpawn.ST_RECT,
 					RaidLoadManager.MRS_SP_VALAKAS_MPABSORB_NUM,
 					10,
 					0);
 			_mpAbsorb = sp.spawnRectangleBossAndExplosion(mid, RaidLoadManager.MRS_SP_VALAKAS_PRODUCT_DESTTIME);
 			sp = createSpawn(
-					RaidLoadManager.MRS_SP_VALAKAS_HPABSORB_ID, 
+					RaidLoadManager.MRS_SP_VALAKAS_HPABSORB_ID,
 					RaidNpcSpawn.ST_RECT,
 					RaidLoadManager.MRS_SP_VALAKAS_HPABSORB_NUM,
 					10,
 					0);
 			_hpAbsorb = sp.spawnRectangleBossAndExplosion(mid, RaidLoadManager.MRS_SP_VALAKAS_PRODUCT_DESTTIME);
-			
+
 			int maxCount 	= RaidLoadManager.MRS_SP_VALAKAS_HPABSORB_NUM + RaidLoadManager.MRS_SP_VALAKAS_MPABSORB_NUM + 1;
 			final var members = _users;
 			int size = members.size();
@@ -419,30 +409,30 @@ try {
 				User pc = members.get(i);
 				if(pc == null || pc.isDead() || pc.getMapId() != mid)
 					continue;
-				
+
 				if(++curCount > maxCount)
 					break;
-				
+
 				SC_SkillSound.send(pc, pc.getId(), 15837);
 				synchronized (productMembers) {
                     if (!_users.contains(pc) || pc.getMap() != _copyMap) continue;
                     productMembers.add(pc);
                     pc.setValakasProduct(true);
                 }
-			}	
+			}
 			scheduleProduct(this, RaidLoadManager.MRS_SP_VALAKAS_PRODUCT_DESTTIME - 50);
 		}
-		
+
 		@Override
 		public void run() {
 			if((_state & RS_START) == 0 || _boss == null || _boss.isDead())
 				return;
-			
+
 			if(_users == null || _users.size() <= 0)
 				return;
-			
+
 			clearProductFlags();
-			
+
 			CNPC npc = null;
 			if(_mpAbsorb != null){
 				int size = _mpAbsorb.size();
@@ -463,7 +453,7 @@ try {
 				_mpAbsorb.clear();
 				_mpAbsorb = null;
 			}
-			
+
 			if(_hpAbsorb != null){
 				int size = _hpAbsorb.size();
 				for(int i=0; i<size; i++){
@@ -485,8 +475,7 @@ try {
 			}
 		}
 	}
-	
-	
+
 	private static final int[][] GROUND_FIRE1 = new int[][]{
 		{32766, 32896},
 		{32765, 32895},
@@ -517,7 +506,7 @@ try {
 		{32762, 32894},
 		{32789, 32896},
 	};
-	
+
 	private static final int[][] GROUND_FIRE2 = new int[][]{
 		{32770, 32897},
 		{32768, 32897},
@@ -540,7 +529,7 @@ try {
 		{32763, 32883},
 		{32763, 32882},
 	};
-	
+
 	private static final int[][] GROUND_FIRE3 = new int[][]{
 		{32763, 32897},
 		{32769, 32899},
@@ -558,7 +547,7 @@ try {
 		{32765, 32881},
 		{32778, 32904},
 	};
-	
+
 	private static final int[][] GROUND_FIRE4 = new int[][]{
 		{32766, 32898},
 		{32765, 32898},
@@ -573,10 +562,10 @@ try {
 		{32770, 32877},
 		{32757, 32885},
 	};
-	
+
 	private ArrayList<CNPC> createFires2(){
 		if(_fireSpawn == null){
-			_fireSpawn = new RaidNpcSpawn();			
+			_fireSpawn = new RaidNpcSpawn();
 		}
 		ArrayList<CNPC> npcs = null;
 		npcs = _fireSpawn.spawnForArray(RaidLoadManager.MRS_SP_VALAKAS_GROUNDFIRE1_ID, getCopyMapId(), GROUND_FIRE1);
@@ -585,27 +574,27 @@ try {
 		npcs.addAll(_fireSpawn.spawnForArray(RaidLoadManager.MRS_SP_VALAKAS_GROUNDFIRE4_ID, getCopyMapId(), GROUND_FIRE4));
 		return npcs;
 	}
-	
+
 	private RaidNpcSpawn _fireSpawn = null;
 	private ArrayList<CNPC> createFires(){
 		try{
 			if(_fireSpawn == null)
 				_fireSpawn = createSpawn(0, RaidNpcSpawn.ST_RECT, 0, RaidLoadManager.MRS_SP_VALAKAS_GROUNDFIRE_RANGE, 0);
-			
+
 			return _fireSpawn.spawnRectLine(
 					new int[]{
 							RaidLoadManager.MRS_SP_VALAKAS_GROUNDFIRE1_ID,
 							RaidLoadManager.MRS_SP_VALAKAS_GROUNDFIRE2_ID,
 							RaidLoadManager.MRS_SP_VALAKAS_GROUNDFIRE3_ID,
 							RaidLoadManager.MRS_SP_VALAKAS_GROUNDFIRE4_ID
-					}, 
+					},
 					getCopyMapId());
 		}catch(Exception e){
 			e.printStackTrace();
 		}
 		return null;
 	}
-	
+
 	private void deleteFires(ArrayList<CNPC> fires){
 		if (fires == null) return;
 		CNPC[] fireArray 	= fires.toArray(new CNPC[fires.size()]);
@@ -615,23 +604,23 @@ try {
 			fire = fireArray[i];
 			if(fire == null)
 				continue;
-			
+
 			SC_DoActionGFX.broadcast(fire, 28);
 		}
 		try{
 			Thread.sleep(500);
 		}catch(Exception e){
-			
+
 		}
 		for(int i=0; i<size; i++){
 			fire = fireArray[i];
 			if(fire == null)
 				continue;
-			
+
 			fire.deleteMe();
 			fire = null;
 		}
-		
+
 		fires.clear();
 		fires 		= null;
 		fireArray 	= null;

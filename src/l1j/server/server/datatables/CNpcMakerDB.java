@@ -1,26 +1,28 @@
+// 출현 설정을 읽어 NPC 생성기를 관리한다.
 package l1j.server.server.datatables;
 
-import l1j.server.server.model.item.CDefinitionScript;
-
-import java.sql.SQLException;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.IdentityHashMap;
-import java.util.List;
-import java.util.Set;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 import gnu.trove.TCollections;
 import gnu.trove.map.TIntObjectMap;
 import gnu.trove.map.hash.TIntObjectHashMap;
 import gnu.trove.set.TIntSet;
 import gnu.trove.set.hash.TIntHashSet;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
 import l1j.server.server.model.CNpcMaker;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.templates.CNPCClassConst;
 import l1j.server.server.utils.NumberUtil;
 
@@ -193,13 +195,13 @@ public class CNpcMakerDB {
 
 	public static void storeSpawn(User pc, CNPCClassConst npc) {
         try {
-            CDefinitionScript.addSpawn("spawnlist", java.util.Map.ofEntries(
-                    java.util.Map.entry("location", npc.get_name()), java.util.Map.entry("count", 1),
-                    java.util.Map.entry("npc_templateid", npc.get_npcId()), java.util.Map.entry("group_id", 0),
-                    java.util.Map.entry("locx", pc.getX()), java.util.Map.entry("locy", pc.getY()),
-                    java.util.Map.entry("randomx", 12), java.util.Map.entry("randomy", 12),
-                    java.util.Map.entry("heading", pc.getHeading()), java.util.Map.entry("min_respawn_delay", 60),
-                    java.util.Map.entry("max_respawn_delay", 120), java.util.Map.entry("mapid", pc.getMapId())));
+            CDefinitionScript.addSpawn("spawnlist", Map.ofEntries(
+                    Map.entry("location", npc.get_name()), Map.entry("count", 1),
+                    Map.entry("npc_templateid", npc.get_npcId()), Map.entry("group_id", 0),
+                    Map.entry("locx", pc.getX()), Map.entry("locy", pc.getY()),
+                    Map.entry("randomx", 12), Map.entry("randomy", 12),
+                    Map.entry("heading", pc.getHeading()), Map.entry("min_respawn_delay", 60),
+                    Map.entry("max_respawn_delay", 120), Map.entry("mapid", pc.getMapId())));
         } catch (Exception e) {
             _log.log(Level.SEVERE, "CNpcMakerDB storeSpawn error", e);
             throw new IllegalStateException("Cannot store monster spawn", e);

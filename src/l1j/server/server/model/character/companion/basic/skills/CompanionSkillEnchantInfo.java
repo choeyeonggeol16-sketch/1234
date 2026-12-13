@@ -1,3 +1,4 @@
+// 펫 스킬의 강화 단계별 설정을 조회한다.
 package l1j.server.server.model.character.companion.basic.skills;
 
 import java.sql.SQLException;
@@ -25,16 +26,15 @@ public class CompanionSkillEnchantInfo {
 		}
 		m_enchant_info = enchant_info;
 	}
-	
+
 	public static CompanionSkillEnchantInfo get_enchant_info(int tier, int enchant){
 		if(!IntRange.includes(enchant, 1, 10))
 			return null;
-		
+
 		CompanionSkillEnchantInfo[] array = m_enchant_info.get(tier);
 		return array == null ? null : array[enchant - 1];
 	}
-	
-	
+
 	private static CompanionSkillEnchantInfo newInstance(CDefinitionScript.Rows rs) throws SQLException{
 		return newInstance()
 				.set_tier(rs.getInt("tier"))
@@ -43,19 +43,19 @@ public class CompanionSkillEnchantInfo {
 				.set_enchant_cost_friend_ship(rs.getInt("enchant_cost_friend_ship"))
 				.set_probability(rs.getInt("probability"));
 	}
-	
+
 	private static CompanionSkillEnchantInfo newInstance(){
 		return new CompanionSkillEnchantInfo();
 	}
-	
+
 	private int m_tier;
 	private int m_enchant;
 	private int m_enchant_cost_item_id;
 	private int m_enchant_cost_friend_ship;
 	private int m_probability;
-	
+
 	private CompanionSkillEnchantInfo(){}
-	
+
 	public CompanionSkillEnchantInfo set_tier(int tier){
 		m_tier = tier;
 		return this;
@@ -76,7 +76,7 @@ public class CompanionSkillEnchantInfo {
 		m_probability = probability;
 		return this;
 	}
-	
+
 	public int get_tier(){
 		return m_tier;
 	}
@@ -92,6 +92,5 @@ public class CompanionSkillEnchantInfo {
 	public int get_probability(){
 		return m_probability;
 	}
-	
-	
+
 }

@@ -1,8 +1,10 @@
+// 마법인형의 종류와 소환 비용, 전투 효과 정보를 제공한다.
 package l1j.server.server.model.item.doll;
+
+import java.util.Objects;
 
 import l1j.server.server.model.Instance.User;
 
-/** Immutable shared definition; activation state is never stored here. */
 public final class CDoll extends CSprite implements DollRegistry.Def {
     private final int crystalCost;
     private final int maxLevelExclusive;
@@ -12,7 +14,7 @@ public final class CDoll extends CSprite implements DollRegistry.Def {
         super(itemId, npcId);
         this.crystalCost = crystalCost;
         this.maxLevelExclusive = maxLevelExclusive;
-        this.profile = java.util.Objects.requireNonNull(profile);
+        this.profile = Objects.requireNonNull(profile);
     }
 
     public int getCrystalCost() { return crystalCost; }

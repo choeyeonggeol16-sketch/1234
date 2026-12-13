@@ -1,10 +1,10 @@
+// 레이드 보스의 공격 대상에게 마비 독을 적용한다.
 package l1j.server.server.model.world.instance.raid.boss.skill;
 
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.effect.poison.ParalysisPoison;
 
-/** paralysis poison **/
 public class ParalPoison extends TargetedRaidBossSkill{
     @Override
     public String toString(){
@@ -13,12 +13,6 @@ public class ParalPoison extends TargetedRaidBossSkill{
 
     @Override
     protected void processAction(CNPC own, User pc){
-        // [TEST] S_OnlyEffect 임시 주석 처리 - 3.8 미지원 effectId 크래시 원인 확인용
-        /*if(_effectId > 0){
-            S_OnlyEffect oe = new S_OnlyEffect(pc.getId(), _effectId);
-            pc.sendPackets(oe, false);
-            Broadcaster.broadcastPacket(pc, oe);
-        }*/
 
         ParalysisPoison.doInfection(pc, 9998);
     }

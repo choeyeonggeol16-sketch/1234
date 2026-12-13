@@ -1,3 +1,4 @@
+// 창고에 아이템을 맡기거나 찾는다.
 package l1j.server.server.model.network.core.cs.packet;
 
 import l1j.server.server.Account;
@@ -39,12 +40,6 @@ public final class CS_WarehouseControl {
 
         switch (type) {
 
-        /*
-         * 창고 비밀번호 설정
-         *
-         * value1 = oldPass
-         * value2 = newPass
-         */
         case 0:
 
             if (gamePassword == 0
@@ -61,12 +56,6 @@ public final class CS_WarehouseControl {
 
             return;
 
-        /*
-         * 창고 찾기
-         *
-         * value1 = chkPass
-         * value2 = objId
-         */
         case 1:
 
             if (gamePassword == 0

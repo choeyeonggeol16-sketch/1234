@@ -1,3 +1,4 @@
+// 캐릭터의 기본 능력치별 보정값을 조회한다.
 package l1j.server.server.utils;
 
 import l1j.server.server.shared.GameRandom;
@@ -6,9 +7,6 @@ public final class CPCParamDB {
 
     private CPCParamDB() {}
 
-    // =========================
-    // Public API (80 tables)
-    // =========================
     public static int 근거리대미지(int str) { return GetParamBonus(MELEE_DMG_OFF, str, LEN_80, 0); }
     public static int 근거리명중(int str)   { return GetParamBonus(MELEE_HIT_OFF, str, LEN_80, 0); }
     public static int 근거리치명타(int str) { return stepCrit(str); }
@@ -17,7 +15,6 @@ public final class CPCParamDB {
     public static int 원거리명중(int dex)   { return GetParamBonus(RANGE_HIT_OFF, dex, LEN_80, 0); }
     public static int 원거리치명타(int dex) { return stepCrit(dex); }
 
-    // PC stats split bonuses that the legacy tables include at the total-stat threshold.
     public static int meleeDamage(int totalStr, int pureStr) {
         return attackStatParameter(MELEE_DMG_OFF, totalStr, pureStr);
     }
@@ -66,32 +63,23 @@ public final class CPCParamDB {
         return magicCrit(totalInt) - (totalInt >= 45 ? 1 : 0) + (pureInt >= 45 ? 1 : 0);
     }
 
-    // =========================
-    // Public API (extra tables)
-    // =========================
     public static int 원거리회피(int dex) { return GetParamBonus(RANGE_EVADE_OFF, dex, LEN_80, 0); }
     public static int 물리방어력(int dex) { return GetParamBonus(PHYS_DEF_OFF, dex, LEN_80, 0); }
 
-    // 1~45 (기존 defaultOnErr=2 유지)
     public static int 엠소모감소(int inte)    { return GetParamBonus(MP_REDUCE_OFF, inte, LEN_45, 2); }
     public static int 엠회복틱(int wis)       { return GetParamBonus(MP_REGEN_TICK_OFF, wis, LEN_45, 2); }
     public static int 엠피물약회복(int wis)   { return GetParamBonus(MP_POTION_TICK_OFF, wis, LEN_45, 2); }
     public static int 피회복틱(int con)       { return GetParamBonus(HP_REGEN_TICK_OFF, con, LEN_45, 2); }
 
-    // =========================
-    // Formula APIs
-    // =========================
-
-    /** 클래스 베이스 MR + (wis-10)*4 */
     private static final int[] BASE_MR = {
-            10, // 0 군주
-            0,  // 1 기사
-            25, // 2 요정
-            15, // 3 법사
-            10, // 4 다엘
-            18, // 5 용기사
-            20, // 6 환술사
-            0   // 7 전사
+            10,
+            0,
+            25,
+            15,
+            10,
+            18,
+            20,
+            0
     };
 
     public static int 마법방어(int type, int wis) {
@@ -101,7 +89,6 @@ public final class CPCParamDB {
         return base + ((wis - 10) * 4);
     }
 
-    /** HP 물약 회복 증가(단위:%) = 기존 step */
     public static int 물약회복증가(int con) {
         int i = 0;
         if (con >= 20) i++;
@@ -113,13 +100,11 @@ public final class CPCParamDB {
     }
 
     public static int 최대소지무게(int str, int con) {
-        int stat = (str + con) >> 1; // /2
+        int stat = (str + con) >> 1;
         if (stat <= 0) return 1000;
         return 1000 + (stat * 100);
     }
 
-    // Shared parameter-table lookup (CPCParamDB::GetParamBonus role).
-    // Each L1 table retains its own range and fallback.
     private static int GetParamBonus(int baseOffset, int stat, int length, int defaultOnErr) {
         int idx = stat - 1;
         if (idx < 0) idx = 0;
@@ -130,7 +115,6 @@ public final class CPCParamDB {
         return DATA[p];
     }
 
-    // 근/원 치명타
     private static int stepCrit(int stat) {
         int c = 0;
         if (stat >= 40) c++;
@@ -143,7 +127,6 @@ public final class CPCParamDB {
         return c;
     }
 
-    // 마법 치명타
     private static int magicCrit(int intel) {
         int c = 0;
         if (intel >= 35) c++;
@@ -157,9 +140,6 @@ public final class CPCParamDB {
         return c;
     }
 
-    // =========================
-    // Offsets / Lengths
-    // =========================
     private static final int LEN_80 = 80;
     private static final int LEN_45 = 45;
 
@@ -169,27 +149,18 @@ public final class CPCParamDB {
     private static final int RANGE_HIT_OFF  = 3 * LEN_80;
     private static final int MAGIC_DMG_OFF  = 4 * LEN_80;
 
-    // 5*80 = 400
     private static final int EXTRA_BASE_OFF = 5 * LEN_80;
 
-    // 80 tables
-    private static final int RANGE_EVADE_OFF = EXTRA_BASE_OFF;                 // +80
-    private static final int PHYS_DEF_OFF    = RANGE_EVADE_OFF + LEN_80;       // +80
+    private static final int RANGE_EVADE_OFF = EXTRA_BASE_OFF;
+    private static final int PHYS_DEF_OFF    = RANGE_EVADE_OFF + LEN_80;
 
-    // 45 tables (연속으로 배치)
-    private static final int MP_REDUCE_OFF      = PHYS_DEF_OFF + LEN_80;             // +45
-    private static final int MP_REGEN_TICK_OFF  = MP_REDUCE_OFF + LEN_45;            // +45
-    private static final int MP_POTION_TICK_OFF = MP_REGEN_TICK_OFF + LEN_45;        // +45
-    private static final int HP_REGEN_TICK_OFF  = MP_POTION_TICK_OFF + LEN_45;       // +45
+    private static final int MP_REDUCE_OFF      = PHYS_DEF_OFF + LEN_80;
+    private static final int MP_REGEN_TICK_OFF  = MP_REDUCE_OFF + LEN_45;
+    private static final int MP_POTION_TICK_OFF = MP_REGEN_TICK_OFF + LEN_45;
+    private static final int HP_REGEN_TICK_OFF  = MP_POTION_TICK_OFF + LEN_45;
 
-    // =========================
-    // Packed tables (byte)
-    // =========================
     private static final byte[] DATA = new byte[] {
 
-            // =========================
-            // MELEE_DMG (1~80) 근거리 대미지
-            // =========================
             2,2,2,2,2,2,2,2,2,3,
             3,4,4,5,5,6,6,7,7,8,
             8,9,9,10,11,12,12,13,13,14,
@@ -199,9 +170,6 @@ public final class CPCParamDB {
             33,34,34,35,35,36,36,37,37,38,
             38,39,39,40,40,41,41,42,42,43,
 
-            // =========================
-            // MELEE_HIT (1~80) 근거리 명중
-            // =========================
             5,5,5,5,5,5,5,5,6,6,
             7,8,8,9,10,10,11,12,12,13,
             14,14,15,16,17,18,19,19,20,21,
@@ -211,9 +179,6 @@ public final class CPCParamDB {
             45,46,46,47,48,49,49,50,51,51,
             52,53,53,54,55,55,56,57,57,58,
 
-            // =========================
-            // RANGE_DMG (1~80) 원거리 대미지
-            // =========================
             2,2,2,2,2,2,2,2,3,3,
             3,4,4,4,5,5,5,6,6,6,
             7,7,7,8,9,9,10,10,10,11,
@@ -223,9 +188,6 @@ public final class CPCParamDB {
             25,25,26,26,26,27,27,27,28,28,
             28,29,29,29,30,30,30,31,31,31,
 
-            // =========================
-            // RANGE_HIT (1~80) 원거리 명중
-            // =========================
             -3,-3,-3,-3,-3,-3,-3,-2,-1,0,
             1,2,3,4,5,6,7,8,9,10,
             11,12,13,14,16,17,18,19,20,21,
@@ -235,9 +197,6 @@ public final class CPCParamDB {
             56,57,58,59,60,61,62,63,64,65,
             66,67,68,69,70,71,72,73,74,75,
 
-            // =========================
-            // MAGIC_DMG (1~80) 마법 대미지
-            // =========================
             0,0,0,0,0,0,0,0,0,0,
             0,0,0,0,1,1,1,1,1,2,
             2,2,2,2,4,4,4,4,4,5,
@@ -247,9 +206,6 @@ public final class CPCParamDB {
             15,15,15,15,16,16,16,16,16,17,
             17,17,17,17,18,18,18,18,18,19,
 
-            // =========================
-            // RANGE_EVADE (1~80) 원거리 회피
-            // =========================
             3,3,3,3,3,3,3,4,4,5,
             5,6,6,7,7,8,8,9,9,10,
             10,11,11,12,12,13,13,14,14,15,
@@ -259,9 +215,6 @@ public final class CPCParamDB {
             30,31,31,32,32,33,33,34,34,35,
             35,36,36,37,37,38,38,39,39,40,
 
-            // =========================
-            // PHYS_DEF (1~80)  "물리_방어력"
-            // =========================
             -2,-2,-2,-2,-2,-2,-2,-2,-3,-3,
             -3,-4,-4,-4,-5,-5,-5,-6,-6,-6,
             -7,-7,-7,-8,-8,-8,-9,-9,-9,-10,
@@ -271,36 +224,24 @@ public final class CPCParamDB {
             -20,-20,-21,-21,-21,-22,-22,-22,-23,-23,
             -23,-24,-24,-24,-25,-25,-25,-26,-26,-26,
 
-            // =========================
-            // MP_REDUCE (1~45)  "엠소모감소"
-            // =========================
             5,5,5,5,5,5,5,5,6,6,
             7,8,8,9,10,10,11,12,12,13,
             14,14,15,16,16,17,18,18,19,20,
             20,21,22,22,23,24,24,25,26,26,
             27,28,28,29,30,
 
-            // =========================
-            // MP_REGEN_TICK (1~45)  "엠회복틱"
-            // =========================
             1,1,1,1,1,1,1,1,1,2,
             2,2,2,2,3,3,3,3,3,4,
             4,4,4,4,6,6,6,6,6,7,
             7,7,7,7,9,9,9,9,9,10,
             10,10,10,10,14,
 
-            // =========================
-            // MP_POTION_TICK (1~45)  "엠피물약회복"
-            // =========================
             1,1,1,1,1,1,1,1,1,1,
             1,2,2,2,3,4,4,5,5,6,
             6,7,7,8,9,10,10,11,11,12,
             12,13,13,14,15,16,16,17,17,18,
             18,19,19,20,23,
 
-            // =========================
-            // HP_REGEN_TICK (1~45)  "피회복틱"
-            // =========================
             5,5,5,5,5,5,5,5,5,5,
             5,6,6,7,7,8,8,9,9,10,
             10,11,11,12,13,14,14,15,15,16,
@@ -308,9 +249,7 @@ public final class CPCParamDB {
             22,23,23,24,27,
     };
 
-    // The general INT progression and the permanent INT bonus are independent.
     public static int 마법적중(int totalInt, int pureInt) {
-        // Match the published 2016 PC table through INT 65.
         final int general = totalInt >= 21 && totalInt <= 65
                 ? (totalInt - 5) / 3 - 5 : magicHitByTotalInt(totalInt);
         return general + pureAttackBonus(pureInt);
@@ -324,16 +263,9 @@ public final class CPCParamDB {
         return intel < 9 ? -4 : (intel - 6) / 3 - 4;
     }
 
-    /**
-     * 마법 보너스 새로 구현
-     * @param chartype
-     * @param Int
-     * @return
-     */
-    
     private static final int CLASS_WIZARD = 3;
     private static final int CLASS_ILLUSIONIST = 6;
-    
+
     public static int 마법보너스(int chartype, int Int) {
         final boolean isMageOrIllu = (chartype == CLASS_WIZARD || chartype == CLASS_ILLUSIONIST);
 
@@ -347,9 +279,6 @@ public final class CPCParamDB {
         return (Int >= 90) ? 21 : mb;
     }
 
-    // =========================================================
-    // Const / Clamp
-    // =========================================================
     private static final int TYPE_MAX = 7;
     private static final int CON_MAX  = 64;
 
@@ -360,19 +289,12 @@ public final class CPCParamDB {
     private static int clampType(int t) { return clamp(t, 0, TYPE_MAX); }
     private static int clampCon(int c)  { return clamp(c, 0, CON_MAX); }
 
-    // =========================================================
-    // Tables
-    // =========================================================
-    // HP base per CON; MP growth is computed by mpGrowthBound.
     private static final short[] HP_BASE = new short[CON_MAX + 1];
 
     static {
         buildHpBase();
     }
 
-    // =========================================================
-    // Public APIs
-    // =========================================================
     public static int increaseMp(int type, byte Wis) {
         final int min = MinincreaseMp(type, Wis & 0xFF);
         final int max = MaxincreaseMp(type, Wis & 0xFF);
@@ -407,7 +329,6 @@ public final class CPCParamDB {
         return (short) hp;
     }
 
-    // Phil workbook Data!P6:W7: rational class factors + fixed class bonus.
     private static final int[] MP_NUMERATOR = {1, 2, 3, 2, 3, 7, 17, 2};
     private static final int[] MP_DENOMINATOR = {1, 3, 2, 1, 2, 10, 10, 3};
     private static final int[] MP_CLASS_ADD = {1, 0, 1, 2, 1, 1, 1, 0};
@@ -416,8 +337,6 @@ public final class CPCParamDB {
         int pureWis = Math.max(0, Math.min(127, wis));
         return ((pureWis / divisor) * MP_NUMERATOR[t]) / MP_DENOMINATOR[t] + MP_CLASS_ADD[t];
     }
-    // Preserve this server's existing creation baselines; reset and creation
-    // must share them. Research-sheet fixed initial MP is not a migration rule.
     private static final short[] INITIAL_HP = {14, 16, 15, 12, 12, 16, 14, 16};
     public static short initialHp(int type) { return INITIAL_HP[clampType(type)]; }
     public static short initialMp(int type, int pureWis) {
@@ -449,15 +368,11 @@ public final class CPCParamDB {
     public static int naturalMpRegen(int level, int totalWis, int pureWis) {
         return Math.max(1, Math.max(0, totalWis) / 5 + Math.max(0, level) / 40 + pureWisRegenBonus(pureWis));
     }
-    /** Adopt integer floor for odd half-ticks; independently gated for HP/MP. */
     public static int naturalRegenAfterWeight(int normal, boolean overweight, int pureStat) {
         if (normal <= 0) return 0;
         return !overweight ? normal : pureStat >= 45 ? normal / 2 : 0;
     }
 
-    // =========================================================
-    // Build: HP base table (con -> base)
-    // =========================================================
     private static void buildHpBase() {
         for (int c = 0; c <= CON_MAX; c++) {
             HP_BASE[c] = (short) hpBaseFromCon(c);
@@ -490,8 +405,6 @@ public final class CPCParamDB {
         return 45;
     }
 
-    // CPCParamDB: class/level base parameters shared by all players.
-    // Keep original L1 divisors, including unsupported-type and unusual-level behavior.
     public static final int BASE_PATTACK = 0;
     public static final int BASE_RANGED_PATTACK = 1;
     public static final int BASE_MATTACK = 2;
@@ -506,7 +419,6 @@ public final class CPCParamDB {
     private static final int BASE_PARAM_COUNT = 11;
     private static final int BASE_LEVEL_COUNT = 128;
     private static final int BASE_CLASS_COUNT = 8;
-    // ---------------- NO-IF tables ----------------
 
     private static final int MAX_TYPE = 16;
 
@@ -528,7 +440,6 @@ public final class CPCParamDB {
     private static final int[] MAGIC_LV_CAP  = new int[MAX_TYPE + 1];
 
     static {
-        // 0 군주 1 기사 2 요정 3 마법사 4 다크 5 용기사 6 환술 7 전사
         final int CROWN=0, KNIGHT=1, ELF=2, WIZ=3, DARK=4, DK=5, ILL=6, WAR=7;
 
         setHit(CROWN, 4, 6, 20);
@@ -594,8 +505,6 @@ public final class CPCParamDB {
         MAGIC_LV_CAP[type] = cap;
     }
 
-
-    // Immutable packed short rows, one per (class, level); no per-creature cache objects.
     private static final short[] BASE_PARAM = BuildBaseParam();
 
     private static short[] BuildBaseParam() {

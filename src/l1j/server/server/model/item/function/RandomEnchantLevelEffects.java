@@ -1,3 +1,4 @@
+// 강화 시 무작위로 오를 단계 수를 계산한다.
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.Instance.CItem;
@@ -5,10 +6,8 @@ import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.item.enchant.CEnchantOptionDB;
 import l1j.server.server.shared.GameRandom;
 
-/** Conditional equipment gain for legacy scrolls whose primary outcome has already succeeded. */
 final class RandomEnchantLevelEffects {
     private RandomEnchantLevelEffects() {}
-
 
     static int RandomELevel(CItem item, int itemId, CEnchantOptionDB options) {
         final int roll = GameRandom.nextInt(100) + 1;

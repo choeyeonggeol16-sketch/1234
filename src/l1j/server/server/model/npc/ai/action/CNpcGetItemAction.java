@@ -1,30 +1,24 @@
+// 주울 수 있는 바닥 아이템을 찾고 NPC의 소지품에 추가한다.
 package l1j.server.server.model.npc.ai.action;
 
 import java.util.List;
 
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.CPet;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.LocalWorldMap;
 import l1j.server.server.model.inventory.CGroundInventory;
 import l1j.server.server.model.inventory.CInventory;
-import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.model.Instance.CNPC;
-import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.npc.ai.CDesireFactory;
 import l1j.server.server.model.npc.ai.CDesirePQ;
-import l1j.server.server.model.Instance.CPet;
-import l1j.server.server.model.Instance.User;
 
-/**
- * 바닥 아이템 획득 action.
- *
- * target item / search cooldown은 CNPC primitive state를 사용한다.
- * 이동은 현재 NPC PathFinder/WorldCollision 경로를 그대로 탄다.
- */
 public final class CNpcGetItemAction {
 
     private static final int SEARCH_COOLDOWN_TICKS = 20;
-    // L1 policy: outrank ordinary wandering (5), never an active combat target.
     private static final float GET_ITEM_VALUE = 6.0f;
     private static final int MAX_TARGET_DISTANCE = 15;
     private static final int AIR_FOOD_RADIUS = 4;
@@ -132,7 +126,6 @@ public final class CNpcGetItemAction {
         CNpcAI.broadcastAirLanding(npc);
     }
 
-    /** Existing owner cadence, including MOVE_AROUND, admits one GET_ITEM key. */
     static boolean prepareMonsterItem(final CMonster npc, final long nowMs) {
         if (npc.isDead() || npc.isDestroyed() || npc.getCurrentHp() <= 0
                 || npc.getTarget() != null || npc._desireBlockedAttackTargetId != 0) return false;
@@ -193,18 +186,10 @@ public final class CNpcGetItemAction {
         }
     }
 
-    /**
-     * 범위 안의 바닥 아이템 중 실제로 들 수 있는 가장 가까운 아이템을 고른다.
-     * 화면 전체(-1) 첫 항목을 잡지 않으므로 멀리 있는 아이템 때문에 가까운 아이템을 놓치지 않는다.
-     */
     public static void searchTarget(final CNPC creature) {
         searchTarget(creature, MAX_TARGET_DISTANCE);
     }
 
-    /**
-     * Shared GET_ITEM candidate selection. Pet and companion command scans
-     * keep their original ten-tile radius and owner/item restrictions.
-     */
     public static void searchTarget(
             final CNPC creature, final int maxDistance) {
         if (creature == null || maxDistance <= 0
@@ -275,9 +260,6 @@ public final class CNpcGetItemAction {
         }
     }
 
-    /**
-     * 같은 tile이면 줍고, 아니면 현재 NPC path/collision 계층으로 한 칸 접근한다.
-     */
     public static void onTargetItem(final CNPC creature) {
         final CItem targetItem =
                 CNpcGetItemAction.targetItem(creature);
@@ -293,12 +275,6 @@ public final class CNpcGetItemAction {
         final int dy =
                 Math.abs(creature.getY() - targetItem.getY());
 
-        /*
-         * 현재 WorldCollision/TileOccupancy 구조에서는
-         * PC/NPC가 점유한 item tile로 직접 들어갈 수 없다.
-         *
-         * 따라서 같은 타일 또는 인접 1칸이면 획득한다.
-         */
         if (dx <= 1 && dy <= 1) {
             if (CNpcGetItemAction.targetItem(creature) == targetItem) {
                 creature.pickupTargetItem(targetItem);
@@ -313,7 +289,6 @@ public final class CNpcGetItemAction {
             return;
         }
 
-        // Keep pet/companion's established command movement unchanged.
         if (creature instanceof CMonster) {
             final int oldX = creature.getX(), oldY = creature.getY();
             final byte move = SetMoving.tickToPoint(creature,
@@ -391,8 +366,6 @@ public final class CNpcGetItemAction {
             return;
         }
 
-        // The candidate can become forbidden (owner changed / pet item)
-        // between discovery and pickup. Never bypass the L1 restriction.
         if (!isAllowedItem(creature, targetItem)) {
             dGetItem.GetItemFinished(creature, targetItem, null);
             return;
@@ -446,7 +419,6 @@ public final class CNpcGetItemAction {
             }
         }
 
-        // onGetItem only runs after successful inventory transfer.
         dGetItem.GetItemFinished(creature, targetItem, transferred, acquiredCount);
     }
 
@@ -502,11 +474,9 @@ public final class CNpcGetItemAction {
                         item.getY(),
                         item.getMapId());
 
-        /* itemId가 아니라 exact objectId/object identity를 확인한다. */
         return groundInventory != null && groundInventory.GetByServerID(item.getId()) == item;
     }
 
-    /** L1 pet item restrictions and companion's owner-only ground loot. */
     static boolean isAllowedItem(
             final CNPC creature, final CItem item) {
         if (creature == null || item == null || item.getItem() == null) {

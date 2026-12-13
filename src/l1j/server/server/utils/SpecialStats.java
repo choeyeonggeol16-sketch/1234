@@ -1,18 +1,13 @@
+// 종류별 특수 저항과 관통 수치를 관리한다.
 package l1j.server.server.utils;
 
 import l1j.server.server.model.Instance.User;
 
-/**
- * 아이템 보유 특수 저항/관통 옵션 컨테이너.
- */
 public final class SpecialStats {
 
-    // Keep the legacy wire slot zero in both groups, even though eKind starts at one.
     private static final int GROUP_SIZE = 6;
     private static final eKind[] KINDS = eKind.values();
 
-    // Only templates with a positive option need storage. Load-time writes publish
-    // a complete snapshot so readers can share it without locking or copying.
     private volatile int[] options;
 
     public void putResist(int wireValue, int v) {
@@ -50,7 +45,6 @@ public final class SpecialStats {
         return options == null;
     }
 
-    /** 장착(+1)/해제(-1) — 캐릭터 Resistance에 그대로 흘려보냄 */
     public void equipTo(User pc, int sign) {
         final int[] values = options;
         if (values == null) return;
@@ -64,7 +58,6 @@ public final class SpecialStats {
         }
     }
 
-    /** 툴팁용 — 보유 저항 나열 */
     public void appendResistText(StringBuilder sb) {
         final int[] values = options;
         if (values == null) return;

@@ -1,19 +1,17 @@
+// 캐릭터의 패시브 스킬에 따른 능력치를 갱신한다.
 package l1j.server.server.model.character.effect;
 
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.network.core.sc.packet.SC_HpUpdate;
-import l1j.server.server.model.network.core.sc.packet.SC_MpUpdate;
 import l1j.server.server.model.network.core.sc.packet.SC_InventoryIcon;
+import l1j.server.server.model.network.core.sc.packet.SC_MpUpdate;
 
-/**
- * Passive stat changes, party refreshes and icons in their original order. 
- */
 public final class PcPassiveEffects {
-    
+
     private PcPassiveEffects() {
     }
-    
+
     public enum Kind {
         포우브레이브 (CSkillId.포우브레이브, 3890),
         램페이지 (CSkillId.램페이지, 3891),
@@ -31,13 +29,13 @@ public final class PcPassiveEffects {
         레이징포스 (CSkillId.레이징포스, 6082);
         private final int skillId;
         private final int iconId;
-        
+
         Kind(int skillId, int iconId) {
             this.skillId = skillId;
             this.iconId = iconId;
         }
     }
-    
+
     public static void apply(User pc, Kind kind) {
         switch (kind) {
         case 비욘드 -> {
@@ -96,7 +94,6 @@ public final class PcPassiveEffects {
         if (kind.iconId != 0) SC_InventoryIcon.iconNewUnLimit(pc, kind.skillId, kind.iconId, true);
     }
 
-    /** Replace the captured bonus in its existing skill lane after base growth. */
     public static void refreshLegacyAdvanceFromOwner(User pc) {
         final int hp = pc.getBaseMaxHp() / 5;
         final int mp = pc.getBaseMaxMp() / 5;

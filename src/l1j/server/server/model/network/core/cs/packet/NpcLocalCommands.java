@@ -1,29 +1,25 @@
+// 대화 상대별 전용 명령을 구분해 실행한다.
 package l1j.server.server.model.network.core.cs.packet;
-
-import l1j.server.server.model.character.transform.TransformType;
-import l1j.server.server.model.character.transform.CTransform;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import l1j.server.server.model.item.Card.command.CCardCollectSystem;
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.npc.action.ActionControlHandler;
-
-import l1j.server.server.model.character.skill.CSkillId;
-import l1j.server.server.model.item.CItemId;
-import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 
 import java.text.DecimalFormat;
 
-import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-
-import l1j.server.server.model.network.core.sc.packet.SC_SkillIconGFX;
-
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.character.transform.CTransform;
+import l1j.server.server.model.character.transform.TransformType;
+import l1j.server.server.model.item.CItemId;
+import l1j.server.server.model.item.Card.command.CCardCollectSystem;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
+import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
+import l1j.server.server.model.network.core.sc.packet.SC_SkillIconGFX;
+import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
+import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.npc.action.ActionControlHandler;
 
 final class NpcLocalCommands {
     private NpcLocalCommands() {}
 
-	/** Target-independent commands keep precedence over NPC lookup. */
 	static boolean dispatchLocalCommand(User pc, String s) {
 		if (s.equalsIgnoreCase("deadTrans") || s.equalsIgnoreCase("pvpSet") || s.equalsIgnoreCase("ShowHPMPRecovery")
 				|| s.equalsIgnoreCase("showDisableEffectIcon") || s.equalsIgnoreCase("showDungeonTimeLimit")) {
@@ -31,11 +27,9 @@ final class NpcLocalCommands {
 		}
 
 		if (CCardCollectSystem.dispatch(pc, s)) return true;
-		// Retired legacy auto commands: do not pass them to NPC actions.
             if (s.startsWith("ps_potion_") || s.startsWith("ps_autobuff_")
                     || (s.startsWith("ps_") && NpcPlayerMenuHandler.isAsciiNumber(s, 3))) return true;
-		
-		// 각종 서포터 명령어 액션 핸들러
+
 		if (ActionControlHandler.getInstance().handleAction(pc, s)) {
             return true;
         }
@@ -65,7 +59,6 @@ final class NpcLocalCommands {
 		}
 	}
 
-    /** NPC 9291: elemental attribute menu; no temporary request state. */
     static void elementalAttribute(User pc, int objid, String s, String initialPage) {
         int element = 0;
         int icon = 0;
@@ -149,7 +142,6 @@ final class NpcLocalCommands {
         pc.setElfAttr(0);
     }
 
-    /** Src1..Src5 each cost 100 adena, as in the paid morph helper. */
     static int beginnerMorphId(String s) {
         if (s.equalsIgnoreCase("Src1")) return 13152;
         if (s.equalsIgnoreCase("Src2")) return 15868;
@@ -159,7 +151,6 @@ final class NpcLocalCommands {
         return 0;
     }
 
-    /** False preserves the original no-HTML early exit at level 83+. */
     static boolean beginnerMorph(User pc, int polyId) {
         if (pc.getLevel() > 82) {
             pc.sendPackets("레벨83 이상인 용사에게는 해줄수가 없소!");

@@ -1,27 +1,28 @@
+// 신규 캐릭터 지원과 레벨 상승 아이템의 사용 조건 및 보상을 처리한다.
 package l1j.server.server.model.item.function;
 
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
+import l1j.server.Config;
+import l1j.server.server.datatables.ExpTable;
 import l1j.server.server.model.AreaBasedRule;
-import l1j.server.server.model.quest.CQuestSystem;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.item.CTreasureBox;
+import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
+import l1j.server.server.model.network.core.sc.packet.SC_NewCreateItem;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus2;
 import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
-import l1j.server.server.model.network.core.sc.packet.SC_NewCreateItem;
-import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
-import l1j.server.Config;
-import l1j.server.server.datatables.ExpTable;
-import java.sql.PreparedStatement;
-import java.sql.SQLException;
-
-import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.item.CTreasureBox;
-import l1j.server.server.model.inventory.CInventoryTransaction;
-import l1j.server.server.storage.CacheD;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.quest.CQuestSystem;
+import l1j.server.server.storage.CacheD;
 
-/**
- * 신규 유저 지원 및 레벨 점핑 아이템 처리 핸들러
- */
 public class StarterSupportHandler {
 
     private static final StarterSupportHandler instance = new StarterSupportHandler();
@@ -29,9 +30,6 @@ public class StarterSupportHandler {
 
     private StarterSupportHandler() {}
 
-    /** Starter settlement: source debit, optional box rewards, EXP and quest
-     * progress share one CacheD receipt. No blocking JDBC on the owner thread.
-     */
     public void handle(User pc, int itemId, CItem item) {
         if (pc == null || item == null) return;
         if (!AreaBasedRule.isRawSafetyTile(pc)) {
@@ -64,9 +62,9 @@ public class StarterSupportHandler {
                 tx.commitAfterInventoryRelease(() -> {
                     try { afterCommitted.run(); }
                     catch (RuntimeException failure) {
-                        java.util.logging.Logger.getLogger(StarterSupportHandler.class.getName())
-                                .log(java.util.logging.Level.SEVERE, "Committed support replay failed", failure);
-                        throw failure; // quarantine; EXP and quest are already durable
+                        Logger.getLogger(StarterSupportHandler.class.getName())
+                                .log(Level.SEVERE, "Committed support replay failed", failure);
+                        throw failure;
                     }
                 });
             } catch (RuntimeException failure) {
@@ -78,19 +76,14 @@ public class StarterSupportHandler {
     private static void stageSupportSettlement(CInventoryTransaction tx, int characterId, int exp) {
         tx.requireTables("characters", "character_quests");
         tx.sql(con -> {
-            // Lock and verify the character row on the DB worker. A normal
-            // UPDATE may return zero when the desired values already match.
             try (PreparedStatement lock = con.prepareStatement(
                     "SELECT objid FROM characters WHERE objid=? FOR UPDATE")) {
                 lock.setInt(1, characterId);
-                try (java.sql.ResultSet rows = lock.executeQuery()) {
+                try (ResultSet rows = lock.executeQuery()) {
                     if (!rows.next()) throw new SQLException("Missing starter character: " + characterId);
                 }
             }
             try (PreparedStatement update = con.prepareStatement(
-                    // Persist EXP, but do NOT advance the stored level yet.
-                    // loadCharacter().refresh() must still see the old level and
-                    // execute the game's HP/MP/stat levelUp recovery after a crash.
                     "UPDATE characters SET Exp=GREATEST(Exp, ?) WHERE objid=?")) {
                 update.setInt(1, exp);
                 update.setInt(2, characterId);
@@ -104,18 +97,12 @@ public class StarterSupportHandler {
                 update.setInt(1, characterId);
                 update.setInt(2, CQuestSystem.QUEST_FIRSTQUEST);
                 update.setInt(3, CQuestSystem.QUEST_END);
-                // MySQL may report zero affected rows for an already-ended quest.
-                // The idempotent UPSERT is still successful in that case.
                 update.executeUpdate();
             }
         });
     }
 
     private void finishSupport(User pc, int exp) {
-        // EXP and quest are durable, but the level-up growth and level/highLevel
-        // writes still belong to the existing character levelUp path. If the
-        // process dies here, loadCharacter().refresh() detects the old DB level
-        // and applies the missing growth from the committed EXP on next login.
         pc.getQuest().applyCommittedStepIfLoaded(CQuestSystem.QUEST_FIRSTQUEST, CQuestSystem.QUEST_END);
         if (pc.getExp() < exp) {
             pc.setExp(exp);
@@ -128,13 +115,12 @@ public class StarterSupportHandler {
         SC_NewCreateItem.sendTypeCk(pc, SC_NewCreateItem.퀘스트2, false);
     }
 
-    /** HP/MP 전체 회복 및 관련 패킷 전송 */
     private void fullRecovery(User pc) {
         pc.setCurrentHp(pc.getBaseMaxHp());
         pc.setCurrentMp(pc.getBaseMaxMp());
-        
+
         SC_SPMR.send(pc);
-        SC_OwnCharStatus.send(pc); // 전체 갱신
+        SC_OwnCharStatus.send(pc);
     }
 
 }

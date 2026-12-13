@@ -1,3 +1,4 @@
+// 침묵 독에 걸린 대상의 주문 사용을 제한하고 해제한다.
 package l1j.server.server.model.character.effect.poison;
 
 import l1j.server.server.model.CCreature;
@@ -5,7 +6,6 @@ import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 
-/** Untimed silence poison: lives in the same owner state until a cure arrives. */
 public final class SilencePoison extends PoisonEffect {
     private final int time;
 

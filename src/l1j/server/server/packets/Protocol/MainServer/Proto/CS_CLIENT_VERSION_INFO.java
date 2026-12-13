@@ -1,13 +1,9 @@
+// 클라이언트가 보낸 버전 정보를 확인한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.safe.CPacketFilter;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoReader;
 
-/**
- * 클라 버전 정보 요청 — body 파싱 후 SC_ServerVersionInfo로 응답
- *  [opcode][msgid2 LE][len2 LE][body]
- */
 public final class CS_CLIENT_VERSION_INFO {
 	private CS_CLIENT_VERSION_INFO() {}
 
@@ -18,11 +14,11 @@ public final class CS_CLIENT_VERSION_INFO {
 		while (!r.isAtEnd()) {
 			final int tag = r.tag();
 			switch (tag) {
-			case 0x08: r.varint32(); break;                  // 1 protocol_version
-			case 0x10: r.varint32(); break;                  // 2 active_code_page
-			case 0x18: r.varint32(); break;                  // 3 check_seed
-			case 0x20: clientVersion = r.varint32(); break;  // 4 client_version
-			case 0x28: instanceCount = r.varint32(); break;  // 5 client_instance_count
+			case 0x08: r.varint32(); break;
+			case 0x10: r.varint32(); break;
+			case 0x18: r.varint32(); break;
+			case 0x20: clientVersion = r.varint32(); break;
+			case 0x28: instanceCount = r.varint32(); break;
 			default:
 				respond(clnt, clientVersion, instanceCount);
 				return;

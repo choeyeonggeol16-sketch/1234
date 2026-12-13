@@ -1,3 +1,4 @@
+// 거래할 수 없는 아이템을 판별한다.
 package l1j.server.server.datatables;
 
 import java.util.logging.Logger;
@@ -40,7 +41,6 @@ public class NoTradable {
 		return restrictions.getIdList();
 	}
 
-    /** Operator override for player-to-player transfers; template rules are checked separately. */
     public static boolean blocksPlayerTransfer(boolean gameMaster, int itemId) {
         return !gameMaster && getInstance().isNoTradable(itemId);
     }

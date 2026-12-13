@@ -1,17 +1,16 @@
+// 스킬별 버프 아이콘과 남은 시간을 전송한다.
 package l1j.server.server.model.character.skill.helper;
-
 
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.network.core.sc.packet.SC_Dexup;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus;
-
-
 import l1j.server.server.model.network.core.sc.packet.SC_SkillBrave;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillHaste;
-import l1j.server.server.model.network.core.sc.packet.SC_Dexup;
-import l1j.server.server.model.network.core.sc.packet.SC_Strup;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillIconShield;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillIconAura;
+import l1j.server.server.model.network.core.sc.packet.SC_SkillIconShield;
+import l1j.server.server.model.network.core.sc.packet.SC_Strup;
+
 public final class SkillIconHelper {
 
 	private SkillIconHelper() {}
@@ -21,31 +20,20 @@ public final class SkillIconHelper {
 		void send(User pc, int durSec);
 	}
 
-	/** skillId 인덱스로 바로 접근하는 테이블 */
 	private static final IconAction[] TABLE;
 
 	static {
-		// 등록할 엔트리들 (세분화/섞임 방지)
 		final Entry[] entries = new Entry[] {
-				// -------------------------
-				// Shield
-				// -------------------------
 				shield(CSkillId.SHIELD, 1),
 				shield(CSkillId.EARTH_GUARDIAN, 7),
 				shield(CSkillId.IRON_SKIN, 10),
 				shield(CSkillId.FIRE_SHIELD, 4),
 
-				// -------------------------
-				// Stat (Str/Dex)
-				// -------------------------
 				dex(CSkillId.DRESS_DEXTERITY, 2),
 				str(CSkillId.DRESS_MIGHTY, 2),
 				str(CSkillId.PHYSICAL_ENCHANT_STR, 5),
 				dex(CSkillId.PHYSICAL_ENCHANT_DEX, 5),
 
-				// -------------------------
-				// Aura
-				// -------------------------
 				aura(CSkillId.GLOWING_AURA, 113),
 				aura(CSkillId.SHINING_AURA, 114),
 				aura(CSkillId.BRAVE_AURA, 116),
@@ -56,9 +44,6 @@ public final class SkillIconHelper {
 				aura(CSkillId.BURNING_WEAPON, 162),
 				aura(CSkillId.STORM_SHOT, 165),
 
-				// -------------------------
-				// Haste / Slow
-				// -------------------------
 				haste(CSkillId.HASTE, 1),
 				haste(CSkillId.GREATER_HASTE, 1),
 
@@ -66,16 +51,12 @@ public final class SkillIconHelper {
 				haste(CSkillId.MOB_SLOW_1, 2),
 				haste(CSkillId.MOB_SLOW_18, 2),
 
-				// -------------------------
-				// Brave
-				// -------------------------
 				brave(CSkillId.HOLY_WALK, 4),
 				brave(CSkillId.MOVING_ACCELERATION, 4),
 				brave(CSkillId.BLOOD_LUST, 6),
 
 		};
 
-		// 최대 skillId 계산 → 딱 그만큼만 배열 생성
 		int max = 0;
 		for (Entry e : entries) {
 			if (e == null) continue;
@@ -85,19 +66,16 @@ public final class SkillIconHelper {
 
 		final IconAction[] table = new IconAction[max + 1];
 
-		// 중복/충돌 체크 + 등록
 		for (Entry e : entries) {
 			if (e == null) continue;
 			final int id = e.skillId;
 			if (id < 0) continue;
 
 			if (id >= table.length) {
-				// 이론상 max로 잡았으니 여기 안 와야 정상
 				throw new IllegalStateException("Icon table overflow: skillId=" + id + " len=" + table.length);
 			}
 
 			if (table[id] != null) {
-				// 여기 터지면: CSkillId 상수값이 겹쳤거나, 같은 skillId를 두 번 등록한 것
 				throw new IllegalStateException("Duplicate icon action for skillId=" + id);
 			}
 			table[id] = e.action;
@@ -106,19 +84,14 @@ public final class SkillIconHelper {
 		TABLE = table;
 	}
 
-	// =========================
-	// 외부 엔트리포인트
-	// =========================
 	public static void sendIcon(User pc, int skillId, int durSec) {
 		if (pc == null) return;
 
-		// 0초 이하: 상태 갱신만
 		if (durSec <= 0) {
 			SC_OwnCharStatus.send(pc);
 			return;
 		}
 
-		// 범위 체크 
 		if (skillId >= 0 && skillId < TABLE.length) {
 			final IconAction act = TABLE[skillId];
 			if (act != null) {
@@ -130,13 +103,9 @@ public final class SkillIconHelper {
 			}
 		}
 
-		// 최종 상태 갱신
 		SC_OwnCharStatus.send(pc);
 	}
 
-	// =========================
-	// Entry + factories
-	// =========================
 	private static final class Entry {
 		final int skillId;
 		final IconAction action;

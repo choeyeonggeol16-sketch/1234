@@ -1,3 +1,4 @@
+// 캐릭터가 사용하는 던전의 개인별 이용 시간과 계정 공유 시간을 관리한다.
 package l1j.server.server.model.world.instance.dungeon.time;
 
 import java.util.Collection;
@@ -101,14 +102,11 @@ public class DungeonTimeUserInformation {
             DungeonTimeProgressLoader.update(progress);
             return true;
         } catch (RuntimeException failure) {
-            // The in-memory value is still included in the next checkpoint and logout snapshot.
             LOG.log(Level.WARNING, "Dungeon timer save rejected for timer " + progress.get_timer_id(), failure);
             return false;
         }
     }
 
-    // Use the published map. Exit positions can be changed for the next login
-    // without moving the current actor, and attempted teleports can fail.
     public void onMapChanged(User pc) {
         final int display;
         synchronized (this) {
@@ -147,21 +145,17 @@ public class DungeonTimeUserInformation {
         }
     }
 
-    // The selector can close a transport before its outstanding saves drain.
-    // Mark the cutoff only. Cleanup, timer cancellation and SQL stay off the selector.
     public void transportClosing() {
         Visit visit = active;
         if (visit != null) visit.disconnectedAt = System.nanoTime();
     }
 
     public synchronized void endSession() {
-        stop(false); // logout submits the final ordered snapshot
+        stop(false);
     }
 
     public synchronized void detachShop() {
         stop(true);
-        // A detached shop can outlive another character on this account.
-        // Its eventual logout must not write a stale account timer.
         character.clear();
         account.clear();
     }
@@ -188,7 +182,6 @@ public class DungeonTimeUserInformation {
         onMapChanged(pc);
     }
 
-    /** A null item is the existing NPC grant. A potion only refills exhausted time. */
     public boolean refill(User pc, DungeonTimeInformation info, CItem item) {
         if (info == null || info.get_amount_seconds() <= 0 || !DungeonTimeProgressLoader.tryPinGeneration())
             return false;
@@ -214,8 +207,6 @@ public class DungeonTimeUserInformation {
         return true;
     }
 
-    // Normally the existing instance wheel owns the sole wakeup. Only if
-    // admission was refused, let the existing PC controller retry it.
     public void retryAdmission() {
         if (!retry) return;
         final Visit visit;
@@ -268,8 +259,6 @@ public class DungeonTimeUserInformation {
         @Override public void run() {
             final var socket = pc.getNetConnection();
             if (socket == null || active != this) return;
-            // Match TeleportImmediately's lock order. Never move a player while
-            // holding the progress monitor. World publication re-enters onMapChanged.
             synchronized (socket) {
                 synchronized (pc) {
                     if (!socket.isCurrentCharacter(pc) || pc.isLogoutStarted() || pc.getSessionStamp() != stamp

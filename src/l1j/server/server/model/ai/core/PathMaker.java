@@ -1,3 +1,4 @@
+// 지형의 경계와 직선 통과 여부를 조사해 이동 경로 그래프를 만든다.
 package l1j.server.server.model.ai.core;
 
 import java.util.Arrays;
@@ -406,7 +407,7 @@ final class PathMaker {
                 final int maxX,
                 final int maxY) {
 
-            final int SUB = 8; 
+            final int SUB = 8;
 
             for (int sx = minX; sx < maxX; sx += SUB) {
                 final int sxEnd = Math.min(maxX, sx + SUB);

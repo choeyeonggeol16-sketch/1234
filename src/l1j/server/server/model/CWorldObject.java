@@ -1,25 +1,22 @@
+// 월드에 존재하는 객체의 식별자와 위치 등 공통 정보를 관리한다.
 package l1j.server.server.model;
 
-import java.io.Serializable;
 import java.io.IOException;
-import l1j.server.server.utils.BytesOutputStream;
+import java.io.Serializable;
 
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.Instance.CSupport;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.map.CWorldMap;
 import l1j.server.server.shared.CObjectType;
 import l1j.server.server.types.Point;
+import l1j.server.server.utils.BytesOutputStream;
 
-/**
- * 월드상에 존재하는 모든 오브젝트의 베이스 클래스
- */
 public class CWorldObject implements Serializable {
 	private static final long serialVersionUID = 1L;
 	private int _id;
 	private int _x;
 	private int _y;
-	// Actual position. The spatial index publishes its own tile and terrain below.
 	private CMap _map = CMap.newNull();
 
 	public short getMapId() {
@@ -30,7 +27,6 @@ public class CWorldObject implements Serializable {
 		_map = CWorldMap.getInstance().getMap(mapId);
 	}
 
-	// Zero is unpublished, including after deserialization. The grid writes the exact tile.
 	private transient volatile long _clusterPosition;
 	private transient volatile CMap _clusterTerrain;
 	private transient volatile int _clusterTerrainRevision;
@@ -40,7 +36,6 @@ public class CWorldObject implements Serializable {
 	final long clusterPosition() { return _clusterPosition - 1L; }
 	private void setClusterPosition(long position) { _clusterPosition = position + 1L; }
 
-	// Read and update the terrain together with the tile under this object's monitor.
 	final CMap clusterTerrain() { return _clusterTerrain; }
 	public final boolean isPublishedIn(CMap terrain) {
 		return terrain != null && getClusterMapId() == terrain.getId() && _clusterTerrain == terrain;
@@ -48,7 +43,6 @@ public class CWorldObject implements Serializable {
 
 	public static final long NO_PUBLISHED_TILE = Long.MIN_VALUE;
 
-	/** Read an exact tile after the position and the terrain generation agree with its publication. */
 	public final long publishedTileOn(CMap terrain) {
 		final int revision = _clusterTerrainRevision;
 		if ((revision & 1) != 0) return NO_PUBLISHED_TILE;
@@ -70,7 +64,6 @@ public class CWorldObject implements Serializable {
 			setClusterPosition(position);
 			return;
 		}
-		// Only terrain transitions need a revision. Same-map steps still publish one packed write.
 		final int revision = _clusterTerrainRevision;
 		_clusterTerrainRevision = revision + 1;
 		_clusterTerrain = terrain;
@@ -252,40 +245,16 @@ public class CWorldObject implements Serializable {
 		return CLocation.randomLocation(_x, _y, _map, min, max, randomTeleport);
 	}
 
-	/**
-	 * 오브젝트가 플레이어의 화면내에 접어든(인식된) 때에 불려 간다.
-	 *
-	 * @param perceivedFrom
-	 *            이 오브젝트를 인식한 PC
-	 */
 	public void onPerceive(User perceivedFrom) {
 	}
 
-	/**
-	 * 오브젝트가 플레이어의 화면내에 접어든(인식된) 때에 불려 간다.
-	 *
-	 * @param perceivedFrom
-	 *            이 오브젝트를 인식한 PC
-	 */
 	public void onPerceive(CSupport perceivedFrom) {
 	}
 
-	/**
-	 * 오브젝트와 액션이 발생할 때 호출
-	 *
-	 * @param actionFrom
-	 *            액션을 일으킨 PC
-	 */
 	public void onAction(User actionFrom) {
 	}
 	public void onAction(User actionFrom, int adddmg) {
 	}
-	/**
-	 * 오브젝트와 대화할 때 호출
-	 *
-	 * @param talkFrom
-	 *            말을 건넨 PC
-	 */
 	public void onTalkAction(User talkFrom) {
 	}
 
@@ -297,51 +266,50 @@ public class CWorldObject implements Serializable {
 		return (getObjectTypeMask() & flg) > 0;
 	}
 
-    /** Fixed title-through-trailer fields shared by chest and lift-gate packets. */
     protected static void writeStaticWorldObjectTail(BytesOutputStream s) throws IOException {
-        s.write(0x52); 				// title
+        s.write(0x52);
         s.write(0x00);
-        s.write(0x58);	 			// speed data
+        s.write(0x58);
         s.write(0x00);
-        s.write(0x60); 				// emotion
+        s.write(0x60);
         s.write(0x00);
-        s.write(0x68);				// drunken
+        s.write(0x68);
         s.writeBit(0x00);
-        s.write(0x70); 				// isghost
+        s.write(0x70);
         s.write(0x00);
-        s.write(0x78); 				// isparalyzed
+        s.write(0x78);
         s.write(0x00);
-        s.writeBit(0x80);			// isuser
+        s.writeBit(0x80);
         s.write(0x00);
-        s.writeBit(0x88);			// isinvisible
+        s.writeBit(0x88);
         s.write(0x00);
-        s.writeBit(0x90); 			// ispoisoned
+        s.writeBit(0x90);
         s.write(0x00);
-        s.writeBit(0x98);			// emblemid
+        s.writeBit(0x98);
         s.write(0x00);
-        s.writeBit(0xA2); 			// pledgename
+        s.writeBit(0xA2);
         s.write(0x00);
-        s.writeBit(0xAA); 			// mastername
+        s.writeBit(0xAA);
         s.write(0x00);
-        s.writeBit(0xB0); 			// altitude
+        s.writeBit(0xB0);
         s.write(0x00);
-        s.writeBit(0xB8);			// hitratio
+        s.writeBit(0xB8);
         s.writeBit(-1);
-        s.writeBit(0xC0); 			// safelevel
+        s.writeBit(0xC0);
         s.write(0x00);
-        s.writeBit(0xD0);	 		// weapon sprite
+        s.writeBit(0xD0);
         s.write(0x00);
-        s.writeBit(0xD8);	 		// couplestate
+        s.writeBit(0xD8);
         s.write(0x00);
-        s.writeBit(0xE0); 			// boundarylevelindex
+        s.writeBit(0xE0);
         s.writeBit(0x00);
-        s.writeBit(0xE8); 			// weakelemental
+        s.writeBit(0xE8);
         s.write(0x00);
-        s.writeBit(0xF0);			// manaratio
+        s.writeBit(0xF0);
         s.writeBit(-1);
-        s.writeBit(0xF8);			// botindex
+        s.writeBit(0xF8);
         s.write(0x00);
-        s.writeBit(0x100); 			// home server no
+        s.writeBit(0x100);
         s.write(0x00);
         s.writeH(0x00);
     }

@@ -1,13 +1,11 @@
+// 숫자 목록을 해석하고 아이템과 메시지를 처리한다.
 package l1j.server.server.utils;
 
-import l1j.server.server.datatables.CObjectDB;
 import java.util.ArrayList;
 
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CWorld;
-
-import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
 public class TYUtil
@@ -30,5 +28,5 @@ public class TYUtil
   {
     SC_SystemMessage.send(pc, msg);
   }
-  
+
 }

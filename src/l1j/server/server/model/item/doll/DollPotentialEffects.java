@@ -1,17 +1,16 @@
+// 마법인형의 잠재력별 효과를 적용하고 설명 문구를 구성한다.
 package l1j.server.server.model.item.doll;
 
+import gnu.trove.map.hash.TIntObjectHashMap;
 import java.util.ArrayList;
 
-import gnu.trove.map.hash.TIntObjectHashMap;
 import l1j.server.Config;
-
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.item.ItemScript;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.utils.ItemPresentOutStream;
 import l1j.server.server.utils.eKind;
 
-/** Applies and retires the potential linked to a summoned doll's item. */
 public final class DollPotentialEffects {
     private enum Option {
         MELEE_CRITICAL, BOW_CRITICAL, MAGIC_CRITICAL, MELEE_DAMAGE, BOW_DAMAGE,
@@ -118,7 +117,6 @@ public final class DollPotentialEffects {
     }
 
     public static void initialize() {
-        // Compile all potential definitions before any doll can be summoned.
     }
 
     public static void apply(User pc, int level, int sign) {

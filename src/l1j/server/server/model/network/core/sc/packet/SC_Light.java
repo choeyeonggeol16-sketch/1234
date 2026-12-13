@@ -1,3 +1,4 @@
+// 캐릭터 주변의 밝기 변화를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
@@ -35,7 +36,6 @@ public final class SC_Light {
                 || !connection.isClientConnected()) {
             return false;
         }
-
 
         final CIOFrame frame =
                 connection.beginDirectFrame(

@@ -1,12 +1,12 @@
+// 지정 이동 설정을 불러오고 아이템 사용에 따라 이동을 처리한다.
 package l1j.server.server.model.item.teleport.designated;
-
-import l1j.server.server.model.item.CDefinitionScript;
 
 import java.util.HashMap;
 
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
@@ -31,7 +31,7 @@ public class DesignatedTeleportLoader{
 	private DesignatedTeleportLoader(){
 		_elements = load();
 	}
-	
+
 	private HashMap<Integer, DesignatedTeleportElement> load(){
 		HashMap<Integer, DesignatedTeleportElement> elements = new HashMap<Integer, DesignatedTeleportElement>(256);
 		try (var rs = CDefinitionScript.open("designate_teleport_scroll")) {
@@ -42,7 +42,7 @@ public class DesignatedTeleportLoader{
 		} catch (Exception failure) {
 			throw new IllegalStateException("Cannot load designated teleport definitions", failure);
 		}
-		
+
 		return elements;
 	}
 
@@ -50,7 +50,7 @@ public class DesignatedTeleportLoader{
 		DesignatedTeleportElement element = _elements.get(item.getItemId());
 		if(element == null)
 			return false;
-		
+
 		if (pc.hasSkillEffect(CSkillId.버닝샷)) {
 			SC_Paralysis.send(pc, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
 			SC_SystemMessage.send(pc, "\\fY버닝샷중에는 이동 및 귀환이 불가합니다.");
@@ -60,12 +60,11 @@ public class DesignatedTeleportLoader{
 			SC_Paralysis.send(pc, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
 			return false;
 		}
-		
-		
+
 		element.use(pc, item);
 		return true;
 	}
-	
+
 	public void dispose(){
 		if(_elements != null){
 			_elements.clear();

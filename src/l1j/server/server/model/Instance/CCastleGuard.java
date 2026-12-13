@@ -1,3 +1,4 @@
+// 성 경비병의 적 감지와 대화, 피해 처리를 담당한다.
 package l1j.server.server.model.Instance;
 
 import l1j.server.server.ActionCodes;
@@ -10,24 +11,13 @@ import l1j.server.server.model.world.siege.War;
 import l1j.server.server.templates.CNPCClassConst;
 
 public class CCastleGuard extends CGuardNPC {
-	/**
-	 * 
-	 */
 	private static final long serialVersionUID = 1L;
-	
-	/**
-	 * AOI가 이미 넘겨준 PC 한 명만 SEE_CREATURE로 전달한다.
-	 * 주변 player scan 없음.
-	 */
+
 	@Override
 	public void onPerceive(User perceivedFrom) {
 		perceiveAndWake(perceivedFrom, true);
 	}
 
-	/**
-	 * CastleGuard SEE_CREATURE 단일 후보 판정.
-	 * 기존 searchTarget()의 실제 선공 규칙만 보존한다.
-	 */
 	public boolean isSightTargetCandidate(CCreature target) {
 		if (!(target instanceof User)) {
 			return false;
@@ -103,7 +93,7 @@ public class CCastleGuard extends CGuardNPC {
 			if (damage >= 0) {
 				if (!(attacker instanceof CEffect)) {
 					setHate(attacker, damage);
-					
+
 				    if (damage > 0) {
 				        NpcEventFactory.onGuardAttacked(this, attacker);
 				    }
@@ -148,6 +138,5 @@ public class CCastleGuard extends CGuardNPC {
             }
         }
     }
-
 
 }

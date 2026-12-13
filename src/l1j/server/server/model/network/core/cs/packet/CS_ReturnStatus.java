@@ -1,13 +1,14 @@
+// 캐릭터 능력치 재분배 요청을 처리한다.
 package l1j.server.server.model.network.core.cs.packet;
 
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.datatables.ExpTable;
-import l1j.server.server.model.HpMpGrowthHistory;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CCreature.StatResetVitals;
 import l1j.server.server.model.CReturnStatTemp;
+import l1j.server.server.model.HpMpGrowthHistory;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
@@ -50,7 +51,6 @@ public final class CS_ReturnStatus {
             if (level < 1 || level > HpMpGrowthHistory.MAX_LEVEL || ExpTable.getLevelByExp(pc.getExp()) != level)
                 return;
             if (stage != null && (stage.targetLevel != level || stage.characterType != pc.getType())) {
-                // Reopen the detached preview at the current level using the already-paid marker.
                 pc.rst = null;
                 if (type != 1) {
                     resendPhase(pc);
@@ -202,8 +202,6 @@ public final class CS_ReturnStatus {
 
     private static void submit(CUserSocket client, User pc, int stamp, Selection selected) {
         final CReturnStatTemp stage = selected.stage;
-        // Claim the inventory/receipt owner before taking the user-state lock.
-        // This is the same acquisition order used by ordinary stat investment.
         try (CInventoryTransaction tx = CInventoryTransaction.beginCharacterStat(pc)) {
             pc.lockUserState();
             try {
@@ -267,8 +265,6 @@ public final class CS_ReturnStatus {
             pc.addBaseMaxHp((short) (stage.baseHp + stage.upHp - pc.getBaseMaxHp()), false);
             pc.addBaseMaxMp(stage.baseMp + stage.upMp - pc.getBaseMaxMp(), false);
             pc.completeStatResetGrowth(stage.hpMpGrowth);
-            // A progression update received during the DB round trip still
-            // applies its normal growth on top of the newly committed reset.
             final int level = ExpTable.getLevelByExp(pc.getExp());
             if (level != stage.targetLevel)
                 pc.applyHpMpLevelTransition(stage.targetLevel, level);
@@ -287,7 +283,6 @@ public final class CS_ReturnStatus {
     private static void complete(User pc, int capturedExp, StatResetVitals vitals, int capturedAc) {
         if (pc.getExp() != capturedExp || pc.getCurrentHp() != vitals.hp()
                 || pc.getCurrentMp() != vitals.mp() || pc.getAc() != capturedAc) {
-            // Preserve concurrent progression or modifier changes after the receipt releases.
             try { pc.save(); }
             catch (RuntimeException failure) {
                 LOG.log(Level.WARNING, "Post-reset progression save deferred: " + pc.getId(), failure);

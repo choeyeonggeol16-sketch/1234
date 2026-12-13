@@ -1,27 +1,22 @@
+// NPC가 회복 물약이나 가속 물약을 사용할 수 있는지 판단하고 적용한다.
 package l1j.server.server.model.npc.ai;
 
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.Instance.CNPC;
-import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.character.skill.CSkillId;
-
+import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.item.CItemId;
-
 import l1j.server.server.model.network.core.sc.packet.SC_SkillHaste;
+import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.shared.GameRandom;
-/**
- * NPC(Pet/Summon/Support 등)의 포션 자동 사용 정책.
- */
+
 public final class CNpcItemUse {
 
     private CNpcItemUse() {}
 
-    /** 포션 사용 가능 여부: 침묵(스킬 71) 상태 차단 */
     private static boolean IsSilenced(CNPC npc) {
         return npc.hasSkillEffect(CSkillId.DECAY_POTION);
     }
 
-    /** 회복 포션 사용 (반드시 소비 성공 후 호출) */
     private static void HealPotion(CNPC npc, int healHp, int effectId) {
         int heal = healHp;
         if (npc.hasSkillEffect(CSkillId.POLLUTE_WATER)) {
@@ -31,7 +26,6 @@ public final class CNpcItemUse {
         npc.applyNpcHpDelta(heal);
     }
 
-    /** 가속 포션 사용 (반드시 소비 성공 후 호출) */
     public static void HastePotion(CNPC npc, int time) {
         SC_SkillHaste.broadcast(npc, npc.getId(), 1, time);
         SC_SkillSound.broadcast(npc, npc.getId(), 191);
@@ -39,9 +33,6 @@ public final class CNpcItemUse {
         npc.setSkillEffect(CSkillId.STATUS_HASTE, time * 1000);
     }
 
-    /**
-     * NPC가 확률적으로 포션을 사용한다.
-     */
     public static boolean UseItem(CNPC npc, int type, int chance) {
         if (npc == null || IsSilenced(npc)) {
             return false;
@@ -61,7 +52,6 @@ public final class CNpcItemUse {
         return false;
     }
 
-    /** 우선순위: GHE > EHE > HE — 보유분부터 순서대로 소비 */
     private static boolean UseHealPotion(CNPC npc) {
         final CInventory inventory = npc.getInventoryIfPresent();
         if (inventory == null) return false;
@@ -80,9 +70,7 @@ public final class CNpcItemUse {
         return false;
     }
 
-    /** 우선순위: 고급가속 > 가속 > 약한가속 > 가속물약 */
     private static boolean UseHastePotion(CNPC npc) {
-        // 이미 가속 상태면 중복 사용 안 함 
         if (npc.hasSkillEffect(1001)) {
             return false;
         }
@@ -111,8 +99,6 @@ public final class CNpcItemUse {
     public static final int USEITEM_HEAL = 0;
     public static final int USEITEM_HASTE = 1;
 
-
-    /** Dispatch after the existing NPC item-acquisition callback. */
     public static void OnGetItem(final CNPC npc, final int itemId) {
         if (itemId == CItemId.POTION_OF_GREATER_HEALING
                 || itemId == CItemId.POTION_OF_EXTRA_HEALING

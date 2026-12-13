@@ -1,41 +1,24 @@
+// 몬스터 도감의 항목별 진행도와 보상 정보를 담는다.
 package l1j.server.server.packets.Protocol.MainServer.Proto.MonsterBook;
 
-import l1j.server.server.model.item.CDefinitionScript;
-
-import l1j.server.server.datatables.CObjectDB;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashMap;
 
-import l1j.server.server.model.monsterbook.MonsterBookCard;
-import l1j.server.server.model.monsterbook.WeeklyMonsterBookInfo;
-import l1j.server.server.model.monsterbook.MonsterBookScript;
-import l1j.server.server.model.monsterbook.MonsterBookManager;
-import l1j.server.server.model.monsterbook.WeeklyMonsterBookInfoDB;
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.item.CDefinitionScript;
+import l1j.server.server.model.monsterbook.MonsterBookCard;
+import l1j.server.server.model.monsterbook.MonsterBookManager;
+import l1j.server.server.model.monsterbook.MonsterBookScript;
+import l1j.server.server.model.monsterbook.WeeklyMonsterBookInfo;
+import l1j.server.server.model.monsterbook.WeeklyMonsterBookInfoDB;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoReader;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_MONSTER_BOOK_V2_UPDATE_AMOUNT_NOTI;
 import l1j.server.server.templates.CItemConstInfo;
 
-/**
- * MonsterBookV2Info — 몬스터북 V2 스키마 트리 
- *
- * 역할 3개:
- *  1) 와이어: SC_MONSTER_BOOK_V2_INFO_NOTI의 info 서브메시지 (saveBody)
- *  2) DB 저장: UserMonsterBook character_data blob의 decks 필드 (DeckT.saveBody / DeckT.loadFrom)
- *  3) 도메인: 보상 정의, 덱 진행(onUpdateIsComplete), 덱 재생성(deepCopy)
- *
- * 와이어 스키마
- *  MonsterBookV2Info { SystemT system=1; repeated DeckT decks=2; }
- *  SystemT           { repeated RewardT rewards=2; repeated BonusRewardT bonus_rewards=3; uint32 min_level=4; }
- *  RewardT           { enum grade=1; int32 reward_exp=2; int32 item_name_id=3; repeated ItemRewardT item_rewards=4; uint32 high_level=5; uint32 high_reward_exp=6; }
- *  ItemRewardT       { int32 item_name_id=1; uint32 amount=2; }
- *  BonusRewardT      { enum grade=1; int32 reward_exp=2; int32 item_name_id=3; }
- *  DeckT             { uint32 index=1; enum state=3; repeated CardT cards=4; }  // field 2 없음 — 구 스키마 그대로
- *  CardT             { uint32 index=1; uint32 required_amount=2; uint32 achievement_id=3; uint32 criteria_id=4; uint32 amount=5; }
- */
 public final class MonsterBookV2Info {
     public static MonsterBookV2Info newInstance(){
         return new MonsterBookV2Info();
@@ -68,7 +51,6 @@ public final class MonsterBookV2Info {
         return _decks != null;
     }
 
-    /** 서브메시지 직렬화 — INFO_NOTI에서 msg(1)로 감쌈 (구 writeTo 대응) */
     public void saveBody(ProtoWriter w){
         if(has_system()){
             w.msg(1);
@@ -97,9 +79,6 @@ public final class MonsterBookV2Info {
         }
     }
 
-    // ═══════════════════════════════════════════════════════════
-    // SystemT — 보상 시스템 (DB 로더가 ResultSet으로 조립, 와이어로는 system=1로 감쌈)
-    // ═══════════════════════════════════════════════════════════
     public static final class SystemT {
         public static SystemT newInstance(){
             return new SystemT();
@@ -184,9 +163,6 @@ public final class MonsterBookV2Info {
             }
         }
 
-        // ═══════════════════════════════════════════════════════
-        // RewardT
-        // ═══════════════════════════════════════════════════════
         public static final class RewardT {
             public static RewardT newInstance(ResultSet rs) throws SQLException {
                 return readDefinition(CDefinitionScript.Row.jdbc(rs));
@@ -215,7 +191,7 @@ public final class MonsterBookV2Info {
             private ArrayList<ItemRewardT> _item_rewards;
             private int _high_level;
             private int _high_reward_exp;
-            private int _bit;  
+            private int _bit;
             private RewardT(){}
 
             public void set_item_id(int val){
@@ -327,9 +303,6 @@ public final class MonsterBookV2Info {
                 _bit = 0;
             }
 
-            // ═══════════════════════════════════════════════════
-            // ItemRewardT
-            // ═══════════════════════════════════════════════════
             public static final class ItemRewardT {
                 public static ItemRewardT newInstance(ResultSet rs) throws SQLException {
                     return readDefinition(CDefinitionScript.Row.jdbc(rs));
@@ -402,9 +375,6 @@ public final class MonsterBookV2Info {
             }
         }
 
-        // ═══════════════════════════════════════════════════════
-        // BonusRewardT
-        // ═══════════════════════════════════════════════════════
         public static final class BonusRewardT {
             public static BonusRewardT newInstance(){
                 return new BonusRewardT();
@@ -460,9 +430,6 @@ public final class MonsterBookV2Info {
         }
     }
 
-    // ═══════════════════════════════════════════════════════════
-    // DeckT — 주간퀘스트 덱 (DB blob 저장/로드 + 와이어 + 도메인)
-    // ═══════════════════════════════════════════════════════════
     public static final class DeckT {
         public static DeckT newInstance(int i) {
             DeckT current_deck = newInstance();
@@ -545,9 +512,6 @@ public final class MonsterBookV2Info {
             _bit |= 0x1;
             _index = val;
         }
-        // The deck's wire index and each card's wire index must match their
-        // positions used by UserMonsterBook.get_deck/get_card. Old DB blobs
-        // may carry a shifted index without a shifted list position.
         public void alignWireIndices(int deckPosition){
             if (_index != deckPosition) set_index(deckPosition);
             if (_cards != null) {
@@ -585,12 +549,11 @@ public final class MonsterBookV2Info {
             return _cards != null;
         }
 
-        // ── DB 저장 코덱 (UserMonsterBook blob field 4) ──
         public void saveBody(ProtoWriter w){
             if(has_index())
                 w.uint32(1, _index);
             if(has_state())
-                w.enumV(3, _state.toInt());       // field 2 없음 — 구 스키마 그대로
+                w.enumV(3, _state.toInt());
             if(has_cards()){
                 for(CardT val : _cards){
                     w.msg(4);
@@ -600,7 +563,6 @@ public final class MonsterBookV2Info {
             }
         }
 
-        /** DB blob → 도메인 (UserMonsterBook.loadFrom에서 호출). 구 generated와 바이트 호환 */
         public static DeckT loadFrom(ProtoReader r){
             DeckT d = new DeckT();
             while(!r.isAtEnd()){
@@ -641,9 +603,6 @@ public final class MonsterBookV2Info {
             return deck;
         }
 
-        // ═══════════════════════════════════════════════════
-        // CardT
-        // ═══════════════════════════════════════════════════
         public static final class CardT {
             public static CardT newInstance(MonsterBookCard bqs, int index){
                 if (bqs == null) return nullInstance(index);
@@ -736,7 +695,6 @@ public final class MonsterBookV2Info {
                 return (_bit & 0x10) == 0x10;
             }
 
-            // ── DB 저장 코덱 (DeckT blob 내부) ──
             public void saveBody(ProtoWriter w){
                 if(has_index())
                     w.uint32(1, _index);

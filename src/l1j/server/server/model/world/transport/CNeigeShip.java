@@ -1,3 +1,4 @@
+// 승선권과 탑승 가능 시각을 확인하고 승하선 위치로 이동시킨다.
 package l1j.server.server.model.world.transport;
 
 import l1j.server.server.model.Instance.User;

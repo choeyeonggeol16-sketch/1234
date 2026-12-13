@@ -1,135 +1,127 @@
+// 몬스터의 전투와 변신, 사망 및 전리품 처리를 담당한다.
 package l1j.server.server.model.Instance;
-
-import l1j.server.server.packets.Protocol.MainServer.PlaySupport.PlaySupport2019;
 
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
-
-
-import l1j.server.server.model.world.door.CDoor;
-
-import l1j.server.server.datatables.CObjectDB;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import l1j.server.Config;
 import l1j.server.server.ActionCodes;
-import l1j.server.server.model.world.CWorldWork;
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.datatables.ClanTable;
-import l1j.server.server.model.npc.spawn.boss.CBossNpcMakerDB;
-import l1j.server.server.model.world.door.CDoorDB;
-import l1j.server.server.templates.CNPCClassConst.DropDefinition;
-import l1j.server.server.model.npc.dialog.NPCTalkDataTable;
-import l1j.server.server.model.monsterbook.MonsterBookManager;
-import l1j.server.server.model.monsterbook.UserMonsterBook;
-import l1j.server.server.model.CParty;
-import l1j.server.server.model.item.drop.CContributeData;
 import l1j.server.server.model.CCreature;
-import l1j.server.server.model.world.effect.CEffectSpawn;
-import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.CLocation;
-import l1j.server.server.model.npc.dialog.CNpcTalkData;
-import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.CParty;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.character.ItemSkill.Doll.MagicDollCombatProcs;
+import l1j.server.server.model.character.TileOccupancy.TileOccupancyNpc;
+import l1j.server.server.model.character.combat.CItemTriggerSkills;
 import l1j.server.server.model.character.combat.attack.CEnchantedWeaponMagic;
 import l1j.server.server.model.character.combat.attack.CWeaponProcHit;
-import l1j.server.server.model.character.ItemSkill.Doll.MagicDollCombatProcs;
-import l1j.server.server.model.item.proc.CWeaponEnchantMagic.Definition;
-import l1j.server.server.model.character.combat.CItemTriggerSkills;
-import l1j.server.server.model.character.TileOccupancy.TileOccupancyNpc;
 import l1j.server.server.model.character.skill.CNpcDeathExplosion;
+import l1j.server.server.model.character.skill.CSkillEffect_i_heal;
 import l1j.server.server.model.character.skill.CSkillId;
-import l1j.server.server.model.character.skill.MagicBalance;
 import l1j.server.server.model.character.skill.CSkillUse;
+import l1j.server.server.model.character.skill.MagicBalance;
+import l1j.server.server.model.inventory.CInventory;
+import l1j.server.server.model.item.drop.CContributeData;
+import l1j.server.server.model.item.proc.CWeaponEnchantMagic.Definition;
+import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.monsterbook.MonsterBookManager;
+import l1j.server.server.model.monsterbook.UserMonsterBook;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_Karma;
 import l1j.server.server.model.network.core.sc.packet.SC_Liquor;
 import l1j.server.server.model.network.core.sc.packet.SC_NpcChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillBrave;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
-import l1j.server.server.model.npc.ai.CDesirePQ;
-import l1j.server.server.model.npc.ai.action.dMoveTo;
-import l1j.server.server.model.npc.ai.NpcEventFactory;
-import l1j.server.server.model.npc.ai.CNpcItemUse;
-import l1j.server.server.model.npc.ai.CNpcSpecialAction;
-import l1j.server.server.shared.GameRandom;
-import l1j.server.server.shared.CObjectType;
+import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.npc.CDoppelganger;
 import l1j.server.server.model.npc.CIceMan;
 import l1j.server.server.model.npc.CTripleArrowArcher;
+import l1j.server.server.model.npc.ai.CDesirePQ;
+import l1j.server.server.model.npc.ai.CNpcItemUse;
+import l1j.server.server.model.npc.ai.CNpcSpecialAction;
+import l1j.server.server.model.npc.ai.NpcEventFactory;
+import l1j.server.server.model.npc.ai.action.dMoveTo;
+import l1j.server.server.model.npc.dialog.CNpcTalkData;
+import l1j.server.server.model.npc.dialog.NPCTalkDataTable;
+import l1j.server.server.model.npc.spawn.boss.CBossNpcMakerDB;
+import l1j.server.server.model.world.CWorldWork;
+import l1j.server.server.model.world.door.CDoor;
+import l1j.server.server.model.world.door.CDoorDB;
+import l1j.server.server.model.world.effect.CEffectSpawn;
+import l1j.server.server.packets.Protocol.MainServer.PlaySupport.PlaySupport2019;
+import l1j.server.server.shared.CObjectType;
+import l1j.server.server.shared.GameRandom;
 import l1j.server.server.shared.listener.MonsterDeathHandler;
 import l1j.server.server.shared.listener.MonsterTransformHandler;
 import l1j.server.server.templates.CNPCClassConst;
+import l1j.server.server.templates.CNPCClassConst.DropDefinition;
 import l1j.server.server.utils.CommonUtil;
 import l1j.server.server.utils.TYUtil;
+
 public class CMonster extends CNPC {
 
 	private static final long serialVersionUID = 1L;
     private volatile int _deathEpoch;
-    private static final java.util.logging.Logger DEATH_DROP_LOG =
-            java.util.logging.Logger.getLogger(CMonster.class.getName());
+    private static final Logger DEATH_DROP_LOG =
+            Logger.getLogger(CMonster.class.getName());
     private static final byte DROP_DELETE = 1, DROP_DELETE_RE = 2, DROP_RE = 3,
             DROP_NPC_DIE = 4, DROP_DISPOSE = 5;
-    // Only rejected/discarded retry timers enter this registry. No normal-death scan.
     private static final Set<DeathSettlement> PARTY_DROP_RETRY_PENDING = ConcurrentHashMap.newKeySet();
-    private DeathSettlement _pendingPartyDrop; // guarded by this
+    private DeathSettlement _pendingPartyDrop;
     private volatile byte _dropRemovalRequest;
 
     private static final byte DROP_UNPREPARED = 0, DROP_DEFERRED = 1, DROP_PREPARED = 2;
-    private volatile byte m_DropState; // existing NPC monitor owns transitions
+    private volatile byte m_DropState;
 
-    /** Retail CDesirePQ runtime. Lazily allocated on the first real desire. */
     public CDesirePQ _desirePQ;
 
-    /** GetLifeTime() origin for the retail CLAN_ATTACKED lifetime gate. */
     public final long _desireCreatedAtMs = System.currentTimeMillis();
 
-    /** Retail dMoveAround internal 0..9 gate. */
     public int _desireMoveAroundCounter = -1;
 
     public long _desireMoveAroundDecisionAtMs = 0L;
 
     public volatile int _desireBlockedAttackTargetId = 0;
 
-    /** Packed unsigned-16 X/Y of the dynamic tile that forced body-block MOVE_AROUND. */
     public int _desireBlockedLanePos = 0;
 
-    /** 0=none, 1=single blocked lane, 2=target melee ring fully occupied. */
     public byte _desireBlockedAttackMode = 0;
 
-    /** Exact target-adjacent slot reserved when a full melee ring opens. */
     public int _desireResumeAttackTargetId = 0;
-    /** Packed target coordinates at melee-slot claim time. */
     public int _desireResumeAttackTargetPos = 0;
     public int _desireResumeAttackPos = 0;
-    /** Map that owns _desireResumeAttackPos; the NPC may move maps before cleanup. */
-    public l1j.server.server.model.map.CMap _desireResumeAttackTerrain;
-    // Consecutive no-progress ticks for a claimed melee destination.
+    public CMap _desireResumeAttackTerrain;
     public byte _desireResumeAttackBlockedRetries = 0;
 
-    /** CMoveAroundAction internal wait kind: 0=none, 1=normal 6s rest, 2=short retry. */
     public byte _desireMoveAroundWaitKind = 0;
 
 	private MonsterDeathHandler _deathHandler;
 	private MonsterTransformHandler _transformHandler;
-	
+
 	public CMonster setDeathHandler(MonsterDeathHandler handler){
 		_deathHandler = handler;
 		return this;
 	}
-	
+
 	public MonsterDeathHandler getDeathHandler(){
 		return _deathHandler;
 	}
-	
+
 	public CMonster setTransformHandler(MonsterTransformHandler handler){
 		_transformHandler = handler;
 		return this;
 	}
-	    
+
 	@Override
 	public void onItemUse() {
 	    if (!isActived() && _target != null) {
@@ -146,8 +138,7 @@ public class CMonster extends CNPC {
 	@Override
 	public void onPerceive(User perceivedFrom) {
 		if (perceivedFrom == null) return;
-	
-			
+
 		final boolean appearanceAdmitted = SC_WorldPutObject.get(perceivedFrom.getNetConnection(), this);
 		if (appearanceAdmitted) perceivedFrom.addKnownObject(this);
 		if (appearanceAdmitted && getHiddenStatus() == HIDDEN_STATUS_SINK) {
@@ -157,9 +148,9 @@ public class CMonster extends CNPC {
 		}
 		if (appearanceAdmitted) PlaySupport2019.advertiseUnavailableMonster(perceivedFrom, this);
 		onNpcAI();
-		
+
 	    NpcEventFactory.onSeePlayer(this, perceivedFrom);
-	    
+
 		if (appearanceAdmitted && getBraveSpeed() == 1) {
 			SC_SkillBrave.send(perceivedFrom, getId(), 1, 600000);
 		}
@@ -188,8 +179,6 @@ public class CMonster extends CNPC {
 		startAI();
 	}
 
-    /** Existing potion, light, pickup and refinement users still need real
-     * inventory while alive. All other normal loot is deferred until death. */
     private synchronized boolean PrepareLiveDropInventory(boolean transformed) {
         if (_destroyed || isDead() || isDeathProcessing() || _dropRemovalRequest != 0) return false;
         if (m_DropState != DROP_UNPREPARED) return true;
@@ -212,7 +201,6 @@ public class CMonster extends CNPC {
         return true;
     }
 
-    /** Preserve taming's inventory transfer without rerolling a settled corpse. */
     public synchronized void PrepareDropForTransfer() {
         if (m_DropState == DROP_PREPARED || _destroyed || isDead()
                 || isDeathProcessing() || _dropRemovalRequest != 0 || isResurrect()) return;
@@ -222,7 +210,6 @@ public class CMonster extends CNPC {
         DropItemToInventory(source, getNpcTemplate().GetDropDefinition());
     }
 
-    /** Generate both reward lanes once on the existing death worker. */
     private synchronized boolean BeforeDropItemOnDying(DeathSettlement job) {
         if (!isCurrentDeath(job.epoch) || isInventoryRetired()) return false;
         CInventory source = getInventoryIfPresent();
@@ -241,7 +228,6 @@ public class CMonster extends CNPC {
         return source != null && source.getSize() != 0;
     }
 
-    /** The committed pickup amount excludes pre-existing merged loot. */
     @Override
     public void onGetItem(CItem item, int acquiredCount) {
         if (item == null || isDestroyed() || isDead()) return;
@@ -268,8 +254,6 @@ public class CMonster extends CNPC {
 			System.out.println(String.format("NPC Action을 찾을 수 없습니다. NPC ID : %d", getNpcTemplate().get_npcId()));
 			return;
 		}
-		
-
 
 		sendLegacyNpcTalk(pc, talking, objid);
 	}
@@ -279,7 +263,6 @@ public class CMonster extends CNPC {
 		attackWhenAlive(pc);
 	}
 
-    /** Credit only MP actually available at the same commit as the debit. */
     @Override
     public int receiveManaDrain(CCreature attacker, int mpDamage) {
         if (attacker == null || mpDamage <= 0) return 0;
@@ -354,11 +337,9 @@ public class CMonster extends CNPC {
                 final int baseDamage = damage;
                 final boolean drainSpell = CWeaponProcHit.isSpellHpDrain(events);
                 final long sourceLife = drainSpell
-                        ? l1j.server.server.model.character.skill.CSkillEffect_i_heal.drainLifeOf(player) : 0L;
+                        ? CSkillEffect_i_heal.drainLifeOf(player) : 0L;
                 final long result, baseEarring, baseDoll, procEarring, procDoll, hpChange;
                 final CMagicDoll doll;
-                // Share the monster's existing lethal-HP monitor with ordinary attacks.
-                // A losing attack exits before it rolls or claims any ward/effect.
                 synchronized (this) {
                     if (!CEnchantedWeaponMagic.isTargetAdmitted(player, this)) return false;
                     doll = player.getCombatProcDoll();
@@ -380,7 +361,7 @@ public class CMonster extends CNPC {
                 onNpcAtomicHpChanged(earlyHp);
                 itemSounds = CWeaponProcHit.combineSounds(itemSounds, baseEarring, procEarring);
                 final int hpLoss = (int) (hpChange >>> 32) - earlyHp;
-                if (drainSpell) l1j.server.server.model.character.skill.CSkillEffect_i_heal.creditSpellDrain(
+                if (drainSpell) CSkillEffect_i_heal.creditSpellDrain(
                         player, this, baseDamage, hpLoss, sourceLife);
                 if (showDamageMotion && hpLoss > 0) showAcceptedDamageMotion();
                 final int drainDamage = CWeaponProcHit.drainDamage(definition, result);
@@ -429,21 +410,20 @@ public class CMonster extends CNPC {
 			if (attacker instanceof User && damage > 0) {
 				User player = (User) attacker;
 				player.set_pet_target(this);
-				 
+
 				if (getNpcTemplate().get_npcId() == 45681 || getNpcTemplate().get_npcId() == 45682
 						|| getNpcTemplate().get_npcId() == 45683 || getNpcTemplate().get_npcId() == 45684
 						|| getNpcTemplate().get_npcId() == 45653 || getNpcTemplate().get_npcId() == 900011
-						|| getNpcTemplate().get_npcId() == 900012 || getNpcTemplate().get_npcId() == 900013 // 안타라스
+						|| getNpcTemplate().get_npcId() == 900012 || getNpcTemplate().get_npcId() == 900013
 						|| getNpcTemplate().get_npcId() == 900038 || getNpcTemplate().get_npcId() == 900039
-						|| getNpcTemplate().get_npcId() == 900040// 파푸리온 1차 ~ 3차
+						|| getNpcTemplate().get_npcId() == 900040
 						|| getNpcTemplate().get_npcId() == 5096 || getNpcTemplate().get_npcId() == 5097
 						|| getNpcTemplate().get_npcId() == 5098 || getNpcTemplate().get_npcId() == 5099
-						|| getNpcTemplate().get_npcId() == 5100)// 린드비오르 1차 ~ 3차
+						|| getNpcTemplate().get_npcId() == 5100)
 				{
 					recall(player);
 				}
-				
-				//네쥬 보스
+
 				if(getNpcTemplate().get_npcId() == 5136 || getNpcTemplate().get_npcId() == 45601
 						|| getNpcTemplate().get_npcId() == 45609 || getNpcTemplate().get_npcId() == 45617
 						|| getNpcTemplate().get_npcId() == 45752 || getNpcTemplate().get_npcId() == 45753
@@ -456,7 +436,6 @@ public class CMonster extends CNPC {
 						){
 					recall(player);
 				}
-				
 
 			}
             final int newHp = weaponEvent ? earlyHp : applyNpcHpDelta(-(long) damage, showDamageMotion,
@@ -469,8 +448,6 @@ public class CMonster extends CNPC {
                 final CNPCClassConst deathTemplate = getNpcTemplate();
                 final int deathNpcId = deathTemplate.get_npcId();
                 final int deathGfx = deathTemplate.get_gfxid();
-                // Ordinary deaths need no script or transformation before the
-                // animation. Preserve the old order for every special branch.
                 if (UsesStandardMonsterLifecycle(this)
                         && deathTemplate.getTransformId() <= 0
                         && (deathNpcId < 7320012 || deathNpcId > 7320017)
@@ -483,8 +460,6 @@ public class CMonster extends CNPC {
                 UpdateMonsterBookOnKill(attacker, getNpcId());
 				if (attacker instanceof User) {
 					User pc = (User) attacker;
-					
-					
 
 					if (getNpcTemplate().get_npcId() == 7320012) {
 						pc.setBuffnoch(1);
@@ -545,8 +520,7 @@ public class CMonster extends CNPC {
 					}
 				}
 
-				/** 본던 리뉴얼 용아병의 혼령 **/
-				if (getNpcTemplate().get_npcId() == 7000075) {// 파란색 동일층
+				if (getNpcTemplate().get_npcId() == 7000075) {
 					if (attacker instanceof User) {
 						User pc = (User) attacker;
 						if (pc != null && pc.getMapId() >= 807 && pc.getMapId() <= 813) {
@@ -559,7 +533,7 @@ public class CMonster extends CNPC {
 						}
 					}
 				}
-				if (getNpcTemplate().get_npcId() == 7000074) {// 노란색 아래층
+				if (getNpcTemplate().get_npcId() == 7000074) {
 					if (attacker instanceof User) {
 						User pc = (User) attacker;
 						if (pc != null && pc.getMapId() >= 807 && pc.getMapId() <= 813) {
@@ -686,7 +660,7 @@ public class CMonster extends CNPC {
         }
     }
 
-    private void Sahel(CNPC Sahel) { // 사엘
+    private void Sahel(CNPC Sahel) {
         CNPC Pearl = null;
         User PearlBuff = null;
         Sahel.receiveDamage(Sahel, 1);
@@ -703,13 +677,13 @@ public class CMonster extends CNPC {
                     PearlBuff = Buff;
             }
         }
-        if (Pearl == null) return; 
+        if (Pearl == null) return;
         if (Pearl.getNpcTemplate().get_gfxid() == 7684 && PearlBuff != null && Pearl.getCurrentHp() > 0
                 && PearlBuff.getCurrentHp() > 0) {
             SC_SkillSound.send(PearlBuff, PearlBuff.getId(), 7836);
             PearlBuff.setSkillEffect(CSkillId.PAP_FIVEPEARLBUFF, 60 * 1000);
             SC_SkillSound.broadcast(PearlBuff, PearlBuff.getId(), 7836);
-            SC_NpcChatPacket.broadcastNpc(Sahel, Sahel, "$8468", 0); // 힐을 줍니다
+            SC_NpcChatPacket.broadcastNpc(Sahel, Sahel, "$8468", 0);
         }
         if (Pearl.getNpcTemplate().get_gfxid() == 7805 && PearlBuff != null && Pearl.getCurrentHp() > 0
                 && PearlBuff.getCurrentHp() > 0) {
@@ -718,21 +692,20 @@ public class CMonster extends CNPC {
             SC_SkillSound.broadcast(PearlBuff, PearlBuff.getId(), 7834);
             if (PearlBuff.isKnight() || PearlBuff.isCrown() || PearlBuff.isDarkelf() || PearlBuff.isDragonknight()
                     || PearlBuff.isWarrior()) {
-                SC_NpcChatPacket.broadcastNpc(Sahel, Sahel, "$8471", 0); // 근거리 물리력에
+                SC_NpcChatPacket.broadcastNpc(Sahel, Sahel, "$8471", 0);
             } else if (PearlBuff.isElf()) {
-                SC_NpcChatPacket.broadcastNpc(Sahel, Sahel, "$8472", 0); // 원거리 물리력에
+                SC_NpcChatPacket.broadcastNpc(Sahel, Sahel, "$8472", 0);
             } else if (PearlBuff.isWizard() || PearlBuff.isBlackwizard()) {
-                SC_NpcChatPacket.broadcastNpc(Sahel, Sahel, "$8470", 0); // 마법에
+                SC_NpcChatPacket.broadcastNpc(Sahel, Sahel, "$8470", 0);
             } else {
-                SC_NpcChatPacket.broadcastNpc(Sahel, Sahel, "$8469", 0); // 헤이스트
+                SC_NpcChatPacket.broadcastNpc(Sahel, Sahel, "$8469", 0);
             }
         }
     }
 
-    private void PapPearl(CNPC Pearl) { // 진주
+    private void PapPearl(CNPC Pearl) {
         CNPC Pap = null;
         User PearlBuff = null;
-        // ── 클러스터 기반: 반경 10 조회 ──
         for (CWorldObject obj : CWorld.getInstance().getClusterGrid().queryNearby(Pearl, 10)) {
             if (obj instanceof CMonster) {
                 CMonster mon = (CMonster) obj;
@@ -759,17 +732,17 @@ public class CMonster extends CNPC {
             Pap.setSkillEffect(CSkillId.STATUS_HASTE, 30 * 1000);
             SC_SkillSound.broadcast(Pearl, Pearl.getId(), 224);
         }
-        if (PearlBuff != null && PearlBuffRandom == 3 && Pearl.getNpcTemplate().get_gfxid() == 7684) { // 오색
+        if (PearlBuff != null && PearlBuffRandom == 3 && Pearl.getNpcTemplate().get_gfxid() == 7684) {
             SC_SkillSound.send(PearlBuff, PearlBuff.getId(), 7836);
             PearlBuff.setSkillEffect(CSkillId.PAP_FIVEPEARLBUFF, 60 * 1000);
             SC_SkillSound.broadcast(PearlBuff, PearlBuff.getId(), 7836);
-        } else if (PearlBuff != null && PearlBuffRandom == 5 && Pearl.getNpcTemplate().get_gfxid() == 7805) { // 신비
+        } else if (PearlBuff != null && PearlBuffRandom == 5 && Pearl.getNpcTemplate().get_gfxid() == 7805) {
             SC_SkillSound.send(PearlBuff, PearlBuff.getId(), 7834);
             PearlBuff.setSkillEffect(CSkillId.PAP_MAGICALPEARLBUFF, 60 * 1000);
             SC_SkillSound.broadcast(PearlBuff, PearlBuff.getId(), 7834);
         }
     }
-    
+
     private void UpdateMonsterBookOnKill(CCreature attacker, int npcId) {
         if (!(attacker instanceof User pc) || pc.isNoPlayerCK()
                 || !MonsterBookManager.BQS_IS_ONUPDATE_BOOKS) return;
@@ -778,12 +751,11 @@ public class CMonster extends CNPC {
         try {
             book.IncrementMonsterCardKillCount(pc, npcId);
         } catch (RuntimeException failure) {
-            DEATH_DROP_LOG.log(java.util.logging.Level.WARNING,
+            DEATH_DROP_LOG.log(Level.WARNING,
                     "Monster book kill update failed: " + npcId, failure);
         }
     }
 
-    /** Exact actor classes that share the standard monster HP and death transition. */
     public static boolean UsesStandardMonsterLifecycle(CNPC npc) {
         if (npc == null) return false;
         final Class<?> type = npc.getClass();
@@ -798,7 +770,6 @@ public class CMonster extends CNPC {
 
     private void onDeath(CCreature lastAttacker, int bookNpcId) {
         final DeathSettlement mandatoryDeath;
-        // Unknown subclasses keep their virtual setDead() lifecycle.
         final boolean fastDeath = UsesStandardMonsterLifecycle(this);
         synchronized (this) {
             if (!(fastDeath ? BeginMonsterDeathTransition() : Die())) return;
@@ -828,7 +799,6 @@ public class CMonster extends CNPC {
                 && isDeathProcessing() && _dropRemovalRequest == 0;
     }
 
-    /** Owns a single death through reward routing and any pickup recovery. */
     private final class DeathSettlement extends CWorld.DropOrigin implements Runnable {
         final CCreature lastAttacker;
         final int epoch;
@@ -838,13 +808,13 @@ public class CMonster extends CNPC {
         CParty party;
         User[] members;
         CInventory source;
-        boolean claimed; // guarded by NPC monitor
-        boolean dropPrepared; // guarded by NPC monitor; never reroll on retry
-        boolean routed; // only the claimed worker may run the initial drop
-        boolean retryArmed; // guarded by NPC monitor
-        int retryAttempts; // guarded by NPC monitor
-        long retryDueNanos; // guarded by NPC monitor; fallback keeps the original backoff
-        boolean handedOff; // party settlement owns completion, including retries
+        boolean claimed;
+        boolean dropPrepared;
+        boolean routed;
+        boolean retryArmed;
+        int retryAttempts;
+        long retryDueNanos;
+        boolean handedOff;
 
         DeathSettlement(CCreature lastAttacker, int epoch) {
             super(CMonster.this);
@@ -858,8 +828,6 @@ public class CMonster extends CNPC {
             try {
                 if (!isCurrentDeath(epoch)) return;
                 if (UsesStandardMonsterLifecycle(CMonster.this)) {
-                    // The dead flag already makes the tile available to movement.
-                    // Clear the recorded body on this worker before rewards.
                     TileOccupancyNpc.getInstance().releaseDeadNpcTile(getMap(), getX(), getY(), deadWorldIdentity);
                     CompleteMonsterDeathTransition();
                     if (!isCurrentDeath(epoch)) return;
@@ -875,13 +843,12 @@ public class CMonster extends CNPC {
                 }
                 processDeathAfterDrop(lastAttacker, epoch);
             } catch (Exception e) {
-                DEATH_DROP_LOG.log(java.util.logging.Level.WARNING, "Monster death settlement failed", e);
+                DEATH_DROP_LOG.log(Level.WARNING, "Monster death settlement failed", e);
             } finally {
                 if (!handedOff) FinishMonsterDeath(epoch);
             }
         }
 
-        /** Clock fallback publishes work only; no item transfer on the maintenance thread. */
         boolean retryFromClock(long now) {
             final int attempt;
             synchronized (CMonster.this) {
@@ -917,7 +884,7 @@ public class CMonster extends CNPC {
                 giveKarma(rewardPc);
                 processDeathAfterDrop(lastAttacker, epoch);
             } catch (Exception e) {
-                DEATH_DROP_LOG.log(java.util.logging.Level.WARNING, "Party death continuation failed", e);
+                DEATH_DROP_LOG.log(Level.WARNING, "Party death continuation failed", e);
             } finally {
                 FinishMonsterDeath(epoch);
             }
@@ -957,13 +924,10 @@ public class CMonster extends CNPC {
             job.handedOff = true;
             _pendingPartyDrop = job;
         }
-        // Recipient inventory and session locks can wait. Keep that work on
-        // the death worker so it cannot hold the world movement and entry FIFO.
         DispatchPartyDrop(job.epoch);
         return true;
     }
 
-    /** Claim the exact admitted death on its settlement worker or retry. */
     public final void DispatchPartyDrop(int epoch) {
         final DeathSettlement job;
         synchronized (this) {
@@ -978,13 +942,10 @@ public class CMonster extends CNPC {
                 throw new IllegalStateException("Admitted NPC drop source changed");
             }
             if (!job.routed) {
-                // Set before routing. A partial failure must never regenerate
-                // adena, select recipients again or repeat a successful share.
                 job.routed = true;
                 try {
                     DropItemOnDying(job.snapshot, job.rewardPc, job.party, job.members, job);
                 } finally {
-                    // Recovery needs only the remaining inventory and origin.
                     job.snapshot = null;
                     job.party = null;
                     job.members = null;
@@ -993,7 +954,7 @@ public class CMonster extends CNPC {
             complete = RecoverPartyDrop(job);
         } catch (RuntimeException failure) {
             if (job.retryAttempts == 0) {
-                DEATH_DROP_LOG.log(java.util.logging.Level.SEVERE, "Party pickup failed", failure);
+                DEATH_DROP_LOG.log(Level.SEVERE, "Party pickup failed", failure);
             }
         } finally {
             if (complete) CompletePartyDrop(job);
@@ -1001,7 +962,6 @@ public class CMonster extends CNPC {
         }
     }
 
-    /** Only transfer exact items still linked to the retained corpse inventory. */
     private boolean RecoverPartyDrop(DeathSettlement job) {
         final CInventory source = job.source;
         if (source.getItems().isEmpty()) return true;
@@ -1012,7 +972,7 @@ public class CMonster extends CNPC {
                 world.RecoverNpcDrop(job, source, item);
             } catch (RuntimeException failure) {
                 if (job.retryAttempts == 0) {
-                    DEATH_DROP_LOG.log(java.util.logging.Level.WARNING,
+                    DEATH_DROP_LOG.log(Level.WARNING,
                             "Party drop remainder recovery failed: " + item.getId(), failure);
                 }
             }
@@ -1020,9 +980,7 @@ public class CMonster extends CNPC {
         return source.getItems().isEmpty();
     }
 
-    /** Exceptional path only. Retain the existing job and source until drained. */
     private void SchedulePartyDropRetry(DeathSettlement job) {
-        // Keep claimed=true until a timer or the world clock admits the exact retry.
         final int attempt;
         final long delayMs;
         synchronized (this) {
@@ -1044,7 +1002,7 @@ public class CMonster extends CNPC {
             }
         } catch (RuntimeException failure) {
             PartyDropRetryDiscarded(job, attempt);
-            DEATH_DROP_LOG.log(java.util.logging.Level.WARNING, "Party drop retry admission failed", failure);
+            DEATH_DROP_LOG.log(Level.WARNING, "Party drop retry admission failed", failure);
         }
     }
 
@@ -1058,7 +1016,6 @@ public class CMonster extends CNPC {
         DispatchPartyDrop(job.epoch);
     }
 
-    /** Idempotent for synchronous registration failure and asynchronous timer discard. */
     private void PartyDropRetryDiscarded(DeathSettlement job, int attempt) {
         synchronized (this) {
             if (_pendingPartyDrop != job || !job.claimed || !job.retryArmed
@@ -1069,7 +1026,6 @@ public class CMonster extends CNPC {
         DEATH_DROP_LOG.warning("Party drop retry not admitted or discarded; maintenance retry pending: npc=" + getId());
     }
 
-    /** Existing once-per-second world maintenance; bounded exceptional admissions only. */
     public static void RetryPendingPartyDrops() {
         if (PARTY_DROP_RETRY_PENDING.isEmpty()) return;
         final long now = System.nanoTime();
@@ -1105,11 +1061,7 @@ public class CMonster extends CNPC {
         handleWorldEvents(lastAttacker);
     }
 
-	// ---------------------------------------------------------
-	// 보조 메소드들 
-	// ---------------------------------------------------------
 	private void handleWorldEvents(CCreature lastAttacker) {
-	    // 몬스터 사망 시 연결된 문을 연다.
 	    if (getNpcTemplate().getDoor() > 0) {
 	        int doorId = getNpcTemplate().getDoor();
 	        CDoor door = CDoorDB.getInstance().GetDoor(doorId);
@@ -1120,14 +1072,12 @@ public class CMonster extends CNPC {
 	        User pc = (User) lastAttacker;
 	        handleTimeRiftItems(pc);
 	    }
-	    // 보스 컨트롤러 (Crock/Tikal)
-	 //   handleBossCounters();
 	}
 
 	private void handleTimeRiftItems(User pc) {
 	    int mapId = getMap().getId();
 	    if (mapId == 781 || mapId == 783) {
-	        if (GameRandom.next(100) < 15) { // 15% 확률 (기존 rnd >= 85와 동일)
+	        if (GameRandom.next(100) < 15) {
 	            int itemId = (mapId == 781) ? 100036 : 500210;
 	            if (!pc.getInventory().HaveItemByClassId(itemId, 1)) {
 	                CItem item = pc.getInventory().CreateOrAddItem(itemId, 1);
@@ -1137,7 +1087,6 @@ public class CMonster extends CNPC {
 	    }
 	}
 
-    /** Returns true when party settlement has taken ownership of death completion. */
     private boolean distributeDrop(DeathSettlement job, User pc) {
         try {
             int npcId = getNpcTemplate().get_npcId();
@@ -1147,7 +1096,7 @@ public class CMonster extends CNPC {
             if (TrySettlePartyDrop(job, pc, snap)) return true;
             if (isCurrentDeath(job.epoch)) DropItemOnDying(snap, pc, null, null, job);
         } catch (Exception failure) {
-            DEATH_DROP_LOG.log(java.util.logging.Level.WARNING, "Monster drop preparation failed", failure);
+            DEATH_DROP_LOG.log(Level.WARNING, "Monster drop preparation failed", failure);
         }
         return job.handedOff;
     }
@@ -1184,7 +1133,7 @@ public class CMonster extends CNPC {
 		_ubSealCount = i;
 	}
 
-	private int _ubId = 0; // UBID
+	private int _ubId = 0;
 
 	public int getUbId() {
 		return _ubId;
@@ -1201,8 +1150,6 @@ public class CMonster extends CNPC {
             return;
         }
 
-        // The existing L1 monster-specific HP/probability policy stays here.
-        // Only the state/action mutation is handed to the NPC owner.
         final int event;
         final int odds;
         switch (getNpcTemplate().get_npcId()) {
@@ -1230,7 +1177,6 @@ public class CMonster extends CNPC {
             NpcEventFactory.requestHide(this, event);
         }
     }
-
 
 	public void initHide() {
 		int npcid = getNpcTemplate().get_npcId();
@@ -1297,7 +1243,7 @@ public class CMonster extends CNPC {
         PrepareLiveDropInventory(true);
 	}
 
-	private PapPearlMonitor _PapPearlMonster;// 행동
+	private PapPearlMonitor _PapPearlMonster;
 	private static final int TIMER_PAP_PEARL = 0x50454152;
 
 	public class PapPearlMonitor implements CIOThreadCallback.WheelTask {
@@ -1308,9 +1254,8 @@ public class CMonster extends CNPC {
 		}
 
 		public void begin() {
-			// The initial timer is armed before the constructor's caller registers the NPC.
 			if (!CIOThreadCallback.getInstance().scheduleCharacterEffectTick(_Pearl, this, 3000L)) {
-				throw new java.util.concurrent.RejectedExecutionException("Pearl timer unavailable");
+				throw new RejectedExecutionException("Pearl timer unavailable");
 			}
 		}
 
@@ -1348,32 +1293,27 @@ public class CMonster extends CNPC {
 		      int[] 혈맹포인트맵번호 = TYUtil.GetIntTokenizeIntArray(Config.혈맹포인트맵번호);
 		      for (int i = 0; i < 혈맹포인트맵번호.length; i++) {
 		        if (혈맹포인트맵 == 혈맹포인트맵번호[i]) {
-//		        	 if (Config.STANDBY_SERVER) {
-//							(new SC_ChatPacket(pc, "오픈대기중에는 혈맹포인트 적립이 되지 않습니다.")).send(pc);
-//							
-//		        	 } 딘ㄷ 
 		        	int npcId = getNpcTemplate().get_npcId();
 		        	 if (!(npcId == 4037000 || npcId == 4037100 || npcId == 4037101 || npcId == 4037102 || npcId == 4037200 || npcId == 4037201 || npcId == 4037202)) {
 		        		 pc.set_monCount(pc.get_monCount()+1);
 				        	 }
-		        	
+
 			if (pc.get_monCount() >= Config.혈맹포인트카운트) {
-				pc.set_monCount(0); //몬스터킬수 +1 
+				pc.set_monCount(0);
 				if (pc.getClanid() != 0) {
 				ClanTable.changeWarPoint(pc.getClan(), 1, null);
-				
-				
+
 				}
-				
+
 			}
 		        }
 		      }
 			}
-		
+
 		}
-		
+
 	}
-	
+
     @Override
     public synchronized void resurrect(int hp) {
         if (_destroyed || isDeathProcessing()) return;
@@ -1386,7 +1326,6 @@ public class CMonster extends CNPC {
     }
 
     public synchronized void re() {
-        // Explicit script removal invalidates the old reward generation.
         if (_destroyed || DeferDropRemoval(DROP_RE)) return;
         if (!isDead() && !Die()) return;
         ++_deathEpoch;

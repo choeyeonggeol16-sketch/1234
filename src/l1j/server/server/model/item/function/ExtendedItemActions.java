@@ -1,34 +1,34 @@
+// 추가 아이템의 사용 요청을 종류별 처리 절차에 전달한다.
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.item.pride.PrideLoadManager;
 import l1j.server.server.model.Instance.CClanJoin;
-import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.action.listener.ActionListenerLinkageLoader;
 import l1j.server.server.model.character.companion.basic.potion.CompanionPotionInfo;
 import l1j.server.server.model.character.skill.passive.PassiveLoader;
 import l1j.server.server.model.item.collection.CollectionHandler;
 import l1j.server.server.model.item.collection.loader.CollectionLoadManager;
+import l1j.server.server.model.item.pride.PrideLoadManager;
 import l1j.server.server.model.item.teleport.designated.DesignatedTeleportLoader;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.world.instance.dungeon.time.loader.DungeonTimePotionLoader;
 import l1j.server.server.model.world.instance.raid.loader.RaidCreatorLoader;
+import l1j.server.server.packets.Protocol.MainServer.PlaySupport.window.PlaySupportWindow;
 import l1j.server.server.utils.IntRange;
 
-/** Ordered extension admission; the first matching subsystem owns the use. */
 public final class ExtendedItemActions {
     private ExtendedItemActions() {}
 
     public static void use(CUserSocket client, User pc, CItem item,
             int itemObjectId, int targetId, int x, int y, String name, int skillId) {
         int itemId = item.getItem().getItemId();
-        // Retired legacy spell items: keep stored inventory templates loadable, but never execute or consume them.
         if (itemId == 80888 || itemId == 80889 || itemId == 800889 || itemId == 880889) return;
-        if (itemId == l1j.server.server.packets.Protocol.MainServer.PlaySupport.window.PlaySupportWindow.ITEM_ID) {
+        if (itemId == PlaySupportWindow.ITEM_ID) {
             if (item.getId() != itemObjectId) return;
-            l1j.server.server.packets.Protocol.MainServer.PlaySupport.window.PlaySupportWindow.tryOpenItem(client, pc, item);
+            PlaySupportWindow.tryOpenItem(client, pc, item);
             return;
         }
 

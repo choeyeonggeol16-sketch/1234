@@ -1,13 +1,14 @@
+// 대화 상대의 종류에 따라 전용 기능을 실행한다.
 package l1j.server.server.model.network.core.cs.packet;
 
 import java.util.logging.Level;
 import java.util.logging.Logger;
+
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.shared.GameRandom;
 
-/** Template-specific command dispatch after the existing HTML/XML/listener precedence. */
 final class NpcTemplateCommands {
     private static final Logger LOG = Logger.getLogger(NpcTemplateCommands.class.getName());
     private NpcTemplateCommands() {}

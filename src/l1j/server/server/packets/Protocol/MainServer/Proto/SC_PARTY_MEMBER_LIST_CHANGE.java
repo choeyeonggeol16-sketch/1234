@@ -1,12 +1,9 @@
+// 파티원 명단의 변경 사항을 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 
-/**
- * SC_PARTY_MEMBER_LIST_CHANGE (0x0338)
- *  1 leader_name, 2 out_user, 3 goto_inter_server_user, 4 new_user(PartyMember)
- */
 public final class SC_PARTY_MEMBER_LIST_CHANGE extends ProtoPacket {
 
     private final String _leaderName, _outUser, _gotoInterServerUser;
@@ -27,7 +24,7 @@ public final class SC_PARTY_MEMBER_LIST_CHANGE extends ProtoPacket {
     public static SC_PARTY_MEMBER_LIST_CHANGE ofOutUser(String name) {
         return new SC_PARTY_MEMBER_LIST_CHANGE(null, name, null, null);
     }
-    
+
     public static SC_PARTY_MEMBER_LIST_CHANGE ofLeaderChange(String newLeaderName) {
         return new SC_PARTY_MEMBER_LIST_CHANGE(newLeaderName, null, null, null);
     }
@@ -40,8 +37,6 @@ public final class SC_PARTY_MEMBER_LIST_CHANGE extends ProtoPacket {
         writeFields(w, _leaderName, _outUser, _gotoInterServerUser, _newUser);
     }
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, String _leaderName, String _outUser, String _gotoInterServerUser, SC_PARTY_MEMBER_LIST.Member _newUser) {
         if (_leaderName != null) w.string(1, _leaderName);
             if (_outUser != null) w.string(2, _outUser);

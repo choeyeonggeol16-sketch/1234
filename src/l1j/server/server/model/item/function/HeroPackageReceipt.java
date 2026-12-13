@@ -1,27 +1,21 @@
+// 소지품 여유와 무게를 확인하고 영웅 패키지 보상을 지급한다.
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.datatables.CObjectDB;
-import l1j.server.server.model.network.core.cs.packet.CDB;
-import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
-import java.util.logging.Logger;
-import l1j.server.server.model.network.core.sc.packet.SC_ItemName;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.util.logging.Level;
-import l1j.server.server.Account;
+import java.util.logging.Logger;
+
+import l1j.server.server.IdFactory;
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
-import l1j.server.server.model.network.core.sc.packet.SC_NewCreateItem;
-import l1j.server.server.model.network.core.sc.packet.SC_ReturnedStat;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.network.core.cs.packet.CDB;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.storage.CacheD;
 import l1j.server.server.templates.CItemConstInfo;
 
-/** Item-specific effect extracted without changing its original execution body. */
 final class HeroPackageReceipt {
     private static final Logger _log = Logger.getLogger(SpecialConsumableRouter.class.getName());
 
@@ -52,14 +46,13 @@ final class HeroPackageReceipt {
             SC_SystemMessage.send(pc, "영웅 패키지 보상을 찾을 수 없습니다.");
             return;
         }
-        // createItem() publishes in CWorld; prepare a detached gift instead.
         final CItem reward = new CItem(definition, 1);
-        reward.setId(l1j.server.server.IdFactory.getInstance().nextId());
+        reward.setId(IdFactory.getInstance().nextId());
         reward.setBless(1);
         reward.setIdentified(true);
-        try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+        try (CInventoryTransaction tx =
                 CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
-                        l1j.server.server.storage.CacheD.accountOrderKey("item-use:", pc.getId()))) {
+                        CacheD.accountOrderKey("item-use:", pc.getId()))) {
             if (!tx.debit(input, 1)) return;
             final CItem prepared = tx.grant(reward);
             if (prepared == null) {

@@ -1,24 +1,6 @@
-/*
- * This program is free software; you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation; either version 2, or (at your option)
- * any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA
- * 02111-1307, USA.
- *
- * http://www.gnu.org/copyleft/gpl.html
- */
+// 마비 저주의 발동과 지속 시간, 해제를 처리한다. (GPL 2 이상, 무보증. src/NOTICE.txt 참조)
 package l1j.server.server.model.character.effect.paralysis;
 
-import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -30,6 +12,7 @@ import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
@@ -37,10 +20,6 @@ import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI.eDurationShowType;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI.eNotiType;
 
-/**
- * Curse-paralysis lifetime. The existing PC controller/NPC shard executes all
- * phases; the CIO wheel only delivers the two deadlines.
- */
 public final class CurseParalysis extends CParalysis implements CIOThreadCallback.WheelTask {
     private static final Logger LOG = Logger.getLogger(CurseParalysis.class.getName());
     private static final int START_NOTICE_BITS = 1 | 2 | 4 | 8 | 16 | 32 | 64 | 128 | 512 | 1024;
@@ -85,7 +64,6 @@ public final class CurseParalysis extends CParalysis implements CIOThreadCallbac
         return target.getParalysis() == effect;
     }
 
-
     private void abandon() {
         stopped = true;
         target.clearParalysisIfSame(this);
@@ -126,7 +104,6 @@ public final class CurseParalysis extends CParalysis implements CIOThreadCallbac
         }
         try {
             if (!started) {
-                // Admission and status mutation run in one creature execution order.
                 if (target.hasSkillEffect(CSkillId.STATUS_CURSE_PARALYZING)
                         || target.hasSkillEffect(CSkillId.STATUS_CURSE_PARALYZED)) {
                     abandon();
@@ -168,7 +145,6 @@ public final class CurseParalysis extends CParalysis implements CIOThreadCallbac
         target.setSkillEffect(CSkillId.STATUS_CURSE_PARALYZING, delay);
         if (target instanceof User pc)
             sendNotice(pc, delay / 1000, 212, false);
-        // Original NPC case only sets the initial status/visual and awaits cure.
     }
 
     private boolean arm(long milliseconds) {

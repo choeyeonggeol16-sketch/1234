@@ -1,3 +1,4 @@
+// 소속 혈맹에서 탈퇴한다.
 package l1j.server.server.model.network.core.cs.packet;
 
 import l1j.server.server.model.CPledge;
@@ -12,7 +13,6 @@ public final class CS_LeavePledge {
         CPledgeJoin.LeavePledge(client);
     }
 
-    /** Existing tutorial/automatic-leave callers retain their entry point. */
     public static void leaveClanMember(CPledge clan, User player) {
         CPledgeJoin.LeaveMember(clan, player);
     }

@@ -1,15 +1,13 @@
+// 전투 지원 아이템을 사용할 대상의 방향을 계산한다.
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.Instance.User;
 
-/**
- * Legacy combat effects grouped by responsibility. 
- */
 final class CombatSupportItems {
-    
+
     private CombatSupportItems() {
     }
-    
+
     public static int targetDirection(User pc, int tx, int ty) {
         float dis_x = Math.abs(pc.getX() - tx);
         float dis_y = Math.abs(pc.getY() - ty);
@@ -35,5 +33,5 @@ final class CombatSupportItems {
         if (dir_x == 0 && dir_y == -1) return 0;
         return pc.getHeading();
     }
-    
+
 }

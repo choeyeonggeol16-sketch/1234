@@ -1,22 +1,23 @@
+// 잠재력 주문서 소모와 선택한 효과를 함께 저장한다.
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.network.core.cs.packet.CDB;
-import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
-import java.util.logging.Logger;
-import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.logging.Level;
-import l1j.server.Config;
-import l1j.server.server.utils.CommonUtil;
+import java.util.logging.Logger;
+
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.network.core.cs.packet.CDB;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
+import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
+import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.storage.CacheD;
 
-/** Domain-specific item handler; original transaction ordering preserved. */
 final class PotentialScrollTransaction {
     private PotentialScrollTransaction() {}
 
@@ -36,14 +37,12 @@ final class PotentialScrollTransaction {
             "DELETE FROM character_buff WHERE char_obj_id=? AND skill_id IN (?"
             + ",?".repeat(POTENTIAL_CLEAR_SKILLS.length - 1) + ")";
 
-
-
     static void useDurablePotentialScroll(User pc, CItem input,
             int newSkill, String notice) {
         if (pc == null || input == null || pc.getInventory().GetByServerID(input.getId()) != input) return;
-        try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+        try (CInventoryTransaction tx =
                 CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
-                        l1j.server.server.storage.CacheD.accountOrderKey("item-use:", pc.getId()))) {
+                        CacheD.accountOrderKey("item-use:", pc.getId()))) {
             if (!tx.debit(input, 1)) return;
             if (newSkill != 0) {
                 final int owner = pc.getId();

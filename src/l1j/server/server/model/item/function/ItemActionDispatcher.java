@@ -1,3 +1,4 @@
+// 장비와 소모품의 사용 요청을 종류별 처리 절차로 보낸다.
 package l1j.server.server.model.item.function;
 
 import static l1j.server.server.model.item.function.BugRaceControlWandItems.use_bug_down_wand;
@@ -24,13 +25,12 @@ import l1j.server.server.model.item.classchange.ClassChange;
 import l1j.server.server.model.item.collection.CollectionHandler;
 import l1j.server.server.model.item.collection.loader.CollectionLoadManager;
 import l1j.server.server.model.item.enchant.ItemEnchanter;
+import l1j.server.server.model.shop.CEquipmentExchange;
 import l1j.server.server.templates.BookmarkSlot;
 
-/** Explicit-ID dispatch. The default retains its original ordered range/use-type rules. */
 final class ItemActionDispatcher {
     private ItemActionDispatcher() {}
 
-    /** Shared equipment path for the context-free service fast path. */
     static void useEquipment(User pc, CItem item, int type2) {
         if (pc != null && (type2 == 1 || type2 == 2)) pc.getEquipment().useItem(item);
     }
@@ -104,7 +104,7 @@ final class ItemActionDispatcher {
             case 210073, 210077, 500205, 500207 -> QuestTreasureFragmentCombine.handleCombineTreasureFragments(use);
             case 77100, 77101, 77102, 77103, 77104, 77105, 77106, 77107, 77108, 77109,
                     77110, 77111, 77112, 77113, 77114, 77115, 77116, 77117, 77118, 77119 -> {
-                l1j.server.server.model.shop.CEquipmentExchange.open(pc, item, use.targetItem());
+                CEquipmentExchange.open(pc, item, use.targetItem());
                 yield ItemActionResult.STOP;
             }
             case 40126, 40098 -> IdentificationAndScrollItems.handleIdentifyItem(use);

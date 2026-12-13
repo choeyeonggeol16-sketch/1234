@@ -1,3 +1,4 @@
+// 입출력 준비가 된 소켓을 찾아 통신 작업을 처리한다.
 package l1j.server.server.model.network.core.transport.selector;
 
 import java.io.IOException;
@@ -24,8 +25,6 @@ import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import java.util.function.LongConsumer;
 
-
-/** Bounded, standard-Java TCP transport. Each connection has one Selector owner for its entire lifetime. */
 public final class CSelectorTransport implements AutoCloseable {
     public record Config(int owners, int connectionsPerOwner, int acceptBacklog, int mailboxCapacity,
             int largeReceivesPerOwner, int smallSendsPerOwner, int largeSendsPerOwner,
@@ -43,13 +42,11 @@ public final class CSelectorTransport implements AutoCloseable {
 
     public enum CloseReason { APPLICATION, REMOTE_EOF, WRITE_TIMEOUT, IO_ERROR, HANDLER_ERROR, SHUTDOWN }
 
-    /** Caller owns packet framing, buffers and encryption. */
     public interface RawHandler {
         default void onOpen(Connection connection) throws IOException { }
         default void onClosed(Connection connection, CloseReason reason) { }
     }
 
-    /** The raw endpoint owns buffers until the corresponding completion. */
     public interface RawEndpoint {
         void onRawRead(int bytes);
         void onRawWrite(long bytes, boolean gather);
@@ -57,14 +54,10 @@ public final class CSelectorTransport implements AutoCloseable {
         default void prepareRawSingleWrite(ByteBuffer first) {}
     }
 
-    /** Installed on existing owner threads by the game scheduler. */
     public interface OwnerDriver {
-        /** Opt in during hosted attachment, before publishing this driver. */
         default void enableSharedTurns() { throw new UnsupportedOperationException("Shared Selector turns unavailable"); }
-        /** Run a synchronous transport/game turn on the calling worker. */
         default void withOwner(Runnable operation) { throw new UnsupportedOperationException("Shared Selector turns unavailable"); }
         void advance();
-        /** Probe once for more ready I/O after a scoped turn serviced network work. */
         default boolean collectImmediateWork() { throw new UnsupportedOperationException("Selector readiness probe unavailable"); }
         void awaitWork(long maxWaitMillis);
         void wakeup();
@@ -183,7 +176,6 @@ public final class CSelectorTransport implements AutoCloseable {
     public boolean isTerminated() { return terminated.getCount() == 0; }
     public Throwable shutdownFailure() { return failure.get(); }
 
-    /** Live observations. Each queue depth, limit counter, and socket count is a snapshot. */
     public List<OwnerDiagnostics> ownerDiagnostics() {
         List<OwnerDiagnostics> report = new ArrayList<>(owners.length);
         for (Owner owner : owners) report.add(owner.diagnostics());
@@ -237,7 +229,6 @@ public final class CSelectorTransport implements AutoCloseable {
         private final SelectionKey key;
         private final InetSocketAddress remoteAddress;
         private RawEndpoint rawEndpoint;
-        // Only the Selector owner can touch an armed operation. Callers retain their leases.
         private ByteBuffer readTarget;
         private IntConsumer readCompletion;
         private ByteBuffer singleWrite;
@@ -256,7 +247,7 @@ public final class CSelectorTransport implements AutoCloseable {
         private int stallIndex = -1;
         private int deadlineIndex = -1;
         private Runnable deadlineAction;
-        private int closeRequest; // guarded by the owner mailbox monitor
+        private int closeRequest;
         private CloseReason drainReason;
         private Connection previous;
         private Connection next;
@@ -273,7 +264,6 @@ public final class CSelectorTransport implements AutoCloseable {
         public boolean isOwnerThread() { return Thread.currentThread() == owner.thread; }
         public boolean isOpen() { return !closed; }
 
-        /** Control-plane close cannot be refused by a full regular mailbox. */
         public void requestClose(boolean drain) {
             if (isOwnerThread()) {
                 if (drain) closeAfterFlush();
@@ -408,15 +398,12 @@ public final class CSelectorTransport implements AutoCloseable {
                 }
             }
             if (drainReason != null) {
-                // After the drain starts, the provider owns the remainder of the last request.
-                // Its completion callback cannot register another WRITE to send a partial tail.
                 drainBytes += bytes;
                 if (!hasWriteRemaining()) completeWrite(drainBytes);
             } else if (bytes != 0) completeWrite(bytes);
             return bytes;
         }
 
-        /** Replaces the current, untouched raw descriptor on its owning Selector. */
         public void promoteArmedSingleWrite(ByteBuffer[] buffers, int count) {
             requireRawEndpoint();
             if (singleWrite == null || singleWrite != buffers[0] || singleWrite.position() != 0
@@ -469,12 +456,10 @@ public final class CSelectorTransport implements AutoCloseable {
             else rawEndpoint.onRawWrite(bytes, gathered);
         }
 
-        /** A successful publish will run or cancel on this owner. A false return leaves ownership with the caller. */
         public boolean tryExecute(OwnerCommand command) {
             return submit(command, false);
         }
 
-        /** Reusable command for foreign submissions whose arguments are stored by the caller. */
         public boolean submit(OwnerCommand command, boolean alwaysDefer) {
             Objects.requireNonNull(command);
             if (!alwaysDefer && isOwnerThread()) {
@@ -503,7 +488,6 @@ public final class CSelectorTransport implements AutoCloseable {
             }
         }
 
-        /** Complete the single pending raw WRITE, then send FIN. */
         public void closeAfterFlush() {
             owner.requireOwner();
             beginDrain(CloseReason.APPLICATION);
@@ -614,7 +598,6 @@ public final class CSelectorTransport implements AutoCloseable {
         }
     }
 
-    /** Owner-only binary heap with one reusable index per connection and timer kind. */
     private final class DeadlineHeap {
         private final ArrayList<Connection> nodes = new ArrayList<>();
         private final boolean writeStall;
@@ -694,17 +677,12 @@ public final class CSelectorTransport implements AutoCloseable {
     private final class Owner implements Runnable, OwnerDriver {
         private final int index;
         private final boolean hosted;
-        // The logical owner is scoped only for hosts that opt in before startup.
         private volatile Thread thread;
-        // Both an owned turn and the host's readiness-only wait use this gate.
         private volatile AtomicReference<Thread> scopedActivity;
-        // Both values move with exclusive scopedActivity, including the wait-to-turn boundary.
         private boolean scopedPollCollected;
         private boolean scopedNetworkProgress;
         private final Selector selector;
         private final AtomicInteger admitted = new AtomicInteger();
-        // Targets are a Connection with a command or a SocketChannel awaiting registration.
-        // Slots are published in one monitor transaction and cleared before running callbacks.
         private final Object[] mailbox = new Object[config.mailboxCapacity()];
         private final OwnerCommand[] mailboxCommands = new OwnerCommand[mailbox.length];
         private int mailboxHead, mailboxTail, mailboxSize;
@@ -847,7 +825,6 @@ public final class CSelectorTransport implements AutoCloseable {
             claim(activity);
             thread = Thread.currentThread();
             try {
-                // A network stop must not discard the host's packets or timers.
                 operation.run();
             } finally {
                 thread = null;
@@ -868,8 +845,6 @@ public final class CSelectorTransport implements AutoCloseable {
             try {
                 if (!scoped) initialize();
                 if (!stopping) {
-                    // A waiter or the preceding tail probe already collected
-                    // readiness for at most this one turn, even on an empty poll.
                     if (!scoped || !scopedPollCollected) selector.selectNow(collector);
                     if (scoped) scopedPollCollected = false;
                     boolean networkProgress = work();
@@ -915,14 +890,11 @@ public final class CSelectorTransport implements AutoCloseable {
 
         private void awaitReadiness(long maxWaitMillis, boolean scoped) {
             if (stopping || finished) return;
-            // A host may publish drivers on running threads before its attach call returns.
             if (!started) {
                 LockSupport.parkNanos(Math.max(0L, Math.min(1L, maxWaitMillis)) * 1_000_000L);
                 return;
             }
             try {
-                // In shared mode only readiness is collected here. Commands,
-                // game callbacks and closing run with the logical owner bound.
                 if (!scoped) initialize();
                 select(Math.max(0, maxWaitMillis));
                 if (scoped) scopedPollCollected = true;
@@ -1169,7 +1141,6 @@ public final class CSelectorTransport implements AutoCloseable {
             Owner owner = owners[acceptOwner];
             acceptOwner = (acceptOwner + 1) % owners.length;
             if (!owner.stopping && owner.admitted.get() < config.connectionsPerOwner()) {
-                // Only the listener owner increments. Other owners can only return slots.
                 owner.admitted.incrementAndGet();
                 return owner;
             }

@@ -1,22 +1,16 @@
+// 빙수의 능력치 보너스와 통합 버프를 적용한다.
 package l1j.server.server.model.item.function;
-import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
 
-import l1j.server.server.model.network.core.sc.packet.SC_MpUpdate;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.CSkillUse;
+import l1j.server.server.model.network.core.sc.packet.SC_MpUpdate;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
+import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
+import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 
-
-/**
- * 빙수 / 통합버프 아이템 처리.
- * 별도 Controller 없음.
- * 별도 1초 카운트 없음.
- * 기존 L1SkillTimer -> CSkillStop 종료처리 사용.
- */
 public final class IceBuffItem {
 
 	private static final int ITEM_ALL_BUFF = 4100040;
@@ -24,15 +18,9 @@ public final class IceBuffItem {
 	private static final int ITEM_DEX_ICE  = 60209;
 	private static final int ITEM_INT_ICE  = 60210;
 
-
-
 	private IceBuffItem() {
 	}
 
-
-	/**
-	 * @return 해당 클래스에서 처리한 아이템이면 true
-	 */
 	public static boolean use(User pc, CItem item) {
 		if (pc == null || item == null) {
 			return false;
@@ -60,46 +48,12 @@ public final class IceBuffItem {
 		}
 	}
 
-
-	// ========================================================================
-	// 단일 빙수
-	// ========================================================================
-
-
-
-
-
-	// ========================================================================
-	// 통합 버프
-	// ========================================================================
-
-
-
-	// ========================================================================
-	// 실제 효과 적용
-	// ========================================================================
-
-
-
-
-
-	// ========================================================================
-	// 기존 효과 정리
-	// ========================================================================
-
-
-
-
-    // Existing item behavior merged here; receipt boundary unchanged.
-
-
 private static final int ALL_TIME_MS = 1800 * 1000;
 private static final int[] ALL_BUFF_SKILLS = {
 			14, 26, 42, 54, 48, 79, 160,
 			206, 211, 216, 4914, 50007, 37
 	};
 
-	
 	static void useAllBuff(
 			User pc,
 			CItem item) {
@@ -183,9 +137,6 @@ private static final int[] ALL_BUFF_SKILLS = {
 			SC_SkillSound.sendPacked(pc, ss);
 			SC_SkillSound.broadcastPacked(pc, ss);
 
-			/*
-			 * 무기 타입에 따른 추가 버프.
-			 */
 			final int weaponSkill = bowWeapon ? 149 : 48;
 
 			CSkillUse.cast(
@@ -206,10 +157,6 @@ private static final int[] ALL_BUFF_SKILLS = {
 		});
 	}
 
-
-    // Existing item behavior merged here; receipt boundary unchanged.
-
-
 private static final int ICE_TIME_MS = 600 * 1000;
 
 	static void useStrIce(
@@ -222,8 +169,6 @@ private static final int ICE_TIME_MS = 600 * 1000;
 		});
 	}
 
-
-
 	static void useDexIce(
 			User pc,
 			CItem item) {
@@ -234,8 +179,6 @@ private static final int ICE_TIME_MS = 600 * 1000;
 		});
 	}
 
-
-
 	static void useIntIce(
 			User pc,
 			CItem item) {
@@ -245,10 +188,6 @@ private static final int ICE_TIME_MS = 600 * 1000;
 			applyIntIce(pc, ICE_TIME_MS);
 		});
 	}
-
-
-    // Existing item behavior merged here; receipt boundary unchanged.
-
 
 static void applyStrIce(
 			User pc,
@@ -269,8 +208,6 @@ static void applyStrIce(
 		SC_SkillSound.sendPacked(pc, ss);
 		SC_SkillSound.broadcastPacked(pc, ss);
 	}
-
-
 
 	static void applyDexIce(
 			User pc,
@@ -293,8 +230,6 @@ static void applyStrIce(
 		SC_SkillSound.sendPacked(pc, ss);
 		SC_SkillSound.broadcastPacked(pc, ss);
 	}
-
-
 
 	static void applyIntIce(
 			User pc,
@@ -320,7 +255,6 @@ static void applyStrIce(
 		SC_SkillSound.broadcastPacked(pc, ss);
 	}
 
-
 	static void clearIceBuff(
 			User pc) {
 
@@ -336,8 +270,6 @@ static void applyStrIce(
 				pc,
 				CSkillId.지식빙수);
 	}
-
-
 
 	static void clearCashScrollBuff(
 			User pc) {
@@ -366,8 +298,6 @@ static void applyStrIce(
 				pc,
 				CSkillId.STATUS_CASHSCROLL6);
 	}
-
-
 
 	static void removeEffect(
 			User pc,

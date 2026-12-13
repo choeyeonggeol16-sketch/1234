@@ -1,14 +1,13 @@
+// 몬스터의 스킬 사용 조건을 불러온다.
 package l1j.server.server.datatables;
 
-import l1j.server.server.model.item.CDefinitionScript;
-
+import gnu.trove.map.TIntObjectMap;
+import gnu.trove.map.hash.TIntObjectHashMap;
 import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.logging.Logger;
 
-import gnu.trove.map.TIntObjectMap;
-import gnu.trove.map.hash.TIntObjectHashMap;
-
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.templates.CMobSkill;
 
 public class MobSkillTable {
@@ -45,7 +44,6 @@ public class MobSkillTable {
 			allocateTemplates(rs);
 			rs.rewind();
 
-			// Only the last name of each mob survives. Share equal strings within this reload.
 			var names = HashMap.<String, String>newHashMap(_mobskills.size());
 			while (rs.next()) {
 				CMobSkill mobskill = _mobskills.get(rs.getInt("mobid"));
@@ -81,7 +79,6 @@ public class MobSkillTable {
 		}
 	}
 
-	// Input is sorted by (mobid, actno). The final slot determines the size, including gaps.
 	private void allocateTemplates(CDefinitionScript.Rows rs) throws SQLException {
 		int previousId = 0, size = 0;
 		while (rs.next()) {

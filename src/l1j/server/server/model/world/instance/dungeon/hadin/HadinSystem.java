@@ -1,3 +1,4 @@
+// 하딘 던전을 시작하고 진행 중인 파티의 던전을 조회한다.
 package l1j.server.server.model.world.instance.dungeon.hadin;
 
 import java.util.concurrent.ConcurrentHashMap;

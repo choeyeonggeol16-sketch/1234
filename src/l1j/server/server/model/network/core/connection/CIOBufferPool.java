@@ -1,8 +1,8 @@
+// 통신 버퍼를 대여하고 회수해 재사용한다.
 package l1j.server.server.model.network.core.connection;
 
 import java.util.concurrent.atomic.AtomicLong;
 
-/** Bounded, lazy direct-buffer slots shared by async I/O connections. */
 public final class CIOBufferPool {
     public static final int HEADER_BYTES = 2;
     public static final int MAX_WIRE_BYTES = 0xffff;
@@ -38,8 +38,6 @@ public final class CIOBufferPool {
         _largeRecv = new Bucket(LARGE_BYTES, largeRecvSlots);
         _send = new Bucket(SMALL_SEND_BYTES, sendSlots);
         _largeSend = new Bucket(LARGE_BYTES, largeSendSlots);
-        // A frozen plaintext must be able to coexist with the last recipient
-        // SEND lease. These lazy slabs add at most 2 MiB per listener.
         _sharedSource = new Bucket(SMALL_SEND_BYTES, Math.min(sendSlots, MAX_SMALL_SHARED_SOURCES));
         _largeSharedSource = new Bucket(LARGE_BYTES, Math.min(largeSendSlots, MAX_LARGE_SHARED_SOURCES));
     }
@@ -64,7 +62,6 @@ public final class CIOBufferPool {
         return _largeRecv.acquireReceive(shard, _receiveShards);
     }
 
-    /** Returns null when bounded backing capacity is exhausted (never allocates unbounded memory). */
     public CIOBufferEx acquireSend(int maxWireBytes) {
         if (maxWireBytes <= HEADER_BYTES || maxWireBytes > MAX_WIRE_BYTES) {
             return null;
@@ -127,7 +124,6 @@ public final class CIOBufferPool {
     public long optionalBroadcastRefusals() { return _optionalBroadcastRefusals.get(); }
     void recordOptionalBroadcastRefusal() { _optionalBroadcastRefusals.incrementAndGet(); }
 
-    /** On-demand pool state: slotBytes, capacity, used, allocatedDirectBytes. */
     public long[][] snapshot() {
         final Bucket[] buckets = {_recv, _largeRecv, _send, _largeSend, _sharedSource, _largeSharedSource};
         final long[][] rows = new long[buckets.length][];
@@ -138,7 +134,6 @@ public final class CIOBufferPool {
         return rows;
     }
 
-    /** Each slot and its Assemble are reused; no per-packet CIOBufferEx is allocated. */
     static final class Bucket {
         final int _bytes;
         final CIOSlotPool _slots;
@@ -148,10 +143,6 @@ public final class CIOBufferPool {
         private Bucket(int bytes, int capacity) {
             _bytes = bytes;
             _slots = new CIOSlotPool(bytes, capacity, 0);
-            // The slot bitmap is the ownership gate. Only its current holder
-            // can initialize _leases[slot]; release/acquire CAS publishes the
-            // reference to the next holder. No extra lock or allocation after
-            // a slot's first use.
             _leases = new CIOBufferEx[capacity];
         }
 

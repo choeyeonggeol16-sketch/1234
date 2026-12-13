@@ -1,19 +1,18 @@
+// 오만의 탑 이동 주문서를 소모하고 지정한 층으로 이동한다.
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
-import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.CLocation;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
-/** Floor scrolls 830001..830011 target maps 101..111. */
 public final class OmanTowerTeleportHandler {
 
     private static final OmanTowerTeleportHandler instance = new OmanTowerTeleportHandler();
     public static OmanTowerTeleportHandler getInstance() { return instance; }
 
-    // Primitive lookup: replaces 11 floor objects and HashMap entries.
     private static final int[] X = {
         32735, 32726, 32726, 32613, 32597, 32607,
         32618, 32598, 32609, 32726, 32657
@@ -49,7 +48,6 @@ public final class OmanTowerTeleportHandler {
         final var request = TeleportItemPayment.prepare(pc, x, y, map, pc.getAutoHunt());
         if (request == null) return;
 
-        // No teleport until this exact scroll has been durably consumed.
         try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, item.getId())) {
             if (!tx.debit(item, 1)) return;
             TeleportItemPayment.checkBeforeCharge(tx, pc, request);

@@ -1,3 +1,4 @@
+// 시전 상황에 맞는 스킬 연출을 전송한다.
 package l1j.server.server.model.character.skill.core;
 
 import l1j.server.server.model.CCreature;

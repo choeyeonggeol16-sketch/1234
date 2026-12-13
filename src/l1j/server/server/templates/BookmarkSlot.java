@@ -1,22 +1,26 @@
+// 기억한 장소를 배치할 슬롯 정보를 담는다.
 package l1j.server.server.templates;
-
-import l1j.server.server.model.Beginner;
-import l1j.server.server.model.character.bookmark.CUserBookmark;
-import l1j.server.server.model.network.core.sc.packet.SC_BookMarkLoad;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.TreeSet;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.DatabaseFactory;
+import l1j.server.server.IdFactory;
+import l1j.server.server.model.Beginner;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.storage.CacheD;
+import l1j.server.server.model.character.bookmark.CUserBookmark;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.network.core.sc.packet.SC_BookMarkLoad;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
+import l1j.server.server.storage.CacheD;
+import l1j.server.server.storage.cached.CTransaction;
 
 public class BookmarkSlot {
 
@@ -75,7 +79,6 @@ public class BookmarkSlot {
 
     public static ArrayList<BookmarkSlot> LoadSnapshot(int characterId) {
         final ArrayList<BookmarkSlot> bookmarks = new ArrayList<>();
-        // One consistent read, ordered by persistent display position and ID.
         try (Connection con = DatabaseFactory.getInstance().getConnection();
              PreparedStatement ps = con.prepareStatement(
                      "SELECT id,char_id,num_id,speed_id,name,locx,locy,mapid,randomX,randomY "
@@ -110,11 +113,11 @@ public class BookmarkSlot {
 
 	public static void InsertSlot(BookmarkSlot bookmark) {
 		if (bookmark == null) return;
-		
+
 		String sql = "INSERT INTO character_teleport (id, char_id, name, locx, locy, mapid, randomX, randomY) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
-		
+
 		try (Connection con = DatabaseFactory.getInstance().getConnection()) {
-			final int nextId = l1j.server.server.IdFactory.getInstance().nextId();
+			final int nextId = IdFactory.getInstance().nextId();
 			bookmark.setId(nextId);
 
 			try (PreparedStatement pstm = con.prepareStatement(sql)) {
@@ -141,15 +144,12 @@ public class BookmarkSlot {
         if (pc != null) pc.getUserBookmark().SaveSlot(pc, s);
     }
 
-    /** Compatibility for old callers: each layout is now committed at request time. */
     @Deprecated
     public static void WriteSlots(User pc) { }
 
     public static void UseBookmarkItem(User pc, CItem useItem, int obj_id, boolean isChange) {
         if (pc == null || useItem == null || obj_id != useItem.getItemId()
                 || pc.isItemTransferBusy() || pc.getTradeID() != 0 || pc.isTradeResolving()) return;
-        // A template orb appends all destinations. Refuse a collision before
-        // debiting the item and verify the locked rows again in InsertItemSlots.
         for (Beginner.OrbDefinition row : Beginner.getInstance().orbDefinitions(obj_id)) {
             if (pc.getUserBookmark().FindSlot(row.name()) != null) {
                 SC_ServerMessage.send(pc, 1655);
@@ -158,8 +158,8 @@ public class BookmarkSlot {
         }
         final int charId = pc.getId(), markLimit = pc.getMark_count();
         final ArrayList<BookmarkSlot> prepared = new ArrayList<>();
-        try (l1j.server.server.model.inventory.CInventoryTransaction tx =
-                l1j.server.server.model.inventory.CInventoryTransaction.begin(pc,
+        try (CInventoryTransaction tx =
+                CInventoryTransaction.begin(pc,
                     CacheD.accountOrderKey("bookmark:" + charId))) {
             if (!tx.debit(useItem, 1)) return;
             tx.sql(con -> prepared.addAll(InsertItemSlots(con, charId, markLimit, obj_id)));
@@ -174,17 +174,12 @@ public class BookmarkSlot {
         }
     }
 
-    /** Connection-bound SQL only. The caller includes the orb debit and this
-     * insertion in one economy receipt; no live PC or socket is accessed here.
-     */
     public static ArrayList<BookmarkSlot> InsertItemSlots(Connection con, int charId,
             int markLimit, int templateId) throws SQLException {
         if (con.getAutoCommit()) throw new SQLException("Bookmark insertion requires the caller's transaction");
-        l1j.server.server.storage.cached.CTransaction.requireTransactionalTables(con,
+        CTransaction.requireTransactionalTables(con,
                 "characters", "character_teleport");
         int capacity;
-        // Lock the persistent owner even when its bookmark list is empty.
-        // Competing orb uses serialize before observing capacity/next num_id.
         try (PreparedStatement ps = con.prepareStatement(
                 "SELECT Mark_Count FROM characters WHERE objid=? FOR UPDATE")) {
             ps.setInt(1, charId);
@@ -194,7 +189,7 @@ public class BookmarkSlot {
             }
         }
         int count = 0, nextNumber = 0;
-        final var titles = new java.util.TreeSet<String>(String.CASE_INSENSITIVE_ORDER);
+        final var titles = new TreeSet<String>(String.CASE_INSENSITIVE_ORDER);
         try (PreparedStatement ps = con.prepareStatement(
                 "SELECT id,num_id,name FROM character_teleport WHERE char_id=? FOR UPDATE")) {
             ps.setInt(1, charId);
@@ -216,7 +211,7 @@ public class BookmarkSlot {
             if ((long) count + prepared.size() >= capacity || nextNumber == Integer.MAX_VALUE)
                 throw new SQLException("Bookmark capacity exceeded");
             BookmarkSlot book = new BookmarkSlot();
-            book.setId(l1j.server.server.IdFactory.getInstance().nextId());
+            book.setId(IdFactory.getInstance().nextId());
             book.setCharId(charId);
             book.setNumId(nextNumber++);
             book.setTemp_id(book.getNumId());
@@ -230,7 +225,6 @@ public class BookmarkSlot {
             prepared.add(book);
         }
         if (prepared.isEmpty()) throw new SQLException("Bookmark orb has no configured destinations");
-        // Plain INSERT: a collision must roll back, never overwrite another PC.
         try (PreparedStatement ps = con.prepareStatement(
                 "INSERT INTO character_teleport(id,num_id,speed_id,char_id,name,locx,locy,mapid,randomX,randomY) VALUES(?,?,?,?,?,?,?,?,?,?)")) {
             for (BookmarkSlot book : prepared) {
@@ -267,7 +261,7 @@ public class BookmarkSlot {
 		String sql = "DELETE FROM character_teleport WHERE item_obj_id = ?";
 		try (Connection con = DatabaseFactory.getInstance().getConnection();
 			 PreparedStatement pstm = con.prepareStatement(sql)) {
-			
+
 			pstm.setInt(1, obj_id);
 			pstm.execute();
 		} catch (SQLException e) {
@@ -278,7 +272,6 @@ public class BookmarkSlot {
 	public static void DeleteItemSlots(User pc) {
         if (pc != null) pc.getUserBookmark().DeleteAllSlots(pc);
     }
-
 
 	public static void SaveItemSlot(User pc, CItemBookmark item) {
         if (pc != null && item != null) pc.getUserBookmark().SaveItemSlot(pc, item);

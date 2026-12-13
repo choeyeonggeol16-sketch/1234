@@ -1,4 +1,6 @@
+// 이동 아이템의 도착 좌표와 자동 버프 목록을 정의한다.
 package l1j.server.server.model.item.function;
+
 final class TravelUseTables {
     private TravelUseTables() {}
 static final int[] AUTO_BUFF_BOW = {14, 26, 42, 149, 206, 158, 37};

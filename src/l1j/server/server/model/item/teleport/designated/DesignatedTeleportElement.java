@@ -1,15 +1,14 @@
+// 지정 이동 아이템별 목적지와 사용 가능 레벨을 정의한다.
 package l1j.server.server.model.item.teleport.designated;
-
-import l1j.server.server.model.item.CDefinitionScript;
-
-import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
-import l1j.server.server.model.item.function.TeleportItemPayment;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
+import l1j.server.server.model.item.CDefinitionScript;
+import l1j.server.server.model.item.function.TeleportItemPayment;
 import l1j.server.server.shared.geometry.GamePoint;
 
 public class DesignatedTeleportElement{
@@ -33,7 +32,7 @@ public class DesignatedTeleportElement{
 				.set_min_level(rs.getInt("min_level"))
 				.set_max_level(rs.getInt("max_level"));
 	}
-	
+
 	public static DesignatedTeleportElement newInstance(){
 		return new DesignatedTeleportElement();
 	}
@@ -121,32 +120,32 @@ public class DesignatedTeleportElement{
 	public int get_max_level(){
 		return _max_level;
 	}
-	
+
 	private boolean is_valid(User pc){
 		if(pc.isGm())
 			return true;
-			
-		return pc.getMap().isEscapable() 
-				&& !pc.isDead() 
+
+		return pc.getMap().isEscapable()
+				&& !pc.isDead()
 				&& CCreatureSkillMod.CanAct(pc)
-				&& !pc.get_teleport() 
-				&& !pc.isGhost() 
+				&& !pc.get_teleport()
+				&& !pc.isGhost()
 				&& !pc.is_non_action()
 				&& !pc.is_combat_field();
 	}
-	
+
 	public void use(User pc, CItem item){
 		int lvl = pc.getLevel();
 		if((_max_level > 0 && _max_level < lvl) || (_min_level > 0 && _min_level > lvl)){
 			pc.sendPackets(String.format("%s 아이템은 %d레벨 부터 %d레벨 까지 사용할 수 있습니다.", item.getName(), _min_level, _max_level));
 			return;
 		}
-		
+
 		if(_validation && !is_valid(pc)){
 			pc.sendPackets("사용할 수 없습니다.");
 			return;
 		}
-		
+
         final GamePoint point = GamePoint.newInstance(_x, _y, _area, (short) _map_id, 50);
         if (_use_count > 0) {
             final int amount = item.isStackable() ? _use_count : 1;

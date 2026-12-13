@@ -1,19 +1,12 @@
+// 접속 처리에 필요한 슬롯을 할당하고 회수한다.
 package l1j.server.server.model.network.core.connection;
 
 import java.util.concurrent.atomic.AtomicIntegerArray;
 import java.util.concurrent.atomic.AtomicLongArray;
 
-/**
- * Lock-free registered-slot allocator safe for arbitrary producer/owner threads.
- *
- * Each slot also carries a 16-bit non-zero generation so the same pool can be
- * used as a pooled-buffer lease token source without stale-slot aliasing after reuse.
- */
 public final class CIOSlotPool {
 
     private static final int GENERATION_MASK = 0xFFFF;
-    // One 64-bit bitmap word per nominal 64-byte cache line. Independent
-    // completion workers otherwise bounce adjacent words in the same line.
     private static final int BITMAP_WORD_STRIDE = 8;
 
     private final int _slotSize;
@@ -71,17 +64,9 @@ public final class CIOSlotPool {
 
     }
 
-    /**
-     * @return local slot id, or -1 when the pool is exhausted.
-     */
     public int acquire() {
         final int words = _freeBits.length() / BITMAP_WORD_STRIDE;
 
-        /*
-         * Spread producer threads across bitmap words. Starting every acquire
-         * at word zero would turn the first cache line into a hot CAS point now
-         * that this allocator backs the normal SEND path.
-         */
         final int startWord = (int) (Thread.currentThread().threadId() % words);
         return acquireFrom(startWord, words);
     }
@@ -89,8 +74,6 @@ public final class CIOSlotPool {
     int acquireNearShard(int shard, int shards) {
         if (shard < 0 || shard >= shards) return acquire();
         final int words = _freeBits.length() / BITMAP_WORD_STRIDE;
-        // Start in the shard's own bitmap region. A saturated region may
-        // borrow from any other word. No idle shard withholds available slots.
         return acquireFrom((int) ((long) words * shard / shards), words);
     }
 
@@ -217,20 +200,10 @@ public final class CIOSlotPool {
         }
     }
 
-    /**
-     * Fast release for a caller that has already atomically revoked its lease.
-     * CIOBufferEx.release() gates exactly one releaser with ACTIVE.getAndSet.
-     * Unlike the public release(), there cannot be a competing owner of this
-     * generation, so a second generation CAS is redundant. The bitmap CAS is
-     * still necessary because independent slots share a bitmap word.
-     */
     void releaseOwnedLease(int slot, int expectedGeneration) {
         checkSlot(slot);
         final int word = (slot >>> 6) * BITMAP_WORD_STRIDE;
         final long mask = 1L << (slot & 63);
-        // The bitmap is checked in the publication CAS loop below.  A
-        // separate volatile bitmap read here is redundant for the ACTIVE-
-        // gated lease owner, and adds work on every SEND buffer return.
         final int generation = _generation.get(slot);
         if (generation != expectedGeneration)
             throw new IllegalStateException("RConcurrentSlot stale generation: slot="
@@ -238,8 +211,6 @@ public final class CIOSlotPool {
 
         int next = (generation + 1) & GENERATION_MASK;
         if (next == 0) next = 1;
-        // The successful lease ACTIVE.getAndSet(0) is the single-releaser gate.
-        // Publish the new generation before returning the slot via bitmap CAS.
         _generation.lazySet(slot, next);
         for (;;) {
             final long bits = _freeBits.get(word);

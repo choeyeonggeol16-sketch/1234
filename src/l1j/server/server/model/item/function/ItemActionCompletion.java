@@ -1,19 +1,20 @@
+// 아이템 사용 후 수량과 충전 상태를 알리고 대기 시간을 적용한다.
 package l1j.server.server.model.item.function;
+
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.item.ItemTime;
+import l1j.server.server.templates.CEtcItem;
 
-/** Legacy normal-return charge, last-used and item-delay tail. Early exits never call this. */
 final class ItemActionCompletion {
-    private static final java.util.logging.Logger LOG =
-            java.util.logging.Logger.getLogger(ItemActionCompletion.class.getName());
+    private static final Logger LOG =
+            Logger.getLogger(ItemActionCompletion.class.getName());
     private ItemActionCompletion() {}
 
-    // The inventory method first checks the transfer gate, then only updates
-    // packet presentation for these columns. Preserve gate failures, but a
-    // disconnected client must not cancel already submitted persistence.
     private static void notifyItemState(User pc, CItem item, int column) {
         try {
             pc.getInventory().updateItem(item, column);
@@ -21,18 +22,14 @@ final class ItemActionCompletion {
             if (notificationFailure instanceof IllegalStateException
                     && "Item mutation refused while CacheD transfer pending".equals(notificationFailure.getMessage()))
                 throw notificationFailure;
-            LOG.log(java.util.logging.Level.WARNING,
+            LOG.log(Level.WARNING,
                     "Item completion notification failed", notificationFailure);
         }
     }
 
-    /** Called only by the committed-item callback; never touch a debit image
-     * while CacheD is still verifying its preimage. Removed last units have no
-     * surviving inventory row on which to persist a timestamp.
-     */
     static void finishCommittedConsumable(User pc, CItem input) {
         if (input.getItem().getType2() == 0
-                && ((l1j.server.server.templates.CEtcItem) input.getItem()).get_delayEffect() > 0) {
+                && ((CEtcItem) input.getItem()).get_delayEffect() > 0) {
             CItem live = pc.getInventory().GetByServerID(input.getId());
             if (live == input) {
                 final ItemTime oldLastUsed = live.GetLastUsedValue();
@@ -54,14 +51,11 @@ final class ItemActionCompletion {
         CItem item = use.item();
         int itemId = use.itemId();
         boolean isDelayEffect = use.delayEffect();
-        // Legacy handlers may have removed the last unit before returning
-        // COMPLETE. Never dirty a deleted inventory row; keep the use delay.
         if (isDelayEffect && pc.getInventory().GetByServerID(item.getId()) == item) {
             if (itemId == 410008 || itemId == 40414 || itemId == 700012 || itemId == 30043 || itemId == 30045
                      || itemId == 30026 || itemId == 4100131 || itemId == 4100132) {
                 final int chargeCount = item.getChargeCount();
                 if (chargeCount <= 1) {
-                    // Do not mutate the live charge if deletion is rejected.
                     if (pc.getInventory().DeleteItemAmount(item, 1) != 1) return;
                     item.setChargeCount(0);
                 } else {
@@ -69,8 +63,6 @@ final class ItemActionCompletion {
                     final ItemTime oldLastUsed = item.GetLastUsedValue();
                     item.SetLastUsedMillis(System.currentTimeMillis());
                     try {
-                        // Both fields changed. Persisting just the charge count
-                        // silently lost the updated last-use timestamp.
                         pc.getInventory().saveItem(item,
                                 CUserInventory.COL_CHARGE_COUNT | CUserInventory.COL_DELAY_EFFECT);
                     } catch (RuntimeException submissionFailure) {

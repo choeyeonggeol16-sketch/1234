@@ -1,11 +1,12 @@
+// 스킬별 마법 성공 확률 설정을 불러와 제공한다.
 package l1j.server.server.model.character.skill;
 
 import gnu.trove.map.hash.TIntObjectHashMap;
 import java.io.BufferedReader;
 import java.io.IOException;
+
 import l1j.server.server.model.item.ItemScript;
 
-/** Operator coefficients for ordinary MR-based probability spells. */
 public final class CMagicProbability {
     private static final String FILE = "magic-probability.txt";
     private static final int[] REQUIRED_SKILLS = {
@@ -38,7 +39,6 @@ public final class CMagicProbability {
         public Definition forSkill(int id) { return rows.get(id); }
     }
 
-    /** Build an unshared catalog. CSkillDB publishes it with the other numeric scripts. */
     public static Catalog loadCatalog() {
         return ItemScript.load(FILE, "rkern.magic.probability", CMagicProbability::parse);
     }

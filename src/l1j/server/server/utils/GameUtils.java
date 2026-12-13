@@ -1,6 +1,5 @@
+// 게임 공지와 방향 계산 등에 쓰는 공통 기능을 제공한다.
 package l1j.server.server.utils;
-
-import l1j.server.server.model.item.CDefinitionScript;
 
 import static l1j.server.server.model.character.skill.CSkillId.ABSOLUTE_BARRIER;
 import static l1j.server.server.model.character.skill.CSkillId.EARTH_BIND;
@@ -11,56 +10,57 @@ import java.io.InputStream;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Properties;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.map.CWorldMap;
-import l1j.server.server.shared.GameRandom;
 import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
+import l1j.server.server.shared.GameRandom;
+
 public class GameUtils {
-    /** Optional minigame notices: keep the caller's logger and strict send/close behavior. */
     public static CAsyncSendConstBuffer
-    openGameBroadcast(java.util.logging.Logger noticeLog, CSharedBroadcast.NativeWireWriter writer) {
+    openGameBroadcast(Logger noticeLog, CSharedBroadcast.NativeWireWriter writer) {
         if (writer == null) return null;
         try {
             return new CAsyncSendConstBuffer(
                     writer, Integer.MIN_VALUE, Integer.MAX_VALUE);
         } catch (RuntimeException failure) {
-            noticeLog.log(java.util.logging.Level.WARNING,
+            noticeLog.log(Level.WARNING,
                     "Optional game notice source unavailable", failure);
             return null;
         }
     }
 
-    public static void sendGameNotice(java.util.logging.Logger noticeLog, 
+    public static void sendGameNotice(Logger noticeLog,
             CAsyncSendConstBuffer shared,
             User pc) {
         if (shared == null || pc == null) return;
         try {
             CSharedBroadcast.sendRecipient(shared, pc);
         } catch (RuntimeException failure) {
-            noticeLog.log(java.util.logging.Level.WARNING,
+            noticeLog.log(Level.WARNING,
                     "Optional game notice SEND failed", failure);
         }
     }
 
-    public static void closeGameBroadcast(java.util.logging.Logger noticeLog, 
+    public static void closeGameBroadcast(Logger noticeLog,
             CAsyncSendConstBuffer shared) {
         if (shared == null) return;
         try {
             shared.close();
         } catch (RuntimeException failure) {
-            noticeLog.log(java.util.logging.Level.WARNING,
+            noticeLog.log(Level.WARNING,
                     "Optional game notice source release failed", failure);
         }
     }
 
-
-    /** Eight-way heading from the signs of a movement delta, or -1 for no movement. */
     public static int headingFromDelta(int dx, int dy) {
         if (dx == 0 && dy < 0) return 0;
         if (dx > 0 && dy < 0) return 1;
@@ -76,11 +76,11 @@ public class GameUtils {
 	public static boolean isNullOrEmpty(String s){
 		return s == null || s.equals("") || s.length() <= 0;
 	}
-	
+
 	public static int[] parseToIntArrange(String s, String tok){
 		if(s == null || s.equals(""))
 			return null;
-		
+
 		String[] arr 	= s.split(tok);
 		int size		= arr.length;
 		int[]	result	= new int[size];
@@ -93,11 +93,11 @@ public class GameUtils {
 		}
 		return result;
 	}
-	
+
 	public static double[] parseToDoubleArrange(String s, String tok){
 		if(s == null || s.equals(""))
 			return null;
-		
+
 		String[] arr 	= s.split(tok);
 		int size		= arr.length;
 		double[]	result	= new double[size];
@@ -110,11 +110,11 @@ public class GameUtils {
 		}
 		return result;
 	}
-	
+
 	public static ArrayList<Integer> parseToIntArray(String s, String tok){
 		if(s == null || s.equals(""))
 			return null;
-		
+
 		String[] arr 	= s.split(tok);
 		int size		= arr.length;
 		ArrayList<Integer> list = new ArrayList<Integer>(size);
@@ -130,19 +130,19 @@ public class GameUtils {
 		}
 		return list;
 	}
-	
+
 	public static ArrayList<Integer> parseToIntArray(String s){
 		return parseToIntArray(s, " ");
 	}
-	
+
 	public static ArrayDeque<Integer> parseToIntQ(String s){
 		return parseToIntQ(s, " ");
 	}
-	
+
 	public static ArrayDeque<Integer> parseToIntQ(String s, String tok){
 		if(s == null || s.equals(""))
 			return null;
-		
+
 		String[] arr 	= s.split(tok);
 		int size		= arr.length;
 		ArrayDeque<Integer> argsQ = new ArrayDeque<Integer>(size);
@@ -155,13 +155,13 @@ public class GameUtils {
 		}
 		return argsQ;
 	}
-	
+
 	public static Integer parseToFirstInt(String s){
 		String[] arr = s.split(",");
 		try{
 			return Integer.parseInt(arr[0]);
 		}catch(Exception e){
-			
+
 		}
 		return 0;
 	}
@@ -170,14 +170,14 @@ public class GameUtils {
 	public static int	MCS_HITRATE_MIN;
 
 	public static double MCS_DEFENCE_ATTR_WEIGHT;
-	
+
 	public static double MCS_STSSPELL_STATADDER;
 	public static double MCS_DYCSPELL_SPADDER;
 	public static double MCS_DYCSPELL_INTADDER;
-	
+
 	private record SpellDefense(double[] damage, double[] ratio) {}
     private static volatile SpellDefense spellDefense;
-	
+
 	public static void load(){
 		String column	 = null;
 		try{
@@ -185,31 +185,31 @@ public class GameUtils {
             try (InputStream is = new FileInputStream(new File("./config/mjcommons.properties"))) {
                 settings.load(is);
             }
-			
+
 			column = "HitRateMax";
 			MCS_HITRATE_MAX 		= Integer.parseInt(settings.getProperty(column, "90"));
-			
+
 			column = "HitRateMin";
 			MCS_HITRATE_MIN 		= Integer.parseInt(settings.getProperty(column, "5"));
-			
+
 			column	= "MagicDefenceAttrWeight";
 			MCS_DEFENCE_ATTR_WEIGHT = Double.parseDouble(settings.getProperty(column, "1")) / 100D;
-			
+
 			column	= "StaticSpellStatAdder";
 			MCS_STSSPELL_STATADDER	= Double.parseDouble(settings.getProperty(column, "70")) / 100D;
-			
+
 			column	= "DynamicSpellAdder";
 			MCS_DYCSPELL_SPADDER	= Double.parseDouble(settings.getProperty(column, "15")) / 100D;
-			
+
 			column	= "DynamicIntAdder";
 			MCS_DYCSPELL_INTADDER	= Double.parseDouble(settings.getProperty(column, "150")) / 100D;
-			
+
 			loadSpellDef();
 		}catch(Exception e){
 			e.printStackTrace();
 		}
 	}
-	
+
 	public static synchronized void loadSpellDef() {
         try (var rs = CDefinitionScript.open("mjspell_def")) {
             int count = 0;
@@ -227,10 +227,10 @@ public class GameUtils {
             throw new IllegalStateException("Cannot load magic defense definitions", e);
         }
     }
-	
+
 	public static boolean isDistance(int x, int y, int m, int tx, int ty, int tm, int loc) {
 		if (m != tm) return false;
-		return loc >= getDistance(x, y, tx, ty); 
+		return loc >= getDistance(x, y, tx, ty);
 	}
 
 	public static int getDistance(int x, int y, int tx, int ty) {
@@ -238,7 +238,7 @@ public class GameUtils {
 		long dy = ty - y;
 		return (int) Math.sqrt(dx * dx + dy * dy);
 	}
-	
+
 	public static final int[][] _headings = new int[][]{
 		{7, 0, 1},
 		{6, 1, 2},
@@ -246,25 +246,25 @@ public class GameUtils {
 	};
 	public static final int[] _headingReverseLines = new int[]{
 		3, 4, 5, 6, 7, 0, 1, 2
-	};	
+	};
 	public static final int[] _headingLines = new int[]{
 		7, 0, 1, 2, 3, 4, 5, 6
 	};
 	public static final int[] _headingWideLines = new int[]{
 		6, 7, 0, 1, 2, 3, 4, 5
 	};
-	
+
 	public static final byte HEADING_TABLE_X[] = { 0, 1, 1, 1, 0, -1, -1, -1 };
-	public static final byte HEADING_TABLE_Y[] = { -1, -1, 0, 1, 1, 1, 0, -1 };	
-	
+	public static final byte HEADING_TABLE_Y[] = { -1, -1, 0, 1, 1, 1, 0, -1 };
+
 	public static int calcheading(int myx, int myy, int tx, int ty) {
 		return _headings[(ty > myy ? 2 : (ty < myy ? 0 : 1))][(tx > myx ? 2 : (tx < myx ? 0 : 1))];
 	}
-	
+
 	public static int getReverseHeading(int h){
 		return _headingReverseLines[h];
 	}
-	
+
 	public static boolean isReverseHeading(int myx, int myy, int tx, int ty, int h){
 		int th = calcheading(myx, myy, tx, ty);
 		for(int i=0; i<3; i++){
@@ -273,7 +273,7 @@ public class GameUtils {
 		}
 		return false;
 	}
-	
+
 	public static int getSpaceHeadingAndCombatZone(CCreature c){
 		CMap map = c.getMap();
 		for(int h=0; h<8; h++){
@@ -281,34 +281,34 @@ public class GameUtils {
 			int cy = c.getY() + HEADING_TABLE_Y[h];
 			if(!map.isCombatZone(cx, cy) || !map.isPassable(cx, cy))
 				continue;
-			
+
 			return h;
 		}
 		return -1;
 	}
-	
+
 	public static boolean isPassableLine(int sx, int sy, int dx, int dy, short mid){
 		if(sx == dx && sy == dy)
 			return true;
-		
+
 		CMap map = CWorldMap.getInstance().getMap(mid);
 		int cx = sx;
 		int cy = sy;
-		
+
 		do{
 			int h = calcheading(cx, cy, dx, dy);
 			if(!map.isArrowPassable(cx, cy, h))
 				return false;
-			
+
 			cx = cx + HEADING_TABLE_X[h];
 			cy = cy + HEADING_TABLE_Y[h];
 		}while(cx != dx || cy != dy);
 		return true;
 	}
-	
+
 	public static int checkObject(int x, int y, short m, int d) {
 		CMap map = CWorldMap.getInstance().getMap(m);
-		
+
 		for(int i=0; i<3; i++){
 			int h = _headingLines[(i + d) % 8];
 			if(map.isPassable(x, y, h))
@@ -316,7 +316,7 @@ public class GameUtils {
 		}
 		return -1;
 	}
-	
+
 	public static int checkPassable(int x, int y, short m){
 		CMap map = CWorldMap.getInstance().getMap(m);
 		for(int i=0; i<8; i++){
@@ -325,12 +325,12 @@ public class GameUtils {
 			int cy = y + HEADING_TABLE_Y[h];
 			if(!map.isPassable(cx, cy))
 				continue;
-			
+
 			return h;
 		}
 		return -1;
 	}
-	
+
 	public static int checkPassable(int x, int y, short m, int d){
 		CMap map = CWorldMap.getInstance().getMap(m);
 		for(int i=0; i<3; i++){
@@ -339,28 +339,28 @@ public class GameUtils {
 			int cy = y + HEADING_TABLE_Y[h];
 			if(!map.isPassable(cx, cy))
 				continue;
-			
+
 			return h;
 		}
 		return -1;
 	}
-	
+
 	public static int checkAroundPassable(User body, int d){
 		int h 		= _headingLines[d];
 		if(!isVisibleObjects(body, h))
 			return h;
-		
+
 		h			= _headingLines[(d + 2) % 8];
 		if(!isVisibleObjects(body, h))
 			return h;
-		
+
 		return -1;
 	}
-	
+
 	public static int checkReverseAroundPassable(User body, int d){
 		return checkAroundPassable(body, d);
 	}
-	
+
 	public static int checkAroundWidePassable(User body, int d){
 		if(GameRandom.nextBoolean()){
 			int h		= _headingWideLines[(d + 1) % 8];
@@ -381,7 +381,7 @@ public class GameUtils {
 				return h;
 			h			= _headingWideLines[(d + 1) % 8];
 			if(!isVisibleObjects(body, h))
-				return h;	
+				return h;
 			h 			= _headingWideLines[(d + 4) % 8];
 			if(!isVisibleObjects(body, h))
 				return h;
@@ -389,35 +389,35 @@ public class GameUtils {
 			if(!isVisibleObjects(body, h))
 				return h;
 		}
-		
+
 		if(GameRandom.nextInt(100) < 5)
 			return checkReverseAroundPassable(body, d);
 		return -1;
 	}
-	
+
 	public static boolean isAroundDirection(CCreature owner, CCreature target){
 		int oh = owner.getHeading();
 		int th = calcheading(owner.getX(), owner.getY(), target.getX(), target.getY());
-		return (oh == th || _headingLines[oh] == th || _headingLines[(oh + 2) % 8] == th); 
+		return (oh == th || _headingLines[oh] == th || _headingLines[(oh + 2) % 8] == th);
 	}
-	
+
 	public static boolean isWideAroundDirection(CCreature owner, CCreature target){
 		int oh = owner.getHeading();
 		int th = calcheading(owner.getX(), owner.getY(), target.getX(), target.getY());
-		return (oh == th || _headingWideLines[oh] == th || _headingWideLines[(oh + 1) % 8] == th || _headingWideLines[(oh + 2) % 8] == th|| _headingWideLines[(oh + 3) % 8] == th || _headingWideLines[(oh + 4) % 8] == th); 
+		return (oh == th || _headingWideLines[oh] == th || _headingWideLines[(oh + 1) % 8] == th || _headingWideLines[(oh + 2) % 8] == th|| _headingWideLines[(oh + 3) % 8] == th || _headingWideLines[(oh + 4) % 8] == th);
 	}
-	
+
 	public static boolean isVisibleObjects(User body, int h){
 		CMap map 	= CWorldMap.getInstance().getMap(body.getMapId());
 		int cx 		= body.getX() + HEADING_TABLE_X[h];
 		int cy 		= body.getY() + HEADING_TABLE_Y[h];
 		return !map.isPassable(cx, cy);
 	}
-	
+
 	public static boolean isCounterMagic(CCreature c) {
         return c.consumeWeaponProcCounterMagic();
 	}
-	
+
 	public boolean isRock(User pc) {
 		if (pc.hasSkillEffect(ABSOLUTE_BARRIER))
 			return true;
@@ -466,7 +466,7 @@ public class GameUtils {
         double defense = Math.min(100, attrDefense) * MCS_DEFENCE_ATTR_WEIGHT;
         return Math.max(0.0, attrDamage - defense * attrDamage);
 	}
-	
+
 	public static int getAttrDamage(int attrDamage, int attrDefense) {
 		if (attrDefense == 0)
 			return attrDamage;
@@ -519,17 +519,15 @@ public class GameUtils {
 		}
 		return result;
 	}
-	
+
 	public static int calcDamage(CCreature attacker, User pc, int min, int max, boolean isMagic){
 		return calcDamage(attacker, pc, min, max, isMagic, false, true);
 	}
 
-	/** Raid skills historically use an exclusive upper physical bound and ordinary raids omit Majesty.
-	 * Preserve those policies and the existing magic/RNG/skill-check order. */
 	public static int calcDamage(CCreature attacker, User pc, int min, int max,
 			boolean isMagic, boolean raidPhysicalRange, boolean applyMajesty){
 		double imm = pc.getImmuneReduction();
-		
+
 		if(imm != 0){
 			min -= (int)((double)min * imm);
 			max -= (int)((double)max * imm);
@@ -548,12 +546,12 @@ public class GameUtils {
 			dmg = raidPhysicalRange ? GameRandom.nextInt(Math.max(1, max - min)) + min
 					: GameRandom.nextIntOrFixed(min, max);
 		}
-		
+
 		dmg -= pc.getDamageReductionByArmor();
 
 		if (pc.hasSkillEffect(CSkillId.REDUCTION_ARMOR)) {
 			int targetPcLvl = pc.getLevel();
-			if (targetPcLvl < 50) 
+			if (targetPcLvl < 50)
 				targetPcLvl = 50;
 			dmg -= (targetPcLvl - 50) / 5 + 1;
 		}
@@ -565,57 +563,56 @@ public class GameUtils {
 			}
 			int r = (targetPcLvl - 50) / 5 + 1;
 			dmg -= r;
-			
+
 		}
 		if (pc.hasSkillEffect(CSkillId.IllUSION_AVATAR))
 			dmg += dmg / 5;
-		
+
 		if (pc.hasSkillEffect(CSkillId.PATIENCE))
 			dmg -= 4;
-		
+
 		if (pc.hasSkillEffect(CSkillId.DRAGON_SKIN))
 			dmg -= 3;
 		return dmg;
 	}
-	
-	
+
 	public static boolean isInArea(CWorldObject obj, int x1, int y1, int x2, int y2, int leftRad, int rightRad, int mid){
 		if(x1 < x2)
 			return isInArea(obj, x1 - leftRad, y1 - leftRad, x2 + rightRad, y2 + rightRad, (short)mid);
 		else
 			return isInArea(obj, x2 - leftRad, y2 - leftRad, x1 + rightRad, y1 + rightRad, (short)mid);
 	}
-	
+
 	public static boolean isInArea(CWorldObject obj, int x1, int y1, int x2, int y2, int rad, int mid){
 		if(x1 < x2)
 			return isInArea(obj, x1 - rad, y1 - rad, x2 + rad, y2 + rad, (short)mid);
 		else
 			return isInArea(obj, x2 - rad, y2 - rad, x1 + rad, y1 + rad, (short)mid);
 	}
-	
+
 	public static boolean isInArea(CWorldObject obj, int x1, int y1, int x2, int y2, int mid){
 		if(x1 < x2)
 			return isInArea(obj, x1, y1, x2, y2, (short)mid);
 		else
 			return isInArea(obj, x2, y2, x1, y1, (short)mid);
 	}
-	
+
 	public static boolean isInArea(CWorldObject obj, int x, int y, int rad, short mid){
 		return isInArea(obj, x - rad, y - rad, x + rad, y + rad, mid);
 	}
-	
+
 	public static boolean isInArea(CWorldObject obj, int left, int top, int right, int bottom, short mid){
 		return (obj.getX() >= left &&
 				obj.getY() >= top &&
 				obj.getX() <= right &&
-				obj.getY() <= bottom && 
+				obj.getY() <= bottom &&
 				obj.getMapId() == mid);
 	}
-	
+
 	public static <E> E getRandomListElement(ArrayList<E> list){
 		return list.get(GameRandom.nextInt(list.size()));
 	}
-	
+
 	public static ArrayList<CWorldObject> createKnownPlayers(User body){
 		return new ArrayList<CWorldObject>(body.getKnownPlayers());
 	}
@@ -627,57 +624,57 @@ public class GameUtils {
 	public static ArrayDeque<CWorldObject> createKnownQ(User body){
 		return new ArrayDeque<CWorldObject>(body.getKnownObjects());
 	}
-	
+
 	public static boolean isBlessed(CCreature body){
 		return body.hasSkillEffect(CSkillId.ARMOR_BLESSING);
 	}
-	
+
 	public static double calcHealing(CCreature c, double healing){
 		double rate = 0D;
 		if(c.hasSkillEffect(CSkillId.DESPERADO)){
 			int atlvl = c.Desperadolevel;
 			int dflvl = c.getLevel();
-			
+
 			rate = 0.40D;
 			if(atlvl > dflvl)
 				rate += ((atlvl - dflvl) * 0.01D);
 		}
-		
+
 		if(c.hasSkillEffect(CSkillId.POLLUTE_WATER))
 			rate += 0.50D;
-		
+
 		if(rate == 0D)
 			return healing;
-		
+
 		double calc = healing - (healing * rate);
 		double min	= healing * 0.10;
 		if(calc < min) calc = min;
 		else if(calc > healing) calc = healing;
-		
+
 		return calc;
 	}
-	
-	private static final int[] _classLindBlessingMp	= {9, 8, 16, 20, 16, 9, 20, 8};			// 린드 가호 블레싱 mp 차는 량
+
+	private static final int[] _classLindBlessingMp	= {9, 8, 16, 20, 16, 9, 20, 8};
 	public static int getClassLindBlessing(int classType) throws Exception{
 		return _classLindBlessingMp[classType];
 	}
-	
+
 	private static final int[] _chaotic_damage = new int[]{
 		1, 3, 5, 7
 	};
-	
+
 	public static int getChaoticDamage(int lawful){
 		if(lawful >= 0)
 			return 0;
-		
+
 		return _chaotic_damage[lawful / - 10000];
 	}
-	
+
 	public static boolean isLetterOrDigitString(String s, int min, int max){
 		int len = s.length();
 		if(len < min || len > max)
 			return false;
-		
+
 		char[] chars = s.toCharArray();
 		for(int i = chars.length - 1; i>=0; i--){
 			if(!Character.isLetterOrDigit(chars[i]))

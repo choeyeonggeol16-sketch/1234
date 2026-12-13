@@ -1,15 +1,14 @@
+// 공격 대상을 확인하고 어벤저 효과를 적용한다.
 package l1j.server.server.model.item.function;
 
 import static l1j.server.server.model.character.skill.CSkillId.COUNTER_MAGIC;
-import static l1j.server.server.model.item.function.CreatureItemActions.*;
-
 
 import l1j.server.Config;
 import l1j.server.server.ActionCodes;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.CSkillUse;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
@@ -20,7 +19,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.shared.GameRandom;
 
-/** Item-specific effect extracted without changing its original execution body. */
 final class AvengerItemEffect {
     private AvengerItemEffect() {}
 

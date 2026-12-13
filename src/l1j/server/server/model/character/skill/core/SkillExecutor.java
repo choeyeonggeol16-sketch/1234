@@ -1,12 +1,13 @@
+// 스킬 시전 절차를 실행하고 대상별 효과 처리를 조율한다.
 package l1j.server.server.model.character.skill.core;
 
 import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.CCreature;
-import l1j.server.server.model.world.effect.CEffectSpawn;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.CSkillUse;
 import l1j.server.server.model.character.skill.helper.SkillUseHelper;
+import l1j.server.server.model.world.effect.CEffectSpawn;
 import l1j.server.server.templates.CSkillData;
 
 public enum SkillExecutor {

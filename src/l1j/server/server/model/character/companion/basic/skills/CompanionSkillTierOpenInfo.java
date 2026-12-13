@@ -1,10 +1,10 @@
+// 펫 스킬 단계별 개방 조건을 조회한다.
 package l1j.server.server.model.character.companion.basic.skills;
 
 import java.sql.SQLException;
 import java.util.HashMap;
 
 import l1j.server.server.model.item.CDefinitionScript;
-
 
 public class CompanionSkillTierOpenInfo {
 	private static volatile HashMap<Integer, CompanionSkillTierOpenInfo> m_tiers_open_info;
@@ -20,11 +20,11 @@ public class CompanionSkillTierOpenInfo {
 		}
 		m_tiers_open_info = tiers_open_info;
 	}
-	
+
 	public static CompanionSkillTierOpenInfo get_tier_open_info(int tier){
 		return m_tiers_open_info.get(tier);
 	}
-	
+
 	private static CompanionSkillTierOpenInfo newInstance(CDefinitionScript.Rows rs) throws SQLException{
 		return newInstance()
 				.set_tier(rs.getInt("tier"))
@@ -32,18 +32,18 @@ public class CompanionSkillTierOpenInfo {
 				.set_open_cost_min_enchant(rs.getInt("open_cost_min_enchant"))
 				.set_open_cost_adena(rs.getInt("open_cost_adena"));
 	}
-	
+
 	private static CompanionSkillTierOpenInfo newInstance(){
 		return new CompanionSkillTierOpenInfo();
 	}
-	
+
 	private int m_tier;
 	private int m_open_cost_level;
 	private int m_open_cost_min_enchant;
 	private int m_open_cost_adena;
-	
+
 	private CompanionSkillTierOpenInfo(){}
-	
+
 	public CompanionSkillTierOpenInfo set_tier(int tier){
 		m_tier = tier;
 		return this;
@@ -60,7 +60,7 @@ public class CompanionSkillTierOpenInfo {
 		m_open_cost_adena = open_cost_adena;
 		return this;
 	}
-	
+
 	public int get_tier(){
 		return m_tier;
 	}

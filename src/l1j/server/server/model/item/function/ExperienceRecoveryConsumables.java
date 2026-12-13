@@ -1,18 +1,17 @@
+// 경험치 상자와 복구권의 사용 조건을 확인하고 결과를 알린다.
 package l1j.server.server.model.item.function;
+
+import static l1j.server.server.model.item.function.CreatureItemActions.ITEM_USE2_LOG;
+import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableConsume;
+
+import java.util.logging.Level;
 
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.item.Card.CCardAdd;
-import l1j.server.server.model.item.Card.CCardCollection;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
-import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import static l1j.server.server.model.item.function.CreatureItemActions.ITEM_USE2_LOG;
-import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableConsume;
-import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableTwoInput;
 
-/** Item-specific action effects dispatched by item ID. */
 final class ExperienceRecoveryConsumables {
     private ExperienceRecoveryConsumables() {}
 
@@ -32,13 +31,13 @@ final class ExperienceRecoveryConsumables {
                     try {
                         SC_SystemMessage.send(pc, "당신의 MP가 회복 되었습니다.");
                     } catch (RuntimeException outputFailure) {
-                        ITEM_USE2_LOG.log(java.util.logging.Level.WARNING,
+                        ITEM_USE2_LOG.log(Level.WARNING,
                                 "Experience box notice failed after commit: " + pc.getId(), outputFailure);
                     }
                     try {
                         SC_SkillSound.send(pc, pc.getId(), 190);
                     } catch (RuntimeException outputFailure) {
-                        ITEM_USE2_LOG.log(java.util.logging.Level.WARNING,
+                        ITEM_USE2_LOG.log(Level.WARNING,
                                 "Experience box sound failed after commit: " + pc.getId(), outputFailure);
                     }
                 } finally {

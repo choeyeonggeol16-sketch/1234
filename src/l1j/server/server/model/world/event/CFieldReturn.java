@@ -1,3 +1,4 @@
+// 사냥터가 닫히면 남은 캐릭터를 귀환시키고 실패한 이동을 재시도한다.
 package l1j.server.server.model.world.event;
 
 import java.util.concurrent.ConcurrentHashMap;
@@ -14,7 +15,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.world.CWorldWork;
 
-/** A field map keeps its return obligation even after its event registration retires. */
 final class CFieldReturn {
     private static final Logger LOG = Logger.getLogger(CFieldReturn.class.getName());
     private static final ConcurrentHashMap<CMap, CFieldReturn> PENDING = new ConcurrentHashMap<>();

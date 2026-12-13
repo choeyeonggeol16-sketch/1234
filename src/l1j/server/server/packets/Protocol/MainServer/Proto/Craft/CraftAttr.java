@@ -1,3 +1,4 @@
+// 제작 항목의 표시 여부와 레벨 등 이용 조건을 정의한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto.Craft;
 
 import java.io.IOException;
@@ -5,11 +6,6 @@ import java.io.IOException;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Stream.ProtoInputStream;
 
-/**
- * 제작 조건 속성
- * 1 desc / 2 min_level / 3 max_level / 4 required_gender / 5 min_align / 6 max_align
- * 7 min_karma / 8 max_karma / 9 max_count / 10 show(bool)
- */
 public class CraftAttr {
 
     private int _desc;
@@ -23,7 +19,6 @@ public class CraftAttr {
     private int _maxCount;
     private boolean _show;
 
-    // getter/setter
     public int get_desc(){ return _desc; }
     public void set_desc(int v){ _desc = v; }
     public int get_minLevel(){ return _minLevel; }

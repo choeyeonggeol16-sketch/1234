@@ -1,27 +1,10 @@
-/*
- * This program is free software; you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation; either version 2, or (at your option)
- * any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA
- * 02111-1307, USA.
- *
- * http://www.gnu.org/copyleft/gpl.html
- */
+// 무한대전에서 몬스터가 등장할 그룹과 위치 등 출현 조건을 담는다. (GPL 2 이상, 무보증. src/NOTICE.txt 참조)
 package l1j.server.server.model;
 
-import l1j.server.server.datatables.CObjectDB;
 import java.util.logging.Logger;
 
 import l1j.server.server.IdFactory;
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.datatables.UBTable;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.User;
@@ -38,7 +21,6 @@ public class CUltimateBattleSpawn implements Comparable<CUltimateBattleSpawn> {
 	private int _sealCount;
 	private String _name;
 
-	// --------------------start getter/setter--------------------
 	public int getId() {
 		return _id;
 	}
@@ -110,8 +92,6 @@ public class CUltimateBattleSpawn implements Comparable<CUltimateBattleSpawn> {
 	public void setName(String name) {
 		_name = name;
 	}
-
-	// --------------------end getter/setter--------------------
 
 	public void spawnOne() {
 		CUltimateBattle ub = UBTable.getInstance().getUb(_ubId);

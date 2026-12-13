@@ -1,16 +1,16 @@
+// 주문서에 따라 장비의 속성 종류와 강화 단계를 변경한다.
 package l1j.server.server.model.item.function;
-import l1j.server.server.model.network.core.cs.packet.CDB;
 
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.network.core.cs.packet.CDB;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
-/** Attribute conversion and guaranteed-grade scrolls: source debit + target update share one receipt. */
 public final class AttributeEnchantScrolls {
     private static final Logger LOG = Logger.getLogger(AttributeEnchantScrolls.class.getName());
 
@@ -20,8 +20,6 @@ public final class AttributeEnchantScrolls {
         if (pc == null || scroll == null || weapon == null || scroll == weapon) return;
         final int scrollId = scroll.getItemId();
         final int current = weapon.getAttrEnchantLevel();
-        // The packet handler has already verified scroll/weapon type and enchant eligibility.
-        // Repeat the identity/equipment checks here, since this is the durable boundary.
         if (pc.getInventory().GetByServerID(scroll.getId()) != scroll
                 || pc.getInventory().GetByServerID(weapon.getId()) != weapon
                 || weapon.getItem() == null || weapon.getItem().getType2() != 1
@@ -46,7 +44,6 @@ public final class AttributeEnchantScrolls {
             message = current % 5 == 0 ? 3296 : 1410;
             notification = null;
         } else if (scrollId >= 310064 && scrollId <= 310068) {
-            // The old 5th-grade scrolls refuse grades >= 5, except reset scroll 310068.
             if (scrollId != 310068 && current != 0 && current % 5 == 0) {
                 SC_SystemMessage.send(pc, "더 이상 강화할 수 없습니다.");
                 return;

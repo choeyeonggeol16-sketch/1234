@@ -1,6 +1,6 @@
+// 게임 시간의 초부터 월까지 각 단위가 바뀔 때 받을 알림을 정의한다.
 package l1j.server.server.model.gametime;
 
-/** Boundary notifications on the world clock. Blocking work belongs on its existing worker. */
 public interface CTimeListener {
     default void onMonthChanged(CDateTime time) {}
     default void onDayChanged(CDateTime time) {}

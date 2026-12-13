@@ -1,3 +1,4 @@
+// NPC가 예약된 대사를 말할 수 있는지 확인하고 순서에 맞춰 대사를 전송한다.
 package l1j.server.server.model.npc.ai;
 
 import l1j.server.server.model.CWorld;
@@ -45,7 +46,6 @@ public final class TimerData {
 
     public boolean hasDefinition(CNpcChat definition) { return _npcChat == definition; }
 
-    /** One due line on the NPC owner. Zero means retire this sequence. */
     public long TimerExpired(CNPC npc) {
         if (!isValid(npc)) return 0L;
         while (_currentChat < 5) {

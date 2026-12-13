@@ -1,10 +1,10 @@
+// 공성전의 준비와 시작, 종료 시각을 계산하고 저장된 일정을 복원한다.
 package l1j.server.server.model.world.siege;
 
 import java.util.Calendar;
 
 import l1j.server.Config;
 
-/** Immutable siege timetable. war_time is a DATETIME(0), deadlines retain milliseconds. */
 final class CastleSiegeSchedule {
     private final Calendar start;
     final long startMillis;
@@ -56,8 +56,6 @@ final class CastleSiegeSchedule {
         return new CastleSiegeSchedule(start, Math.min(deadline, limitMillis), limitMillis, true);
     }
 
-    /** World time uses fixed GMT+09:00. Skip whole expired windows in one step,
-     * retaining the original recurrence anchor even after a shortened defense. */
     CastleSiegeSchedule nextOccurrence(long nowMillis) {
         Calendar next = copyStart();
         next.add(Config.ALT_WAR_INTERVAL_UNIT, Config.ALT_WAR_INTERVAL);

@@ -1,11 +1,12 @@
+// 대화 상대와 캐릭터 상태에 맞는 대화창을 선택한다.
 package l1j.server.server.model.network.core.cs.packet;
 
 import l1j.server.server.datatables.NpcActionTable;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CAuctionBoard;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_AuctionBoard;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
@@ -15,13 +16,9 @@ import l1j.server.server.packets.Protocol.MainServer.Proto.SC_MAP_TELEPORT_INFO_
 
 final class NpcTalkHandler {
 
-
     private static final byte[] EMPTY_BYTES =
             new byte[0];
 
-    /*
-     * 지역별 텔레포트 텍스트.
-     */
     private static final String[] ACTION_NAMES = {
             "T_talk island",
             "T_gludio",
@@ -230,9 +227,6 @@ final class NpcTalkHandler {
                 npcId,
                 objId);
 
-        /*
-         * 경매장.
-         */
         if (obj instanceof CAuctionBoard) {
 
             SC_AuctionBoard.sendAsync(pc, npc);
@@ -240,9 +234,6 @@ final class NpcTalkHandler {
             return;
         }
 
-        /*
-         * NpcActionTable.
-         */
         final CNpcAction action =
                 NpcActionTable
                         .getInstance()
@@ -255,9 +246,6 @@ final class NpcTalkHandler {
             return;
         }
 
-        /*
-         * 기본 NPC 대화.
-         */
         obj.onTalkAction(pc);
     }
 
@@ -315,13 +303,6 @@ final class NpcTalkHandler {
         }
     }
 
-    /*
-     * HashMap<Integer, int[]> 대신 primitive switch.
-     *
-     * lookup allocation 없음.
-     * hashing 없음.
-     * containsKey + get 중복 조회 없음.
-     */
     private static int[] teleportCosts(
             int npcId) {
 

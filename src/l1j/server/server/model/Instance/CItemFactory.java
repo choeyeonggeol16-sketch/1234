@@ -1,17 +1,30 @@
+// 공통 아이템 정의에 개별 저장값을 연결해 아이템을 생성한다.
 package l1j.server.server.model.Instance;
 
-import static l1j.server.server.model.inventory.CUserInventory.*;
+import static l1j.server.server.model.inventory.CUserInventory.COL_ATTRENCHANTLVL;
+import static l1j.server.server.model.inventory.CUserInventory.COL_BLESS;
+import static l1j.server.server.model.inventory.CUserInventory.COL_BLESS_LEVEL;
+import static l1j.server.server.model.inventory.CUserInventory.COL_BLESS_LEVEL2;
+import static l1j.server.server.model.inventory.CUserInventory.COL_CHARGE_COUNT;
+import static l1j.server.server.model.inventory.CUserInventory.COL_COUNT;
+import static l1j.server.server.model.inventory.CUserInventory.COL_DELAY_EFFECT;
+import static l1j.server.server.model.inventory.CUserInventory.COL_DURABILITY;
+import static l1j.server.server.model.inventory.CUserInventory.COL_ENCHANTLVL;
+import static l1j.server.server.model.inventory.CUserInventory.COL_END_TIME;
+import static l1j.server.server.model.inventory.CUserInventory.COL_EQUIPPED;
+import static l1j.server.server.model.inventory.CUserInventory.COL_HOTEL_TOWN;
+import static l1j.server.server.model.inventory.CUserInventory.COL_IS_ID;
+import static l1j.server.server.model.inventory.CUserInventory.COL_ITEMID;
+import static l1j.server.server.model.inventory.CUserInventory.COL_ITEM_LEVEL;
+import static l1j.server.server.model.inventory.CUserInventory.COL_PACKAGE;
+import static l1j.server.server.model.inventory.CUserInventory.COL_REMAINING_TIME;
+import static l1j.server.server.model.inventory.CUserInventory.COL_SPECIAL_ENCHANT;
 
 import java.util.ArrayList;
 import java.util.Objects;
 
 import l1j.server.server.templates.CItemConstInfo;
 
-/**
- * Bind an independent live item to its shared template. Only its original
- * persisted values can share storage with other rows. No live object, DB
- * handle, timestamp or inventory reference is stored in a record page.
- */
 public final class CItemFactory {
     private CItemFactory() {}
 
@@ -22,18 +35,12 @@ public final class CItemFactory {
         return item;
     }
 
-    // At most 16 * 13 words. Every word offset fits in an unsigned byte.
     private static final int PAGE_ROWS = 16;
     private static final int EXTRA = COL_DURABILITY | COL_ENCHANTLVL | COL_CHARGE_COUNT
             | COL_REMAINING_TIME | COL_BLESS | COL_ATTRENCHANTLVL | COL_SPECIAL_ENCHANT
             | COL_BLESS_LEVEL | COL_BLESS_LEVEL2 | COL_ITEM_LEVEL;
-    private static final int[] EMPTY = {COL_IS_ID, 0, 0}; // new LastStatus() defaults
+    private static final int[] EMPTY = {COL_IS_ID, 0, 0};
 
-    /**
-     * Only for fresh, unpublished inventory rows on the login thread, before
-     * any gameplay mutation. Pages never grow and never need a free list.
-     * Size them to the actual number of nonzero values in this group.
-     */
     public static void InitInventory(ArrayList<CItem> items) {
         for (int i = 0; i < items.size(); ++i) {
             if (items.get(i).hasSavedRow())
@@ -78,8 +85,6 @@ public final class CItemFactory {
         return !item.HasLastUsed() && !item.HasEndTime() && (town == null || town.isEmpty());
     }
 
-    // The bit represents presence, never a truncated or saturated value.
-    // An empty town and a null town have distinct persisted representations.
     private static int flags(CItem item) {
         int mask = item.isIdentified() ? COL_IS_ID : 0;
         if (item.isEquipped()) mask |= COL_EQUIPPED;
@@ -106,8 +111,6 @@ public final class CItemFactory {
         return (mask & bit) == 0 ? 0 : page[index(offset, mask, bit)];
     }
 
-    /** The public mutable status and the first partial SQL acknowledgement
-     * must both start with the exact saved row, never the current live item. */
     static void expand(CItem.LastStatus status, int[] page, int offset) {
         int header = page[offset];
         status.itemId = page[offset + 1];
@@ -134,8 +137,6 @@ public final class CItemFactory {
         final int header = page[offset];
         int dirty = 0;
 
-        // Preserve the live getter order of both paths. Only packed rows read
-        // the ID before count and the flags and timestamps before enchantment.
         final int id = packed ? item.getItemId() : 0;
         if (item.getCount() != (packed ? page[offset + 2] : status.count)) dirty |= COL_COUNT;
         if ((packed ? id : item.getItemId()) != (packed ? page[offset + 1] : status.itemId)) dirty |= COL_ITEMID;

@@ -1,3 +1,4 @@
+// 순위 차트에 표시할 정보를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import java.nio.ByteBuffer;
@@ -71,11 +72,6 @@ public final class SC_ChartRank {
         return new Snapshot(bytes.toArray(new byte[bytes.size()][]), KdaLoadManager.KDA_TOTAL_PVP, false);
     }
 
-
-    /** Freeze the exact existing direct SC_BASECAMP_CHART_NOTI_PACKET
-     * payload once for a chart update rather than rewriting the same
-     * Snapshot fields for every eligible viewer.
-     */
     public static CSharedBroadcast.NativeWireWriter nativeWriter(Snapshot snap) {
         if(snap==null||snap.wireSize>0xffff)return null;
         return b -> {b.put((byte)Opcodes.S_EXTENDED_PROTOBUF)
@@ -86,8 +82,6 @@ public final class SC_ChartRank {
         };
     }
 
-
-    /** Assemble.writeBit uses 32-bit unsigned semantics for negatives. */
     private static void putBit(ByteBuffer out,long value){
         if(value<0L)value &= 0xffffffffL;
         while((value & ~0x7fL)!=0L){

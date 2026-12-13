@@ -1,3 +1,4 @@
+// 거래에 따른 매물 수량과 대금 변동을 검증하고 저장한다.
 package l1j.server.server.model.shop.dynamic;
 
 import java.sql.Connection;
@@ -8,10 +9,11 @@ import java.util.ArrayList;
 
 import l1j.server.DatabaseFactory;
 import l1j.server.server.Account;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CCreature;
 import l1j.server.server.storage.CacheD;
+import l1j.server.server.storage.cached.CTransaction;
 import l1j.server.server.utils.SQLUtil;
 
 public class DynamicShopStorage implements Runnable{
@@ -32,7 +34,6 @@ public class DynamicShopStorage implements Runnable{
     private static final String UPDATE_LISTING =
             "UPDATE character_shop SET count=count-? WHERE objid=? AND item_objid=? AND count=?";
 
-    /** Retain the locked read, including duplicate detection, for legacy schemas. */
     public static void consumeListing(Connection con, int ownerId, DynamicShopItem expected, int amount) throws SQLException {
         verifyDebit(expected, amount);
         final boolean entire = amount == expected.count;
@@ -43,7 +44,6 @@ public class DynamicShopStorage implements Runnable{
         }
     }
 
-    /** Reuse statements inside the same transaction and require exactly one row per write. */
     public static void consumeListings(Connection con, int ownerId, DynamicShopItem[] expected, int[] amounts)
             throws SQLException {
         boolean deletes = false, updates = false;
@@ -91,21 +91,17 @@ public class DynamicShopStorage implements Runnable{
     }
 
 	public DynamicShopStorage(CCreature c, boolean isDelete) {
-        // Capture/admit on the caller before world task dispatch. The
-        // legacy Runnable no longer reads live listings or changes game state.
         if (c == null) return;
         if (isDelete) deleteProcess(c); else updateProcess(c);
     }
-	
+
 	@Override
 	public void run() {
-        // Compatibility for existing execute(new DynamicShopStorage(...)) callers;
-        // the ordered immutable operation was admitted by the constructor.
     }
-	
+
 	public static void clearProcess(){
 		Connection 				con	= null;
-		PreparedStatement 	pstm 	= null;	
+		PreparedStatement 	pstm 	= null;
 		try{
 			con	= DatabaseFactory.getInstance().getConnection();
 			pstm 	= con.prepareStatement("delete from character_shop");
@@ -116,14 +112,13 @@ public class DynamicShopStorage implements Runnable{
 			SQLUtil.close(pstm, con);
 		}
 	}
-	
+
 	public static void deleteProcess(CCreature c) {
         if (c == null) return;
         enqueuePlayerListingRemoval(c.getId());
         c.disposeShopInfo();
     }
 
-    /** Queues only the durable delete. A player retires its open state after admission. */
     public static void enqueuePlayerListingRemoval(int ownerId) {
         CacheD.getInstance().submitDbJobRetryOrdered(ownerId, () -> {
             try (Connection con = DatabaseFactory.getInstance().getConnection();
@@ -132,7 +127,7 @@ public class DynamicShopStorage implements Runnable{
             } catch (SQLException e) { throw new IllegalStateException("Private shop close persistence",e); }
         });
     }
-	
+
 	public static void deleteProcess(CCreature c, int itemObjId) {
         final int ownerId = c.getId();
         CacheD.getInstance().submitDbJobRetryOrdered(ownerId, () -> {
@@ -142,9 +137,9 @@ public class DynamicShopStorage implements Runnable{
             } catch (SQLException e) { throw new IllegalStateException("Private shop row delete persistence",e); }
         });
     }
-	
+
 	public static void updateProcess(ArrayList<CNPC> cList) {
-		PreparedStatement 	pstm 		= null;	
+		PreparedStatement 	pstm 		= null;
 		Connection				con		= null;
 		ArrayList<DynamicShopItem> list 	= null;
 		ArrayList<DynamicShopItem> tmp	= null;
@@ -159,26 +154,26 @@ public class DynamicShopStorage implements Runnable{
 				list = new ArrayList<DynamicShopItem>(14);
 				tmp = cha.getSellings();
 
-				if(tmp != null)	
+				if(tmp != null)
 					list.addAll(tmp);
-				
+
 				tmp = cha.getPurchasings();
 				if(tmp != null)
 					list.addAll(tmp);
-					
+
 				int size = list.size();
 				if(size <= 0){
 					list.clear();
 					list = null;
 					continue;
 				}
-				
+
 				DynamicShopItem ditem = null;
 				for(int i=0; i<size; i++){
 					ditem = list.get(i);
 					if(ditem == null)
 						continue;
-					
+
 					setUpdatePstm(pstm, cha, ditem);
 					pstm.addBatch();
 					pstm.clearParameters();
@@ -204,7 +199,7 @@ public class DynamicShopStorage implements Runnable{
 			SQLUtil.close(pstm, con);
 		}
 	}
-	
+
 	private static void updateProcess(CCreature c) {
         final ArrayList<DynamicShopItem> snapshot = new ArrayList<>();
         ArrayList<DynamicShopItem> list = c.getSellings();
@@ -213,14 +208,13 @@ public class DynamicShopStorage implements Runnable{
         if (list != null) synchronized (list) { for (DynamicShopItem i:list) snapshot.add(copyListing(i)); }
         submitListingSnapshot(c.getId(), c.getName(), c instanceof User, snapshot, false, null, 0);
     }
-	
+
 	public static void updateProcess(CCreature c, DynamicShopItem ditem) {
         final ArrayList<DynamicShopItem> snapshot = new ArrayList<>(1);
         snapshot.add(copyListing(ditem));
         submitListingSnapshot(c.getId(), c.getName(), c instanceof User, snapshot, false, null, 0);
     }
 
-    /** Replace a player's entire shop in FIFO order before accepting any trade. */
     public static void replacePlayerListings(User owner, ArrayList<DynamicShopItem> sells,
             ArrayList<DynamicShopItem> buys) {
         final ArrayList<DynamicShopItem> snapshot = new ArrayList<>(
@@ -243,7 +237,7 @@ public class DynamicShopStorage implements Runnable{
                 con.setAutoCommit(false);
                 try (PreparedStatement ps=createUpdatePstm(con)) {
                     if (replace) {
-                        l1j.server.server.storage.cached.CTransaction.requireTransactionalTables(con, "character_shop");
+                        CTransaction.requireTransactionalTables(con, "character_shop");
                         try (PreparedStatement delete = con.prepareStatement("DELETE FROM character_shop WHERE objid=?")) {
                             delete.setInt(1, ownerId);
                             delete.executeUpdate();
@@ -255,7 +249,7 @@ public class DynamicShopStorage implements Runnable{
                     }
                     ps.executeBatch();
                     if (login != null) {
-                        l1j.server.server.storage.cached.CTransaction.requireTransactionalTables(con, "accounts");
+                        CTransaction.requireTransactionalTables(con, "accounts");
                         try (PreparedStatement count = con.prepareStatement(
                                 "UPDATE accounts SET Shop_open_count=? WHERE login=?")) {
                             count.setInt(1, opens);
@@ -271,13 +265,13 @@ public class DynamicShopStorage implements Runnable{
             } catch (Exception e) { throw new IllegalStateException("Private shop snapshot persistence",e); }
         });
     }
-	
+
 	private static PreparedStatement createUpdatePstm(Connection con) throws Exception{
 		return con.prepareStatement(
 				"insert into character_shop set objid=?, item_objid=?, char_name=?, item_id=?, item_name=?, count=?, enchant=?, price=?, type=?, iden=?, attr=?, invgfx=?, isUser=? " +
 				"on duplicate key update count=?, enchant=?, price=?, type=?, iden=?, attr=?, invgfx=?, isUser=?");
 	}
-	
+
 	private static void setUpdatePstm(PreparedStatement pstm, CCreature c, DynamicShopItem ditem) throws Exception{
         setUpdatePstm(pstm, c.getId(), c.getName(), c instanceof User, ditem);
     }
@@ -299,7 +293,6 @@ public class DynamicShopStorage implements Runnable{
 		pstm.setInt(++idx, ditem.attr);
 		pstm.setInt(++idx, ditem.invId);
 		pstm.setBoolean(++idx, isUser);
-		// on duplicate key.
 		pstm.setInt(++idx, ditem.count);
 		pstm.setInt(++idx, ditem.enchant);
 		pstm.setInt(++idx, ditem.price);
@@ -309,26 +302,24 @@ public class DynamicShopStorage implements Runnable{
 		pstm.setInt(++idx, ditem.invId);
 		pstm.setBoolean(++idx, isUser);
 	}
-	
-	/** pack iden type -> app center iden. **/
+
 	private static final int[] _pIdenToAIden = new int[]{
 		3, 2, 4
 	};
 	public static int getPackIden2AppIden(int i){
 		if(i < 0 || i >= _pIdenToAIden.length)
 			return 1;
-		
+
 		return _pIdenToAIden[i];
 	}
-	
-	/** app center iden type -> pack iden. **/
+
 	private static final int[] _aIdenToPIden = new int[]{
 		-1, -1, 1, 0, 2
 	};
 	public static int getAppIden2PackIden(int i){
 		if(i < 0 || i >= _aIdenToPIden.length)
 			return -1;
-		
+
 		return _aIdenToPIden[i];
 	}
 }

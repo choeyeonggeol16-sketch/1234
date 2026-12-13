@@ -1,3 +1,4 @@
+// 마법인형의 소환과 해제, 주인 추적 및 타이머를 관리한다.
 package l1j.server.server.model.Instance;
 
 import java.util.ArrayList;
@@ -10,7 +11,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_DOLL_ON_OFF;
 import l1j.server.server.templates.CNPCClassConst;
 
-/** Single summon/despawn path for a lightweight L1 world projection. */
 public final class CDollHandler {
     private CDollHandler() {}
 
@@ -21,7 +21,6 @@ public final class CDollHandler {
         return null;
     }
 
-    /** Called on the existing PC owner after the material receipt commits. */
     public static void summon(User pc, CItem item, CDoll def,
             CNPCClassConst npc, int maxCount, int sessionStamp) {
         if (pc.isLogoutStarted() || pc.getSessionStamp() != sessionStamp
@@ -44,8 +43,6 @@ public final class CDollHandler {
         try {
             doll.activateDoll();
             activated = true;
-            // A concurrent release cannot remove options or send OFF until
-            // this owner has finished publishing the summon and its packets.
             if (!doll.isDeleted()) {
                 final long sound = SC_SkillSound.pack(doll.getId(), 5935);
                 SC_SkillSound.sendPacked(pc, sound);
@@ -59,7 +56,6 @@ public final class CDollHandler {
         }
     }
 
-    /** All expiry, manual release and world-removal callers share one retire gate. */
     public static void despawn(CMagicDoll doll) {
         if (doll == null || !doll.activation.retire()) return;
         cleanupRetired(doll);
@@ -88,7 +84,6 @@ public final class CDollHandler {
         }
     }
 
-    /** Executed on the player's existing serialized controller. */
     public static long followOnOwner(CMagicDoll doll) {
         if (!doll.isActive()) return 500L;
         final User pc = doll.getMaster();
@@ -98,7 +93,6 @@ public final class CDollHandler {
             despawn(doll);
             return 500L;
         }
-        // Dolls move on the PC owner and have no pending NPC transfer to wait for.
         if (pc.get_teleport()) return 40L;
         final var map = pc.getMap();
         if (map != doll.getMap()) {
@@ -113,7 +107,6 @@ public final class CDollHandler {
         return doll.followStep();
     }
 
-    /** Rare wheel admission failure repairs on the existing PC heartbeat. */
     public static void repairTimers(User pc) {
         final var dolls = pc.getDollList();
         if (dolls.isEmpty()) return;
@@ -123,7 +116,6 @@ public final class CDollHandler {
             if (doll.hasCurrentOwner(pc)) {
                 doll.repairTimer();
             } else {
-                // A discarded owner callback cannot release the old doll's timer state.
                 if (stale == null) stale = new ArrayList<>(2);
                 stale.add(doll);
             }

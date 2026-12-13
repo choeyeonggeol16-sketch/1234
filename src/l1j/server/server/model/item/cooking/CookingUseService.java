@@ -1,21 +1,18 @@
+// 요리 섭취 조건을 확인하고 해당 요리의 스킬 효과를 시작한다.
 package l1j.server.server.model.item.cooking;
 
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
 import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.model.network.core.sc.packet.SC_EffectLocation;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.item.cooking.CookingRegistry.Def;
 import l1j.server.server.model.item.cooking.CookingRegistry.Group;
 import l1j.server.server.model.item.function.ItemTransactionActions;
-import java.util.logging.Level;
-import java.util.logging.Logger;
-
+import l1j.server.server.model.network.core.sc.packet.SC_EffectLocation;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 
-/**
- * 요리 사용 흐름만 담당한다.
- * 실제 매핑/효과 수치는 CookingRegistry가 단일 소스로 관리한다.
- */
 public final class CookingUseService {
 
     private CookingUseService() {}
@@ -35,25 +32,18 @@ public final class CookingUseService {
             return;
         }
 
-        // Keep the display name before the receipt may remove the last stack.
         final String itemName = item.getNumberedName(1);
         final Group group = def.getGroup();
         final int newSkillId = def.getSkillId();
 
-        // No cooking buff, timer or presentation is published before the
-        // item debit has committed. The existing item-use economy owner gate
-        // serializes overlapping inventory receipts for this character.
         ItemTransactionActions.consume(pc, item, () -> {
             final int previousSkillId = CookingRegistry.currentSkill(pc, group);
-            // Group.NONE has no other-group replacement.
             if (group != Group.NONE && previousSkillId != 0 && previousSkillId != newSkillId) {
                 CookingRegistry.end(pc, previousSkillId);
                 pc.removeSkillEffect(previousSkillId);
             }
 
             if (!CookingRegistry.ensureStarted(pc, newSkillId)) {
-                // A post-commit runtime conflict must not be misreported as a
-                // failed inventory debit or lead to an automatic second debit.
                 LOG.severe("Committed cooking use could not start effect: pc="
                         + pc.getId() + " skill=" + newSkillId);
                 return;
@@ -65,7 +55,6 @@ public final class CookingUseService {
                 throw failure;
             }
 
-            // Visuals are optional after the committed debit + gameplay state.
             try {
                 SC_EffectLocation.send(pc, pc.getX(), pc.getY(), COOKING_EFFECT_GFX);
             } catch (RuntimeException failure) {
@@ -84,9 +73,6 @@ public final class CookingUseService {
         });
     }
 
-    /**
-     * Registry에 등록된 skillId에 한해서 직접 시작한다.
-     */
     public static boolean startCookingSkill(User pc, int skillId, int timeSec) {
         if (pc == null) return false;
 

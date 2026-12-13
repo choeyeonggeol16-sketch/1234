@@ -1,19 +1,9 @@
+// 캐릭터 본인의 순위를 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 
-/**
- * SC_MY_RANKING_ACK (0x03FE) — 개인 랭킹 응답
- *  1 result_code  int32 [required]  2 version int64
- *  3 class_rank   4 previous_class_rank
- *  5 all_rank     6 previous_all_rank
- * has-bit 조합 보존: result만 / result+version 없음 
- */
 public final class SC_MY_RANKING_ACK extends ProtoPacket {
 
     public enum ResultCode {
@@ -48,7 +38,7 @@ public final class SC_MY_RANKING_ACK extends ProtoPacket {
     public static SC_MY_RANKING_ACK noChange() {
         return new SC_MY_RANKING_ACK(ResultCode.NO_CHANGE.toInt(), 0, 0, 0, 0, 0, false);
     }
-    
+
     public static SC_MY_RANKING_ACK success(int classRank, int prevClassRank,
             int allRank, int prevAllRank, long version) {
         return new SC_MY_RANKING_ACK(ResultCode.SUCCESS.toInt(), version,
@@ -80,8 +70,6 @@ public final class SC_MY_RANKING_ACK extends ProtoPacket {
          SC_MY_RANKING_ACK.sendSuccess(pc, noti.get_class_ranker().get_rank(), noti.get_class_ranker().get_previous_rank(), noti.get_total_ranker().get_rank(), noti.get_total_ranker().get_previous_rank(), currentVersion);
     }
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(
             ProtoWriter w, int _resultCode, long _version, int _classRank, int _prevClassRank, int _allRank,
             int _prevAllRank, boolean _hasRankFields) {

@@ -1,30 +1,23 @@
+// 순위와 직업에 맞는 능력치 보너스와 버프 아이콘을 적용하거나 해제한다.
 package l1j.server.server.model.rank.buff;
 
 import l1j.server.server.datatables.CObjectDB;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.inventory.CInventory;
-import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus;
 import l1j.server.server.model.rank.loader.RankLoadManager;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI.eDurationShowType;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI.eNotiType;
 
-/**
- * 랭킹 버프 Lv1~11 통합 처리기
- */
 public final class RankBuff {
 
     private static final int IDX_STR = 0, IDX_DEX = 1, IDX_INT = 2;
 
     private RankBuff() {}
-
-    // ─────────────────────────────────────────────
-    // 공개 API
-    // ─────────────────────────────────────────────
 
     public static void apply(User pc, int level, int classId, int classGfx){
         if(level < 1 || level > 11) return;
@@ -55,15 +48,11 @@ public final class RankBuff {
             SC_OwnCharStatus.send(pc);
     }
 
-    // ─────────────────────────────────────────────
-    // 아이콘 전송 — 우림은 mutable 패킷이라 매번 새로 생성
-    // ─────────────────────────────────────────────
-
     private static void sendIconOn(User pc, int level, int skill, int tooltip){
-        l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI.eNotiType notiWire_notiType = null;
+        SC_SPELL_BUFF_NOTI.eNotiType notiWire_notiType = null;
         int notiWire_spellId = 0;
         int notiWire_duration = 0;
-        l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI.eDurationShowType notiWire_durationShowType = null;
+        SC_SPELL_BUFF_NOTI.eDurationShowType notiWire_durationShowType = null;
         int notiWire_onIconId = 0;
         int notiWire_offIconId = 0;
         int notiWire_iconPriority = 0;
@@ -72,7 +61,6 @@ public final class RankBuff {
         int notiWire_endStrId = 0;
         boolean notiWire_isGood = false;
         int notiWire_bit = 0;
-
 
         { notiWire_bit |= 1; notiWire_notiType = eNotiType.NEW; }
         { notiWire_bit |= 2; notiWire_spellId = skill; }
@@ -93,12 +81,11 @@ public final class RankBuff {
     }
 
     private static void sendIconOff(User pc, int skill){
-        l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI.eNotiType notiWire_notiType = null;
+        SC_SPELL_BUFF_NOTI.eNotiType notiWire_notiType = null;
         int notiWire_spellId = 0;
         int notiWire_offIconId = 0;
         int notiWire_endStrId = 0;
         int notiWire_bit = 0;
-
 
         { notiWire_bit |= 1; notiWire_notiType = eNotiType.END; }
         { notiWire_bit |= 2; notiWire_spellId = skill; }
@@ -108,10 +95,6 @@ public final class RankBuff {
                 pc, notiWire_notiType, notiWire_spellId, 0, null, 0, notiWire_offIconId, 0, 0, 0, notiWire_endStrId, false,
                 0, 0, 0, notiWire_bit);
     }
-
-    // ─────────────────────────────────────────────
-    // 스킬ID / 분기
-    // ─────────────────────────────────────────────
 
     private static int skillIdSimple(int level){
         switch(level){
@@ -165,10 +148,6 @@ public final class RankBuff {
     private static int branchClass(int level, int classId, int classGfx){
         return (level == 11) ? classGfx : classId;
     }
-
-    // ─────────────────────────────────────────────
-    // 스탯 — server 원본 그대로
-    // ─────────────────────────────────────────────
 
     private static void applyStat(User pc, int level, int classId, int sign){
         switch(level){
@@ -225,10 +204,6 @@ public final class RankBuff {
         }
     }
 
-    // ─────────────────────────────────────────────
-    // 아이콘/툴팁 ID
-    // ─────────────────────────────────────────────
-
     private static int iconId(int level){
         switch(level){
         case 1: case 2: case 3: case 4: case 5: return 8532;
@@ -240,7 +215,6 @@ public final class RankBuff {
         }
     }
 
-    /** branch 인덱스 기반 툴팁 (Lv10: 5145~5147 / Lv11: 5148~5150) */
     private static int tooltipId(int level, int branch){
         switch(level){
         case 10:
@@ -256,13 +230,12 @@ public final class RankBuff {
             default:      return 5148;
             }
         default:
-            return 5135 + level;   // Lv1=5136 ... Lv9=5144
+            return 5135 + level;
         }
     }
 
     private static void giveProtectionItem(User pc){
         final int itemId = RankLoadManager.MRK_TOPPROTECTION_ID;
-        // Reapplying the rank buff must not allocate and register a throwaway item.
         if (pc.getInventory().HaveItemByClassId(itemId)) return;
         final CItem item = CObjectDB.LoadItem().createItem(itemId);
         if (item == null) return;

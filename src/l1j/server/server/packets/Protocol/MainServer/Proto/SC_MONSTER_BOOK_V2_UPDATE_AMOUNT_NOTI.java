@@ -1,17 +1,9 @@
+// 몬스터 도감의 누적 수량 변화를 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 
-/**
- * SC_MONSTER_BOOK_V2_UPDATE_AMOUNT_NOTI (0x032D) — 도감 카드 처치 수량 갱신 통지.
- * 와이어: deck_index(f1, varint), card_index(f2, varint), amount(f3, varint)
- * 처치 경로(뜨거운 경로)에서 발신됨.
- */
 public final class SC_MONSTER_BOOK_V2_UPDATE_AMOUNT_NOTI extends ProtoPacket {
 
     private int _deckIndex;
@@ -30,7 +22,6 @@ public final class SC_MONSTER_BOOK_V2_UPDATE_AMOUNT_NOTI extends ProtoPacket {
         int pWire_deckIndex = 0;
         int pWire_cardIndex = 0;
         int pWire_amount = 0;
-
 
         { pWire_deckIndex = deckIndex; }
         { pWire_cardIndex = cardIndex; }
@@ -55,8 +46,6 @@ public final class SC_MONSTER_BOOK_V2_UPDATE_AMOUNT_NOTI extends ProtoPacket {
         w.uint32(3, _amount);
     }
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, int _deckIndex, int _cardIndex, int _amount) {
         w.uint32(1, _deckIndex);
             w.uint32(2, _cardIndex);
@@ -88,7 +77,6 @@ public final class SC_MONSTER_BOOK_V2_UPDATE_AMOUNT_NOTI extends ProtoPacket {
         int proto44_deckIndex = 0;
         int proto44_cardIndex = 0;
         int proto44_amount = 0;
-
 
         return sendFields(protoRecipient, proto44_deckIndex, proto44_cardIndex, proto44_amount);
     }

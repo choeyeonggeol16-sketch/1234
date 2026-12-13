@@ -1,13 +1,14 @@
+// 자동 사냥 설정 창의 표시 상태를 관리한다.
 package l1j.server.server.packets.Protocol.MainServer.PlaySupport.window;
 
 import java.util.logging.Logger;
-import l1j.server.server.model.Instance.User;
+
 import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_PssNativeWindow;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
-/** Restore the 2019 PSS settings window over the authenticated game session. */
 public final class PlaySupportWindow {
     public static final int ITEM_ID = 900000901;
     public static final String ITEM_NAME = "Play Supporter";
@@ -20,8 +21,6 @@ public final class PlaySupportWindow {
         return client != null && client.ownsReadyGameSession() ? client.getActiveChar() : null;
     }
 
-    // Retain the old inbound signatures so legacy helper packets are consumed
-    // without allocating a companion session, token, listener or worker.
     public static void registerStart(CUserSocket client, byte[] data, int offset, int length) { }
     public static void registerByte(CUserSocket client, int value, byte[] data, int offset, int length) { }
     public static void registerCommit(CUserSocket client, byte[] data, int offset, int length) { }
@@ -47,7 +46,6 @@ public final class PlaySupportWindow {
         return queued;
     }
 
-    /** The settings item is read-only: never consume it or start automation. */
     public static boolean tryOpenItem(CUserSocket client, User pc, CItem item) {
         if (item == null || item.getItem() == null || item.getItem().getItemId() != ITEM_ID) return false;
         if (pc == null || player(client) != pc || pc.getNetConnection() != client
@@ -56,14 +54,12 @@ public final class PlaySupportWindow {
         return true;
     }
 
-    /** Compatibility with current server lifecycle: no auxiliary port is bound. */
     public static boolean startIndependent() {
         return true;
     }
 
     public static void stopIndependent() { }
 
-    /** Legacy socket accessor compatibility; no sidecar state is ever admitted. */
     public static final class Session implements PssWindowTransport.Owner, AutoCloseable {
         private final CUserSocket client;
 

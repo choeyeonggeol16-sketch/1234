@@ -1,6 +1,5 @@
+// 지도별 사용자 이동 설정을 관리한다.
 package l1j.server.server.datatables;
-
-import l1j.server.server.model.item.CDefinitionScript;
 
 import java.sql.SQLException;
 import java.util.Collections;
@@ -8,21 +7,14 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.logging.Logger;
 
+import l1j.server.server.model.item.CDefinitionScript;
 
-/**
- * map_user_teleport(name -> x,y,map,need_item) cache
- * - O(1) lookup
- * - reload() atomic swap
- * - immutable snapshot map (safe for reads)
- */
 public final class MapUserTeleportTable {
 
     private static final Logger LOG = Logger.getLogger(MapUserTeleportTable.class.getName());
     private static volatile MapUserTeleportTable _instance;
 
-    /** Immutable snapshot for lock-free hot-path reads */
     private volatile Map<String, TeleportLoc> teleportByName;
-
 
     private MapUserTeleportTable() {
         this.teleportByName = load();
@@ -42,25 +34,20 @@ public final class MapUserTeleportTable {
         return inst;
     }
 
-    /** Hot reload (atomic swap) */
     public static synchronized void reload() {
         final MapUserTeleportTable fresh = new MapUserTeleportTable();
         _instance = fresh;
         LOG.info("[ManagerUserTeleportTable] reloaded. size=" + fresh.teleportByName.size());
     }
 
-    /** null if not found */
     public TeleportLoc getTeleportLoc(String name) {
         if (name == null) return null;
         return teleportByName.get(normalizeKey(name));
     }
 
-    /** Optional: for admin/debug */
     public int size() {
         return teleportByName.size();
     }
-
-    // ---------------- internal ----------------
 
     private static String normalizeKey(String s) {
         return s.trim();
@@ -72,7 +59,7 @@ public final class MapUserTeleportTable {
         try (var rs = CDefinitionScript.open("map_user_teleport")) {
 
             while (rs.next()) {
-                final String keyRaw = rs.getString(1); // name
+                final String keyRaw = rs.getString(1);
                 if (keyRaw == null) continue;
 
                 final String key = normalizeKey(keyRaw);
@@ -83,7 +70,6 @@ public final class MapUserTeleportTable {
                 final int mapId = rs.getInt(4);
                 final int needItem = rs.getInt(5);
 
-                // 마지막 값 우선(중복 name 있으면 덮어씀)
                 map.put(key, new TeleportLoc(x, y, mapId, needItem));
             }
         } catch (SQLException e) {
@@ -93,7 +79,6 @@ public final class MapUserTeleportTable {
         return Collections.unmodifiableMap(map);
     }
 
-    /** Immutable DTO */
     public static final class TeleportLoc {
         private final int x;
         private final int y;

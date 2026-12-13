@@ -1,21 +1,19 @@
+// 유효한 공격 대상과 거리를 확인하고 엘븐 스트라이크를 적용한다.
 package l1j.server.server.model.item.function;
 
 import static l1j.server.server.model.character.skill.CSkillId.STATUS_FREEZE;
-import static l1j.server.server.model.item.function.CreatureItemActions.*;
-
 
 import l1j.server.Config;
 import l1j.server.server.ActionCodes;
-import l1j.server.server.model.Instance.CPet;
+import l1j.server.server.model.CCreature;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.CNPC;
-import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CSummon;
-import l1j.server.server.model.CCreature;
-import l1j.server.server.model.world.effect.CEffectSpawn;
-import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.combat.attack.CAttackHelper;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.CSkillUse;
@@ -26,15 +24,14 @@ import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.world.effect.CEffectSpawn;
 import l1j.server.server.shared.GameRandom;
 
-/** Item-specific effect extracted without changing its original execution body. */
 final class ElvenStrikeItemEffect {
 
     private ElvenStrikeItemEffect() {}
 
     public static boolean 엘븐스트라이크(User pc, int targetId, CItem item) {
-        // The acquired skill item is reusable; reject stale or mismatched input.
         if (pc == null || item == null || item.getItemId() != 70888
                 || pc.getInventory().GetByServerID(item.getId()) != item
                 || pc.isDead() || pc.get_teleport()) return false;
@@ -96,12 +93,10 @@ final class ElvenStrikeItemEffect {
                     int 양렙차 = 기본확률 + (렙차 * Config.엘븐스트라이크양);
                     int 음렙차 = 기본확률 + (렙차 * Config.엘븐스트라이크음);
                     int aa1 = GameRandom.nextInt(100) + 1;
-                    // NPC uses its own roll; keep both legacy draws even when the PC roll is not used.
                     int 몬스터 = againstNpc ? GameRandom.nextInt(100) + 1 : 0;
                     int aa = member.getAc() / 2;
                     int dmg = (pc.getLevel() / 3 * Config.엘븐스트라이크배율) + aa1;
                     final int 엘븐스트라이크시간 = DurationChoiceItems.elven(GameRandom.current());
-                    // Existing short inventory gate: a failed debit must not apply a skill.
                     if (!pc.getInventory().tryConsumeCombatReagent(40319, 2)) return false;
                     pc.setSkillEffect(CSkillId.엘븐스트라이크대기, Config.엘븐스트라이크대기 * 1000);
                     pc.setCurrentMp(pc.getCurrentMp() - 20);
@@ -164,8 +159,6 @@ final class ElvenStrikeItemEffect {
         return false;
     }
 
-    // Match the existing attack/skill target rules rather than treating any
-    // globally resolved object as a legal attack target.
     private static boolean validTarget(User pc, CWorldObject target) {
         if (!(target instanceof CCreature ch) || ch == pc || ch.isDead()
                 || ch.getMapId() != pc.getMapId() || ch.isInvisble()) return false;

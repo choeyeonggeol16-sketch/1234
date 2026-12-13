@@ -1,9 +1,9 @@
+// 캐릭터의 레벨과 직업에 따라 장비 착용과 아이템 사용을 제한한다.
 package l1j.server.server.model.item;
 
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.templates.CItemConstInfo;
 
-/** Shared template checks. Callers retain their admission order and failure replies. */
 public final class ItemCondition {
     public static final int LEVEL_ALLOWED = 0;
     public static final int LEVEL_TOO_LOW = 1;
@@ -30,7 +30,6 @@ public final class ItemCondition {
                 || (pc.isWarrior() && item.isUse전사());
     }
 
-    /** These consumables keep their class restriction even for a GM. */
     public static boolean canUseEtcByClass(User pc, int itemId) {
         return switch (itemId) {
             case 40576 -> pc.isElf();

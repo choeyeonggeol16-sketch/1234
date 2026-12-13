@@ -1,14 +1,5 @@
+// 방어구 종류와 주문서에 따른 강화 단계 제한을 확인한다.
 package l1j.server.server.model.item.function;
-
-import static l1j.server.server.model.item.function.EnchantmentItems.enchant_insignia;
-import static l1j.server.server.model.item.function.EnchantmentItems.enchant_insignia1;
-import static l1j.server.server.model.item.function.EnchantmentItems.enchant_roomtis;
-import static l1j.server.server.model.item.function.EnchantmentItems.enchant_roomtis1;
-import static l1j.server.server.model.item.function.EnchantmentItems.enchant_sentence;
-import static l1j.server.server.model.item.function.EnchantmentItems.enchant_sentence1;
-import static l1j.server.server.model.item.function.EnchantmentItems.enchant_should;
-import static l1j.server.server.model.item.function.EnchantmentItems.enchant_snapper;
-import static l1j.server.server.model.item.function.EnchantmentItems.enchant_snapper1;
 
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
@@ -19,7 +10,6 @@ import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.templates.CArmor;
 
-/** Armor enchant domain: extracted unchanged from the Phase 9 item handler. */
 final class ArmorEnchantLevelLimits {
     private ArmorEnchantLevelLimits() {}
 
@@ -32,7 +22,6 @@ final class ArmorEnchantLevelLimits {
         int safe_enchant = ((CArmor) targetItem.getItem()).get_safeenchant();
         int armorId = targetItem.getItem().getItemId();
         int armortype = targetItem.getItem().getType();
-        // BEGIN_ORIGINAL_ARMORENCHANTLEVELLIMITS
             int enchant_level = targetItem.getEnchantLevel();
 
             if (AccessoryEnchantCap.appliesTo(armorId)) {
@@ -82,7 +71,6 @@ final class ArmorEnchantLevelLimits {
                     }
                 }
             }
-        // END_ORIGINAL_ARMORENCHANTLEVELLIMITS
         return ItemActionResult.COMPLETE;
     }
 }

@@ -1,7 +1,10 @@
+// 소유자별 창고를 찾아 제공하고 사용이 끝난 창고를 정리한다.
 package l1j.server.server.model.inventory.warehouse;
 
 import java.util.concurrent.ConcurrentHashMap;
 
+import l1j.server.server.model.CPledge;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.storage.CacheD;
 
 public abstract class WarehouseList {
@@ -13,11 +16,9 @@ public abstract class WarehouseList {
         for (;;) {
             Warehouse warehouse = warehouses.get(name);
             if (warehouse == null) {
-                // Only construction runs under the map's bucket lock.
                 warehouse = warehouses.computeIfAbsent(name, this::createWarehouse);
             }
             if (!warehouse.isRetired()) return warehouse;
-            // World detachment completed before retired was published.
             warehouses.remove(name, warehouse);
         }
     }
@@ -28,21 +29,17 @@ public abstract class WarehouseList {
         return warehouse != null && !warehouse.isRetired() ? warehouse : null;
     }
 
-    /** Release item objects for inactive pledges without replacing their shared
-     * identity. No cache shell is allocated by logout/cleanup. */
-    void unloadOfflineClanWhenIdle(l1j.server.server.model.CPledge clan, ClanWarehouse expected) {
+    void unloadOfflineClanWhenIdle(CPledge clan, ClanWarehouse expected) {
         final String name = clan.getClanName();
         synchronized (expected) {
             if (warehouses.get(name) != expected || expected.isRetired()
-                    || l1j.server.server.model.CWorld.getInstance().getClan(clan.getClanId()) != clan
+                    || CWorld.getInstance().getClan(clan.getClanId()) != clan
                     || clan.IsDismissed() || clan.hasAtLeastOnlineMembers(1)
                     || expected.getWarehouseUsingChar() != 0) return;
             if (!expected.ItemsLoaded() && !expected.hasPendingLazyLoad()) return;
             if (CacheD.getInstance().deferWarehouseRetirement(expected.transferOrderKey(), expected,
                     () -> unloadOfflineClanWhenIdle(clan, expected))) return;
             if (expected.ItemsLoaded()) expected.unloadClanSnapshot();
-            // Admission may have a ticket before its DB job has been queued.
-            // The shared load's finally retries the offline retirement.
         }
     }
 
@@ -79,8 +76,6 @@ public abstract class WarehouseList {
         }
     }
 
-    // Only this warehouse is locked. Do not hold a map bucket lock or the
-    // CacheD lock across world detachment. Deferred work revalidates its lease.
     private void retireWhenIdleLocked(String name, Warehouse expected, long lease) {
         final CacheD cache = CacheD.getInstance();
         if (cache.deferWarehouseRetirement(expected.transferOrderKey(), expected,
@@ -89,13 +84,11 @@ public abstract class WarehouseList {
         warehouses.remove(name, expected);
     }
 
-    /** Identity-bound retirement after the dismissal receipt releases its lane.
-     * A newly created pledge or a replacement warehouse must not be evicted. */
     void retireEmptyClanWarehouseWhenIdle(String name, ClanWarehouse expected) {
         synchronized (expected) {
             if (warehouses.get(name) != expected || expected.isRetired()
                     || expected.getWarehouseUsingChar() != 0
-                    || l1j.server.server.model.CWorld.getInstance().findClan(name) != null) return;
+                    || CWorld.getInstance().findClan(name) != null) return;
             if (CacheD.getInstance().deferWarehouseRetirement(expected.transferOrderKey(), expected,
                     () -> retireEmptyClanWarehouseWhenIdle(name, expected))) return;
             if (expected.HasKnownItemsOrPending()) return;

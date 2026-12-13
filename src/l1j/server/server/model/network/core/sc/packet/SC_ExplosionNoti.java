@@ -1,10 +1,11 @@
+// 폭발 효과 발생 알림을 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import java.nio.ByteBuffer;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CCreature;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -41,7 +42,6 @@ public final class SC_ExplosionNoti {
         if(anchor==null)return;
         CSharedBroadcast.sendWrittenBestEffort(anchor, b -> { b.put((byte)Opcodes.S_EXTENDED_PROTOBUF).putShort((short)0x0332); b.put((byte)0x08); writeVar(b,objectId); b.put((byte)0x10); writeVar(b,mills); b.putShort((short)0); }, false, -1, null);
     }
-
 
     private static void writeVar(ByteBuffer b,long value) {
         if(value<0L) value&=0xFFFFFFFFL;

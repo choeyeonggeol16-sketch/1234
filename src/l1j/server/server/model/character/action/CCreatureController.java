@@ -1,3 +1,4 @@
+// 캐릭터의 행동을 예약하고 피격 시 발동하는 효과를 처리한다.
 package l1j.server.server.model.character.action;
 
 import java.lang.invoke.MethodHandles;
@@ -7,33 +8,26 @@ import java.util.concurrent.locks.LockSupport;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.server.model.character.combat.attack.CWeaponProcHit;
-import l1j.server.server.model.item.proc.CWeaponEnchantMagic.Definition;
-import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.model.Instance.User;
+import l1j.server.Config;
 import l1j.server.server.model.CCreature;
-import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CParty;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.character.skill.CNpcDeathExplosion;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.combat.attack.CWeaponProcHit;
 import l1j.server.server.model.character.skill.CItemTriggerRecovery;
+import l1j.server.server.model.character.skill.CNpcDeathExplosion;
 import l1j.server.server.model.character.skill.CSkillEffect_i_heal;
 import l1j.server.server.model.character.skill.CSkillInfo;
+import l1j.server.server.model.item.proc.CWeaponEnchantMagic.Definition;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ChangeHeading;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.model.npc.CDoppelganger;
-import l1j.server.Config;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
+import l1j.server.server.model.npc.CDoppelganger;
 
-/**
- * - PC당 controller 1개.
- * - current / pending action 1개씩.
- * - action timer는 CIOThread owner의 단일 timing wheel에 등록.
- * - TimerExpired -> AsyncTimerExpired -> current.OnTick() 흐름.
- * - packet/action마다 객체를 만들지 않고 controller와 action 객체를 재사용.
- */
 public final class CCreatureController {
 
     public static final byte ACTION_NONE                = 0;
@@ -54,8 +48,6 @@ public final class CCreatureController {
     private static final long MIN_ACTION_TIMER_MS = 80L;
     private static final int MAX_PENDING_RECURSION = 8;
 
-    // Controller is the sole executor for PC actions and PC timer mutations.
-    // The CIO wheel only schedules expirations. No new queue or worker.
     private static final Logger EXECUTION_LOG = Logger.getLogger(CCreatureController.class.getName());
     private static final int EXECUTION_SLOTS = 32;
     private static final int EXECUTION_MASK = EXECUTION_SLOTS - 1;
@@ -114,17 +106,12 @@ public final class CCreatureController {
         }
     }
 
-    // Eight primitive words and two reusable references per slot.
-    // No command objects, boxing, Runnable, or per-execution allocation.
     private final long[] executionWords = new long[EXECUTION_SLOTS * EXECUTION_WORDS];
     private final Object[] executionRefs = new Object[EXECUTION_SLOTS << 1];
     private final long[] executionReady = new long[EXECUTION_SLOTS];
     private volatile long executionTail;
     private volatile long executionHead;
     private volatile int executionWork;
-    // A full controller ring does not block the NPC/world publisher. Instead,
-    // one synthetic controller-owned refresh reconciles the current sight set.
-    // High/low 32 bits hold the actor epoch/session; zero means not scheduled.
     private volatile long sightRefreshIdentity;
     private volatile Thread executionThread;
     private volatile Thread executionWaiter;
@@ -230,7 +217,6 @@ public final class CCreatureController {
         }
     }
 
-    /** A cast on another busy PC must not block its own controller. */
     private static final class DispelOverflow extends OverflowEvent {
         final int flags;
 
@@ -290,10 +276,6 @@ public final class CCreatureController {
         final int epoch = actorEpoch;
         final User pc = actor;
         if (pc == null || (epoch & 1) != 0 || actorEpoch != epoch) return false;
-        // The 32-slot controller owns action serialization. Admission must
-        // not depend on the thread currently driving the timer wheel.
-        // All controller actions, including foreign-thread requests, enter this
-        // same 32-slot sequence; unrelated world events retain their owner path.
         return executeOrPublish(EXEC_ACTION, type, a0, a1, a2, a3,
                 l0, Double.doubleToRawLongBits(d0), flags, o0, s0,
                 pc.getSessionStamp(), epoch);
@@ -334,7 +316,6 @@ public final class CCreatureController {
                 pc.getSessionStamp(), epoch);
     }
 
-    /** A committed weapon drain returns to the recovering player's existing damage FIFO. */
     public boolean OnWeaponHpRecovery(User recipient, CCreature source, int amount) {
         if (recipient == null || source == null || amount <= 0) return false;
         final int epoch = actorEpoch;
@@ -343,12 +324,10 @@ public final class CCreatureController {
         if (actor != recipient || (epoch & 1) != 0 || actorEpoch != epoch
                 || recipient.getSessionStamp() != session || recipient.isDead()
                 || recipient.getCurrentHp() <= 0 || recipient.isLogoutStarted()) return false;
-        // Reuse EXEC_DAMAGE and DamageOverflow, including full-ring handoff.
         return executeOrPublish(EXEC_DAMAGE, 0, amount, 0, 0, 0,
                 life, 0L, DAMAGE_WEAPON_HP_RECOVERY, source, null, session, epoch);
     }
 
-    /** Reuse the caster's existing HP/damage FIFO, with the original life token. */
     public boolean OnSpellHpRecovery(User recipient, CCreature source, int amount, long sourceLife) {
         if (recipient == null || source == null || amount <= 0) return false;
         final int epoch = actorEpoch;
@@ -365,8 +344,6 @@ public final class CCreatureController {
         if (attacker == null || damage <= 0) return false;
         final int flags = DAMAGE_SPELL_HP_DRAIN | (directHit ? DAMAGE_DIRECT : 0)
                 | (showDamageMotion ? DAMAGE_MOTION : 0);
-        // The existing damage event (including overflow) carries the source life
-        // in its payload. There are no weapon sounds on this fallback spell path.
         return publishDamage(attacker, damage, false, magicStack, false, flags,
                 CSkillEffect_i_heal.drainLifeOf(attacker));
     }
@@ -388,7 +365,6 @@ public final class CCreatureController {
         final int epoch = actorEpoch;
         final User pc = actor;
         if (pc == null || pc.getSessionStamp() != victimSession || (epoch & 1) != 0 || actorEpoch != epoch) return false;
-        // An absorbed spell shares the damage FIFO, including its full-ring overflow.
         return executeOrPublish(EXEC_MAGIC_DAMAGE, 0, 0, 0, 0, 0,
                 victimLife, 0L, DAMAGE_COUNTERED_SPELL, attacker, null, victimSession, epoch);
     }
@@ -405,19 +381,15 @@ public final class CCreatureController {
                 pc.getSessionStamp(), epoch);
     }
 
-    /** Wheel callback follows the same controller serial execution order. */
     public boolean AddExecutableTimer(int id, int generation) {
         final int epoch = actorEpoch;
         final User pc = actor;
         if (pc == null || (epoch & 1) != 0 || actorEpoch != epoch) return false;
-        // Timer callbacks enter the same controller sequencer as actions.
-        // Stale actor/session identity is checked again at drain time.
         return executeOrPublish(EXEC_TIMER, 0, id, generation, 0, 0,
                 0L, 0L, 0, null, null,
                 pc.getSessionStamp(), epoch);
     }
 
-    /** Skill state mutations use the same per-PC FIFO as movement and attack. */
     public boolean AddExecutableSkillEffect(byte op, int skillId, int timeMillis) {
         return publishSkillEffect(op, skillId, timeMillis, 0);
     }
@@ -446,7 +418,6 @@ public final class CCreatureController {
         CSkillInfo.contextStartFromOwner(pc, id, duration, option, gfx, party != null);
     }
 
-    /** A wheel expiration may only mutate a PC on its controller FIFO. */
     public boolean AddExecutableSkillHeartbeat(User pc, int session, int generation) {
         final int epoch = actorEpoch;
         if (actor != pc || (epoch & 1) != 0 || actorEpoch != epoch
@@ -455,12 +426,10 @@ public final class CCreatureController {
                 0L, 0L, 0, null, null, session, epoch);
     }
 
-    /** CIO wheel only provides the due-time signal; PC state runs on this FIFO. */
     public boolean AddExecutableWheelTask(CIOThreadCallback.WheelTask task) {
         return addExecutableWheelTask(task, false);
     }
 
-    /** A strike started by a cast must wait for that cast's consumption and packets. */
     boolean AddDeferredExecutableWheelTask(CIOThreadCallback.WheelTask task) {
         return addExecutableWheelTask(task, true);
     }
@@ -530,7 +499,6 @@ public final class CCreatureController {
                 0L, 0L, 0, session, transition, stamp, epoch);
     }
 
-    /** Stop PSS-owned repeating combat without resetting unrelated PC actions. */
     public boolean StopPlaySupportAutoActions() {
         final User pc = actor;
         final int epoch = actorEpoch;
@@ -547,7 +515,6 @@ public final class CCreatureController {
                 0L, 0L, 0, null, null, pc.getSessionStamp(), epoch);
     }
 
-    /** Teleport completion is ordered with the PC's in-flight game actions. */
     public boolean AddExecutableTeleport(User pc, int session, int teleportEpoch) {
         final int epoch = actorEpoch;
         if (actor != pc || (epoch & 1) != 0 || actorEpoch != epoch
@@ -566,13 +533,6 @@ public final class CCreatureController {
                 0L, 0L, 0, null, null, pc.getSessionStamp(), epoch);
     }
 
-    /**
-     * LocalWorldMap may dispatch visibility notifications from a CIO wheel
-     * thread while the PC is executing RECV on a NIO.2 completion thread.
-     * Route the viewer's known-object mutation through the same 32-slot
-     * controller serializer as movement, skills, and action timers.
-     * No extra worker, Runnable, or command queue is allocated.
-     */
     public boolean ReconcileSight(CWorldObject observed, boolean leaving) {
         if (observed == null) return false;
         final int epoch = actorEpoch;
@@ -592,14 +552,12 @@ public final class CCreatureController {
                 0, 0, 0, 0, 0L, 0L, 0, monster, null, pc.getSessionStamp(), epoch);
     }
 
-    /** The next ReconcileSight would run inline for this same serialized actor. */
     public boolean IsExecutingActor(User pc) {
         if (Thread.currentThread() != executionThread) return false;
         final int epoch = actorEpoch;
         return (epoch & 1) == 0 && actor == pc && actorEpoch == epoch;
     }
 
-    /** Existing generic sight refresh; no item-specific controller ticket. */
     public boolean RefreshSight() {
         final int epoch = actorEpoch;
         final User pc = actor;
@@ -636,12 +594,6 @@ public final class CCreatureController {
                 smartId, 0L, 0, null, null, session, epoch);
     }
 
-    /**
-     * A saturated sight FIFO must never park an NPC shard or world publisher.
-     * Coalesce the overflow into one controller-owned full reconciliation.
-     * The synthetic work participates in executionWork just like a published
-     * slot, but consumes no ring entry, reference, or newly allocated object.
-     */
     private boolean requestSightRefresh(int session, int epoch) {
         final User pc = actor;
         if (pc == null || actorEpoch != epoch || pc.getSessionStamp() != session) return false;
@@ -660,7 +612,6 @@ public final class CCreatureController {
             int a0, int a1, int a2, long a3,
             long l0, long d0Bits, int flags, Object o0, Object o1,
             int expectedSession, int expectedEpoch) {
-        // Reentry is immediate, but never execute a stale actor or session.
         if (Thread.currentThread() == executionThread && (kind != EXEC_WHEEL_PC || action != WHEEL_DEFERRED)) {
             final User pc = actor;
             if (actorEpoch != expectedEpoch || (pc == null
@@ -673,7 +624,6 @@ public final class CCreatureController {
         final long ticket;
         for (;;) {
             final long tail = executionTail;
-            // Timer-wheel producers retry with their existing node if the ring is full.
             final boolean mustComplete = kind == EXEC_RESET || (kind == EXEC_SKILL_EFFECT && action != SKILL_EFFECT_BEST_EFFORT)
                     || kind == EXEC_SIGHT
                     || kind == EXEC_REGEN_RESET || kind == EXEC_STOP_PSS_AUTO;
@@ -691,8 +641,6 @@ public final class CCreatureController {
                     return requestSightRefresh(expectedSession, expectedEpoch);
                 }
                 if (kind == EXEC_GUILTY) {
-                    // A combat producer may own another PC's controller.
-                    // Preserve every refresh without waiting for a full ring.
                     final User current = actor;
                     if (actorEpoch != expectedEpoch || current == null
                             || current.getSessionStamp() != expectedSession) return false;
@@ -706,8 +654,6 @@ public final class CCreatureController {
                         || (kind == EXEC_SKILL_EFFECT && a0 == CIOThreadCallback.SKILL_OP_DISPEL)
                         || kind == EXEC_WEAPON_PROC_HIT || kind == EXEC_NPC_DEATH_EXPLOSION
                         || kind == EXEC_TELEPORT_RESET) {
-                    // Cross-controller producers must not wait for a full ring. Drain
-                    // their work after the tickets already reserved on this controller.
                     final User current = actor;
                     if (actorEpoch != expectedEpoch || current == null
                             || current.getSessionStamp() != expectedSession) return false;
@@ -730,8 +676,6 @@ public final class CCreatureController {
                 if (!mustComplete) {
                     return false;
                 }
-                // Do not trap a producer waiting for a controller that was
-                // rebound or logged out while its ring remained saturated.
                 final User current = actor;
                 if (actorEpoch != expectedEpoch || (current == null
                         ? kind != EXEC_RESET || expectedSession != 0
@@ -748,26 +692,20 @@ public final class CCreatureController {
         final int slot = (int) ticket & EXECUTION_MASK;
         final int offset = slot * EXECUTION_WORDS;
         try {
-            // One long already reserved per slot: kind in low 32 bits,
-            // producer session generation in high 32 bits. No extra slot data.
             executionWords[offset] = ((long) expectedSession << 32) | (kind & 0xFFFF_FFFFL);
             executionWords[offset + 1] = action;
-            // a0 uses only the low half. Retain the actor epoch in its
-            // previously unused upper half without enlarging a 32-slot entry.
             executionWords[offset + 2] = ((long) expectedEpoch << 32) | (a0 & 0xFFFF_FFFFL);
             executionWords[offset + 3] = a1;
             executionWords[offset + 4] = a2;
             executionWords[offset + 5] = a3;
             executionWords[offset + 6] = l0;
             executionWords[offset + 7] = d0Bits;
-            // Encode flags in the otherwise unused upper 32 bits of action word.
             executionWords[offset + 1] |= (long) flags << 32;
             executionRefs[slot << 1] = o0;
             executionRefs[(slot << 1) + 1] = o1;
             if (kind == EXEC_WHEEL_PC && o0 instanceof CIOThreadCallback.RetainedWheelTask retained)
                 retained.retainWheelReference();
         } catch (Throwable failure) {
-            // A reserved ticket must always become consumable.
             executionWords[offset] = EXEC_CANCELLED;
             EXEC_READY.setRelease(executionReady, slot, ticket + 1L);
             signalAndDrain();
@@ -795,8 +733,6 @@ public final class CCreatureController {
             final long ticket = executionHead;
             final OverflowEvent overflow = executionOverflow.peek();
             if (overflow != null && overflow.afterTicket <= ticket) {
-                // Events overflow only after older ring tickets are reserved.
-                // Honor the overflow boundary before consuming a newer ticket.
                 final OverflowEvent event = executionOverflow.poll();
                 if (event != null) {
                     try {
@@ -811,9 +747,6 @@ public final class CCreatureController {
                     }
                 }
             } else if (ticket == executionTail) {
-                // A full sight ring is represented by one virtual work item.
-                // Its data is not stored in the ring and must be processed only
-                // after all earlier real FIFO tickets have been consumed.
                 final long identity = (long) EXEC_SIGHT_REFRESH.getAndSet(this, 0L);
                 if (identity != 0L) {
                     try {
@@ -867,7 +800,6 @@ public final class CCreatureController {
                 } catch (Throwable failure) {
                     EXECUTION_LOG.log(Level.SEVERE, "CCreatureController executable failed", failure);
                 } finally {
-                    // Also retire stale-session wheel deliveries that never execute.
                     final Object wheelTask = (int) executionWords[offset] == EXEC_WHEEL_PC
                             ? executionRefs[slot << 1] : null;
                     executionRefs[slot << 1] = null;
@@ -879,7 +811,6 @@ public final class CCreatureController {
                 }
             }
 
-            // Clear identity before allowing a new first drainer to start.
             executionThread = null;
             if ((int) EXEC_WORK.getAndAdd(this, -1) == 1) {
                 return;
@@ -1064,13 +995,8 @@ public final class CCreatureController {
         }
     }
 
-    // SetActor/session changes may be observed by another completion thread.
     private volatile User actor;
-    // Even values denote stable actors; odd values mean SetActor is changing
-    // the identity. A ticket captures this epoch, not just the session stamp,
-    // so an old action cannot execute on a different actor with the same stamp.
     private volatile int actorEpoch = 2;
-    // Keep the last stable CIO owner across the disconnect/cleanup boundary.
     private volatile int lastOwnerShard = -1;
 
     private byte currentType;
@@ -1102,12 +1028,11 @@ public final class CCreatureController {
     private final CAttackWaitAction attackWaitAction;
     private final CMoveToTargetAction moveToTargetAction;
     private final CMoveToTargetWaitAction moveToTargetWaitAction;
-    
+
     private final CSkillAction skillAction;
     private final CGetItemAction getItemAction;
-    
+
     private final CGeneralAction generalAction;
-    // Only the serializer creates and uses this action. Slots retain the request data.
     private CPrivateStoreAction privateStoreAction;
 
     public CCreatureController(User actor) {
@@ -1138,7 +1063,6 @@ public final class CCreatureController {
         return actor;
     }
 
-    // Existing per-PC controller is the lifetime owner of combat scratch.
     CAttackAction attackAction() {
         return attackAction;
     }
@@ -1167,11 +1091,6 @@ public final class CCreatureController {
         return pendingType != ACTION_NONE;
     }
 
-    // ---------------------------------------------------------------------
-    // Packet / AI entry points
-    // ---------------------------------------------------------------------
-
-    /** All actions enter this controller's existing 32-slot sequencer. */
     private void SubmitEntry(byte type, int a0, int a1, int a2, int a3,
             long l0, double d0, Object o0, String s0, int flags) {
         final User pc = actor;
@@ -1190,8 +1109,6 @@ public final class CCreatureController {
         final int mapId = pc.getMapId();
         if (actor != pc || actorEpoch != epoch || pc.getSessionStamp() != stamp
                 || pc.get_teleport() || pc.teleportTimerEpoch() != teleportEpoch) return;
-        // MOVE's unused flags word carries the map; l0 carries the complete
-        // monotonic receive timestamp. No boxing or extra ring storage.
         if (!executeOrPublish(EXEC_ACTION, ACTION_MOVE, x, y, heading & 7,
                 teleportEpoch, receivedNanos, 0L, mapId, null, null, stamp, epoch)
                 && actor == pc && actorEpoch == epoch && pc.getSessionStamp() == stamp
@@ -1209,10 +1126,6 @@ public final class CCreatureController {
                 auto ? FLAG_AUTO_ATTACK : 0);
     }
 
-    /**
-     * Combat execution now crosses the world-level attack boundary first.
-     * The underlying target onAction semantics are still preserved by CWorld.attack().
-     */
     void DoAttack(User attacker, CCreature target) {
         CWorld.getInstance().attack(attacker, target);
     }
@@ -1243,7 +1156,7 @@ public final class CCreatureController {
             int targetId,
             int targetX,
             int targetY) {
-    	
+
         if (actor == null || item == null) {
             return;
         }
@@ -1254,12 +1167,6 @@ public final class CCreatureController {
                 CGeneralAction.TYPE_WAND);
     }
 
-    /**
-     * 현재 action이 없으면 즉시 first action으로 올리고,
-     * 있으면 pending 최신 1개 슬롯에 넣는다.
-     *
-     * auto attack / attack wait는 수동 입력이 들어오면 즉시 양보한다.
-     */
     private void Submit(
             byte type,
             int a0,
@@ -1276,7 +1183,6 @@ public final class CCreatureController {
         if (pc == null) return;
         if (type == ACTION_MOVE && (pc.get_teleport() || pc.teleportTimerEpoch() != a3
                 || pc.getMapId() != flags)) return;
-        // An open store occupies the actor, including ground-item pickup.
         if (pc.isPrivateShop() && switch (type) {
             case ACTION_MOVE, ACTION_MOVE_TO_TARGET, ACTION_MOVE_TO_TARGET_WAIT,
                     ACTION_ATTACK, ACTION_ATTACK_WAIT, ACTION_SKILL, ACTION_GET_ITEM -> true;
@@ -1288,7 +1194,6 @@ public final class CCreatureController {
             return;
         }
 
-        // Validate wand usage only inside the serialized action executor.
         if (type == ACTION_GENERAL && flags == CGeneralAction.TYPE_WAND
                 && (currentType == ACTION_ATTACK
                         || currentType == ACTION_ATTACK_WAIT
@@ -1347,7 +1252,6 @@ public final class CCreatureController {
         SetPending(type, a0, a1, a2, a3, l0, d0, o0, s0, flags);
     }
 
-    /** Runs only after a store start published on this character's serializer. */
     void OnPrivateStoreOpened() {
         stopActions();
     }
@@ -1358,7 +1262,6 @@ public final class CCreatureController {
         if (currentType != ACTION_NONE) EndCurrent(false, false);
     }
 
-    /** The teleport may hold the actor monitor while an in-flight walk needs it. */
     public void ResetAfterTeleport() {
         final int epoch = actorEpoch;
         final User pc = actor;
@@ -1374,8 +1277,6 @@ public final class CCreatureController {
     }
 
     private boolean isInterruptibleAutoCurrent(byte incomingType, int incomingFlags) {
-        // A manual tile input takes over an automatic server chase/wait.
-        // Keeping it in the replaceable pending slot would lose its origin.
         if (incomingType == ACTION_MOVE && (currentType == ACTION_MOVE_TO_TARGET
                 || currentType == ACTION_MOVE_TO_TARGET_WAIT)) return true;
         if (currentType != ACTION_ATTACK && currentType != ACTION_ATTACK_WAIT) {
@@ -1386,14 +1287,9 @@ public final class CCreatureController {
             return false;
         }
 
-        // 새 auto attack target은 pending으로 순서 보존.
         return incomingType != ACTION_ATTACK
                 || (incomingFlags & FLAG_AUTO_ATTACK) == 0;
     }
-
-    // ---------------------------------------------------------------------
-    //  controller flow
-    // ---------------------------------------------------------------------
 
     public void DoFirstAction() {
         if (currentType == ACTION_NONE) {
@@ -1561,7 +1457,6 @@ public final class CCreatureController {
         timerArmed = CIOThreadCallback.getInstance().scheduleActionTimer(
                 this, TIMER_ACTION, generation, delayMs);
         if (!timerArmed && currentType != ACTION_NONE) {
-            // A failed admission cannot leave the action indefinitely armed.
             EndCurrent(false, true);
         }
     }
@@ -1577,8 +1472,6 @@ public final class CCreatureController {
     public void Reset() {
         final User pc = actor;
         if (pc != null) {
-            // Controller reset belongs to the controller serializer, not
-            // the unrelated CIO timer owner's game-command queue.
             final int epoch = actorEpoch;
             if ((epoch & 1) == 0 && actorEpoch == epoch) {
                 executeOrPublish(EXEC_RESET, 0, 0, 0, 0, 0,
@@ -1586,9 +1479,6 @@ public final class CCreatureController {
             }
             return;
         }
-        // Null-actor cleanup must also enter the controller sequencer.
-        // A direct reset here would race an in-flight action or timer.
-        // The epoch prevents this reset from clearing a subsequently bound actor.
         final int epoch = actorEpoch;
         if ((epoch & 1) == 0 && actorEpoch == epoch) {
             executeOrPublish(EXEC_RESET, 0, 0, 0, 0, 0,
@@ -1596,9 +1486,7 @@ public final class CCreatureController {
         }
     }
 
-    /** Runs only on the controller serializer; stale action timers are invalidated by EndCurrent. */
     private void stopPssAutoDirect() {
-        // A skill can park an auto-attack in the resume slot. Clear it first.
         ClearAutoResume();
         if ((pendingType == ACTION_ATTACK && (pflags & FLAG_AUTO_ATTACK) != 0)
                 || ((pendingType == ACTION_MOVE_TO_TARGET
@@ -1619,8 +1507,6 @@ public final class CCreatureController {
         ++timerGeneration;
         timerArmed = false;
         final User pc = actor;
-        // A landing ends pending actions, but the item group deadline survives
-        // normal, forced and overflow teleports. Full controller resets keep their old policy.
         if (clearItemReuse && pc != null) pc.getSharedReuseDelaysOfItems().RemoveReuseDelayAll();
         ClearAutoResume();
 
@@ -1635,10 +1521,6 @@ public final class CCreatureController {
         ClearCurrent();
         ClearPending();
     }
-
-    // ---------------------------------------------------------------------
-    // Action transitions used by C*Action
-    // ---------------------------------------------------------------------
 
     void EnterAttackWait(int delayTicks) {
         if (currentType != ACTION_ATTACK) {
@@ -1701,7 +1583,6 @@ public final class CCreatureController {
             }
         }
 
-        // OnEnd가 다른 current를 직접 세팅했다면 덮지 않는다.
         if (currentType == oldType) {
             ClearCurrent();
         }
@@ -1805,10 +1686,6 @@ public final class CCreatureController {
         pflags = 0;
     }
 
-    // ---------------------------------------------------------------------
-    // Current payload accessors. Action package only.
-    // ---------------------------------------------------------------------
-
     int i0() { return c0; }
     int i1() { return c1; }
     int i2() { return c2; }
@@ -1831,4 +1708,3 @@ public final class CCreatureController {
         return moveAction.moveStep(actor, sx, sy, heading, nowMs, System.nanoTime(), false);
     }
 }
-

@@ -1,3 +1,4 @@
+// 요리 아이템의 사용 요청을 받아 섭취 효과를 적용한다.
 package l1j.server.server.model.item.cooking;
 
 import l1j.server.server.model.Instance.CItem;

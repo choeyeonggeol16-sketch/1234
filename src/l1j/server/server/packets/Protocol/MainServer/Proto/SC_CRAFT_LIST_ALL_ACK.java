@@ -1,17 +1,20 @@
+// 전체 제작 목록을 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.item.CDefinitionScript;
-
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.Config;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Craft.Craft;
@@ -24,18 +27,13 @@ public final class SC_CRAFT_LIST_ALL_ACK {
 
     private static final Logger _log = Logger.getLogger(SC_CRAFT_LIST_ALL_ACK.class.getName());
 
-    /*
-     * 단일 제작 목록 protobuf chunk 제한.
-     * 실제 전송은 write completion 기반으로 한 청크씩 진행하므로
-     * 전체 1.2MB를 한꺼번에 Client queue에 밀어 넣지 않는다.
-     */
     private static final int SAFE_CHUNK_BYTES = 55300;
     private static final AtomicLong SEND_SEQUENCE = new AtomicLong();
-    
+
     private static final long CRAFT_CHUNK_DELAY_MS = 50L;
 
-    private static final java.util.concurrent.atomic.AtomicInteger BATCH_TRANSACTION =
-            new java.util.concurrent.atomic.AtomicInteger(0);
+    private static final AtomicInteger BATCH_TRANSACTION =
+            new AtomicInteger(0);
 
     static int nextBatchTransaction() { return BATCH_TRANSACTION.getAndIncrement(); }
     public static final int CRAFT_ITEM_SUCCESS_MILLIONS = 1000000;
@@ -48,13 +46,9 @@ public final class SC_CRAFT_LIST_ALL_ACK {
 
     private static final byte[] SAME_HASH_REPLY = makeErrorCache(RP_ERROR_SAME_HASH_VAL);
     private record NpcCatalog(byte[] ack, int[] craftIds) {}
-    private static volatile java.util.Map<Integer, NpcCatalog> npcCatalogs = java.util.Map.of();
+    private static volatile Map<Integer, NpcCatalog> npcCatalogs = Map.of();
 
     private SC_CRAFT_LIST_ALL_ACK() {}
-
-    // ------------------------------------------------------------------
-    // 전체 제작 리스트 캐시
-    // ------------------------------------------------------------------
 
     public static void buildCaches() {
         CRecipeDB.rebuildPackets();
@@ -79,7 +73,6 @@ public final class SC_CRAFT_LIST_ALL_ACK {
                 w.end();
                 ++inChunk;
 
-                // 개수 제한 + body size 이중 제한
                 if (w.length() >= SAFE_CHUNK_BYTES || inChunk >= maxCount) {
                     caches.add(w.finishWithTrailer(ProtoMsg.SC_CRAFT_LIST_ALL_ACK));
                     w.reset();
@@ -87,13 +80,11 @@ public final class SC_CRAFT_LIST_ALL_ACK {
                 }
             }
 
-            // 마지막 데이터 chunk
             if (inChunk != 0) {
                 caches.add(w.finishWithTrailer(ProtoMsg.SC_CRAFT_LIST_ALL_ACK));
                 w.reset();
             }
 
-            // LOAD_FINISH
             w.enumV(1, RP_CRAFT_LOAD_FINISH);
             caches.add(w.finishWithTrailer(ProtoMsg.SC_CRAFT_LIST_ALL_ACK));
 
@@ -107,10 +98,6 @@ public final class SC_CRAFT_LIST_ALL_ACK {
             return w.finishWithTrailer(ProtoMsg.SC_CRAFT_LIST_ALL_ACK);
         }
     }
-
-    // ------------------------------------------------------------------
-    // 제작 목록 요청
-    // ------------------------------------------------------------------
 
     public static void send(final User pc, final byte[] hash_val) {
         if (pc == null) {
@@ -129,23 +116,12 @@ public final class SC_CRAFT_LIST_ALL_ACK {
             return;
         }
 
-        /*
-         * 제작 전체 목록을 이미 보내는 중이면
-         * SAME_HASH도 보내지 말고 그냥 무시한다.
-         *
-         * 전송 도중 다른 제작 응답이 끼면
-         * 클라 제작 로딩 상태가 깨질 수 있다.
-         */
         if (client.isCraftListSending()) {
             return;
         }
 
         final long curSecond = System.currentTimeMillis() / 1000L;
 
-        /*
-         * 전체 전송 중이 아닌 상태에서만
-         * 기존 연타 제한 적용.
-         */
         if (pc.getQuizTime() + 10 > curSecond) {
             Proto.sendRaw(pc, SAME_HASH_REPLY);
             return;
@@ -169,9 +145,6 @@ public final class SC_CRAFT_LIST_ALL_ACK {
             return;
         }
 
-        /*
-         * 여기서부터 이 클라이언트는 제작목록 전송 중.
-         */
         if (!client.beginCraftListSend()) {
             return;
         }
@@ -181,17 +154,13 @@ public final class SC_CRAFT_LIST_ALL_ACK {
         scheduleNextChunk(pc, client, caches, sendId, pc.getSessionStamp(), 0, 0L);
     }
 
-    // ------------------------------------------------------------------
-    // Write completion 기반 제작 목록 전송
-    // ------------------------------------------------------------------
-
     private static void sendNextChunk(
             final User pc,
-            final CUserSocket client, 
+            final CUserSocket client,
             final List<byte[]> caches,
-            final long sendId, 
+            final long sendId,
             final int stamp,
-            final int index, 
+            final int index,
             final long sentBytes) {
 
         if (!client.isCurrentCharacter(pc) || pc.getSessionStamp() != stamp) {
@@ -218,7 +187,7 @@ public final class SC_CRAFT_LIST_ALL_ACK {
             }
         } catch (Throwable t) {
             client.endCraftListSend();
-            _log.log(Level.SEVERE, String.format("[CRAFT SEND FAIL] id=%d idx=%d/%d IP=%s", 
+            _log.log(Level.SEVERE, String.format("[CRAFT SEND FAIL] id=%d idx=%d/%d IP=%s",
                     sendId, index, caches.size() - 1, client.getHostAddress()), t);
             return;
         }
@@ -226,14 +195,10 @@ public final class SC_CRAFT_LIST_ALL_ACK {
         final long nextSentBytes = sentBytes + bytes.length;
         final int nextIndex = index + 1;
 
-        /*
-         * 마지막 LOAD_FINISH까지 전송했으면
-         * 실제 소켓 drain 이후 sending 상태 해제.
-         */
         if (nextIndex >= caches.size()) {
             final boolean registered = client.whenWriteDrained(() -> {
                 client.endCraftListSend();
-                _log.info(String.format("[CRAFT SEND END] id=%d bytes=%d IP=%s", 
+                _log.info(String.format("[CRAFT SEND END] id=%d bytes=%d IP=%s",
                         sendId, nextSentBytes, client.getHostAddress()));
             });
 
@@ -243,16 +208,13 @@ public final class SC_CRAFT_LIST_ALL_ACK {
             return;
         }
 
-        /*
-         * 소켓 drain 후 다음 청크.
-         */
         final boolean registered = client.whenWriteDrained(
                 () -> scheduleNextChunk(pc, client, caches, sendId, stamp, nextIndex, nextSentBytes));
 
         if (!registered) {
             client.endCraftListSend();
             if (client.isConnected()) {
-                _log.warning(String.format("[CRAFT BACKPRESSURE] callback 등록 실패 id=%d idx=%d IP=%s", 
+                _log.warning(String.format("[CRAFT BACKPRESSURE] callback 등록 실패 id=%d idx=%d IP=%s",
                         sendId, index, client.getHostAddress()));
             }
         }
@@ -260,11 +222,11 @@ public final class SC_CRAFT_LIST_ALL_ACK {
 
     private static void scheduleNextChunk(
             final User pc,
-            final CUserSocket client, 
+            final CUserSocket client,
             final List<byte[]> caches,
-            final long sendId, 
+            final long sendId,
             final int stamp,
-            final int index, 
+            final int index,
             final long sentBytes) {
 
         if (!client.isCurrentCharacter(pc) || pc.getSessionStamp() != stamp) {
@@ -283,10 +245,6 @@ public final class SC_CRAFT_LIST_ALL_ACK {
                 });
     }
 
-    // ------------------------------------------------------------------
-    // NPC별 craft id list 캐시
-    // ------------------------------------------------------------------
-
     public static synchronized boolean buildNpcCaches() {
         final HashMap<Integer, NpcCatalog> map = new HashMap<>();
 
@@ -298,7 +256,7 @@ public final class SC_CRAFT_LIST_ALL_ACK {
                 map.put(rs.getInt("npc_id"), buildNpcCatalog(rs.getString("craft_list"), parsee));
             }
 
-            npcCatalogs = java.util.Map.copyOf(map);
+            npcCatalogs = Map.copyOf(map);
             return true;
 
         } catch (Exception e) {
@@ -306,11 +264,6 @@ public final class SC_CRAFT_LIST_ALL_ACK {
             return false;
         }
     }
-
-    
-    // ------------------------------------------------------------------
-    // NPC craft ID ACK
-    // ------------------------------------------------------------------
 
     private static NpcCatalog buildNpcCatalog(String csv, ArrangeParsee<Integer> parsee) {
         final Integer[] entries = csv == null || csv.isBlank() ? new Integer[0]
@@ -330,8 +283,8 @@ public final class SC_CRAFT_LIST_ALL_ACK {
                 w.int32(3, 0);
                 w.end();
             }
-            final int[] allowed = java.util.Arrays.copyOf(craftIds, count);
-            java.util.Arrays.sort(allowed);
+            final int[] allowed = Arrays.copyOf(craftIds, count);
+            Arrays.sort(allowed);
             return new NpcCatalog(w.finishWithTrailer(ProtoMsg.SC_CRAFT_ID_LIST_ACK), allowed);
         }
     }
@@ -343,7 +296,7 @@ public final class SC_CRAFT_LIST_ALL_ACK {
 
     static boolean offersRecipe(int npcId, int craftId) {
         final NpcCatalog catalog = npcCatalogs.get(npcId);
-        return catalog != null && java.util.Arrays.binarySearch(catalog.craftIds(), craftId) >= 0;
+        return catalog != null && Arrays.binarySearch(catalog.craftIds(), craftId) >= 0;
     }
 
     public static void onDisconnect(CUserSocket client) {

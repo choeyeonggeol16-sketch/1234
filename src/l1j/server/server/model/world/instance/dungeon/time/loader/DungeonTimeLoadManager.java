@@ -1,3 +1,4 @@
+// 던전 이용 시간 관리에 필요한 설정과 자료를 불러온다.
 package l1j.server.server.model.world.instance.dungeon.time.loader;
 
 import java.util.Calendar;

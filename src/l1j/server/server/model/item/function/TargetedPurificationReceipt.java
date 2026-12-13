@@ -1,17 +1,14 @@
+// 정화 결과물을 소지할 수 있는지 확인하고 교환을 확정한다.
 package l1j.server.server.model.item.function;
 
 import l1j.server.Config;
-import l1j.server.server.IdFactory;
-import l1j.server.server.model.inventory.CInventoryTransaction;
-import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-import l1j.server.server.shared.GameRandom;
-import l1j.server.server.templates.CItemConstInfo;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import static l1j.server.server.model.item.function.WeaponTransformationTables.*;
+import l1j.server.server.shared.GameRandom;
 
-/** Dedicated item action; original transaction and effect ordering preserved. */
 final class TargetedPurificationReceipt {
     private TargetedPurificationReceipt() {}
 
@@ -38,7 +35,6 @@ final class TargetedPurificationReceipt {
         } else if (reagentId >= 40926 && reagentId <= 40929
                 && targetId >= (41173 + (reagentId - 40926) * 3)
                 && targetId <= (41175 + (reagentId - 40926) * 3)) {
-            // The old roll was Random.nextInt(99) + 1 (1..99), strict '<'.
             success = GameRandom.nextInt(99) + 1 < Config.CREATE_CHANCE_MYSTERIOUS;
             resultId = targetId - 12;
             destroyTargetOnFailure = false;

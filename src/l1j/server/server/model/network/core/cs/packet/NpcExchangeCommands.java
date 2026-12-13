@@ -1,23 +1,26 @@
+// 교환 조건을 확인하고 지정한 아이템을 지급한다.
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.server.datatables.CObjectDB;
-import l1j.server.server.model.Instance.CNPC;
-import l1j.server.server.model.CWorld;
-import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.inventory.CInventory;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.Random;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import l1j.server.server.model.inventory.CInventoryTransaction;
+
+import l1j.server.server.datatables.CObjectDB;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
-import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
+import l1j.server.server.model.inventory.CInventory;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.item.CItemId;
+import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
+import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
+import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.templates.CItemConstInfo;
 
-/** NPC-specific item exchanges; one existing receipt per accepted command. */
 final class NpcExchangeCommands {
     private static final Logger LOG = Logger.getLogger(NpcExchangeCommands.class.getName());
     private static final int[] GOLEM_LEFT = {5, 145, 52, 125, 99, 32};
@@ -35,7 +38,6 @@ final class NpcExchangeCommands {
             case 'D' -> 3; case 'E' -> 4; case 'F' -> 5; default -> -1;
         };
         if (i < 0) return tail;
-        // Original A requires possession of 30,000 but charges 3,000. Do not change price policy.
         if (!pc.getInventory().HaveUnequippedItemByClassIdEnchanted(GOLEM_LEFT[i], 7, 1)
                 || !pc.getInventory().HaveUnequippedItemByClassIdEnchanted(GOLEM_RIGHT[i], 7, 1)
                 || !has(pc, 41246, 30000)) return "joegolem15";
@@ -81,7 +83,6 @@ final class NpcExchangeCommands {
     }
 
     static String rune(User pc, int npcId, String command, String tail) {
-        // Original rune menu is case-sensitive.
         if (command.length() != 1) return tail;
         final int i = command.charAt(0) - 'A';
         if (i < 0 || i >= RUNE_MESSAGES.length) return tail;
@@ -109,7 +110,6 @@ final class NpcExchangeCommands {
                 if (pouch) SC_SystemMessage.send(pc, RUNE_MESSAGES[i]);
                 else SC_NPCTalkReturn.send(pc, pc.getId(), "seirune6");
             });
-            // Original caller initializes htmlid to null; no additional NPC HTML is due.
             return null;
         } catch (RuntimeException e) {
             LOG.log(Level.WARNING, "NPC rune exchange rejected", e);
@@ -122,11 +122,8 @@ final class NpcExchangeCommands {
         if (!has(pc, CItemId.ADENA, 10000)) return "camus3";
         try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, 200007)) {
             if (!debitLegacy(tx, pc, CItemId.ADENA, 10000)) return "camus3";
-            // Same four equally likely, consecutive IDs and same shared RNG.
             CItem reward = tx.grant(210106 + random.nextInt(4), 1);
             if (reward == null) return "camus3";
-            // Use the staged reward rather than createItem(), which registers a
-            // second object in CWorld even for a name-only lookup.
             final String rewardName = reward.getNumberedName(1);
             tx.onFailure(() -> SC_NPCTalkReturn.send(pc, npcObjectId, "camus3"));
             tx.commitAfterInventoryRelease(() -> {
@@ -156,14 +153,11 @@ final class NpcExchangeCommands {
         }
     }
 
-    // Immutable-by-convention recipe tables, initialized once rather than per click.
     private static final int[] JAPE_REWARDS = {41093, 41094, 41095, 41096, 41098, 41099, 41100, 41101};
     private static final int[] JAPE_COSTS = {1000, 5000, 10000, 100000};
     private static final int[] EVA_COSTS = {300, 500, 1000};
     private static final int[] EVA_COUNTS = {1, 2, 5};
     private static final String[] EVA_MISSING = {"에바의 은총 총 [300]개가 필요하다오..", "에바의 은총 총 [500]개가 필요하다오..", "에바의 은총 총 [1000]개가 필요하다오.."};
-    // Rows: reward id, required gem/scroll id, required count, optional scale id.
-    // 'c' was unreachable in the original: a second 'b' branch. Preserve reachability.
     private static final int[][] BAMUT = {
         {222307, 40053, 10, 40393}, {22359, 40052, 10, 40396}, null,
         {222309, 40054, 10, 40395}, {222307, 560030, 1, 0}, {22359, 560033, 1, 0},
@@ -174,8 +168,8 @@ final class NpcExchangeCommands {
         "마물의 기운(50), 최고급 사파이어(10), 수룡 비늘(5)", "마물의 기운(50), 화령 속성 변환 주문서(1)",
         "마물의 기운(50), 지령 속성 변환 주문서(1)", "마물의 기운(50), 풍령 속성 변환 주문서(1)", "마물의 기운(50), 수령 속성 변환 주문서(1)"
     };
-    private static final java.util.Comparator<CItem> ENCHANT_ORDER =
-            java.util.Comparator.comparingInt(CItem::getEnchantLevel);
+    private static final Comparator<CItem> ENCHANT_ORDER =
+            Comparator.comparingInt(CItem::getEnchantLevel);
 
     private static int menuIndex(String command, int size) {
         if (command.length() != 1) return -1;
@@ -300,8 +294,6 @@ final class NpcExchangeCommands {
         }
     }
 
-
-    // Fire golem (5066): exact original candidate priority and case-sensitive axe menus.
     private static final int[][] FIRE_WEAPON_INPUTS = {
         {5, 6, 32, 37, 41, 42, 52, 64, 99, 104, 125, 129, 131, 145, 148, 180, 181},
         {500, 501}, {503, 504}, {81, 177, 194, 13}, {81, 177, 194, 13}, {605}, {151}
@@ -331,7 +323,6 @@ final class NpcExchangeCommands {
         final int output = staff ? 202003 : axe ? (axeIndex < 3 ? 203015 : 203016) : FIRE_WEAPON_OUTPUTS[index >>> 1];
         final int outputEnchant = staff ? (index == 10 ? 0 : index == 11 ? 8 : 9)
                 : axe ? FIRE_AXE_OUTPUT_ENCHANT[axeIndex] : 7 + (index & 1);
-        // Gear is nonstackable. Never change enchant on a grant which could merge into an existing stack.
         CItemConstInfo definition = CObjectDB.LoadItem().getTemplate(output);
         if (definition == null || definition.isStackable()) {
             SC_SystemMessage.send(pc, missing);
@@ -359,7 +350,6 @@ final class NpcExchangeCommands {
                 return tail;
             }
             reward.setEnchantLevel(outputEnchant);
-            // Original command 11 uses storeItem(int,int) without an explicit 403 message.
             final String rewardName = index == 10 ? null : reward.getLogName();
             tx.onFailure(() -> { SC_SystemMessage.send(pc, missing); sendTail(pc, npcObjectId, tail); });
             tx.commitAfterInventoryRelease(() -> {
@@ -397,8 +387,6 @@ final class NpcExchangeCommands {
         return false;
     }
 
-    /** Legacy first-stack and stable lowest-enchant order. Multi-unit nonstackable
-     * templates use a temporary snapshot only on that uncommon path; no shared scratch state. */
     static boolean debitRecipe(CInventoryTransaction tx, User pc, int template, int count) {
         CItemConstInfo def = CObjectDB.LoadItem().getTemplate(template);
         if (def == null || count <= 0) return false;
@@ -409,7 +397,7 @@ final class NpcExchangeCommands {
             if (tx.GetPreparedItemAmount(pc, item) > 0) items[eligible++] = item;
         }
         if (eligible < count) return false;
-        if (eligible > count) java.util.Arrays.sort(items, 0, eligible, ENCHANT_ORDER);
+        if (eligible > count) Arrays.sort(items, 0, eligible, ENCHANT_ORDER);
         for (int i = 0; i < count; i++) if (!tx.debit(pc, items[i], 1)) return false;
         return true;
     }
@@ -424,7 +412,6 @@ final class NpcExchangeCommands {
         return CObjectDB.LoadItem().getTemplate(itemId) != null && pc.getInventory().HaveItemByClassId(itemId, count);
     }
 
-    /** Choose the first stack or the lowest-enchant eligible nonstackable row. */
     static boolean debitLegacy(CInventoryTransaction tx, User pc, int template, int count) {
         CItemConstInfo def = CObjectDB.LoadItem().getTemplate(template);
         if (def == null) return false;
@@ -433,7 +420,7 @@ final class NpcExchangeCommands {
             return count > 0 && item != null && tx.GetPreparedItemAmount(pc, item) >= count
                     && tx.debit(pc, item, count);
         }
-        if (count != 1) return false; // no multi-unit nonstackable recipes in these handlers
+        if (count != 1) return false;
         CItem chosen = null;
         for (CItem item : pc.getInventory().GetUnequippedItemListByClassID(template)) {
             if (tx.GetPreparedItemAmount(pc, item) <= 0) continue;
@@ -454,7 +441,6 @@ final class NpcExchangeCommands {
         final int objectId = npc.getId();
         final String npcName = npc.getNpcTemplate().get_name();
         final CItemConstInfo definition = CObjectDB.LoadItem().getTemplate(rewardId);
-        // Never apply an enchant to a grant that could have merged with a live stack.
         if (definition == null || definition.isStackable()) return fireArmorFailure(pc, tail);
         try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, 5066)) {
             if (!debitEnchant(tx, pc, 20110, enchant + 7)
@@ -500,15 +486,12 @@ final class NpcExchangeCommands {
             SC_ServerMessage.send(pc, 143, npcName, item.getLogName());
             return true;
         } finally {
-            // A merged stack never adopts the newly registered world object.
-            // On a rejected insertion, retain it only if the destination did adopt it.
             if (stored != item && (destination == null || destination.GetByServerID(item.getId()) != item)
                     && world.findObject(item.getId()) == item) {
                 world.removeObject(item);
             }
         }
     }
-
 
     static String 비자야(User pc, Object obj, String command) {
         if (command.length() != 1 || command.charAt(0) < 'A' || command.charAt(0) > 'D') return "vjaya04";
@@ -573,7 +556,6 @@ final class NpcExchangeCommands {
                 SC_ServerMessage.send(pc, 143, npcName, name);
                 SC_NPCTalkReturn.send(pc, objid, "");
             });
-            // Invalidate on admission, not on a delayed response which could clear a newer menu.
             pc.clearPiersSelection(selection);
         } catch (RuntimeException e) {
             LOG.log(Level.WARNING, "NPC Piers exchange rejected", e);
@@ -595,7 +577,7 @@ final class NpcExchangeCommands {
                     || !pc.getInventory().HaveItemByClassId(40308, adena)) continue;
             list[listcount] = "+" + item.getEnchantLevel() + " " + item.getName();
             if (objectIds == null) objectIds = new int[list.length];
-            objectIds[listcount] = item.getId(); // bind exact owned object
+            objectIds[listcount] = item.getId();
             listcount++;
 		}
 		if (listcount == 0 || !pc.getInventory().HaveItemByClassId(40308, adena)) {
@@ -618,10 +600,9 @@ final class NpcExchangeCommands {
                 && (reward == 30020 || reward == 30021));
     }
 
-
     static String piers(User pc, CNPC npc, int objid, String command, String htmlid) {
         if (command.equals("a")) {
-            pc.setPiersSelection(null); // opening a new top-level menu invalidates previous selections
+            pc.setPiersSelection(null);
             int flags = 0;
             for (CItem item : pc.getInventory().GetUnequippedItemListByClassIDs(PIERS_INPUTS)) {
                 if (item.isEquipped()) continue;
@@ -652,7 +633,6 @@ final class NpcExchangeCommands {
         return htmlid;
     }
 
-    /** The donation and (if present) ring charge image share one receipt. */
     static void rechargeWeddingRing(User pc) {
         if (!pc.getInventory().HaveItemByClassId(CItemId.ADENA, 1000)) {
             SC_SystemMessage.send(pc, "아데나가 부족합니다.");
@@ -711,7 +691,6 @@ final class NpcExchangeCommands {
     }
 
     static int sharnaCount(String command) {
-        // Original 0..9, :..@, A..C select 1..20; all other commands default to 1.
         if (command.length() != 1) return 1;
         char c = Character.toUpperCase(command.charAt(0));
         return c >= '0' && c <= 'C' ? c - '0' + 1 : 1;
@@ -719,13 +698,12 @@ final class NpcExchangeCommands {
 
     static String sharna(User pc, int objectId, String command, String npcName) {
         int itemId = sharnaItem(pc.getLevel());
-        if (itemId == 0) return "sharna5"; // no valid reward at this level; never charge.
+        if (itemId == 0) return "sharna5";
         int count = sharnaCount(command);
         return paidPurchase(pc, 200075, objectId, CItemId.ADENA, count * 2500,
                 itemId, count, "sharna3", "sharna5", npcName, null);
     }
 
-    /** One paid receipt; don't retain the target NPC or send a success page before commit. */
     private static String paidPurchase(User pc, int npcId, int objectId,
             int costId, int cost, int rewardId, int count, String success, String failure,
             String npcName, String message) {
@@ -769,11 +747,8 @@ final class NpcExchangeCommands {
         }
     }
 
-
     private static final int[] ANTON_ARMOR = {20095, 20094, 20092, 20093};
 
-    /** Original class eligibility and command case are retained. The receipt
-     * never removes equipped gear and never publishes partially paid rewards. */
     static String veteran(User pc, CNPC npc, String command, String tail) {
         if (command.length() != 1) return tail;
         final char c = command.charAt(0);
@@ -797,7 +772,6 @@ final class NpcExchangeCommands {
             } else {
                 final int first = index < 3 ? 1126 : 22328;
                 CItem chosen = null;
-                // First available template ID, then lowest enchant, in inventory order.
                 for (int template = first; template < first + 8 && chosen == null; template++) {
                     for (CItem item : pc.getInventory().GetUnequippedItemListByClassID(template)) {
                         if (item.isEquipped() || item.getCount() <= 0) continue;
@@ -851,7 +825,6 @@ final class NpcExchangeCommands {
         final int objectId = npc.getId();
         final String npcName = npc.getNpcTemplate().get_name();
         final CItemConstInfo definition = CObjectDB.LoadItem().getTemplate(rewardId);
-        // Never apply an enchant to a grant that could have merged with a live stack.
         if (definition == null || definition.isStackable()) return antonFailure(pc, tail);
         try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, 70614)) {
             if (enchanted ? !debitEnchant(tx, pc, 20110, enchant + 7)

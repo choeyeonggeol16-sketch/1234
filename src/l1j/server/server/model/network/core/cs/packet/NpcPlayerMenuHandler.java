@@ -1,11 +1,12 @@
+// 사용자 메뉴에서 선택한 소환과 변신을 처리한다.
 package l1j.server.server.model.network.core.cs.packet;
 
 import l1j.server.server.datatables.CObjectDB;
-import l1j.server.server.model.network.core.sc.packet.SC_CloseList;
-import l1j.server.server.model.character.transform.CTransform;
 import l1j.server.server.model.Instance.CNPC;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.Instance.CSummon;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.transform.CTransform;
+import l1j.server.server.model.network.core.sc.packet.SC_CloseList;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.templates.CNPCClassConst;
 
@@ -13,8 +14,6 @@ final class NpcPlayerMenuHandler {
     private NpcPlayerMenuHandler() {}
 
     static void handle(User requester, User target, String command) {
-        // The existing player-backed UI always emits its own object ID.
-        // GM commands use the separate, already authorized local route.
         if (requester != target) return;
         if (isAsciiNumber(command, 0)) {
             summonMonster(target, command);
@@ -25,7 +24,6 @@ final class NpcPlayerMenuHandler {
         }
     }
 
-    // Matches [0-9]+ from the indicated offset, with no Pattern/Matcher allocation.
     static boolean isAsciiNumber(String command, int offset) {
         int length = command.length();
         if (offset < 0 || offset >= length) return false;
@@ -39,33 +37,32 @@ final class NpcPlayerMenuHandler {
 	private static final String[] summonstr_list = new String[] { "7", "263", "519", "8", "264", "520", "9", "265", "521", "10", "266", "522",
 			"11", "267", "523", "12", "268", "524", "13", "269", "525", "14", "270", "526", "15", "271", "527",
 			"16", "17", "18", "274" };
-	
-	private static final int[] summonid_list = new int[] { 810820, 810821, 810822, // 28
-			810823, 810824, 810825, // 32
-			810826, 810827, 810828, // 36
-			810829, 810830, 810831, // 40
-			810832, 810833, 810834, // 44
-			810835, 810836, 810837, // 48
-			810839, 810838, 810840, // 52
-			810841, 810842, 810843, // 56
-			810844, 810845, 810846, // 60
-			810847, // 64
-			810848, // 68
-			810850, 810849 // 72 //-- 이부분 임.
 
-	}; // 소환몹 정하는 구문....
-	
+	private static final int[] summonid_list = new int[] { 810820, 810821, 810822,
+			810823, 810824, 810825,
+			810826, 810827, 810828,
+			810829, 810830, 810831,
+			810832, 810833, 810834,
+			810835, 810836, 810837,
+			810839, 810838, 810840,
+			810841, 810842, 810843,
+			810844, 810845, 810846,
+			810847,
+			810848,
+			810850, 810849
+
+	};
+
 	private static final int[] summonlvl_list = new int[] { 28, 28, 28, 32, 32, 32, 36, 36, 36, 40, 40, 40, 44, 44, 44, 48, 48, 48, 52, 52, 52,
-			56, 56, 56, 60, 60, 60, 64, 68, 72, 72 };// 술자 레벨제한
+			56, 56, 56, 60, 60, 60, 64, 68, 72, 72 };
 	private static final int[] summoncha_list = new int[] { 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8,
-			14, 36, 36, 50 };// 카리
-	
+			14, 36, 36, 50 };
+
 	private static void summonMonster(User pc, String s) {
 		int summonid = 0;
 		int levelrange = 0;
 		int summoncost = 0;
-		
-		// 소비구문
+
 		for (int loop = 0; loop < summonstr_list.length; loop++) {
 			if (s.equalsIgnoreCase(summonstr_list[loop])) {
 				summonid = summonid_list[loop];

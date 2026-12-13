@@ -1,19 +1,10 @@
+// 몬스터 도감의 전체 진행 상황을 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.MonsterBook.MonsterBookV2Info;
 
-/**
- * SC_MONSTER_BOOK_V2_INFO_NOTI (0x032A) — 몬스터북 V2 전체 정보 통지.
- * 와이어: info(f1, LEN 서브메시지 → MonsterBookV2Info)
- * ⚠ info 필드번호 1 가정 — generated readFrom에서 case 0x0000000A(=field 1) 확인.
- *   틀리면 body()의 1만 고치면 끝.
- */
 public final class SC_MONSTER_BOOK_V2_INFO_NOTI extends ProtoPacket {
 
     private MonsterBookV2Info _info;
@@ -33,15 +24,13 @@ public final class SC_MONSTER_BOOK_V2_INFO_NOTI extends ProtoPacket {
     public void set_info(MonsterBookV2Info val)  { _info = val; }
 
     @Override
-    public int msgId() { return ProtoMsg.SC_MONSTER_BOOK_V2_INFO_NOTI; }  
+    public int msgId() { return ProtoMsg.SC_MONSTER_BOOK_V2_INFO_NOTI; }
 
     @Override
     protected void body(ProtoWriter w) {
         writeFields(w, _info);
     }
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, MonsterBookV2Info _info) {
         if (_info == null) return;
         w.msg(1);

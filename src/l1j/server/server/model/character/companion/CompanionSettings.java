@@ -1,8 +1,7 @@
+// 펫 성장과 전투에 쓰이는 설정값을 불러온다.
 package l1j.server.server.model.character.companion;
 
-
 import l1j.server.server.model.item.CDefinitionScript;
-
 
 public class CompanionSettings {
 	public static int FRIEND_SHIP_MAX_GUAGE = 100000;
@@ -138,7 +137,7 @@ public class CompanionSettings {
 				case "MagnificationByCritical":
 					loaded_MAGNIFICATION_BY_CRITICAL = rs.getInt("val") * 0.01;
 					break;
-				case "MinumumDmg": // Earlier custom scripts used this spelling.
+				case "MinumumDmg":
 					if (!hasMinimumDmg) loaded_MINIMUM_DMG = rs.getInt("val");
 					break;
 				case "MinimumDmg":

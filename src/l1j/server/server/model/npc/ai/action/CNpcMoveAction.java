@@ -1,12 +1,9 @@
+// 지정된 좌표를 향해 NPC가 이동할 방향을 정하고 이동을 진행한다.
 package l1j.server.server.model.npc.ai.action;
 
-import l1j.server.server.shared.GameRandom;
-
-
 import l1j.server.server.model.CCreature;
-import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.npc.spawn.group.CMobGroupInfo;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.ai.core.PathFinder;
@@ -15,18 +12,10 @@ import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSki
 import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.npc.ai.AstarProvider;
 import l1j.server.server.model.npc.ai.NpcEventFactory;
+import l1j.server.server.model.npc.spawn.group.CMobGroupInfo;
+import l1j.server.server.shared.GameRandom;
 import l1j.server.server.utils.NpcAiUtil;
 
-/**
- * NPC movement action.
- *
- * PathNodeWorld  : macro/static route
- * PathFinder     : CalcMidDest-style short segment + local/chase
- * CMoveAction     : movement result translation / follow destination
- * WorldCollision : runtime dynamic occupancy
- *
- * Per-tick allocation 없음.
- */
 public final class CNpcMoveAction {
 
     static final int DIR_INVALID    = -1;
@@ -105,16 +94,10 @@ public final class CNpcMoveAction {
             final CNPC leader =
                     group != null ? group.getActiveLeader() : null;
             if (group == null || group.isLeader(creature)) {
-                // A follower became its own new group leader, or its group
-                // was disbanded while the last CIO timer was pending.
                 dMoveFormation.clear(creature);
                 return CNpcController.RESULT_DONE;
             }
 
-            // A leader may die, leave the group, switch maps or be
-            // replaced between selection and the CIO movement tick.
-            // This is a suspended FOLLOW_GROUP, not an invalid AI actor:
-            // never stop the whole NPC owner because its leader vanished.
             if (!validGroupLeader(creature, group, leader)) {
                 dMoveFormation.clear(creature);
                 CNpcController.sleep(creature, 500L);
@@ -133,11 +116,6 @@ public final class CNpcMoveAction {
             return dMoveToTarget.onTick(creature);
 
         case CNpcController.ACTION_MOVE:
-            /*
-             * PS_MOVE_AROUND has one owner only:
-             * ACTION_MOVE_AROUND_NATIVE -> CMoveAroundAction.
-             * ACTION_MOVE remains the legacy/generic no-target move hook.
-             */
             creature.noTargetNormal();
             return CNpcController.RESULT_DONE;
 
@@ -158,9 +136,6 @@ public final class CNpcMoveAction {
 
         switch (result) {
         case CNpcController.RESULT_DONE:
-            // MoveToFinished(0x41). Run the virtual callback only after the
-            // prior action is fully retired: a callback that submits MoveTo B
-            // must not be overwritten by A's subsequent doPendingAction().
             if (action == CNpcController.ACTION_MOVE_TO_POINT) {
                 final long completedXY = creature._scriptMoveGoalXY;
                 final boolean returning = dMoveTo.isReturningHome(creature);
@@ -173,9 +148,6 @@ public final class CNpcMoveAction {
                 creature.onMoveToFinished(
                         SetMoving.unpackX(completedXY),
                         SetMoving.unpackY(completedXY));
-                // guard_stand: after the exact return action completes, enter
-                // its timed idle action without a companion tick. Do not
-                // overwrite a new action submitted by the completion callback.
                 if (CStandAction.isGuard(creature)
                         && CNpcController.currentAction(creature) == CNpcController.ACTION_THINK
                         && creature.getTarget() == null && CStandAction.atHome(creature)
@@ -217,7 +189,6 @@ public final class CNpcMoveAction {
         }
     }
 
-    /** Retire native scripted MoveTo payload, never the combat _target. */
     static void clearScriptMove(final CNPC creature) {
         if (creature == null) return;
         creature._scriptMoveGoalXY = 0L;
@@ -228,10 +199,6 @@ public final class CNpcMoveAction {
         invalidatePath(creature);
     }
 
-    /**
-     * CNPC.moveDirection() 실제 구현.
-     * Point 객체를 만들지 않고 tile-line distance를 직접 계산한다.
-     */
     public static int direction(
             final CNPC creature,
             final int x,
@@ -260,10 +227,6 @@ public final class CNpcMoveAction {
         return directionInternal(creature, x, y, distance);
     }
 
-/*
-     * Direction 계산은 이동 결과만 반환한다.
-     * retarget/hate/give-up 같은 combat policy는 CMoveToTargetAction 책임이다.
-     */
     private static int directionInternal(
             final CNPC creature,
             final int x,
@@ -274,10 +237,6 @@ public final class CNpcMoveAction {
             return DIR_RETRY;
         }
 
-        /*
-         * 아주 먼 대상은 기존 fast direct-heading을 유지한다.
-         * 단 checkObject 실패를 INVALID로 뭉개지 않고 dynamic/static으로 분류한다.
-         */
         if (distance > 40D) {
             CNpcMoveAction.clearPathFailureState(creature);
 
@@ -301,14 +260,6 @@ public final class CNpcMoveAction {
                 creature.getMapId());
     }
 
-    /**
-     * PathFinder 결과를 allocation 없는 int state로 번역한다.
-     *
-     * 0..7           : STEP
-     * DIR_RETRY      : retry gate / already at segment destination
-     * DIR_SOFT_BLOCK : runtime dynamic obstruction
-     * DIR_HARD_BLOCK : static/no-route/exception
-     */
     static int pathDirection(
             final CNPC creature,
             final int x,
@@ -419,7 +370,6 @@ public final class CNpcMoveAction {
                 creature, creature != null ? creature.getMaster() : null);
     }
 
-    /** A group membership transition never follows a dead/foreign leader. */
     private static boolean validGroupLeader(
             final CNPC creature, final CMobGroupInfo group,
             final CNPC leader) {
@@ -432,7 +382,6 @@ public final class CNpcMoveAction {
                 && leader.getMapId() == creature.getMapId();
     }
 
-    /** Group followers own a formation slot, separate from pet/master follow. */
     public static boolean followGroup(
             final CNPC creature, final CNPC leader) {
         final CMobGroupInfo group =
@@ -444,8 +393,6 @@ public final class CNpcMoveAction {
             if (creature != null) {
                 CNpcController.sleep(creature, 500L);
             }
-            // Preserve CMoveAction's noTargetGroup contract (true means
-            // invalid AI). Lack of a leader only postpones this movement.
             return false;
         }
         return dMoveFormation.follow(creature, group, activeLeader);
@@ -481,7 +428,6 @@ public final class CNpcMoveAction {
         return stepFollowGoal(creature, packed) == CNpcController.RESULT_INVALID;
     }
 
-    /** Shared path/occupancy step; formation may replan after BLOCKED. */
     static byte stepFollowGoal(final CNPC creature, final long packed) {
         if (packed == SetMoving.NO_POS) {
             CNpcController.sleep(creature, 140L + (creature.getId() & 0x1f));
@@ -646,10 +592,7 @@ public final class CNpcMoveAction {
         return SetMoving.NO_POS;
     }
 
-    /** target이 없을 때의 기본 wander 구현. */
     public static void move(final CNPC creature) {
-        // The idle action may have been selected before a dialog/rest or
-        // template change. Recheck the physical movement gate on its owner.
         if (creature == null || !creature.isMovable() || creature.isRest()) {
             return;
         }
@@ -927,7 +870,6 @@ public final class CNpcMoveAction {
             count++;
         }
 
-        /* threshold를 +2 cycle increment가 건너뛰지 않게 crossing을 정규화한다. */
         if (beforeCount < 4 && count > 4) {
             count = 4;
         } else if (beforeCount < 8 && count > 8) {

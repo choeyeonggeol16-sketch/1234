@@ -1,3 +1,4 @@
+// 현재 위치가 아지트에 속하는지 확인하고 이동과 재접속 지점을 찾는다.
 package l1j.server.server.model.world.residence;
 
 import java.util.ArrayList;
@@ -9,9 +10,6 @@ import l1j.server.server.types.Point;
 
 public final class CHouseLocation {
 
-    // =========================
-    // Teleport Locs 
-    // =========================
     private static final int[] TELEPORT_LOC_MAPID = { 4, 4, 4, 350 };
 
     private static final Point[] TELEPORT_LOC_GIRAN = {
@@ -38,19 +36,16 @@ public final class CHouseLocation {
 
     private CHouseLocation() {}
 
-    // =========================
-    // 내부 하우스 맵 범위 (원본: 5068~5123)
-    // =========================
     private static final short INNER_MAP_MIN = 5068;
     private static final short INNER_MAP_MAX = 5123;
     private static final int INNER_MAP_SIZE = (INNER_MAP_MAX - INNER_MAP_MIN) + 1;
 
     private static final class Cache {
-        final short[] innerMapToHouseIndex;  // [mapId - INNER_MAP_MIN] -> houseIndex
-        final int[] indexToHouseId;          // [houseIndex] -> houseId (0은 없음)
+        final short[] innerMapToHouseIndex;
+        final int[] indexToHouseId;
 
         final int map4MinX, map4MinY, map4W, map4H;
-        final short[] map4TileHouseIndex;    // [(y-minY)*W + (x-minX)] -> houseIndex
+        final short[] map4TileHouseIndex;
 
         Cache(short[] inner, int[] idxToId, int minX, int minY, int w, int h, short[] tile) {
             this.innerMapToHouseIndex = inner;
@@ -66,37 +61,27 @@ public final class CHouseLocation {
     private static final Object REBUILD_LOCK = new Object();
     private static volatile Cache C = buildCache();
 
-    // 디버그/검증을 켜고 싶으면 true
     private static final boolean VERIFY_NO_OVERLAP_ON_BUILD = false;
 
-    // =========================
-    // 외부에서 리로드 시 호출 가능
-    // =========================
     public static void rebuildCaches() {
         synchronized (REBUILD_LOCK) {
             C = buildCache();
         }
     }
 
-    // =========================
-    //  API: houseId를 O(1)로 반환
-    // =========================
     public static int getHouseIdAt(int x, int y, short mapId) {
         final Cache c = C;
 
-        // 1) 내부맵(5068~5123)
         if (mapId >= INNER_MAP_MIN && mapId <= INNER_MAP_MAX) {
             final short idx = c.innerMapToHouseIndex[mapId - INNER_MAP_MIN];
             return (idx == 0 || idx >= c.indexToHouseId.length) ? 0 : c.indexToHouseId[idx];
         }
 
-        // 2) 외부맵: map4만
         if (mapId != 4) return 0;
 
         final int dx = x - c.map4MinX;
         final int dy = y - c.map4MinY;
 
-        // 음수 빠른 컷(분기 최소)
         if ((dx | dy) < 0) return 0;
         if (dx >= c.map4W || dy >= c.map4H) return 0;
 
@@ -109,32 +94,28 @@ public final class CHouseLocation {
         return getHouseIdAt(x, y, mapId) != 0;
     }
 
-    // “아지트 번호=하우스ID” 판정: 진짜 O(1)
     public static boolean isInHouseLoc(int houseId, int x, int y, short mapId) {
         return getHouseIdAt(x, y, mapId) == houseId;
     }
 
-    // =========================
-    // Regen Location:
-    // =========================
     public static boolean isRegenLoc(User pc, int x, int y, short mapId) {
     	if (pc == null) return false;
 
     	switch (mapId) {
-    	case 4: { // 엄마나무(엘프만)
+        case 4: {
     		final int ls = x + y;
     		if (ls < 65374 || ls > 65408) return false;
     		final int lm = y - x;
     		if (lm < -734 || lm > -701) return false;
     		return pc.isElf();
     	}
-    	case 613: { // 수상한 마을
+        case 613: {
     		final int ls = x + y;
     		if (ls < 65638 || ls > 65672) return false;
     		final int lm = y - x;
     		return (lm >= 78 && lm <= 112);
     	}
-    	case 1001: { // 실베리아(흑마), 베히모스(용기사)
+        case 1001: {
     		final int ls = x + y;
     		if (ls < 65649 || ls > 65679) return false;
     		final int lm = y - x;
@@ -142,18 +123,15 @@ public final class CHouseLocation {
     		if (lm >= 49 && lm <= 78) return pc.isDragonknight();
     		return false;
     	}
-    	case 2005: // 숨겨진 계곡
+        case 2005:
     		return (x >= 32685 && x <= 32694) && (y >= 32845 && y <= 32854);
-    	case 622:  // 수상한 하늘정원
+        case 622:
     		return (x >= 32763 && x <= 32772) && (y >= 32824 && y <= 32834);
     	default:
     		return false;
     	}
     }
 
-    // =========================
-    // 텔레포트: 인덱스 방어
-    // =========================
     public static int[] getHouseTeleportLoc(int houseId, int number) {
         if (number < 0) number = 0;
         if (number >= TELEPORT_LOC_MAPID.length) number = TELEPORT_LOC_MAPID.length - 1;
@@ -183,9 +161,6 @@ public final class CHouseLocation {
         return HOUSE_IDS;
     }
 
-    // =========================
-    // House return and basement points
-    // =========================
     public static long getHouseRestartPoint(int houseId) {
         return switch (houseId) {
             case 262145 -> CSetting.PackRestartPoint(33371, 32652, 4);
@@ -270,11 +245,8 @@ public final class CHouseLocation {
         return loc;
     }
 
-    // =========================
-    // Cache Builder
-    // =========================
     private static final class Rect {
-        final int x1, y1, x2, y2; // inclusive
+        final int x1, y1, x2, y2;
         final short houseIndex;
         Rect(int x1, int y1, int x2, int y2, short houseIndex) {
             this.x1 = x1; this.y1 = y1; this.x2 = x2; this.y2 = y2;
@@ -283,17 +255,12 @@ public final class CHouseLocation {
     }
 
     private static Cache buildCache() {
-        // houseIndex 1..N 할당 + houseId 매핑 테이블
         final Builder b = new Builder(128);
 
-        // 내부맵(5068~5123) -> houseIndex 매핑
         final short[] inner = new short[INNER_MAP_SIZE];
 
-        // map4 외부 rect 수집
         final ArrayList<Rect> rects = new ArrayList<>(128);
 
-        // ===== 데이터는 “네가 준 전부” 기준 =====
-        // GIRAN 262145~262189 (inner 5068~5112)
         b.addHouse(262145); inner[5068 - INNER_MAP_MIN] = b.lastIndex();
         rects.add(new Rect(33368,32651,33375,32654,b.lastIndex()));
         rects.add(new Rect(33373,32655,33375,32657,b.lastIndex()));
@@ -449,7 +416,6 @@ public final class CHouseLocation {
         rects.add(new Rect(33443,32869,33449,32871,b.lastIndex()));
         rects.add(new Rect(33446,32872,33449,32876,b.lastIndex()));
 
-        // HEINE 327681~327691 (inner 5113~5123)
         b.addHouse(327681); inner[5113 - INNER_MAP_MIN] = b.lastIndex();
         rects.add(new Rect(33599,33213,33601,33214,b.lastIndex()));
         rects.add(new Rect(33602,33213,33610,33218,b.lastIndex()));
@@ -496,7 +462,6 @@ public final class CHouseLocation {
         rects.add(new Rect(33622,33442,33632,33446,b.lastIndex()));
         rects.add(new Rect(33629,33447,33632,33450,b.lastIndex()));
 
-        // GLUDIN 524289~524294
         b.addHouse(524289); rects.add(new Rect(32559,32669,32566,32676,b.lastIndex()));
         b.addHouse(524290); rects.add(new Rect(32548,32705,32556,32716,b.lastIndex())); rects.add(new Rect(32547,32710,32547,32716,b.lastIndex()));
         b.addHouse(524291); rects.add(new Rect(32537,32781,32544,32791,b.lastIndex()));
@@ -504,7 +469,6 @@ public final class CHouseLocation {
         b.addHouse(524293); rects.add(new Rect(32535,32807,32543,32818,b.lastIndex())); rects.add(new Rect(32534,32812,32534,32818,b.lastIndex()));
         b.addHouse(524294); rects.add(new Rect(32553,32814,32560,32821,b.lastIndex()));
 
-        // map4 타일 범위 계산
         int minX = Integer.MAX_VALUE, minY = Integer.MAX_VALUE;
         int maxX = Integer.MIN_VALUE, maxY = Integer.MIN_VALUE;
         for (int i = 0; i < rects.size(); i++) {
@@ -516,7 +480,6 @@ public final class CHouseLocation {
         }
 
         if (minX == Integer.MAX_VALUE) {
-            // 데이터가 없으면 빈 캐시
             return new Cache(inner, b.buildIndexToHouseId(), 0, 0, 0, 0, new short[0]);
         }
 
@@ -524,13 +487,11 @@ public final class CHouseLocation {
         final int h = (maxY - minY) + 1;
         final long sizeL = (long) w * (long) h;
         if (sizeL <= 0 || sizeL > Integer.MAX_VALUE) {
-            // 안전장치
             return new Cache(inner, b.buildIndexToHouseId(), 0, 0, 0, 0, new short[0]);
         }
 
         final short[] tile = new short[(int) sizeL];
 
-        //  오버랩 검증: 빌드 때만 실행
         fillTiles(tile, minX, minY, w, rects, VERIFY_NO_OVERLAP_ON_BUILD);
 
         return new Cache(inner, b.buildIndexToHouseId(), minX, minY, w, h, tile);
@@ -564,12 +525,8 @@ public final class CHouseLocation {
         }
     }
 
-    // 빌드 시 오버랩(겹침) 검사: 원본 데이터가 깨졌을 때 조기 폭발시켜 “버그 0”에 도움
-    
-
-    // houseIndex / houseId 테이블 생성기
     private static final class Builder {
-        private int[] idxToHouse; // 0은 없음
+        private int[] idxToHouse;
         private short last;
 
         Builder(int capHint) {

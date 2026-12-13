@@ -1,9 +1,10 @@
+// NPC의 이동과 공격, 아이템 획득 및 기술 사용에 필요한 행동 후보를 만든다.
 package l1j.server.server.model.npc.ai;
 
+import l1j.server.server.model.CCreature;
+import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.CNPC;
-import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.model.CCreature;
 
 public final class CDesireFactory {
     private CDesireFactory() { }
@@ -13,11 +14,6 @@ public final class CDesireFactory {
                 && CDesirePQ.canMoveSuperPoint(npc) ? CDesirePQ.PS_MOVE_SUPER_PT : CDesirePQ.PS_IDLE;
     }
 
-    /**
-     * CDesireFactory::MakeAttack (0x0041B520), represented by primitive
-     * CDesirePQ slots rather than allocating a CDesire object per event.
-     * This is the verified state/target/value registration path only.
-     */
     public static boolean MakeAttack(
             final CMonster npc,
             final CCreature target,
@@ -63,7 +59,6 @@ public final class CDesireFactory {
             final CCreature target = npc.getTarget() != null
                     && npc.getTarget().getId() == targetId
                     ? npc.getTarget() : null;
-            // An unrelated target is resolved and checked on dispatch.
             if (target != null && (target.isDead()
                     || target.getMapId() != npc.getMapId()
                     || (target.isInvisble()

@@ -1,14 +1,13 @@
+// 아덴 상점 이용 요청을 처리한다.
 package l1j.server.server.model.network.core.cs.packet;
-import l1j.server.server.model.network.core.sc.packet.SC_AdenShop;
 
 import l1j.server.Config;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.packets.Protocol.MainServer.Inventory.Proto.SC_WAREHOUSE_ITEM_LIST_NOTI;
-
+import l1j.server.server.model.network.core.sc.packet.SC_AdenShop;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
-import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
+import l1j.server.server.packets.Protocol.MainServer.Inventory.Proto.SC_WAREHOUSE_ITEM_LIST_NOTI;
 
 public final class CS_AdenShop {
 
@@ -38,18 +37,12 @@ public final class CS_AdenShop {
 
             switch (type) {
 
-            /*
-             * 아덴 상점 열기.
-             */
             case 1:
 
                 openShop(pc);
 
                 return;
 
-            /*
-             * 부가서비스 창고.
-             */
             case 6:
 
                 openSupplementaryWarehouse(
@@ -63,9 +56,6 @@ public final class CS_AdenShop {
 
         } catch (Exception e) {
 
-            /*
-             * 원본 runImpl() semantics 유지.
-             */
             e.printStackTrace();
         }
     }
@@ -83,7 +73,6 @@ public final class CS_AdenShop {
 
         if (Config.아덴상점타입
                 == Config.아덴상점엔샵아덴샵설정) {
-            // N-shop balance and purchasing were removed; do not redirect to Adena payment.
             SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, "현재 사용할 수 없는 상점입니다.");
             return;
         }

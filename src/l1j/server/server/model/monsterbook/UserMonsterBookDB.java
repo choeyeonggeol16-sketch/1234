@@ -1,3 +1,4 @@
+// 캐릭터의 도감 기록을 불러오고 저장하며 초기화 시점의 충돌을 막는다.
 package l1j.server.server.model.monsterbook;
 
 import java.sql.Connection;
@@ -39,7 +40,6 @@ public class UserMonsterBookDB {
             int active = activePersistence.get();
             if (active == RESETTING || expectedGeneration != generation) return false;
             if (activePersistence.compareAndSet(active, active + 1)) {
-                // A complete reset may have passed through zero before the CAS.
                 if (expectedGeneration == generation) return true;
                 endPersistence();
                 return false;
@@ -63,7 +63,7 @@ public class UserMonsterBookDB {
         .send_decks_noti(pc);
 
     }
-    
+
     public static UserMonsterBook readSnapshot(int characterId) {
         final int previousGeneration = generation;
         checkReadableGeneration(previousGeneration);
@@ -107,11 +107,11 @@ public class UserMonsterBookDB {
         UserMonsterBook bqs = pc.GetMonsterBook();
         if(bqs == null)
             return;
-        
+
         updateMonsterBook(bqs, true, pc.getCacheDSessionEpoch());
         pc.SetMonsterBook(null);
     }
-    
+
     public static UserMonsterBook LoadMonsterBook(User pc){
         try {
             UserMonsterBook data = readSnapshot(pc.getId());
@@ -152,8 +152,6 @@ public class UserMonsterBookDB {
                 if (bqs.NeedsPersistence()) {
                     final int characterId = bqs.get_object_id();
                     final MonsterBookUpdate update = bqs._PrepareUpdateMonsterBookDB(dispose);
-                    // Capture and admission are ordered under the book monitor.
-                    // CacheD keeps the immutable snapshot on the owner's FIFO across SQL failures.
                     final CacheD cache = CacheD.getInstance();
                     final Runnable save = () -> saveCurrentSnapshot(characterId, update, snapshotGeneration);
                     if (logoutEpoch != 0L) {
@@ -173,8 +171,6 @@ public class UserMonsterBookDB {
 
     public static void stageOrdinaryReward(CInventoryTransaction tx, UserMonsterBook book,
             int characterId, int criteriaId, int achievementId, int level) {
-        // Detached bytes, not live card/deck references, cross the CIO/DB boundary.
-        // Do not enqueue a separate snapshot before reserving the receipt.
         final byte[] preimage = book.save();
         tx.requireTables("mbook_characterinfo");
         tx.sql(con -> ApplyOrdinaryReward(con, characterId, criteriaId, achievementId, level, preimage));
@@ -195,9 +191,6 @@ public class UserMonsterBookDB {
             throw new SQLException("Invalid live Monster Book claim preimage: " + achievementId);
 
         if (level == 0) {
-            // Establish a missing first-claim row inside this very transaction.
-            // An existing row is never overwritten by this INSERT. Establish the
-            // primary key before locking it, as in ordinary snapshot persistence.
             try (PreparedStatement ps = con.prepareStatement(INSERT_SNAPSHOT)) {
                 ps.setInt(1, characterId);
                 ps.setBytes(2, preimage);
@@ -209,17 +202,12 @@ public class UserMonsterBookDB {
             throw new SQLException("Monster Book claim owner changed: " + characterId);
         final UserCard prior = saved.get_progress(criteriaId);
         final var priorAchievement = saved.get_achievement(achievementId);
-        // A missing/older quantity or completion bit can be supplied by the
-        // authoritative reserved User, but a durable stage cannot be rewound.
-        // Higher stages require the preceding reward to have committed already.
         if ((prior == null ? level != 0
                 : !prior.has_progress() || prior.get_current_ahcievement_level() != level
                     || prior.getCurrentQuantity() > progress.getCurrentQuantity())
                 || (priorAchievement != null && priorAchievement.get_get_reward()))
             throw new SQLException("Monster Book achievement is not claimable: " + achievementId);
 
-        // Merge only this card and its completion. Do not replace unrelated
-        // ordinary cards or a newer/rewarded weekly deck from the durable blob.
         progress.increase_current_achievement_level();
         saved.add_progresses(progress);
         if (priorAchievement == null) {
@@ -269,7 +257,6 @@ public class UserMonsterBookDB {
     private static void saveCurrentSnapshot(int characterId, MonsterBookUpdate update, int snapshotGeneration) {
         if (!beginPersistence(snapshotGeneration)) {
             if (snapshotGeneration != generation) return;
-            // If the wipe rolls back, CacheD retries this exact image.
             throw new RejectedExecutionException("Monster book system reset is in progress");
         }
         try {
@@ -303,8 +290,6 @@ public class UserMonsterBookDB {
         }
     }
 
-    // Card batches must never be inserted as full books. The owner lane has
-    // already admitted the full base, including any pending weekly rollover.
     static void RequestUpdateUserMonsterBook(Connection con, int characterId, UserMonsterBook changes)
             throws SQLException {
         if (!changes.has_object_id() || changes.get_object_id() != characterId || changes.has_decks())
@@ -320,8 +305,6 @@ public class UserMonsterBookDB {
 
     private static void saveFullSnapshot(Connection con, int characterId, UserMonsterBook incoming, byte[] bytes)
             throws SQLException {
-        // Establish the key first. Locking a missing row before
-        // INSERT could deadlock other first-time character saves.
         try (PreparedStatement ps = con.prepareStatement(INSERT_SNAPSHOT)) {
             ps.setInt(1, characterId);
             ps.setBytes(2, bytes);
@@ -365,8 +348,6 @@ public class UserMonsterBookDB {
                 if (book != null && book.HasPendingReward())
                     throw new IllegalStateException("Monster book reward is pending; retry reset after settlement");
             }
-            // No running write or receipt can cross the delete. The ordered
-            // workers retire queued images from the old generation on success.
             CTransaction.persistEconomy(GameRandom.receiptId(), 0, 0, new CTransaction.Mutation[] {con -> {
                 CTransaction.requireTransactionalTables(con, "mbook_characterinfo");
                 try (var statement = con.prepareStatement("DELETE FROM mbook_characterinfo")) {
@@ -391,8 +372,6 @@ public class UserMonsterBookDB {
         } catch (SQLException failure) {
             throw new IllegalStateException("Monster book system reset failed", failure);
         } finally {
-            // A failed acknowledgement may hide a committed DELETE. Do not
-            // let old images, rewards or logins proceed before reconciliation.
             if (!uncertain) activePersistence.set(0);
         }
     }

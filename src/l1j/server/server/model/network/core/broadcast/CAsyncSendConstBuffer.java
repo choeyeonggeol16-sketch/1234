@@ -1,3 +1,4 @@
+// 공유 송신 버퍼의 비동기 전송과 반환을 관리한다.
 package l1j.server.server.model.network.core.broadcast;
 
 import java.nio.BufferOverflowException;
@@ -5,15 +6,14 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CPledge;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.network.core.connection.CIOBufferEx;
 import l1j.server.server.model.network.core.connection.CIOBufferPool;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 
-/** One pooled plaintext frame shared by ordered per-socket sends. */
 public class CAsyncSendConstBuffer implements AutoCloseable {
     private final CSharedBroadcast.NativeWireWriter writer;
     private final int senderId;
@@ -22,7 +22,6 @@ public class CAsyncSendConstBuffer implements AutoCloseable {
     private boolean closed;
     private boolean freezing;
 
-    /** Materialize the frame when the first connected recipient is eligible. */
     public CAsyncSendConstBuffer(CSharedBroadcast.NativeWireWriter writer,
                                  int senderId,int pendingLimit) {
         this(writer, senderId, pendingLimit, 0);
@@ -57,12 +56,10 @@ public class CAsyncSendConstBuffer implements AutoCloseable {
 
     protected boolean exclude(int recipientId) { return false; }
     protected final int senderId() { return senderId; }
-    /** Returns true when the socket admits a SEND lease for the shared bytes. */
     public final boolean send(CUserSocket target, int recipientId) {
         return send(target, recipientId, false, null, null, null, 0, null, 0, null);
     }
 
-    /** Visual sends may refuse admission without disconnecting the receiver. */
     public final boolean sendBestEffort(CUserSocket target, int recipientId) {
         return send(target, recipientId, true, null, null, null, 0, null, 0, null);
     }
@@ -98,7 +95,6 @@ public class CAsyncSendConstBuffer implements AutoCloseable {
                 }
                 if (pending == null) return false;
                 if (closed) {
-                    // A writer can close its own broadcaster before it returns.
                     pending.release();
                     return false;
                 }
@@ -107,12 +103,8 @@ public class CAsyncSendConstBuffer implements AutoCloseable {
             frozen = source.retain();
         }
 
-        // Admission can run socket/session callbacks. Pin the source while
-        // copying without holding the broadcast monitor across those callbacks.
         final boolean admitted;
         try {
-            // Freezing a lazy source runs its writer. The audience or socket owner
-            // may change before it finishes, so recheck just before FIFO admission.
             boolean eligible = true;
             if (clan != null) eligible = target.isCurrentCharacter(recipient) && clan.isOnlineMember(recipient);
             else if (recipient != null) eligible = CSharedBroadcast.matchesScope(
@@ -146,10 +138,6 @@ public class CAsyncSendConstBuffer implements AutoCloseable {
         }
     }
 
-    /**
-     * Build final L1 bytes IN the borrowed native slab, no byte[] and no
-     * second native copy. The first reference is still owned by producer.
-     */
     static Source openWrittenSource(CUserSocket target,CSharedBroadcast.NativeWireWriter writer) {
         return openWrittenSource(target, writer, CIOBufferPool.SMALL_SEND_BYTES);
     }
@@ -168,13 +156,9 @@ public class CAsyncSendConstBuffer implements AutoCloseable {
             target.sealPooledWritableConstBuffer(source,length);
             return source;
         } catch(RuntimeException|Error failure) {
-            // Releasing a failed Native source must not replace the actual
-            // encoder/seal error. The release failure remains observable.
             try { source.release(); }
             catch(RuntimeException|Error releaseFailure) {
                 if(releaseFailure!=failure)failure.addSuppressed(releaseFailure);
-                // Do not treat a failed native slab release as an ordinary
-                // 16KiB overflow and proceed to allocate another source.
                 if(failure instanceof BufferOverflowException)
                     throw new IllegalStateException(
                             "Native oversized broadcast source release failed",failure);
@@ -201,18 +185,12 @@ public class CAsyncSendConstBuffer implements AutoCloseable {
         if (pending != null) pending.release();
     }
 
-    /** Used only after a failed SEND: distinguish a bad shared encoder from
-     * a recipient-local enqueue failure without re-encoding for every client.
-     * The ordinary hot path does not acquire this additional monitor.
-     */
     public final synchronized boolean hasFrozenSource() {
         return source != null;
     }
 
-    /** Owns the pooled plaintext until the producer and its in-flight copies release it. */
     public static final class Source {
         public final ByteBuffer wire;
-        /** Never published before sealing; null after seal. */
         public ByteBuffer mutableWire;
         private final AtomicInteger references = new AtomicInteger(1);
         private final CIOBufferPool javaPool;
@@ -228,7 +206,6 @@ public class CAsyncSendConstBuffer implements AutoCloseable {
         public void sealJava(int length) {
             if (mutableWire == null || length < 3 || length > 0xffff
                     || length > mutableWire.limit()) throw new IllegalArgumentException("Invalid shared frame length");
-            // The protocol header is little-endian even if a payload writer changes order.
             mutableWire.put(0, (byte) length).put(1, (byte) (length >>> Byte.SIZE));
             wire.position(0).limit(length);
             mutableWire = null;
@@ -241,9 +218,6 @@ public class CAsyncSendConstBuffer implements AutoCloseable {
             }
         }
         public void release() {
-            // Never transition through a negative refcount. A double release
-            // previously left -1, which retain() could increment and thereby
-            // resurrect an already released lease.
             for (;;) {
                 final int n = references.get();
                 if (n <= 0) throw new IllegalStateException("constant source double release");

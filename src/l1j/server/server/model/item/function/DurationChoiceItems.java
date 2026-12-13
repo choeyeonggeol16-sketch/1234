@@ -1,9 +1,10 @@
+// 공격 스킬별 효과 지속 시간을 선택한다.
 package l1j.server.server.model.item.function;
 
 import java.util.Random;
+
 import l1j.server.Config;
 
-/** One current configuration per skill family; no player or item references. */
 final class DurationChoiceItems {
     private static final Choices BLAZE = new Choices();
     private static final Choices ELVEN = new Choices();
@@ -24,7 +25,6 @@ final class DurationChoiceItems {
                 entry = new Entry(csv, csv.split(","));
                 current = entry;
             }
-            // Parse only the selected token, preserving the old malformed-value behavior.
             return Integer.parseInt(entry.values[random.nextInt(entry.values.length)]);
         }
     }

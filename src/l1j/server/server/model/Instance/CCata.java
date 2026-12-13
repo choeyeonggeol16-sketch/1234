@@ -1,38 +1,20 @@
-/*
- * This program is free software; you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation; either version 2, or (at your option)
- * any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA
- * 02111-1307, USA.
- *
- * http://www.gnu.org/copyleft/gpl.html
- */
+// 공성 투석기의 사용 권한과 피해 및 파괴 처리를 담당한다. (GPL 2 이상, 무보증. src/NOTICE.txt 참조)
 package l1j.server.server.model.Instance;
 
 import l1j.server.server.ActionCodes;
-import l1j.server.server.model.npc.dialog.NPCTalkDataTable;
 import l1j.server.server.model.CCreature;
-import l1j.server.server.model.npc.dialog.CNpcTalkData;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
+import l1j.server.server.model.npc.dialog.CNpcTalkData;
+import l1j.server.server.model.npc.dialog.NPCTalkDataTable;
 import l1j.server.server.model.world.siege.CCastleSiegeManager;
 import l1j.server.server.templates.CNPCClassConst;
 
 public class CCata extends CNPC {
 	public CCata(CNPCClassConst template) {
 		super(template);
-		// TODO Auto-generated constructor stub
 	}
 
 	private static final long serialVersionUID = 1L;
@@ -40,7 +22,7 @@ public class CCata extends CNPC {
 	@Override
 	public void onPerceive(User perceivedFrom) {
 		if (perceivedFrom == null) return;
-		
+
 		if (0 < getCurrentHp()) {
 			onNpcAI();
 		}
@@ -57,10 +39,9 @@ public class CCata extends CNPC {
 		int objid = getId();
 		CNpcTalkData talking = NPCTalkDataTable.getInstance().getTemplate(getNpcTemplate().get_npcId());
 
-
 		if (talking != null) {
 			if (!pc.isCrown()) {
-				SC_ServerMessage.send(pc, 2498); // 투석기 사용: 실패(혈맹 군주만사용 가능)
+				SC_ServerMessage.send(pc, 2498);
 				return;
 			}
 		}
@@ -95,11 +76,11 @@ public class CCata extends CNPC {
 			return;
 
 		int castleid = 0;
-		if (getNpcId() == 7000084 || getNpcId() == 7000085) { // 켄트
+		if (getNpcId() == 7000084 || getNpcId() == 7000085) {
 			castleid = 1;
-		} else if (getNpcId() == 7000086 || getNpcId() == 7000087) { // 오성
+		} else if (getNpcId() == 7000086 || getNpcId() == 7000087) {
 			castleid = 2;
-		} else if (getNpcId() == 7000082 || getNpcId() == 7000083) { // 기란
+		} else if (getNpcId() == 7000082 || getNpcId() == 7000083) {
 			castleid = 4;
 		}
 

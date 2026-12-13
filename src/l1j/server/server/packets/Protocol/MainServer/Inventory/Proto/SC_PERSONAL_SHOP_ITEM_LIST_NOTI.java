@@ -1,23 +1,24 @@
+// 개인 상점의 거래 물품 목록을 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Inventory.Proto;
 
 import gnu.trove.list.array.TIntArrayList;
-import l1j.server.server.model.shop.NpcShopView;
 import java.util.ArrayList;
 import java.util.List;
 
 import l1j.server.server.datatables.NoTradable;
+import l1j.server.server.model.CTaxCalculator;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.CWorld;
 import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.item.NpcReissuedItemPolicy;
 import l1j.server.server.model.network.core.connection.CIOBufferPool;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.cs.packet.PlayerShopTransactions;
-import l1j.server.server.model.CTaxCalculator;
 import l1j.server.server.model.shop.CBuySell;
+import l1j.server.server.model.shop.NpcShopView;
 import l1j.server.server.model.shop.PlayerShopView;
 import l1j.server.server.model.shop.dynamic.DynamicShopItem;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
@@ -27,21 +28,15 @@ import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
 import l1j.server.server.templates.CItemConstInfo;
 import l1j.server.server.templates.CShopItem;
 
-/**
- * 개인상점/상점 아이템 목록 통지 (0x0407)
- */
 public final class SC_PERSONAL_SHOP_ITEM_LIST_NOTI extends ProtoPacket {
 
-    // Frame length, opcode/message ID, trailer, type, largest positive seller
-    // ID, and row count through 255. Encryption does not grow this frame.
     private static final int PLAYER_SHOP_WIRE_OVERHEAD = CIOBufferPool.HEADER_BYTES + 3 + 2 + 2 + 6 + 3;
-    // Retain the established private-shop row cutoff so compact quotes do not change.
     private static final int PLAYER_SHOP_ROW_BYTES = CIOBufferPool.MAX_WIRE_BYTES - PLAYER_SHOP_WIRE_OVERHEAD - 12;
 
-    private ePersonalShopType type;       // 1 enum
-    private Integer sellerId;             // 2 int32
-    private Integer size;                 // 3 int32
-    private final List<TradeItemInfo> items = new ArrayList<TradeItemInfo>(128); // 4
+    private ePersonalShopType type;
+    private Integer sellerId;
+    private Integer size;
+    private final List<TradeItemInfo> items = new ArrayList<TradeItemInfo>(128);
 
     private SC_PERSONAL_SHOP_ITEM_LIST_NOTI() {
     }
@@ -103,7 +98,6 @@ public final class SC_PERSONAL_SHOP_ITEM_LIST_NOTI extends ProtoPacket {
         }
     }
 
-    /** Preserve the existing compact wire indices and remember which rows they represent. */
     public static void do_send(User pc, int objectId, ePersonalShopType type) {
         if (pc == null || type == null) return;
         final CUserSocket client = pc.getNetConnection();
@@ -130,7 +124,6 @@ public final class SC_PERSONAL_SHOP_ITEM_LIST_NOTI extends ProtoPacket {
                             if (listing != null && !NoTradable.blocksPlayerTransfer(shopGm, listing.itemId))
                                 classIds[i] = listing.itemId;
                         }
-                        // Customer inventory order, then merchant listing order for each object.
                         outer: for (CItem item : pc.getInventory().GetUnequippedItemListByClassIDs(classIds)) {
                             for (int i = 0; i < classIds.length; i++) {
                                 if (classIds[i] == item.getItemId() && !addPlayerShopRow(rows, view, pc,
@@ -146,7 +139,6 @@ public final class SC_PERSONAL_SHOP_ITEM_LIST_NOTI extends ProtoPacket {
                     }
                 }
             }
-            // Keep session SEND admission outside the listing monitor, as in receipt replay.
             synchronized (client) {
                 if (pc.getSessionStamp() != viewerStamp || !view.currentFor(client, pc)
                         || !view.matches(shop, purchase) || !PlayerShopTransactions.canReach(pc, shop)
@@ -183,10 +175,6 @@ public final class SC_PERSONAL_SHOP_ITEM_LIST_NOTI extends ProtoPacket {
         rows.end();
     }
 
-    // ============================================================
-    // NPC 상점 - 구매
-    // ============================================================
-
     private static void do_send_buy_for_npc(
             User pc,
             CNPC npc,
@@ -203,7 +191,6 @@ public final class SC_PERSONAL_SHOP_ITEM_LIST_NOTI extends ProtoPacket {
             return;
         }
 
-        // Holes retain their original catalog index. The compact display index is separate.
         final CShopItem[] offers = source.toArray(CShopItem[]::new);
         final boolean normal = CBuySell.is_normal_shop(npc);
         final int sellerId = npc.getId();
@@ -243,10 +230,6 @@ public final class SC_PERSONAL_SHOP_ITEM_LIST_NOTI extends ProtoPacket {
             failure.printStackTrace();
         }
     }
-
-    // ============================================================
-    // NPC 상점 - 판매
-    // ============================================================
 
     private static void do_send_sell_for_npc(
             User pc,
@@ -398,8 +381,6 @@ public final class SC_PERSONAL_SHOP_ITEM_LIST_NOTI extends ProtoPacket {
         }
     }
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, long presentMask, ePersonalShopType type, int sellerId, int size, List<TradeItemInfo> items) {
         if (type != null) {
                 w.enumV(1, type.toInt());
@@ -453,7 +434,6 @@ public final class SC_PERSONAL_SHOP_ITEM_LIST_NOTI extends ProtoPacket {
         int proto55_sellerId = 0;
         int proto55_size = 0;
         List<TradeItemInfo> proto55_items = new ArrayList<TradeItemInfo>(128);
-
 
         return sendFields(protoRecipient, proto55_present, proto55_type, proto55_sellerId, proto55_size, proto55_items);
     }

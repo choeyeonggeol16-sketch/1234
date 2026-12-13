@@ -1,5 +1,10 @@
+// 강화 단계별 성공률과 추가 옵션 설정을 불러온다.
 package l1j.server.server.model.item.enchant;
 
+import gnu.trove.map.hash.TIntObjectHashMap;
+import gnu.trove.map.hash.TLongIntHashMap;
+import gnu.trove.map.hash.TLongObjectHashMap;
+import gnu.trove.map.hash.TObjectIntHashMap;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -11,16 +16,11 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
-import gnu.trove.map.hash.TIntObjectHashMap;
-import gnu.trove.map.hash.TLongIntHashMap;
-import gnu.trove.map.hash.TLongObjectHashMap;
-import gnu.trove.map.hash.TObjectIntHashMap;
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.item.ItemScript;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.templates.CItemConstInfo;
 
-/** Validated, shared snapshot of the enhancement settings and outcomes. */
 public final class CEnchantOptionDB {
     public enum Kind { WEAPON, ARMOR, ACCESSORY, ATTRIBUTE }
 
@@ -77,7 +77,6 @@ public final class CEnchantOptionDB {
         return snapshot;
     }
 
-    /** Publish only after the full file and all template references have been validated. */
     public static synchronized void reload() {
         final CEnchantOptionDB candidate = ItemScript.load("enchantOption.txt", "rkern.enchant.options", CEnchantOptionDB::parse);
         active = candidate;
@@ -88,7 +87,6 @@ public final class CEnchantOptionDB {
         return settings.get(name);
     }
 
-    /** Existing rates that repeat their final row for higher levels. */
     public int legacyRate(String name, int level) {
         final int[] values = rates.get(name);
         if (values == null) throw new IllegalArgumentException("Unknown enchant rates: " + name);
@@ -106,7 +104,6 @@ public final class CEnchantOptionDB {
         return rules != null && rules.containsKey(pair(itemId, level));
     }
 
-    /** The old item-and-level modifier or the legacy default when no modifier is defined. */
     public int bonus(Kind kind, int itemId, int level, int fallback) {
         final TLongIntHashMap rules = bonuses.get(kind);
         if (rules == null) return fallback;

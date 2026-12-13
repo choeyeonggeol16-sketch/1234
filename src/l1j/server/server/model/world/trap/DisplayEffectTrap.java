@@ -1,16 +1,19 @@
+// 함정이 발동하면 대상의 화면에 지정된 효과를 표시한다.
 package l1j.server.server.model.world.trap;
 
 import java.util.Collection;
+import java.util.Objects;
 
-import l1j.server.server.model.world.CWorldWork;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_DisplayEffect;
+import l1j.server.server.model.world.CWorldWork;
 
-public class DisplayEffectTrap extends AbstractTrap{	
+public class DisplayEffectTrap extends AbstractTrap{
 	public static DisplayEffectTrap newInstance(){
 		return new DisplayEffectTrap();
 	}
-	
+
 	private DisplayEffectTrap(){
 	}
 
@@ -22,23 +25,20 @@ public class DisplayEffectTrap extends AbstractTrap{
 	@Override
 	public void do_traps(User[] pc_array) {
 		int asset_id = get_asset_id();
-        java.util.Objects.requireNonNull(pc_array);
-		
-		
-		l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendWrittenArrayBestEffort(pc_array,SC_DisplayEffect.nativeWriter(asset_id));
-		
+        Objects.requireNonNull(pc_array);
+
+		CSharedBroadcast.sendWrittenArrayBestEffort(pc_array,SC_DisplayEffect.nativeWriter(asset_id));
+
 		if(asset_id == SC_DisplayEffect.QUAKE_DISPLAY){
 			CWorldWork.scheduleRequired(new Runnable(){
 				@Override
 				public void run(){
-					l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendWrittenArrayBestEffort(pc_array,SC_DisplayEffect.nativeWriter(asset_id));
-				//	eff.clear();
+					CSharedBroadcast.sendWrittenArrayBestEffort(pc_array,SC_DisplayEffect.nativeWriter(asset_id));
 				}
 			}, 1000L);
 		}else{
-			//eff.clear();
 		}
-		
+
 	}
 
 	@Override

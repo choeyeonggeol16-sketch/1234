@@ -1,23 +1,24 @@
+// 혈맹 창설 요청을 처리한다.
 package l1j.server.server.model.network.core.cs.packet;
-import l1j.server.server.model.network.core.sc.packet.SC_ClanName;
 
 import l1j.server.Config;
 import l1j.server.server.BadNamesList;
 import l1j.server.server.datatables.ClanBuffTable;
 import l1j.server.server.datatables.ClanTable;
-import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ActionUI;
+import l1j.server.server.model.network.core.sc.packet.SC_ClanName;
+import l1j.server.server.model.network.core.sc.packet.SC_EinhasadClanBuff;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
 public final class CS_CreatePledge {
 
-    private static final String FORBIDDEN = 
+    private static final String FORBIDDEN =
             "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ"
           + "ㅛㅕㅑㅐㅔㅗㅓㅏ║ㅠㅜㅡㅒㅖㅢㅟㅝㅞㅙㅚㅘ"
           + "씹좃좆ㅤ";
@@ -41,33 +42,21 @@ public final class CS_CreatePledge {
             return;
         }
 
-        /*
-         * 군주만 생성 가능.
-         */
         if (!pc.isCrown()) {
             SC_ServerMessage.send(pc, 85);
             return;
         }
 
-        /*
-         * 이미 혈맹이 있거나, 군주 최소 레벨 미달.
-         */
         if (pc.getClanid() != 0 || pc.getLevel() < Config.Crown_Level) {
             SC_SystemMessage.send(pc, "이미 혈맹이 있거나 " + Config.Crown_Level + "레벨 이상만 창설할 수 있습니다.");
             return;
         }
 
-        /*
-         * 생성 비용.
-         */
         if (!pc.getInventory().HaveItemByClassId(CItemId.ADENA, 10000)) {
             SC_ServerMessage.send(pc, 337, "$4");
             return;
         }
 
-        /*
-         * 동일 이름 검사.
-         */
         if (CWorld.getInstance().findClan(clanName) != null) {
             SC_ServerMessage.send(pc, 99);
             return;
@@ -82,15 +71,12 @@ public final class CS_CreatePledge {
 
             pc.TeleportToLocation(pc.getX(), pc.getY(), pc.getMapId(), pc.getHeading(), 169, false, false);
 
-            /*
-             * 혈맹 버프 초기화.
-             */
             clan.setEinhasadBlessBuff(0);
             clan.setBuffFirst(ClanBuffTable.getRandomBuff(clan));
             clan.setBuffSecond(ClanBuffTable.getRandomBuff(clan));
             clan.setBuffThird(ClanBuffTable.getRandomBuff(clan));
 
-            l1j.server.server.model.network.core.sc.packet.SC_EinhasadClanBuff.send(pc, pc);
+            SC_EinhasadClanBuff.send(pc, pc);
             clanTable.updateClan(clan);
             clanTable.persistInitialBuffs(clan);
         });
@@ -102,13 +88,6 @@ public final class CS_CreatePledge {
             return true;
         }
 
-        /*
-         * 한글·영문·숫자로 된 정상 이름은 허용하고, 공백·특수문자와
-         * 금지 문자 및 금칙어는 거부합니다.
-         *
-         * 종전 코드는 이름 전체가 Letter/Digit로 구성되면 오히려
-         * 거부하는 반전 조건 때문에 정상적인 혈맹 생성이 불가능했습니다.
-         */
         boolean alphaNumeric = true;
         final int length = name.length();
 
@@ -128,15 +107,6 @@ public final class CS_CreatePledge {
             return true;
         }
 
-        /*
-         * 기존 방식:
-         *
-         * int numOfNameBytes = name.getBytes("MS949").length;
-         *
-         * if (5 < (numOfNameBytes - name.length()) || 12 < numOfNameBytes)
-         *
-         * FastPath에서 직접 전달받은 실제 MS949 byte 수로 동일하게 판정합니다.
-         */
         if ((nameBytes - length) > 5 || nameBytes > 12) {
             return true;
         }

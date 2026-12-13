@@ -1,3 +1,4 @@
+// 상점별 결제 화폐와 거래 한도, 상품 지급 방식을 정한다.
 package l1j.server.server.model.shop;
 
 import l1j.server.Config;

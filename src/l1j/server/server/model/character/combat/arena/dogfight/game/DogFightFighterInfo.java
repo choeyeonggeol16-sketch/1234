@@ -1,6 +1,5 @@
+// 투견 경기의 코너별 출전 선수 정보를 불러온다.
 package l1j.server.server.model.character.combat.arena.dogfight.game;
-
-import l1j.server.server.model.item.CDefinitionScript;
 
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -10,12 +9,13 @@ import l1j.server.DatabaseFactory;
 import l1j.server.server.model.character.combat.arena.dogfight.game.trigger.DogFightTriggerInfo;
 import l1j.server.server.model.character.combat.arena.dogfight.instance.CDogFightFighter;
 import l1j.server.server.model.character.companion.basic.classinfo.CompanionClassInfo;
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.shared.ObjectWrapper;
 
 public class DogFightFighterInfo {
 	public static HashMap<Integer, ArrayList<DogFightFighterInfo>> do_load(final int game_id){
 		final ObjectWrapper<HashMap<Integer, ArrayList<DogFightFighterInfo>>> wrapper = new ObjectWrapper<HashMap<Integer, ArrayList<DogFightFighterInfo>>>();
-		wrapper.value = new HashMap<Integer, ArrayList<DogFightFighterInfo>>();		
+		wrapper.value = new HashMap<Integer, ArrayList<DogFightFighterInfo>>();
 		try (var rs = CDefinitionScript.open("dogfight_fighter_info")) {
             {
                 while (rs.next()) {
@@ -39,7 +39,7 @@ public class DogFightFighterInfo {
 		int game_id = rs.getInt("game_id");
 		int corner_id = rs.getInt("corner_id");
 		int member_id = rs.getInt("member_id");
-		
+
 		return newInstance()
 				.set_game_id(game_id)
 				.set_corner_id(corner_id)
@@ -197,22 +197,21 @@ public class DogFightFighterInfo {
 	public CDogFightFighter create_fight_instance(CompanionClassInfo cInfo){
 		return CDogFightFighter.newInstance(
 				cInfo,
-				String.format("[%s]#%d %s", get_corner_name(), cInfo.get_db_id(), cInfo.get_class_npc_name_id()), 
-				get_level(), 
-				get_max_hp(), 
-				get_corner_id(), 
+				String.format("[%s]#%d %s", get_corner_name(), cInfo.get_db_id(), cInfo.get_class_npc_name_id()),
+				get_level(),
+				get_max_hp(),
+				get_corner_id(),
 				get_corner_name(),
-				get_attackdelay_reduce(), 
-				get_movedelay_reduce(), 
-				get_x(), 
-				get_y(), 
-				get_heading(), 
-				4, 
-				get_min_damage(), 
-				get_max_damage(), 
-				get_min_hit(), 
+				get_attackdelay_reduce(),
+				get_movedelay_reduce(),
+				get_x(),
+				get_y(),
+				get_heading(),
+				4,
+				get_min_damage(),
+				get_max_damage(),
+				get_min_hit(),
 				get_max_hit(),
 				get_trigger());
 	}
 }
-

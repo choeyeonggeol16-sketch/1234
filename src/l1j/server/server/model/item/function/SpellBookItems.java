@@ -1,61 +1,21 @@
+// 마법서의 습득 조건을 표시하고 직업과 레벨 제한을 확인한다.
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.character.skill.acquire.CSkillBook;
-import l1j.server.server.model.character.skill.acquire.CSkillAcquireDB.Book;
-import l1j.server.server.model.character.skill.CSkillId;
+import static l1j.server.server.model.item.function.WarriorSkillBookItems.전사스킬;
 
-import l1j.server.server.model.network.core.sc.packet.SC_AddSkill;
-
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-
-import l1j.server.server.model.character.skill.CSkillDB;
-import l1j.server.server.model.character.skill.passive.PassiveLoader;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
-
+import l1j.server.server.model.character.skill.CSkillDB;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.character.skill.acquire.CSkillAcquireDB.Book;
+import l1j.server.server.model.character.skill.acquire.CSkillBook;
+import l1j.server.server.model.character.skill.passive.PassiveLoader;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-
-
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.templates.CItemConstInfo;
 import l1j.server.server.templates.CSkillData;
 import l1j.server.server.utils.ItemPresentOutStream;
-
-
-
-
-import static l1j.server.server.model.item.function.EnchantmentItems.*;
-import static l1j.server.server.model.item.function.PotionEffects.*;
-import static l1j.server.server.model.item.function.TransformationItems.*;
-import static l1j.server.server.model.item.function.TowerTeleportAmulets.*;
-import static l1j.server.server.model.item.function.FurniturePlacementItems.*;
-import static l1j.server.server.model.item.function.SpecialEnchantScrolls.*;
-import static l1j.server.server.model.item.function.WandInspectionItems.*;
-import static l1j.server.server.model.item.function.CombatSkillItemEffects.*;
-import static l1j.server.server.model.item.function.DogFightEnhancementItems.*;
-import static l1j.server.server.model.item.function.NpcWandAndSpawnItems.*;
-import static l1j.server.server.model.item.function.WarriorSkillBookItems.*;
-import static l1j.server.server.model.item.function.PcRoomPassTransactions.*;
-import static l1j.server.server.model.item.function.CashBuffTransactions.*;
-import static l1j.server.server.model.item.function.EquipmentItemActions.*;
-import static l1j.server.server.model.item.function.ChargedRewardBoxItems.*;
-import static l1j.server.server.model.item.function.DurabilityRepairItems.*;
-import static l1j.server.server.model.item.function.ItemReceiptOperations.*;
-import static l1j.server.server.model.item.function.EnchantedBagTransactions.*;
-import static l1j.server.server.model.item.function.LawfulPotionTransactions.*;
-import static l1j.server.server.model.item.function.InventorySlotExpansionItems.*;
-import static l1j.server.server.model.item.function.ReceiptCraftingItems.*;
-import static l1j.server.server.model.item.function.RevivalScrollCraftingItems.*;
-import static l1j.server.server.model.item.function.TowerCharmCraftingItems.*;
-import static l1j.server.server.model.item.function.ImmuneBladeSkillItems.*;
-import static l1j.server.server.model.item.function.BossSummonWandItems.*;
-import static l1j.server.server.model.item.function.PetVoucherTransactions.*;
-import static l1j.server.server.model.item.function.ElixirStatTransactions.*;
-import static l1j.server.server.model.item.function.CombatAbilityItems.*;
-import static l1j.server.server.model.item.function.DollEffectItems.*;
-
-import static l1j.server.server.model.item.function.CreatureItemActions.*;
 
 public final class SpellBookItems {
     private SpellBookItems() {}
@@ -79,10 +39,8 @@ public final class SpellBookItems {
     public static final int DISPLAY_STEP = 2;
     public static final int DISPLAY_USE_LEVEL = 4;
 
-    /** Adds the missing native metadata using the rules for this item's ordinary use path. */
     public static boolean writeLearningTooltip(CItemConstInfo template, int scripted, ItemPresentOutStream out) {
         final int itemId = template.getItemId();
-        // ExtendedItemActions checks mapped passive books before it enters general item dispatch.
         final var passive = PassiveLoader.findLoadedBook(itemId);
         if (passive != null) {
             writeRequirements(1 << passive.getClassType(), PassiveLoader.requiredLearningLevel(passive), scripted, out);
@@ -94,7 +52,6 @@ public final class SpellBookItems {
         ItemLearningRule special = PassiveSkillLearningRules.ruleFor(itemId);
         if (special == null) special = SkillLearningItems.ruleFor(itemId);
         if (special != null) {
-            // Supplemental items dispatch before the generic ETC template level checks.
             writeRequirements(special.tooltipClassMask(), special.tooltipMinimumLevel(), scripted, out);
             return true;
         }
@@ -190,7 +147,6 @@ public final class SpellBookItems {
 	public static void useElfSpellBook(User pc, CItem item, int itemId) {
         ElfSpellbookConsumable.useElfSpellBook(pc, item, itemId);
     }
-	
 
 	public static void SpellBook(User pc, CItem item, boolean isLawful) {
         GeneralSpellbookLearning.SpellBook(pc, item, isLawful);
@@ -220,7 +176,6 @@ public final class SpellBookItems {
         CSkillBook.learn(pc, itemInstance, Book.ILLUSIONIST);
     }
 
-    /** Dispatch only; leave learning, receipts, and tooltip metadata to existing handlers. */
     static ItemActionResult useClassBook(ItemActionContext use, Book family) {
         final User pc = use.player();
         final CItem item = use.item();

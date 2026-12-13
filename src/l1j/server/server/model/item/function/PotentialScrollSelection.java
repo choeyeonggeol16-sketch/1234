@@ -1,25 +1,14 @@
+// 잠재력 주문서로 부여할 능력치 효과를 선택한다.
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.network.core.cs.packet.CDB;
-import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
-import java.util.logging.Logger;
-import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.util.logging.Level;
 import l1j.server.Config;
-import l1j.server.server.utils.CommonUtil;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
-import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.utils.CommonUtil;
 
-/** Domain-specific item handler; original transaction ordering preserved. */
 final class PotentialScrollSelection {
     private PotentialScrollSelection() {}
-    // Tier probabilities are kept from the original scroll. All 11/7/13 results must be reachable.
     private static final int[] POTENTIAL_TIER1_SKILLS = {
         CSkillId.hp300, CSkillId.mp300, CSkillId.ac5, CSkillId.mr15,
         CSkillId.경험치10, CSkillId.모든속성저항20, CSkillId.힘3, CSkillId.덱3,
@@ -55,7 +44,6 @@ final class PotentialScrollSelection {
         "\\aH잠재력 [ 공포적중 +3 ]으로 진화에 성공 하였습니다.", "\\aH잠재력 [ 기술적중 +3 ]으로 진화에 성공 하였습니다.", "\\aH잠재력 [ 모든적중 +3 ]으로 진화에 성공 하였습니다.", "\\aH잠재력 [ 경험치보너스 +20% ]으로 진화에 성공 하였습니다.",
         "\\aH잠재력 [ 대미지감소 +5 ]으로 진화에 성공 하였습니다."
     };
-
 
     static void usePotentialScroll(User pc, CItem item) {
         final int roll = CommonUtil.random(1000);

@@ -1,3 +1,4 @@
+// 계정 인증과 로그인 절차를 처리한다.
 package l1j.server.server.authd;
 
 import java.util.function.Consumer;
@@ -14,7 +15,6 @@ import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.network.utill.CConnectionState;
 import l1j.server.server.storage.CacheD;
 
-/** In-process authentication. CacheD reads credentials, and the socket owner publishes the session. */
 public final class CAuthD {
     private static final Logger LOG = Logger.getLogger(CAuthD.class.getName());
 
@@ -51,8 +51,6 @@ public final class CAuthD {
         if (ticket == null) return;
         try {
             final int accountLane = CacheD.accountOrderKey(name);
-            // Auto-creation shares the existing CacheD IP lane with other
-            // registrations so the quota read and INSERT cannot race each other.
             final int creationLane = allowCreation ? CacheD.accountOrderKey("auth-create-ip:" + ip) : 0;
             CacheD.getInstance().submitDbJobOrdered(accountLane, creationLane, () -> {
                 if (!client.isCurrentLoginDbLoad(ticket)) {
@@ -92,7 +90,6 @@ public final class CAuthD {
 
     private static void rejectLoad(CUserSocket client, CUserSocket.LoginDbLoad ticket, RuntimeException failure) {
         try {
-            // Only the exact pending login may close this unauthenticated socket.
             synchronized (client) {
                 if (client.isCurrentLoginDbLoad(ticket)) {
                     LOG.log(Level.WARNING, "AuthD account load failed", failure);

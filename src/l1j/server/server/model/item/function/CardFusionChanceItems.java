@@ -1,3 +1,4 @@
+// 변신 카드 합성 확률을 높이는 물약의 중복 사용을 제한한다.
 package l1j.server.server.model.item.function;
 
 import java.util.logging.Level;
@@ -13,9 +14,6 @@ final class CardFusionChanceItems {
     private static final Logger LOG = Logger.getLogger(CardFusionChanceItems.class.getName());
     private CardFusionChanceItems() {}
 
-    // The input item's debit has already committed before this runs. Failure
-    // to render a message is not a transaction failure and must not quarantine
-    // the character or prevent the independent second notification.
     private static void notifyApplied(User pc, String message) {
         try {
             SC_SystemMessage.send(pc, message);
@@ -33,7 +31,7 @@ final class CardFusionChanceItems {
 
     static void use(CUserSocket client, User pc, CItem itemInstance, int itemId, CItem otherItemInstance) {
         switch (itemId) {
-		case 5200101:{ //영웅카드 합성확률 증가
+		case 5200101:{
 			if(pc.영웅합성확률증가) {
 				SC_SystemMessage.send(pc, "이미 확률포션이 적용중입니다.");
 				return;
@@ -46,7 +44,7 @@ final class CardFusionChanceItems {
 		}
 		break;
 
-		case 5200102:{ //전설카드 합성확률증가
+		case 5200102:{
 			if(pc.전설합성확률증가) {
 				SC_SystemMessage.send(pc, "이미 확률포션이 적용중입니다.");
 				return;
@@ -59,7 +57,7 @@ final class CardFusionChanceItems {
 		}
 		break;
 
-		case 5200103:{ //신화카드 합성확률 증가
+		case 5200103:{
 			if(pc.신화합성확률증가) {
 				SC_SystemMessage.send(pc, "이미 확률포션이 적용중입니다.");
 				return;

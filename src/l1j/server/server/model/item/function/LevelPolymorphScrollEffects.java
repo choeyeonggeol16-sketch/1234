@@ -1,9 +1,9 @@
+// 레벨별 변신 주문서에 맞는 외형을 선택하고 적용한다.
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.character.transform.TransformType;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.transform.TransformType;
 
-/** Original useLevelPolyScroll item use implementation. */
 final class LevelPolymorphScrollEffects {
     private LevelPolymorphScrollEffects() {}
 
@@ -35,11 +35,8 @@ final class LevelPolymorphScrollEffects {
         return polyId;
 	}
 
-    // Original form-selection branches preserved in the same item-use domain.
     private static int selectLevel30(User pc) {
         int polyId = 0;
-        // BEGIN_ORIGINAL_LEVEL30POLYMORPHFORM
- // 30
 			if (pc.isCrown()) {
 				if (pc.get_sex() == 0) {
 					polyId = 6822;
@@ -89,14 +86,11 @@ final class LevelPolymorphScrollEffects {
 					polyId = 12494;
 				}
 			}
-		        // END_ORIGINAL_LEVEL30POLYMORPHFORM
         return polyId;
     }
 
     private static int selectLevel40(User pc) {
         int polyId = 0;
-        // BEGIN_ORIGINAL_LEVEL40POLYMORPHFORM
- // 40
 			if (pc.isCrown()) {
 				if (pc.get_sex() == 0) {
 					polyId = 6832;
@@ -146,14 +140,11 @@ final class LevelPolymorphScrollEffects {
 					polyId = 12494;
 				}
 			}
-		        // END_ORIGINAL_LEVEL40POLYMORPHFORM
         return polyId;
     }
 
     private static int selectLevel52(User pc) {
         int polyId = 0;
-        // BEGIN_ORIGINAL_LEVEL52POLYMORPHFORM
- // 52
 			if (pc.isCrown()) {
 				if (pc.get_sex() == 0) {
 					polyId = 6842;
@@ -203,14 +194,11 @@ final class LevelPolymorphScrollEffects {
 					polyId = 12494;
 				}
 			}
-		        // END_ORIGINAL_LEVEL52POLYMORPHFORM
         return polyId;
     }
 
     private static int selectLevel55(User pc) {
         int polyId = 0;
-        // BEGIN_ORIGINAL_LEVEL55POLYMORPHFORM
- // 55
 			if (pc.isCrown()) {
 				if (pc.get_sex() == 0) {
 					polyId = 6852;
@@ -260,14 +248,11 @@ final class LevelPolymorphScrollEffects {
 					polyId = 12494;
 				}
 			}
-		        // END_ORIGINAL_LEVEL55POLYMORPHFORM
         return polyId;
     }
 
     private static int selectLevel60(User pc) {
         int polyId = 0;
-        // BEGIN_ORIGINAL_LEVEL60POLYMORPHFORM
- // 60
 			if (pc.isCrown()) {
 				if (pc.get_sex() == 0) {
 					polyId = 6862;
@@ -317,14 +302,11 @@ final class LevelPolymorphScrollEffects {
 					polyId = 12494;
 				}
 			}
-		        // END_ORIGINAL_LEVEL60POLYMORPHFORM
         return polyId;
     }
 
     private static int selectLevel65(User pc) {
         int polyId = 0;
-        // BEGIN_ORIGINAL_LEVEL65POLYMORPHFORM
- // 65
 			if (pc.isCrown()) {
 				if (pc.get_sex() == 0) {
 					polyId = 6872;
@@ -374,14 +356,11 @@ final class LevelPolymorphScrollEffects {
 					polyId = 12494;
 				}
 			}
-		        // END_ORIGINAL_LEVEL65POLYMORPHFORM
         return polyId;
     }
 
     private static int selectLevel70(User pc) {
         int polyId = 0;
-        // BEGIN_ORIGINAL_LEVEL70POLYMORPHFORM
- // 70
 			if (pc.isCrown()) {
 				if (pc.get_sex() == 0) {
 					polyId = 6882;
@@ -431,14 +410,11 @@ final class LevelPolymorphScrollEffects {
 					polyId = 12494;
 				}
 			}
-		        // END_ORIGINAL_LEVEL70POLYMORPHFORM
         return polyId;
     }
 
     private static int selectLevel75(User pc) {
         int polyId = 0;
-        // BEGIN_ORIGINAL_LEVEL75POLYMORPHFORM
- // 75
 			if (pc.isCrown()) {
 				if (pc.get_sex() == 0) {
 					polyId = 10987;
@@ -488,14 +464,11 @@ final class LevelPolymorphScrollEffects {
 					polyId = 12494;
 				}
 			}
-		        // END_ORIGINAL_LEVEL75POLYMORPHFORM
         return polyId;
     }
 
     private static int selectLevel80(User pc) {
         int polyId = 0;
-        // BEGIN_ORIGINAL_LEVEL80POLYMORPHFORM
- // 80
 			if (pc.isCrown()) {
 				if (pc.get_sex() == 0) {
 					polyId = 11001;
@@ -544,26 +517,7 @@ final class LevelPolymorphScrollEffects {
 				} else {
 					polyId = 12494;
 				}
-				// } else if (itemId == 813) { // 수련자 영웅 변신 주문서
-				// if (pc.isCrown()) {
-				// polyId = 12283;
-				// } else if (pc.isKnight()) {
-				// polyId = 12283;
-				// } else if (pc.isElf()) {
-				// polyId = 12314;
-				// } else if (pc.isWizard()) {
-				// polyId = 12286;
-				// } else if (pc.isDarkelf()) {
-				// polyId = 12280;
-				// } else if (pc.isDragonknight()) {
-				// polyId = 12283;
-				// } else if (pc.isBlackwizard()) {
-				// polyId = 12286;
-				// } else if (pc.is전사()) {
-				// polyId = 12283;
-				// }
 			}
-		        // END_ORIGINAL_LEVEL80POLYMORPHFORM
         return polyId;
     }
 }

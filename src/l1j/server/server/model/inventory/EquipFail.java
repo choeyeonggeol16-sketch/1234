@@ -1,3 +1,4 @@
+// 장비를 착용할 수 없는 사유와 안내 메시지를 정의한다.
 package l1j.server.server.model.inventory;
 
 import l1j.server.server.model.Instance.User;
@@ -7,7 +8,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 public interface EquipFail {
     void apply(User pc);
 
-    // ===== 공용 Fail ) =====
     EquipFail MSG_ALREADY_EQUIPPED_124 = pc -> SC_ServerMessage.send(pc, 124);
     EquipFail MSG_LEVEL_OVER_129       = pc -> SC_ServerMessage.send(pc, 129);
     EquipFail MSG_SHIELD_BLOCK_128     = pc -> SC_ServerMessage.send(pc, 128);

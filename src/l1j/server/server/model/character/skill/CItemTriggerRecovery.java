@@ -1,3 +1,4 @@
+// 아이템 발동 효과에 따른 체력과 마나 회복량을 적용한다.
 package l1j.server.server.model.character.skill;
 
 import l1j.server.server.model.CCreature;
@@ -6,7 +7,6 @@ import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSki
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.utils.GameUtils;
 
-/** Recovery resolved on the target's existing creature controller. */
 public final class CItemTriggerRecovery {
     private CItemTriggerRecovery() {}
 
@@ -22,8 +22,6 @@ public final class CItemTriggerRecovery {
         } else {
             final int base = (int) amount;
             if (base == 0) return false;
-            // The same controller sequences skill mutation and armor recovery.
-            // A reentrant removal is complete before another proc can read it.
             consumedWaterLife = target.hasSkillEffect(CSkillId.WATER_LIFE);
             if (consumedWaterLife) target.killSkillEffectTimer(CSkillId.WATER_LIFE);
             delta = recoveryDelta(target, base, consumedWaterLife);

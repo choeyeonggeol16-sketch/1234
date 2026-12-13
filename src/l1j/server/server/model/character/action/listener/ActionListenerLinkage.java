@@ -1,6 +1,5 @@
+// 행동 명령과 실행 조건을 연결하는 규칙을 구성한다.
 package l1j.server.server.model.character.action.listener;
-
-import l1j.server.server.model.item.CDefinitionScript;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -8,6 +7,7 @@ import java.sql.SQLException;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.action.listener.npc.TeleporterActionListener;
+import l1j.server.server.model.item.CDefinitionScript;
 
 public class ActionListenerLinkage{
 	public static ActionListenerLinkage newInstance(ResultSet rs) throws SQLException {
@@ -24,7 +24,7 @@ public class ActionListenerLinkage{
 				.set_action(rs.getString("action_name"))
 				.set_item_id(rs.getInt("item_id"));
 	}
-	
+
 	public static ActionListenerLinkage newInstance(){
 		return new ActionListenerLinkage();
 	}
@@ -58,14 +58,14 @@ public class ActionListenerLinkage{
 	public int get_item_id(){
 		return _item_id;
 	}
-	
+
 	public void use_item(User pc, CItem item){
 		ActionListener listener = ActionListenerLoader.getInstance().findListener(get_npc_id(), get_action());
 		if(listener == null){
 			pc.sendPackets("현재 사용할 수 없는 상태입니다.");
 			return;
 		}
-		
+
 		if(listener instanceof TeleporterActionListener){
 			TeleporterActionListener t_listener = (TeleporterActionListener)listener;
 			if(!t_listener.is_opened()){
@@ -85,14 +85,14 @@ public class ActionListenerLinkage{
 				t_listener.result_no_pc_buff(pc);
 				return;
 			}
-			
+
 			if(!pc.getMap().isEscapable()){
 				pc.sendPackets("해당 맵에서는 사용할 수 없습니다.");
 				return;
 			}
-			
+
 			if(t_listener.simple_teleport(pc)){
-				pc.getInventory().DeleteItemAmount(item, 1);				
+				pc.getInventory().DeleteItemAmount(item, 1);
 			}
 			return;
 		}

@@ -1,9 +1,10 @@
+// 상점에서 구매한 상품을 생성하고 상품별 규칙에 따라 강화 수치를 정한다.
 package l1j.server.server.model.shop;
 
-import l1j.server.server.model.world.event.bugrace.CBugRace;
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.item.enchant.CEnchantOptionDB;
+import l1j.server.server.model.world.event.bugrace.CBugRace;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.templates.CItemConstInfo;
 import l1j.server.server.templates.CShopItem;
@@ -20,7 +21,6 @@ final class ShopDelivery {
         CItemConstInfo template = CObjectDB.GetItem(id);
         if (template == null) throw new IllegalStateException("Missing shop item template " + id);
 
-        // The receipt allocates a world object ID only if a new row is needed.
         CItem item = new CItem(template, count);
         item.setBless(template.getBless());
         item.setIdentified(policy.delivery != ShopPolicy.Delivery.UNIDENTIFIED && npcId != 7310126);

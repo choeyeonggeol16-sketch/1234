@@ -1,17 +1,9 @@
+// 몬스터 도감 지역 이동 결과를 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 
-/**
- * SC_MONSTER_BOOK_V2_TELEPORT_ACK (0x0330) — 도감 주간퀘스트 텔레포트 결과.
- * 와이어: deck_index(f1, varint), card_index(f2, varint), result(f3, enum)
- * eResultCode는 0/1/2/3 체계 — REWARD_ACK(1/112~115)와 체계가 달라 공용 재사용 불가, 자체 중첩.
- */
 public final class SC_MONSTER_BOOK_V2_TELEPORT_ACK extends ProtoPacket {
 
     public enum eResultCode {
@@ -29,10 +21,6 @@ public final class SC_MONSTER_BOOK_V2_TELEPORT_ACK extends ProtoPacket {
                     TELEPORT_FAIL_NOT_ENOUGH_ADENA, TELEPORT_FAIL_WRONG_LOCATION);
         }
 
-        /**
-         * 구 SC_ACHIEVEMENT_TELEPORT_ACk.eResultCode.modulation() 계승.
-         * 도감 텔레포트 결과코드 → V2 텔레포트 결과코드 (매핑값 구와 1:1 동일)
-         */
         public static eResultCode from(SC_ACHIEVEMENT_TELEPORT_ACk.eResultCode r) {
             return r == null ? TELEPORT_FAIL : fromInt(r.toInt());
         }
@@ -76,8 +64,6 @@ public final class SC_MONSTER_BOOK_V2_TELEPORT_ACK extends ProtoPacket {
         writeFields(w, _deckIndex, _cardIndex, _result);
     }
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, int _deckIndex, int _cardIndex, eResultCode _result) {
         w.uint32(1, _deckIndex);
         w.uint32(2, _cardIndex);

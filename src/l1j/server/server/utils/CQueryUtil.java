@@ -1,3 +1,4 @@
+// 데이터베이스 질의를 실행하고 결과를 변환한다.
 package l1j.server.server.utils;
 
 import java.sql.Connection;
@@ -7,8 +8,6 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 
-//import kr.poby.server.exception.SqlException;
-//import kr.poby.server.utils.collections.Lists;
 import l1j.server.DatabaseFactory;
 
 public class CQueryUtil {
@@ -17,13 +16,6 @@ public class CQueryUtil {
 		for (int i = 0; i < args.length; i++)
 			pstm.setObject(i + 1, args[i]);
 	}
-
-	// public static <T> T selectFirst(EntityFactory<T> factory, String sql,
-	// Object[] args)
-	// {
-	// List result = selectAll(factory, sql, args);
-	// return result.isEmpty() ? null : result.get(0);
-	// }
 
 	@SuppressWarnings("resource")
 	public static <T> List<T> selectAll(EntityFactory<T> factory, String sql,
@@ -65,13 +57,12 @@ public class CQueryUtil {
 			try {
 				throw new SQLException(e);
 			} catch (SQLException e1) {
-				// TODO Auto-generated catch block
 				e1.printStackTrace();
 			}
 		} finally {
 			SQLUtil.close(pstm);
 		}
-		return bool;// throw localObject;
+		return bool;
 	}
 
 	public static boolean execute(String sql, Object[] args) {
@@ -85,13 +76,12 @@ public class CQueryUtil {
 			try {
 				throw new SQLException(e);
 			} catch (SQLException e1) {
-				// TODO Auto-generated catch block
 				e1.printStackTrace();
 			}
 		} finally {
 			SQLUtil.close(con);
 		}
-		return bool;// throw localObject;
+		return bool;
 	}
 
 	public static abstract interface EntityFactory<T> {

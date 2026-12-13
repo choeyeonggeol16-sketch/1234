@@ -1,5 +1,7 @@
+// 혈맹원 명단과 접속 중인 혈맹원의 순서를 관리한다.
 package l1j.server.server.model;
 
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.util.AbstractList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -8,14 +10,13 @@ import java.util.List;
 import java.util.ListIterator;
 import java.util.RandomAccess;
 import java.util.Spliterator;
+import java.util.Spliterators;
 
-import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CPledge.ClanMember;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
 import l1j.server.server.model.network.core.broadcast.CPledgeMemberService;
 
-/** One clan's ID index, ordered roster and online audience. */
 final class CPledgeMemberList extends AbstractList<ClanMember> implements RandomAccess {
     private static final ClanMember[] EMPTY_MEMBERS = new ClanMember[0];
 
@@ -41,8 +42,6 @@ final class CPledgeMemberList extends AbstractList<ClanMember> implements Random
                 && member.FindOnlineMember(CWorld.getInstance(), clan.getClanId()) != null;
     }
 
-    // Bucket order is login order, but client-facing pledge operations use
-    // roster order. Keep only offsets, never PCs, sockets or a stale bucket.
     private record OnlineOrder(long revision, long roster, int clanId, int[] positions) {}
     private volatile OnlineOrder onlineOrder;
 
@@ -60,8 +59,6 @@ final class CPledgeMemberList extends AbstractList<ClanMember> implements Random
         }
         final int[] order = new int[Math.min(count, players.length)];
         int selected = 0;
-        // Once per changed roster/bucket, check the secondary index against
-        // world identity. A partial or racing publication uses the uncached path.
         for (int i = 0; i < count; i++) {
             final ClanMember member = entries[i];
             final User pc = member.FindOnlineMember(world, clanId);
@@ -92,8 +89,6 @@ final class CPledgeMemberList extends AbstractList<ClanMember> implements Random
         else if (order == null || order.revision != index.revision() || order.roster != rosterRevision
                 || order.clanId != clanId) order = PrepareOnlineOrder(world, clanId, index);
 
-        // Never call a service with a roster lock held, or restart a
-        // partially served audience when membership changes mid-send.
         if (order == null) {
             for (ClanMember member : snapshot()) {
                 final User pc = member.FindOnlineMember(world, clanId);
@@ -109,8 +104,6 @@ final class CPledgeMemberList extends AbstractList<ClanMember> implements Random
         }
     }
 
-    // Only structural writers use the monitor. A published array is never
-    // mutated, including while another shard holds an old iterator.
     private void ensureWritable(int required) {
         final int capacity = entries.length;
         if (required > capacity) {
@@ -152,7 +145,7 @@ final class CPledgeMemberList extends AbstractList<ClanMember> implements Random
     }
 
     @Override public Spliterator<ClanMember> spliterator() {
-        return java.util.Spliterators.spliterator(snapshot(),
+        return Spliterators.spliterator(snapshot(),
                 Spliterator.ORDERED | Spliterator.IMMUTABLE);
     }
 
@@ -204,14 +197,12 @@ final class CPledgeMemberList extends AbstractList<ClanMember> implements Random
     }
 
     synchronized ClanMember RemoveDbMember(String name) {
-        // Names are mutable and can repeat. Remove the first exact match in roster order.
         for (int i = 0; i < count; i++) {
             if (entries[i].name.equals(name)) return removeAt(i);
         }
         return null;
     }
 
-    // Called under the roster monitor, with the matching position already known.
     private ClanMember removeAt(int index) {
         final ClanMember member = entries[index];
         countedClanRevision = Long.MIN_VALUE;
@@ -257,8 +248,6 @@ final class CPledgeMemberList extends AbstractList<ClanMember> implements Random
             if (entries[i].FindOnlineMember(world, clanId) != null) online++;
         }
         final long result = ((long) count << 32) | Integer.toUnsignedLong(online);
-        // Empty buckets reuse revision zero. A scan against changing live
-        // actors must not leave a result cached under that reused value.
         if (clanId != 0 && revision != 0L && world.getOnlineClanCandidates(clanId).revision() == revision) {
             countedMembers = result;
             countedClanId = clanId;

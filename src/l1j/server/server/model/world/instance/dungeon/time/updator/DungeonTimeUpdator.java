@@ -1,3 +1,4 @@
+// 접속자의 던전 이용 시간을 주기적으로 확인하고 초기화 시점을 처리한다.
 package l1j.server.server.model.world.instance.dungeon.time.updator;
 
 import java.util.Calendar;
@@ -68,7 +69,6 @@ public final class DungeonTimeUpdator implements CTimeListener {
 
     public boolean is_running() { return running; }
 
-    // Only administrative changes and reset boundaries need a roster pass.
     private static void reconcilePlayers() {
         for (User pc : CWorld.getInstance().getAllPlayers()) reconcile(pc);
     }
@@ -157,7 +157,6 @@ public final class DungeonTimeUpdator implements CTimeListener {
         if (pendingScheduledReset != null) submitReset(pendingScheduledReset, true);
     }
 
-    // With several missed days, only the most recent scheduled reset is relevant.
     public static long resetBoundary(long now, int hour, int minute) {
         long midnight = Math.floorDiv(now + KST_OFFSET_SECONDS, DAY_SECONDS) * DAY_SECONDS - KST_OFFSET_SECONDS;
         long boundary = midnight + hour * 3600L + minute * 60L;

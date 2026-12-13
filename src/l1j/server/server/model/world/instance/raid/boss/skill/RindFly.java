@@ -1,3 +1,4 @@
+// 린드비오르가 날아올라 대상을 공격한 뒤 착지하는 과정을 처리한다.
 package l1j.server.server.model.world.instance.raid.boss.skill;
 
 import java.util.ArrayList;
@@ -6,12 +7,12 @@ import java.util.List;
 import l1j.server.Config;
 import l1j.server.server.ActionCodes;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.character.TileOccupancy.TileOccupancyNpc;
-import l1j.server.server.model.map.CMap;
-import l1j.server.server.model.map.CWorldMap;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.TileOccupancy.TileOccupancyNpc;
+import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.map.CWorldMap;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
 import l1j.server.server.model.world.instance.raid.loader.RaidLoadManager;
@@ -63,7 +64,6 @@ public class RindFly extends RaidBossSkill{
         }
     }
 
-    /** Both entrypoints keep their own paralysis and cast lifetime policy. */
     private void flyAndStrike(CNPC own, ArrayList<User> pcs, int size) throws Exception {
         User pc = null;
         if(_actid >= 0){
@@ -127,8 +127,6 @@ public class RindFly extends RaidBossSkill{
             if (terrain == null || boss.getClusterMapId() != mapId || CWorldMap.getInstance().findMap(mapId) != terrain)
                 return false;
             final int oldX = boss.getX(), oldY = boss.getY();
-            // A flying NPC is ignored by collision readers. Reveal it before claiming a tile.
-            // The two landing packets still serialize the flight action, then the normal action.
             final int previousHidden = boss.getHiddenStatus();
             boss.setHiddenStatus(CMonster.HIDDEN_STATUS_NONE);
             for (int attempt = 0; attempt < 51; attempt++) {
@@ -144,12 +142,10 @@ public class RindFly extends RaidBossSkill{
                     if (moved) boss.ResetPassingPos(x, y, mapId);
                     return moved;
                 } finally {
-                    // The prior tile stays claimed until the world accepts the move.
                     if (!moved) boss.setHiddenStatus(previousHidden);
                     occupancy.releaseNow(mapId, moved ? oldX : x, moved ? oldY : y, boss.getId());
                 }
             }
-            // An airborne boss may have lost its claim to the original tile.
             if (occupancy.tryOccupyNow(mapId, oldX, oldY, boss.getId())) return true;
             boss.setHiddenStatus(previousHidden);
             return false;

@@ -1,29 +1,38 @@
+// 개별 아이템의 수량과 강화 상태, 소유 및 획득 정보를 관리한다.
 package l1j.server.server.model.Instance;
 
 import java.io.IOException;
+import java.io.NotSerializableException;
 import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
 import java.sql.Timestamp;
 import java.util.ArrayList;
+import java.util.Objects;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.atomic.AtomicIntegerFieldUpdater;
+import java.util.concurrent.atomic.AtomicLongFieldUpdater;
+import java.util.concurrent.atomic.AtomicReferenceFieldUpdater;
 
 import l1j.server.Config;
-import l1j.server.server.model.character.companion.instance.CPetDB;
-import l1j.server.server.model.inventory.EquipmentTraits;
-import l1j.server.server.model.inventory.CGroundInventory;
-import l1j.server.server.model.world.residence.CHouseLocation;
-import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.inventory.CInventory;
-import l1j.server.server.model.item.ItemTime;
-import l1j.server.server.model.item.drop.CContributeData;
-import l1j.server.server.model.item.CItemId;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.character.companion.instance.CPetDB;
+import l1j.server.server.model.inventory.CGroundInventory;
+import l1j.server.server.model.inventory.CInventory;
+import l1j.server.server.model.inventory.EquipmentTraits;
+import l1j.server.server.model.item.CItemId;
+import l1j.server.server.model.item.ItemTime;
 import l1j.server.server.model.item.assembly.CItemAssemblerSendToCLNT;
 import l1j.server.server.model.item.doll.DollPotentialEffects;
+import l1j.server.server.model.item.drop.CContributeData;
 import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
+import l1j.server.server.model.world.residence.CHouseLocation;
 import l1j.server.server.shared.CObjectType;
-import l1j.server.server.templates.CItemConstInfo;
+import l1j.server.server.storage.CacheD;
 import l1j.server.server.templates.CItemBookmark;
+import l1j.server.server.templates.CItemConstInfo;
 import l1j.server.server.utils.BytesOutputStream;
 import l1j.server.server.utils.ItemPresentOutStream;
 
@@ -32,22 +41,16 @@ public class CItem extends CWorldObject {
     public final CPetDB GetPetCard() { return petCard; }
     public final void SetPetCard(CPetDB card) { petCard = card; }
 
-
-	// Intrusive list membership; only CItemList may modify these links.
 	transient volatile CItemList inventoryLinkOwner;
 	transient CItem inventoryPrev, inventoryNext;
 	transient int inventoryOrder;
 
-    // Only a PC-origin ground transfer sets this source row. The existing
-    // CacheD item lane remains the authority until its admitted write settles.
     private transient volatile long groundDropSourceStamp;
-    private static final java.util.concurrent.atomic.AtomicLongFieldUpdater<CItem>
-            GROUND_DROP_SOURCE = java.util.concurrent.atomic.AtomicLongFieldUpdater.newUpdater(
+    private static final AtomicLongFieldUpdater<CItem>
+            GROUND_DROP_SOURCE = AtomicLongFieldUpdater.newUpdater(
                     CItem.class, "groundDropSourceStamp");
 
     public void markGroundDropSource(int sourceId) {
-        // Generation prevents a stale query from clearing a later drop of
-        // the same source ID. Writers are serialized by the ground monitor.
         final long next = ((groundDropSourceStamp + (1L << 32)) & 0xffffffff00000000L)
                 | (sourceId & 0xffffffffL);
         groundDropSourceStamp = next;
@@ -57,15 +60,15 @@ public class CItem extends CWorldObject {
         final long stamp = groundDropSourceStamp;
         final int sourceId = (int) stamp;
         if (sourceId == 0) return false;
-        if (l1j.server.server.storage.CacheD.getInstance().isItemPersistencePending(sourceId))
+        if (CacheD.getInstance().isItemPersistencePending(sourceId))
             return true;
         return !GROUND_DROP_SOURCE.compareAndSet(this, stamp, stamp & 0xffffffff00000000L);
     }
 
     private transient volatile Object groundPickupReservation;
     private static final Object FROZEN_GROUND_PICKUP = new Object();
-    private static final java.util.concurrent.atomic.AtomicReferenceFieldUpdater<CItem,Object>
-            GROUND_PICKUP_RESERVATION = java.util.concurrent.atomic.AtomicReferenceFieldUpdater.newUpdater(
+    private static final AtomicReferenceFieldUpdater<CItem,Object>
+            GROUND_PICKUP_RESERVATION = AtomicReferenceFieldUpdater.newUpdater(
                     CItem.class, Object.class, "groundPickupReservation");
 
     public boolean isGroundPickupPending() { return groundPickupReservation != null; }
@@ -123,30 +126,30 @@ public class CItem extends CWorldObject {
 		return "";
 	}
 
-	private static final String[] elemental_descriptions = new String[] { "", // 무속성
-			"$6115", // 화령1
-			"$6116", // 화령2
-			"$6117", // 화령3
-			"$14361", // 화령4
-			"$14365", // 화령5
+	private static final String[] elemental_descriptions = new String[] { "",
+			"$6115",
+			"$6116",
+			"$6117",
+			"$14361",
+			"$14365",
 
-			"$6118", // 수령1
-			"$6119", // 수령2
-			"$6120", // 수령3
-			"$14362", // 수령4
-			"$14366", // 수령5
+			"$6118",
+			"$6119",
+			"$6120",
+			"$14362",
+			"$14366",
 
-			"$6121", // 풍령1
-			"$6122", // 풍령2
-			"$6123", // 풍령3
-			"$14363", // 풍령4
-			"$14367", // 풍령5
+			"$6121",
+			"$6122",
+			"$6123",
+			"$14363",
+			"$14367",
 
-			"$6124", // 지령1
-			"$6125", // 지령2
-			"$6126", // 지령3
-			"$14364", // 지령4
-			"$14368", // 지령5
+			"$6124",
+			"$6125",
+			"$6126",
+			"$14364",
+			"$14368",
 	};
 
 	public static String get_attribute_enchant_description(int attrEnchantLevel) {
@@ -223,26 +226,21 @@ public class CItem extends CWorldObject {
 
 	private int _remainingTime;
 
-	// Object accepts legacy serialized Timestamp fields. Live values are immutable ItemTime.
 	private volatile Object _lastUsed;
 	private volatile Object _endTime;
 
-	/** 패키지상점 **/
 	private boolean _isPackage = false;
 
 	private int bless;
 
 	private int _lastWeight;
 
-	/** 인형 착용 여부 **/
 	private boolean _isDollOn = false;
 
-    // null for a new item, an immutable primitive page for a loaded row, or
-    // its own mutable LastStatus after a caller requests one or SQL writes it.
     private volatile Object _lastStatus;
     private byte savedRow;
-    private static final java.util.concurrent.atomic.AtomicReferenceFieldUpdater<CItem, Object>
-            STATUS = java.util.concurrent.atomic.AtomicReferenceFieldUpdater.newUpdater(
+    private static final AtomicReferenceFieldUpdater<CItem, Object>
+            STATUS = AtomicReferenceFieldUpdater.newUpdater(
                     CItem.class, Object.class, "_lastStatus");
 
     final boolean hasSavedRow() { return _lastStatus != null; }
@@ -272,13 +270,11 @@ public class CItem extends CWorldObject {
 		this(item, 1);
 	}
 
-	/** Put the item on this exact terrain generation or restore its previous position. */
 	public void setItemLocation(int x, int y, CMap map) {
 		if (map == null) throw new NullPointerException();
 		SetPos(x, y, map);
 	}
 
-	/** 인형 착용 여부 **/
 	public boolean isDollOn() {
 		return _isDollOn;
 	}
@@ -287,15 +283,11 @@ public class CItem extends CWorldObject {
 		_isDollOn = DollOn;
 	}
 
-	/** 인형 착용 여부 **/
-
 	private void notePersistenceChange() {
 		final CItemList list = inventoryLinkOwner;
 		if (list != null && list.tracksPersistence()) list.notePersistenceChange(this);
 	}
 
-    // Existing item APIs expose mutable timestamps, including aliases supplied to their setters.
-    /** A write can make a previously reverted live image dirty again when it commits. */
     public void persistedImageChanged() {
         notePersistenceChange();
     }
@@ -369,7 +361,6 @@ public class CItem extends CWorldObject {
         }
 	}
 
-	/** OFF-style quantity validation; callers retain the inventory/warehouse lock. */
     public static boolean CanMergeStack(CItem a,CItem b) {
         return a != null && b != null && !a.isEquipped() && !b.isEquipped() && a.isStackable() && b.isStackable() && a.getItemId()==b.getItemId()
                 && a.isIdentified()==b.isIdentified() && a.get_durability()==b.get_durability()
@@ -378,12 +369,11 @@ public class CItem extends CWorldObject {
                 && a.getChargeCount()==b.getChargeCount() && a.getRemainingTime()==b.getRemainingTime()
                 && a.get_bless_level()==b.get_bless_level() && a.get_bless_level2()==b.get_bless_level2()
                 && a.get_item_level()==b.get_item_level() && a.isPackage()==b.isPackage()
-                && java.util.Objects.equals(a.GetEndTimeValue(), b.GetEndTimeValue())
-                && java.util.Objects.equals(a.GetLastUsedValue(), b.GetLastUsedValue())
-                && java.util.Objects.equals(a.getHotel_Town(),b.getHotel_Town());
+                && Objects.equals(a.GetEndTimeValue(), b.GetEndTimeValue())
+                && Objects.equals(a.GetLastUsedValue(), b.GetLastUsedValue())
+                && Objects.equals(a.getHotel_Town(),b.getHotel_Town());
     }
 
-    /** Matches the initialized image of an ordinary new stack without an expiry timestamp. */
     public boolean CanMergeNewStack(CItemConstInfo template, int chargeCount, int remainingTime) {
         return template != null && !isEquipped() && isStackable() && template.isStackable()
                 && getItemId() == template.getItemId() && isIdentified() && get_durability() == 0
@@ -395,9 +385,6 @@ public class CItem extends CWorldObject {
                 && !HasEndTime() && !HasLastUsed() && getHotel_Town() == null;
     }
 
-    /** Source-side quantity/equipment admission only. Caller owns the source lock.
-     * Ownership, destination limits and durable transfer gates remain separate.
-     */
     public boolean IsTransferableAmount(int amount) {
         final int available = getCount();
         return available > 0 && amount > 0 && amount <= available
@@ -554,7 +541,6 @@ public class CItem extends CWorldObject {
 		return getAttrEnchantLevel() % 3;
 	}
 
-
 	public int get_gfxid() {
 		return _item.getGfxId();
 	}
@@ -563,7 +549,6 @@ public class CItem extends CWorldObject {
 		return _durability;
 	}
 
-    /** Initial charge for a newly created row, not an existing transfer. */
     public int GetInitialChargeCount(int classId) {
         return GetInitialChargeCount(getItem(), classId);
     }
@@ -576,12 +561,6 @@ public class CItem extends CWorldObject {
         return classId == 20383 ? 50 : template.getMaxChargeCount();
     }
 
-    /**
-     * Copy the shared persistent item attributes, not owner, identity, template,
-     * equipment state, key ID or inventory membership.
-     * Time values are immutable. Expiry is optional because PC replay must
-     * cancel the old timer before changing it.
-     */
     public final void CopyItemAttributesFrom(CItem source, int count, int charge,
             boolean copyPackage, boolean copyExpiry) {
         if (getId() == source.getId() && getItemId() == source.getItemId())
@@ -604,9 +583,6 @@ public class CItem extends CWorldObject {
         setHotel_Town(source.getHotel_Town());
     }
 
-    /** Detached image only; a new reward may still have an unassigned ID.
-     * Callers publishing or persisting a row must validate/reserve its ID.
-     */
     public final CItem CopyDetachedImage(int id, int count, int charge) {
         CItem result = CItemFactory.Add(id, getItem());
         result.CopyItemAttributesFrom(this, count, charge, true, false);
@@ -671,7 +647,6 @@ public class CItem extends CWorldObject {
 
     private static final long NO_INITIAL_EXPIRY = Long.MIN_VALUE;
 
-    /** A zero or negative configured duration still creates an expiry timestamp. */
     public static boolean HasOrdinaryNewItemExpiry(int itemId) {
         return GetInitialLifetimeMillis(itemId, true) != NO_INITIAL_EXPIRY;
     }
@@ -681,7 +656,6 @@ public class CItem extends CWorldObject {
                 ? template.getLightFuel() : template.getMaxUseTime();
     }
 
-    /** New-item initialization only: transfers must preserve existing lifetime and fuel. */
     public static void InitializeNewItemLifetimeAndFuel(CItem item, boolean ordinary) {
         final long lifetime = GetInitialLifetimeMillis(item.getItemId(), ordinary);
         if (lifetime != NO_INITIAL_EXPIRY) {
@@ -692,7 +666,7 @@ public class CItem extends CWorldObject {
 
     private static long GetInitialLifetimeMillis(int itemId, boolean ordinary) {
         return switch (itemId) {
-            case 3000048 -> 60_000L * 1439; // 꼬마 요정의 마음
+            case 3000048 -> 60_000L * 1439;
             case CItemId.KILLTON_CONTRACT, CItemId.MERIN_CONTRACT -> 60_000L * 60;
             default -> ordinary ? GetOrdinaryItemLifetimeMillis(itemId) : NO_INITIAL_EXPIRY;
         };
@@ -711,7 +685,6 @@ public class CItem extends CWorldObject {
             case 45451, 41922, 41923, 41924, 41925, 3000209, 775, 774, 773, 772 -> 60_000L * 1440;
             case 3000214 -> 60_000L * 8640;
             case 210095, 2100950, 2100951, 2100952, 2100953 -> 60_000L * 180;
-            // 신규 초보자 무기
             case 7000137, 7000138, 7000139, 7000140, 7000141, 7000142, 7000143, 7000144,
                     505001, 505002, 505003, 505004, 505005, 505006, 505007, 505008 -> 20_000L * 1440;
             default -> NO_INITIAL_EXPIRY;
@@ -737,11 +710,9 @@ public class CItem extends CWorldObject {
 		notePersistenceChange();
 	}
 
-    // A materialized LastStatus was never Java-serializable. Do not let
-    // default Java serialization export other rows of a shared login page.
-    private void writeObject(java.io.ObjectOutputStream out) throws IOException {
+    private void writeObject(ObjectOutputStream out) throws IOException {
         if (_lastStatus instanceof int[])
-            throw new java.io.NotSerializableException(LastStatus.class.getName());
+            throw new NotSerializableException(LastStatus.class.getName());
         out.defaultWriteObject();
     }
 
@@ -751,7 +722,6 @@ public class CItem extends CWorldObject {
 		if (_endTime instanceof Timestamp time) _endTime = ItemTime.fromTimestamp(time);
 	}
 
-	/** 패키지상점 **/
 	public boolean isPackage() {
 		return _isPackage;
 	}
@@ -832,9 +802,7 @@ public class CItem extends CWorldObject {
 		public int bless_level;
 		public int bless_level2;
 		public ItemTime endTime;
-		/** 특수 인챈트 시스템 **/
 		public int item_level;
-		/** 여관 열쇠 리뉴얼 **/
 		public String town_name;
 		public boolean _isPackage;
 
@@ -856,7 +824,6 @@ public class CItem extends CWorldObject {
 			bless_level2 = get_bless_level2();
 			_isPackage = isPackage();
 			item_level = get_item_level();
-			/** 여관 열쇠 리뉴얼 **/
 			town_name = getHotel_Town();
 		}
 
@@ -918,22 +885,18 @@ public class CItem extends CWorldObject {
 		public void update_bless_level2() {
 			bless_level2 = get_bless_level2();
 		}
-		
+
 		public void updatePackage() {
 		   _isPackage = isPackage();
 		}
 
-		/** 특수 인챈트 시스템 **/
 		public void update_item_level() {
 			item_level = get_item_level();
 		}
 
-		/** 특수 인챈트 시스템 **/
-
-		/** 여관 열쇠 리뉴얼 **/
 		public void update_town_name() {
 			town_name = getHotel_Town();
-		}/** 여관 열쇠 리뉴얼 **/
+		}
 	}
 
     public LastStatus getLastStatus() {
@@ -942,20 +905,14 @@ public class CItem extends CWorldObject {
         LastStatus expanded = new LastStatus();
         if (saved instanceof int[] page)
             CItemFactory.expand(expanded, page, Byte.toUnsignedInt(savedRow));
-        // The only transition after publication is to a permanent mutable
-        // status. No item monitor is taken under the CacheD acknowledgement.
         return STATUS.compareAndSet(this, saved, expanded) ? expanded : (LastStatus) _lastStatus;
     }
 
 	public int getRecordingColumns() {
-		// LastStatus is the persisted item image, not the client display.
-		// Every field compared by CTransaction.verifyItemPreimage must be
-		// accounted for before a receipt-guarded item use.
         Object saved = _lastStatus;
         if (!(saved instanceof LastStatus)) {
             int dirty = CItemFactory.changes(this, (int[]) saved, Byte.toUnsignedInt(savedRow), null);
             if (_lastStatus == saved) return dirty;
-            // A concurrent write promoted the record while the fields were read.
         }
         final LastStatus snapshot = getLastStatus();
         synchronized (snapshot) {
@@ -984,19 +941,16 @@ public class CItem extends CWorldObject {
 	public byte[] getStatusBytes2() {
 		return CItemAssemblerSendToCLNT.AssembleBriefItemInfo(this);
 	}
-	
-	
 
 	@SuppressWarnings("deprecation")
 	public byte[] getStatusBytes() {
 		return CItemAssemblerSendToCLNT.AssembleItemInfo(this);
 	}
 
-
 	public void 잠재력(ItemPresentOutStream 템) {
 		if (Config.잠재력활성화) DollPotentialEffects.writeTooltip(템, get_item_level());
 	}
-	
+
 	private boolean _isNowLighting = false;
 
 	public boolean isNowLighting() {
@@ -1057,7 +1011,7 @@ public class CItem extends CWorldObject {
 		this.bless_level = i;
 		notePersistenceChange();
 	}
-	
+
 	private int bless_level2;
 
 	public int get_bless_level2() {
@@ -1068,8 +1022,7 @@ public class CItem extends CWorldObject {
 		this.bless_level2 = i;
 		notePersistenceChange();
 	}
-	
-	/** 특수 인챈트 시스템 **/
+
 	private int item_level;
 
 	public int get_item_level() {
@@ -1080,8 +1033,6 @@ public class CItem extends CWorldObject {
 		this.item_level = i;
 		notePersistenceChange();
 	}
-
-	/** 특수 인챈트 시스템 **/
 
 	private String _Hotel_Town;
 
@@ -1108,8 +1059,6 @@ public class CItem extends CWorldObject {
 	public byte[] getStatusBytes(User pc) {
 		return CItemAssemblerSendToCLNT.AssembleItemForPc(this, pc);
 	}
-
-	
 
 	public int getAttrEnchantBit(int attr) {
 		int attr_bit = 0;
@@ -1152,68 +1101,39 @@ public class CItem extends CWorldObject {
 		BytesOutputStream os = null;
 		try {
 			os = new BytesOutputStream(128);
-			os.write(0x08); // object_id
+			os.write(0x08);
 			os.writeBit(getId());
-			os.write(0x10); // name_id
+			os.write(0x10);
 			os.writeBit(_item.getItemDescId());
-			os.write(0x18); // db_id
+			os.write(0x18);
 			os.writeBit(getId());
-			os.write(0x20); // count
+			os.write(0x20);
 			os.writeBit(_count);
-			/*
-			 * os.write(0x28); // interact_type os.writeBit(_item.getUseType());
-			 * os.write(0x30); // number_of_use os.writeBit(0);
-			 */
 			os.write(0x28);
 			os.writeBit(_item.getUseType());
 
-			os.write(0x38); // icon_id
+			os.write(0x38);
 			os.writeBit(_item.getGfxId());
-			os.write(0x40); // bless_code_for_display
+			os.write(0x40);
 			os.writeBit(bless);
 
-			/**
-			 * 2 : 교환 불가 4 : 삭제 불가 8 : 인챈 불가 16 : 창고 보관 가능 32 : 봉인 64 : 특수 봉인
-			 **/
-			os.write(0x48); // attribute_bit_set
+			os.write(0x48);
 			int bit = (!_item.isTradable() ? 2 : 16) | (_item.isCantDelete() ? 4 : 0)
 					| (_item.get_safeenchant() < 0 ? 8 : 0) | (isIdentified() ? 1 : 0);
 			os.writeBit(bit);
 
-			os.write(0x50); // attribute_bit_set_ex(usetype)
+			os.write(0x50);
 			if (_item.isEndedTimeMessage())
-				os.writeBit(0x01); // 각인
+				os.writeBit(0x01);
 			else
-				os.writeBit(0x08); // 낚시
-			os.write(0x58); // is_timeout
+				os.writeBit(0x08);
+			os.write(0x58);
 			os.writeB(false);
-			/*
-			 * os.write(0x60); // category os.writeBit(0x1); os.write(0x68); // enchant
-			 * os.writeBit(1);
-			 */
 
-			/**
-			 * 0:창고불가 2:특수가능 3:개인/특수가능 7:개인/혈/특수가능
-			 **/
-			os.write(0x70); // deposit
+			os.write(0x70);
 			os.write(0x03);
-			/*
-			 * os.write(0x78); // overlay_surf_id os.writeBit(0); os.writeBit(0x80); //
-			 * elemental_enchant_type os.writeBit(0x01); os.writeBit(0x88); //
-			 * elemental_enchant_value os.writeBit(0x05);
-			 */
-			/*
-			 * os.writeBit(0x8A); // description byte[] tmp = getStatusBytes();
-			 * os.writeBit(tmp.length); os.write(tmp); tmp = null;
-			 */
-			os.writeBit(0x92); // extra_description
+			os.writeBit(0x92);
 			os.writeS2(getViewName());
-			/*
-			 * os.writeBit(0x92); // description os.writeS2(getViewName());
-			 * if(isIdentified()){ os.writeBit(0x9A); // extra_description byte[] tmp =
-			 * getStatusBytes(); os.writeBit(tmp.length); os.write(tmp); tmp = null; }
-			 * os.writeBit(0xA0); // left_time_for_pre_notify os.writeBit(100);
-			 */
 			data = os.toArray();
 		} catch (Exception e) {
 			e.printStackTrace();
@@ -1244,7 +1164,7 @@ public class CItem extends CWorldObject {
 	    }
 	    return b;
 	  }
-	  
+
 	  public int getTradeBit()
 	  {
 	    int b = 2;
@@ -1257,8 +1177,6 @@ public class CItem extends CWorldObject {
 	    }
 	    return b;
 	  }
-	
-	
 
 	private static int _instanceType = -1;
 
@@ -1301,26 +1219,14 @@ public class CItem extends CWorldObject {
 
 		return result;
 	}
-	
-	/**
-	 * 인형 옵션 처리
-	 * @param os
-	 * @param itemId
-	 */
-	
-	// 인형별 숫자는 절대 여기 넣지 않는다.
-	// 옵션 종류 -> 패킷 표기 방식만 한 번 정의한다.
-	
-	// [클라이언트가 보낸 조작값이 들어와도 1~20 밖은 절대 반환 안 함
-	// 네이밍 테이블 기준: type 1~4(화/수/풍/지), 단계 1~5 → 레벨 1~20
+
 	public static int calculateElementalEnchant(int elementType, int elementalValue) {
 	    if (elementType < 1 || elementType > 4)   return 0;
 	    if (elementalValue < 1 || elementalValue > 5) return 0;
-	    final int level = (elementType - 1) * 5 + elementalValue; 
+	    final int level = (elementType - 1) * 5 + elementalValue;
 	    return (level >= 1 && level <= 20) ? level : 0;
 	}
-	
-	//  방어 — 어디서 호출되든 1~20 밖 값은 저장 차단
+
 	public void setAttrEnchantLevel(int level) {
 	    if (level < 0 || level > 20) {
 	        System.out.println("[속성인챈트] 비정상 레벨 저장 시도 차단: " + level);
@@ -1329,30 +1235,22 @@ public class CItem extends CWorldObject {
 	    _attrenchantLevel = level;
 	    notePersistenceChange();
 	}
-	
+
 	public transient double _expBonusDeltaExp = 0.0;
-	
+
 	public static final int TIMER_GROUND_DELETE = 1;
     public static final int TIMER_CONTRIBUTE_EXPIRE = 2;
 
-	/*
-	 * ground timer generation.
-	 * item을 줍거나 다시 드랍했을 때 예전 CIO timer를 O(1) stale 처리한다.
-	 * 별도 Future/Handle/Map을 item마다 들고 있지 않는다.
-	 */
 	private volatile int _groundDeleteTimerGeneration;
-    private static final java.util.concurrent.atomic.AtomicIntegerFieldUpdater<CItem>
-            GROUND_DELETE_GENERATION = java.util.concurrent.atomic.AtomicIntegerFieldUpdater.newUpdater(
+    private static final AtomicIntegerFieldUpdater<CItem>
+            GROUND_DELETE_GENERATION = AtomicIntegerFieldUpdater.newUpdater(
                     CItem.class, "_groundDeleteTimerGeneration");
-	
+
 	@Override
 	public void onPerceive(User viewer) {
 		if (viewer != null) CGroundInventory.reconcileItem(viewer, this, false);
 	}
 
-	/**
-	 * 지면에 실제 spawn된 아이템만 삭제 타이머를 건다.
-	 */
 	public void OnSpawned() {
         OnSpawned(false);
     }
@@ -1362,13 +1260,9 @@ public class CItem extends CWorldObject {
 			return;
 		}
 
-        // Rights also expire on non-deleting maps, in houses and on 40515.
         final CContributeData rights = _contributeData;
-        // A rejected transfer reattaches the same world identity. Its
-        // contribution timer was never cancelled by the temporary unlink.
         if (!restoring && rights != null) rights.AddTimer(this);
 
-		// 정령의 돌 제외.
 		if (getItemId() == 40515) {
 			return;
 		}
@@ -1382,10 +1276,6 @@ public class CItem extends CWorldObject {
 		AddTimer(TIMER_GROUND_DELETE, groundDeleteDelayMs());
 	}
 
-	/**
-	 * 실제 timing wheel 소유권은 CIOThreadCallback.
-	 * ItemInstance는 primitive generation만 가진다.
-	 */
 	public void AddTimer(int timerId, long delayMs) {
 		if (delayMs <= 0L || getId() <= 0) {
 			return;
@@ -1403,10 +1293,6 @@ public class CItem extends CWorldObject {
 		}
 	}
 
-	/**
-	 * 특정 Item timer 무효화.
-	 * wheel에서 물리적으로 제거할 필요 없이 generation mismatch로 폐기한다.
-	 */
 	public void CancelTimer(int timerId) {
 		switch (timerId) {
 		case TIMER_GROUND_DELETE:
@@ -1418,9 +1304,6 @@ public class CItem extends CWorldObject {
 		}
 	}
 
-	/**
-	 * CIO ItemTimerTask가 world object를 다시 확인한 후 여기로 진입한다.
-	 */
 	public void TimerExpired(
 			int timerId,
 			int generation) {
@@ -1444,16 +1327,10 @@ public class CItem extends CWorldObject {
 		}
 	}
 
-	/**
-	 * 이 메서드는 지면에 존재하는 item 삭제용이다.
-	 */
     public void Delete() {
         deleteGroundItem(0);
     }
 
-    /** A timer must validate its generation again under the tile monitor.
-     * Zero denotes explicit deletion, not a timing-wheel callback.
-     */
     private void deleteGroundItem(int generation) {
         final int x = getX();
         if (x == 0) return;
@@ -1462,8 +1339,6 @@ public class CItem extends CWorldObject {
         final CWorld world = CWorld.getInstance();
         final CGroundInventory ground = world.findGroundInventory(x, y, mapId);
         if (ground == null) return;
-        // Preserve the original visibility scan outside the tile monitor.
-        // Its result can only affect this exact generation after revalidation.
         boolean deferForViewer = false;
         if (generation != 0) {
             if (world.findObject(getId()) != this || getItemId() == 40515) return;
@@ -1492,7 +1367,6 @@ public class CItem extends CWorldObject {
         }
     }
 
-    /** Wheel nodes contain only smart ID and primitive generation. */
     public final boolean isItemTimerCurrent(int timerId, int generation) {
         if (timerId == TIMER_CONTRIBUTE_EXPIRE) {
             final CContributeData rights = _contributeData;
@@ -1518,16 +1392,14 @@ public class CItem extends CWorldObject {
 
 		return Math.max(delayMs, 60_000L);
 	}
-	
+
     private transient volatile CContributeData _contributeData;
-    private static final java.util.concurrent.atomic.AtomicReferenceFieldUpdater<CItem,CContributeData>
-            CONTRIBUTION = java.util.concurrent.atomic.AtomicReferenceFieldUpdater.newUpdater(
+    private static final AtomicReferenceFieldUpdater<CItem,CContributeData>
+            CONTRIBUTION = AtomicReferenceFieldUpdater.newUpdater(
                     CItem.class, CContributeData.class, "_contributeData");
 
     public CContributeData GetContributeData() { return _contributeData; }
 
-    // Never call setItemOwner or SetContributeData(null) from the timer.
-    // Either would also clear a later pickup owner's independent protection.
     public void ReleaseContributeData(CContributeData expected) {
         if (expected != null && expected.IsExpired(System.nanoTime()))
             CONTRIBUTION.compareAndSet(this, expected, null);
@@ -1539,12 +1411,11 @@ public class CItem extends CWorldObject {
         _contributeData = data;
     }
 
-    public boolean TryPickContributedItem(l1j.server.server.model.CCreature actor) {
+    public boolean TryPickContributedItem(CCreature actor) {
         final var data = _contributeData;
         return data == null || data.TryPickItem(actor, System.nanoTime());
     }
 
-    /** Conservative shortcut for fresh public drops. Expired claims use the full rights check. */
     public boolean canMergePublicDrop(CItemConstInfo template, int chargeCount, int remainingTime) {
         return _contributeData == null && _itemOwnerIdentity == 0L
                 && !isGroundPickupPending() && !isGroundDropUnsettled()
@@ -1561,8 +1432,6 @@ public class CItem extends CWorldObject {
         return activeItemOwner(now) == 0L && other.activeItemOwner(now) == 0L;
     }
 
-    // Low bits identify who may pick up the drop. The world generation limits
-    // party lookup to the original owner even if the character reconnects.
     private transient volatile long _itemOwnerIdentity;
     private transient volatile long _itemOwnerUntilNs;
 

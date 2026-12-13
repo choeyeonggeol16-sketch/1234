@@ -1,3 +1,4 @@
+// 던전 이용자의 남은 시간을 계산하고 이용 기록을 갱신한다.
 package l1j.server.server.model.world.instance.dungeon.time.progress;
 
 import l1j.server.server.model.world.instance.dungeon.time.loader.DungeonTimeProgressLoader;
@@ -28,8 +29,6 @@ public abstract class DungeonTimeProgress<T>{
 		return _timer_id;
 	}
 
-	// The database and client use whole seconds. Keep the fractional part in
-	// memory across map changes so short visits cannot reset the countdown.
 	public synchronized DungeonTimeProgress<T> set_remain_seconds(int val) {
 		remainingNanos = Math.max(0, val) * SECOND;
 		if (active) startedAt = System.nanoTime();

@@ -1,14 +1,8 @@
+// 캐릭터의 도감 카드와 업적을 번호순으로 저장하고 조회한다.
 package l1j.server.server.model.monsterbook;
 
 import java.util.Arrays;
 
-/**
- * One character's cards or achievements, guarded by the owning book.
- * The keys need not be dense or limited to the current catalogue. Store a
- * 64-bit occupancy mask per populated group of 64 IDs. Values are contiguous
- * in signed ID order for snapshot and login batches. Only the first encounter
- * of a key moves values; progress updates and replacements keep their slots.
- */
 final class BookIndex<T> {
     private static final int SHIFT = 6;
     private int[] groups = new int[4];

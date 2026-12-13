@@ -1,32 +1,17 @@
+// 캐릭터의 동작 애니메이션 정보를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
-import l1j.server.server.model.Instance.User;
+import l1j.server.server.Opcodes;
 import l1j.server.server.model.CCreature;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 
-/**
- * reference design direct serializer for S_DoActionGFX.
- *
- * Wire:
- *   [2-byte length]
- *   [1-byte S_ACTION]
- *   [4-byte objectId]
- *   [1-byte actionId]
- *
- * Total wire size = 8 bytes.
- */
 public final class SC_DoActionGFX {
 
     private SC_DoActionGFX() {
     }
 
-    /**
-     * Single-recipient direct send.
-     *
-     * true  = direct frame published
-     * false = direct path unavailable
-     */
     public static boolean send(
             CUserSocket client,
             int objectId,
@@ -42,7 +27,6 @@ public final class SC_DoActionGFX {
 
     public static void broadcast(CCreature cha, int actionId) {
         if (cha == null) return;
-        // reference design one owned plaintext frame, fanout with existing L1 AOI/FIFO.
         CSharedBroadcast.sendAction(
                 cha, cha.getId(), actionId);
     }
@@ -51,13 +35,9 @@ public final class SC_DoActionGFX {
         broadcast((CCreature) cha, actionId);
     }
 
-
-    /** Immutable action frame usable across several recipients. */
-
     public static CSharedBroadcast.NativeWireWriter nativeWriter(int objectId,int actionId) {
-        return b -> b.put((byte)l1j.server.server.Opcodes.S_ACTION)
+        return b -> b.put((byte)Opcodes.S_ACTION)
             .putInt(objectId).put((byte)actionId);
     }
-
 
 }

@@ -1,15 +1,16 @@
+// 자존심 아이템의 사용자를 확인하고 사망 기록 복구를 처리한다.
 package l1j.server.server.model.item.pride;
+
+import java.util.concurrent.ConcurrentHashMap;
 
 import l1j.server.DatabaseFactory;
 import l1j.server.server.datatables.CObjectDB;
-import java.util.concurrent.ConcurrentHashMap;
-
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.inventory.CInventory;
-import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.combat.statistics.CUserKillDeathDB;
 import l1j.server.server.model.character.combat.statistics.CUserKillDeathInfo;
+import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.item.CItemId;
 import l1j.server.server.shared.ObjectWrapper;
 import l1j.server.server.shared.PropertyReader;
@@ -22,14 +23,14 @@ public class PrideLoadManager {
 			_instance = new PrideLoadManager();
 		return _instance;
 	}
-	
+
 	public static void release(){
 		if(_instance != null){
 			_instance.dispose();
 			_instance = null;
 		}
 	}
-	
+
 	public static void reload(){
 		PrideLoadManager old = _instance;
 		_instance = new PrideLoadManager();
@@ -38,13 +39,13 @@ public class PrideLoadManager {
 			old = null;
 		}
 	}
-	
+
 	private volatile ConcurrentHashMap<Integer, PrideInfo> m_prides;
 	private PrideLoadManager(){
 		load_config();
 		m_prides = load();
 	}
-	
+
 	private ConcurrentHashMap<Integer, PrideInfo> load(){
 		final ObjectWrapper<ConcurrentHashMap<Integer, PrideInfo>> wrapper = new ObjectWrapper<ConcurrentHashMap<Integer, PrideInfo>>();
 		try (var connection = DatabaseFactory.getInstance().getConnection();
@@ -61,7 +62,7 @@ public class PrideLoadManager {
 		}
 		return wrapper.value;
 	}
-	
+
 	public void put_pride(final PrideInfo pInfo){
 		m_prides.put(pInfo.get_object_id(), pInfo);
 		try (var connection = DatabaseFactory.getInstance().getConnection();
@@ -80,7 +81,6 @@ public class PrideLoadManager {
 		deleteRecord(pInfo);
 	}
 
-	/** Only a permanently destroyed drop retires its record. A transfer or logout retains it. */
 	public static void retireDestroyedDrop(CItem item) {
 		if (!USE_PRIDE_SYSTEM || item.getItemId() != PRIDE_ITEM_ID) return;
 		final PrideLoadManager current = _instance;
@@ -89,7 +89,6 @@ public class PrideLoadManager {
 		final PrideInfo record = entries.remove(item.getId());
 		if (record == null) return;
 		try {
-			// Do not hold a ground tile monitor across JDBC or capture the item and its owner.
 			CacheD.getInstance().submitDbJob(() -> deleteRecord(record));
 		} catch (RuntimeException failure) {
 			DatabaseFactory.logOperationFailure(PrideLoadManager.class, "retireDestroyedDrop", failure);
@@ -106,8 +105,7 @@ public class PrideLoadManager {
 			DatabaseFactory.logOperationFailure(PrideLoadManager.class, "remove_pride", failure);
 		}
 	}
-	
-	
+
 	public static boolean USE_PRIDE_SYSTEM;
 	public static int PRIDE_ITEM_ID;
 	public static int NEED_ADENA_COUNT;
@@ -127,26 +125,26 @@ public class PrideLoadManager {
 			}
 		}
 	}
-	
+
 	public PrideInfo get_pride(int object_id){
 		return m_prides.get(object_id);
 	}
-	
+
 	public void dispose(){
 		if(m_prides != null){
 			m_prides.clear();
 			m_prides = null;
 		}
 	}
-	
+
 	public void on_kill(User target){
 		if(!USE_PRIDE_SYSTEM)
 			return;
-		
+
 		CItem adena_item = target.getInventory().GetFirstItemByClassID(CItemId.ADENA);
 		if(adena_item == null || adena_item.getCount() <= NEED_ADENA_COUNT)
 			return;
-		
+
 		final var location = target.CopyPosition();
 		if (location.getMap() == null || !location.getMap().isInMap(location.getX(), location.getY())) return;
 		final CWorld world = CWorld.getInstance();
@@ -156,7 +154,6 @@ public class PrideLoadManager {
 		boolean adopted = false;
 		try {
 			put_pride(PrideInfo.newInstance(item.getId(), target.getId(), target.getName()));
-			// Resolve only after the DB write. A map can close or a tile can retire in the meantime.
 			inv = world.getInventory(location);
 			if (inv == null) return;
 			synchronized (inv) {
@@ -170,15 +167,15 @@ public class PrideLoadManager {
 			}
 		}
 	}
-	
+
 	public boolean use_item(User pc, CItem item){
 		if(!USE_PRIDE_SYSTEM)
 			return false;
-		
+
 		PrideInfo pInfo = get_pride(item.getId());
 		if(pInfo == null)
 			return false;
-		
+
 		if(pInfo.get_target_object_id() != pc.getId()){
 			pc.sendPackets(String.format("해당 아이템은 %s님만 사용할 수 있습니다.", pInfo.get_target_name()));
 			return true;

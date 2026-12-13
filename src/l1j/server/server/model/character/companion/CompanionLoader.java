@@ -1,3 +1,4 @@
+// 펫 관련 설정과 기초 자료를 초기화한다.
 package l1j.server.server.model.character.companion;
 
 import l1j.server.server.model.character.companion.basic.buff.CompanionBuffInfo;
@@ -22,7 +23,7 @@ public class CompanionLoader {
 			_instance = new CompanionLoader();
 		return _instance;
 	}
-	
+
 	private CompanionLoader(){
 		CompanionSettings.do_load();
 		CompanionClassInfo.do_load();

@@ -1,4 +1,6 @@
+// 전투 순위 갱신을 예약하고 로그인한 캐릭터를 등록한다.
 package l1j.server.server.model.character.combat.statistics.chart;
+
 import java.util.Calendar;
 
 import l1j.server.server.model.Instance.User;
@@ -13,40 +15,36 @@ public class KdaChartScheduler implements CTimeListener {
 			_instance = new KdaChartScheduler();
 		return _instance;
 	}
-	
+
 	public static void release(){
 		if(_instance != null){
 			_instance.dispose();
 			_instance = null;
 		}
 	}
-	
+
 	public static boolean isLoaded(){
 		return _instance != null;
 	}
-	
+
 	private KdaChartUpdator _updator;
 	private KdaChartScheduler(){
 		_updator = new KdaChartUpdator();
 	}
-	
+
 	private void dispose(){
 		CGameTime.removeRealListener(this, Calendar.SECOND);
 		if(_updator != null)
 			_updator.dispose();
 	}
-	
+
 	public void onLoginUser(User pc){
 		_updator.onLoginUser(pc);
 	}
-	
+
 	public void run(){
 		CGameTime.addRealListener(this, Calendar.SECOND);
 	}
-	
-
-
-
 
 	@Override
 	public void onSecondChanged(CDateTime time) {

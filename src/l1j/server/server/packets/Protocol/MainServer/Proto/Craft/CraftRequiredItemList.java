@@ -1,3 +1,4 @@
+// 제작 조건을 충족하는 데 필요한 아이템 목록을 담는다.
 package l1j.server.server.packets.Protocol.MainServer.Proto.Craft;
 
 import java.io.IOException;
@@ -6,12 +7,6 @@ import java.util.ArrayList;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Stream.ProtoInputStream;
 
-/**
- * 제작 필요 아이템 조건
- * 1 and_or(bool) / 2 count / 3 items(repeated msg: CraftRequiredItem)
- *
- *   (enchant/bless 등 추가 필드 있으면 아래 FIELD_* 상수와 parse/write에 추가)
- */
 public class CraftRequiredItemList {
 
     private static final int ITEM_FIELD_NAME_ID	= 1;
@@ -19,9 +14,8 @@ public class CraftRequiredItemList {
 
     private boolean _andOr;
     private int _count;
-    private ArrayList<int[]> _items = new ArrayList<int[]>();	// [0]=nameId, [1]=count
+    private ArrayList<int[]> _items = new ArrayList<int[]>();
 
-    // getter/setter
     public boolean get_andOr(){ return _andOr; }
     public void set_andOr(boolean v){ _andOr = v; }
     public int get_count(){ return _count; }
@@ -31,7 +25,6 @@ public class CraftRequiredItemList {
         _items.add(new int[]{ nameId, itemCount });
     }
 
-    // ── 역직렬화 ──
     public static CraftRequiredItemList parse(ProtoInputStream in) throws IOException {
         CraftRequiredItemList l = new CraftRequiredItemList();
         while(!in.isAtEnd()){
@@ -61,7 +54,6 @@ public class CraftRequiredItemList {
         target.add_item(nameId, itemCount);
     }
 
-    // ── 직렬화 ──
     public void writeTo(ProtoWriter w){
         w.bool(1, _andOr);
         w.int32(2, _count);

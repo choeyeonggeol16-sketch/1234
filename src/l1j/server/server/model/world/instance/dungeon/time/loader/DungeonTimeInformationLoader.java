@@ -1,12 +1,12 @@
+// 던전 시간 설정을 불러와 타이머 번호나 지도 번호로 조회할 수 있게 한다.
 package l1j.server.server.model.world.instance.dungeon.time.loader;
 
-import l1j.server.server.model.item.CDefinitionScript;
-
+import gnu.trove.map.hash.TIntObjectHashMap;
 import java.sql.SQLException;
 import java.util.Collection;
 import java.util.List;
 
-import gnu.trove.map.hash.TIntObjectHashMap;
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.model.world.instance.dungeon.time.DungeonTimeInformation;
 import l1j.server.server.shared.arrangement.ArrangeParseeFactory;
 import l1j.server.server.shared.arrangement.ArrangeParser;

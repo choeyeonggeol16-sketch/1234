@@ -1,3 +1,4 @@
+// 순간이동 완료 응답을 확인한다.
 package l1j.server.server.model.network.core.cs.packet;
 
 import l1j.server.server.model.Instance.User;
@@ -16,7 +17,6 @@ public final class CS_ReturnSummon {
 
         final User pc = client.getActiveChar();
 
-        // A late/unsolicited client ACK must not reuse an old teleport destination.
         if (pc == null || !client.isCurrentCharacter(pc) || !pc.get_teleport()) {
             return;
         }

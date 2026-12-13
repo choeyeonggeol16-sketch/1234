@@ -1,3 +1,4 @@
+// 변신 형태별 요구 레벨과 장비 및 스킬 사용 조건을 확인한다.
 package l1j.server.server.model.character.transform;
 
 import java.util.logging.Level;
@@ -26,7 +27,6 @@ import l1j.server.server.model.npc.ai.CNPCServer;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.templates.CItemConstInfo;
 
-/** Immutable definition and shared L1 transform transition policy. */
 public final class CTransform {
     private static final Logger LOG = Logger.getLogger(CTransform.class.getName());
     private static final int SHAPE = CSkillId.SHAPE_CHANGE;
@@ -74,7 +74,6 @@ public final class CTransform {
     public static boolean IsKnownSprite(int sprite) {
         if (sprite <= 0) return false;
         var timing = CSpriteTimingTable.getInstance().get(sprite);
-        // The timing table returns the default timing for an unknown sprite.
         return timing != null && timing.getSpriteId() == sprite;
     }
 
@@ -122,7 +121,6 @@ public final class CTransform {
         return resolved;
     }
 
-    /** All appearance and effect mutations run on the target's existing owner. */
     public static boolean SetTransformData(CCreature actor, int sprite, int seconds, TransformType cause,
             boolean ring, Object equipmentSource) {
         if (actor == null || actor.isDead()) return false;
@@ -174,7 +172,6 @@ public final class CTransform {
                     attackAction = equipment.removeIncompatibleForTransform(data.find(resolved), source);
                     if (attackAction < 0) return false;
                 }
-                // PC transforms have an indefinite lifetime, including login restores.
                 pc.skillEffectRemoveFromOwner(SHAPE, false);
                 pc.skillEffectSetFromOwner(SHAPE, -1);
                 pc.publishTransform(resolved);
@@ -208,7 +205,6 @@ public final class CTransform {
         return pc.removeSkillModifierFromOwner(RING) || hadEffect;
     }
 
-    /** Called by the existing skill effect owner after it removes the current effect. */
     public static void PumpEndTransformSkill(CCreature actor, int skillId) {
         if (skillId == RING && actor instanceof User pc) {
             boolean changed = pc.removeSkillModifierFromOwner(RING);
@@ -299,7 +295,6 @@ public final class CTransform {
         catch (RuntimeException failure) { transformNoticeFailed(pc, "shape-broadcast", failure); }
         var weapon = pc.getWeapon();
         if (weapon != null) {
-            // Packing is presentation only; keep the range update independent.
             try {
                 long visual = SC_CharVisualUpdate.pack(pc);
                 try { SC_CharVisualUpdate.sendPacked(pc, visual); }

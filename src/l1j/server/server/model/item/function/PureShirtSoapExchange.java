@@ -1,20 +1,18 @@
+// 비누를 사용한 순백의 티 교환 결과를 저장한다.
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.network.core.cs.packet.CDB;
-import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
-import java.util.ArrayList;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import l1j.server.server.IdFactory;
-import l1j.server.server.model.inventory.CInventoryTransaction;
+
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.network.core.cs.packet.CDB;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.templates.CItemConstInfo;
 
-/** Dedicated item-use handler extracted from a mixed domain. */
 final class PureShirtSoapExchange {
     private PureShirtSoapExchange() {}
 

@@ -1,17 +1,17 @@
+// 마비 독의 감염과 마비 시작 및 해제를 처리한다.
 package l1j.server.server.model.character.effect.poison;
 
-import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.datatables.MonsterParalyzeDelay;
 import l1j.server.server.datatables.MonsterParalyzeDelay.MonsterParalyze;
 import l1j.server.server.model.CCreature;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI.eDurationShowType;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI.eNotiType;
 
-/** Delay and paralysis expiry are two phases of one target-owned effect. */
 public final class ParalysisPoison extends PoisonEffect {
     private static final int PENDING = 0;
     private static final int PARALYZED = 1;
@@ -47,7 +47,6 @@ public final class ParalysisPoison extends PoisonEffect {
             sendStartNotice(pc, delay / 1000, 212);
             return Math.max(1L, delay);
         }
-        // Original non-PC paralysis applies the initial visual only.
         return KEEP;
     }
 

@@ -1,3 +1,4 @@
+// 거래 게시판 이용 수칙을 안내하고 접근을 처리한다.
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.CWorld;
@@ -26,8 +27,7 @@ final class TradingBoardAccessItems {
 		    break;
 		}
 
-
-		case 474750: { // 자유
+		case 474750: {
 		    SC_SkillSound.send(pc, pc.getId(), 21178);
 
 		    SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, "거래 전, 공지사항의 '거래 게시판 이용 수칙'을 반드시 정독해주시기 바랍니다.");
@@ -43,8 +43,7 @@ final class TradingBoardAccessItems {
 		    break;
 		}
 
-
-		case 474751: { // 영자
+		case 474751: {
 		    final CNPC boardNpc =
 		            CWorld.getInstance()
 		                    .findNpcByNpcId(4200015);
@@ -55,8 +54,6 @@ final class TradingBoardAccessItems {
 
 		    break;
 		}
-
-
 
         }
     }

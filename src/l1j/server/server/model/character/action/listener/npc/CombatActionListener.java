@@ -1,17 +1,17 @@
+// NPC 대화에서 전투 이벤트 참가 요청을 처리한다.
 package l1j.server.server.model.character.action.listener.npc;
 
-import l1j.server.server.model.item.CDefinitionScript;
-
-import l1j.server.server.datatables.CObjectDB;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.action.listener.ActionListener;
 import l1j.server.server.model.character.combat.arena.CombatEGameType;
 import l1j.server.server.model.character.combat.arena.CombatObserver;
-import l1j.server.server.templates.CItemConstInfo;
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.model.world.event.CEventMatch;
+import l1j.server.server.templates.CItemConstInfo;
 
 public class CombatActionListener extends EntryActionListener {
 	public static CombatActionListener newInstance(NpcActionListener listener, ResultSet rs) throws SQLException {
@@ -26,15 +26,15 @@ public class CombatActionListener extends EntryActionListener {
 	        CDefinitionScript.Row rs) throws SQLException {
 		return newInstance(listener).set_g_type(CombatEGameType.from_kr_desc(rs.getString("combat_type")));
 	}
-	
+
 	public static CombatActionListener newInstance(NpcActionListener listener){
 		return (CombatActionListener) newInstance().drain(listener);
 	}
-	
+
 	public static CombatActionListener newInstance(){
 		return new CombatActionListener();
 	}
-	
+
 	private CombatObserver _combat_observer;
     private CEventMatch eventMatch;
 
@@ -45,12 +45,12 @@ public class CombatActionListener extends EntryActionListener {
     public boolean is_opened() { return eventMatch == null ? super.is_opened() : eventMatch.GetObserver() != null; }
 	private CombatEGameType _g_type;
 	private CombatActionListener(){}
-	
+
 	@Override
 	public ActionListener deep_copy(){
 		return deep_copy(newInstance());
 	}
-	
+
 	@Override
 	public ActionListener drain(ActionListener listener){
 		if(listener instanceof CombatActionListener){
@@ -60,36 +60,36 @@ public class CombatActionListener extends EntryActionListener {
 		}
 		return super.drain(listener);
 	}
-	
+
 	@Override
 	public void dispose(){
 		super.dispose();
 	}
-	
+
 	@Override
 	public String result_un_opened(User pc){
 		pc.sendPackets("지금은 게임 시간이 아닙니다.");
 		return super.result_un_opened(pc);
 	}
-	
+
 	public String result_already(User pc){
 		pc.sendPackets("이미 게임이 시작되었습니다.");
 		return super.result_un_opened(pc);
 	}
-	
+
 	@Override
 	public String result_short_level(User pc){
-		pc.sendPackets(String.format("%d레벨 부터 입장이 가능합니다.", get_need_level())); 
+		pc.sendPackets(String.format("%d레벨 부터 입장이 가능합니다.", get_need_level()));
 		return super.result_short_level(pc);
 	}
-	
+
 	@Override
 	public String result_short_item(User pc){
 		CItemConstInfo item = CObjectDB.GetItem(get_need_item_id());
 		pc.sendPackets(String.format("%s %d이(가) 부족합니다.", item.getName(), get_need_item_amount()));
 		return super.result_short_item(pc);
 	}
-	
+
 	@Override
 	public String result_success(User pc){
 		final CombatObserver observer = get_combat_observer();
@@ -97,25 +97,25 @@ public class CombatActionListener extends EntryActionListener {
 			return result_un_opened(pc);
 		if(observer.is_running() || observer.is_disposing())
 			return result_already(pc);
-		
+
 		observer.enter(pc);
 		return super.result_success(pc);
 	}
-	
+
 	public CombatActionListener set_combat_observer(CombatObserver observer){
 		_combat_observer = observer;
 		return this;
 	}
-	
+
 	public CombatObserver get_combat_observer(){
 		return eventMatch == null ? _combat_observer : eventMatch.GetObserver();
 	}
-	
+
 	public CombatActionListener set_g_type(CombatEGameType g_type){
 		_g_type = g_type;
 		return this;
 	}
-	
+
 	public CombatEGameType get_g_type(){
 		return _g_type;
 	}

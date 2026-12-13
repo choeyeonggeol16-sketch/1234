@@ -1,16 +1,18 @@
+// 투견 경기 한 회의 결과와 정산 정보를 보관한다.
 package l1j.server.server.model.character.combat.arena.dogfight.history;
 
-import l1j.server.server.datatables.CObjectDB;
 import java.util.ArrayList;
+import java.util.Set;
 
+import l1j.server.server.datatables.CObjectDB;
+import l1j.server.server.logd.CLogD;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.combat.arena.dogfight.DogFightSettings;
 import l1j.server.server.model.character.combat.arena.dogfight.game.DogFightGame;
 import l1j.server.server.model.character.combat.arena.dogfight.game.DogFightGameInfo;
-import l1j.server.server.logd.CLogD;
 import l1j.server.server.model.character.combat.arena.dogfight.instance.CDogFightFighter;
-import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CWorld;
 import l1j.server.server.model.item.CItemId;
 import l1j.server.server.shared.KeyValuePair;
 import l1j.server.server.templates.CItemConstInfo;
@@ -41,7 +43,7 @@ public class DogFightHistoryInfo {
 				.set_ticket_price(DogFightSettings.TICKET_PRICE)
 				.create_tickets(gInfo);
 	}
-	
+
 	private static DogFightHistoryInfo newInstance(){
 		return new DogFightHistoryInfo();
 	}
@@ -178,11 +180,11 @@ public class DogFightHistoryInfo {
 		return m_tickets_info;
 	}
 	public DogFightHistoryInfo create_tickets(DogFightGameInfo gInfo){
-		java.util.Set<Integer> keys = gInfo.get_fighters_keys();
+		Set<Integer> keys = gInfo.get_fighters_keys();
 		m_ticket_width = keys.size();
 		m_tickets_info = new ArrayList<DogFightTicketInfo>(m_ticket_width);
 		int[] tick_ids = DogFightTicketIdManager.getInstance().next_ids(m_ticket_width);
-		
+
         CItemConstInfo template = CObjectDB.LoadItem().getTemplate(DogFightSettings.TICKET_ITEM_ID);
 		int idx = 0;
 		double win_rate = create_win_rate();
@@ -198,7 +200,6 @@ public class DogFightHistoryInfo {
 					.set_corner_id(corner_id)
 					.set_corner_name(corner_name)
 					.set_template(ticket_template)
-					//.set_win_rate(create_win_rate())
 					.set_win_rate(win_rate)
 					.update_ticket_count(count, price)
 					);
@@ -211,7 +212,7 @@ public class DogFightHistoryInfo {
 		update_ticket_dividend();
 		return this;
 	}
-	
+
 	public DogFightHistoryInfo do_calculate(int corner_id){
 	    for(DogFightTicketInfo tInfo : m_tickets_info){
 	        if(tInfo.get_corner_id() != corner_id)
@@ -234,19 +235,17 @@ public class DogFightHistoryInfo {
 	    }
 	    return this;
 	}
-	
+
 	public synchronized void on_buy_ticket(User pc, ArrayList<KeyValuePair<Integer, Integer>> pairs, int total_price){
 	    final ArrayList<CItem> tickets = new ArrayList<>();
 	    int delivered = 0;
 	    boolean paid = false;
 	    try{
-	        // ── 사전 검증 (아무 상태도 변경 안 함) ──
 	        if(pairs == null || pairs.isEmpty()){
 	            pc.sendPackets("구입할 티켓이 없습니다.");
 	            return;
 	        }
 
-	        // 클라가 보낸 total_price 신뢰 금지 — 서버에서 직접 계산해서 대조
 	        int expected_price = 0;
 	        for(KeyValuePair<Integer, Integer> pair : pairs){
 	            if(pair == null || pair.value <= 0){
@@ -270,7 +269,6 @@ public class DogFightHistoryInfo {
 	            return;
 	        }
 
-	        // 티켓 인스턴스 선생성 — 템플릿 문제는 이 단계에서 다 터지게 함
 	        tickets.ensureCapacity(pairs.size());
 	        for(KeyValuePair<Integer, Integer> pair : pairs){
 	            DogFightTicketInfo tInfo = m_tickets_info.get(pair.key);
@@ -280,14 +278,12 @@ public class DogFightHistoryInfo {
 	            ticket.setCount(pair.value);
 	        }
 
-	        // ── 결제 ──
 	        if(!pc.getInventory().DeleteItemInInventory(CItemId.ADENA, total_price)){
 	            pc.sendPackets("구입에 필요한 아데나를 소비 할 수 없습니다.");
 	            return;
 	        }
 	        paid = true;
 
-	        // ── 지급 + 상태 갱신 (여기서부턴 실패하면 안 되는 구간) ──
 	        for(int i = 0; i < pairs.size(); ++i){
 	            KeyValuePair<Integer, Integer> pair = pairs.get(i);
 	            CItem ticket = tickets.get(i);
@@ -324,15 +320,12 @@ public class DogFightHistoryInfo {
 	        e.printStackTrace();
 	        return;
 	    } finally {
-	        // createItem registers every preflight ticket. A declined payment or
-	        // interrupted grant must release all images that were never adopted.
 	        for (int i = delivered; i < tickets.size(); i++) {
 	            CItem ticket = tickets.get(i);
 	            if (ticket != null && pc.getInventory().GetByServerID(ticket.getId()) != ticket)
 	                CWorld.getInstance().removeObject(ticket);
 	        }
 	    }
-	    // The whole legacy purchase completed without refund. No SQL audit job.
 	    final CLogD log = CLogD.getInstance();
 	    for(int i = 0; i < pairs.size(); i++){
 	        final CItem ticket = tickets.get(i);
@@ -346,10 +339,9 @@ public class DogFightHistoryInfo {
 		for(DogFightTicketInfo tInfo : m_tickets_info)
 			tInfo.update_ticket_dividend(get_total_price());
 	}
-	
+
 	private double create_win_rate(){
 	    int corners = m_tickets_info != null ? m_tickets_info.size() : 0;
 	    return corners <= 0 ? 0D : 100D / corners;
 	}
 }
-

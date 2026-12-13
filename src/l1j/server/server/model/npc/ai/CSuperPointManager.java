@@ -1,5 +1,7 @@
+// NPC의 순찰 경로를 불러오고 배치 번호와 NPC 번호로 조회한다.
 package l1j.server.server.model.npc.ai;
 
+import gnu.trove.map.hash.TLongObjectHashMap;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.nio.charset.Charset;
@@ -10,7 +12,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import gnu.trove.map.hash.TLongObjectHashMap;
+
 import l1j.server.Config;
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.CWorld;
@@ -19,10 +21,9 @@ import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.model.item.ItemScript;
 import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.map.CWorldMap;
-import l1j.server.server.utils.GameUtils;
 import l1j.server.server.model.npc.ai.CSuperPoint.SuperPointNode;
+import l1j.server.server.utils.GameUtils;
 
-/** Publish only complete patrol definitions. One opt-in path per single NPC spawn. */
 public final class CSuperPointManager {
     private static final String FILE = "superpoint.tsv";
     private static final String PROPERTY = "rkern.superpoint";
@@ -54,7 +55,6 @@ public final class CSuperPointManager {
     }
 
     public static synchronized int Load() {
-        // Older installations without this optional file keep their old behavior.
         if (System.getProperty(PROPERTY) == null && Files.notExists(Path.of("script", FILE))
                 && Files.notExists(Path.of("src", "script", FILE))
                 && Files.notExists(Path.of("rkern", "src", "script", FILE))
@@ -86,8 +86,6 @@ public final class CSuperPointManager {
     private static CSuperPointManager read(String source, BufferedReader reader) throws IOException {
         final var result = new CSuperPointManager();
         final Map<String,Builder> routes = new HashMap<>();
-        // Only this load owns the lookup tables. Node equality includes the
-        // delay, action and message, which may differ at the same location.
         final Map<SuperPointNode,SuperPointNode> nodes = new HashMap<>();
         final var encoder = Charset.forName("MS949").newEncoder();
         final boolean[] header = { false };
@@ -140,14 +138,11 @@ public final class CSuperPointManager {
                 if (distance == 0 || distance > 40)
                     throw new IllegalArgumentException("invalid leg length: " + name);
             }
-            // The lists are complete now. Share only the ordered node array,
-            // never the spawn's map binding or the generation used by its cursor.
             final var points = paths.computeIfAbsent(b.nodes, list -> list.toArray(SuperPointNode[]::new));
             final var route = new CSuperPoint(points, b.map, ++generation);
             result.byName.put(name, route);
             result.bySpawn.put(key(b.spawn, b.npc), route);
         }
-        // Check source definitions only when at least one patrol is enabled.
         validateSpawns(assignments, "spawnlist");
         validateSpawns(assignments, "spawnlist_npc");
         for (var b : routes.values()) if (!b.matched)
@@ -155,8 +150,6 @@ public final class CSuperPointManager {
         return result;
     }
 
-    // Use terrain edge bits, not temporary NPC/PC occupancy or a closed door.
-    // A standing guard must not invalidate its own waypoint on reload.
     private static boolean hasExit(CMap map, int x, int y) {
         for (int h = 0; h < 8; h += 2) {
             if (map.isInMap(x + GameUtils.HEADING_TABLE_X[h], y + GameUtils.HEADING_TABLE_Y[h])

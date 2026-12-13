@@ -1,3 +1,4 @@
+// 버그베어 경주 참가자와 경주로 방향, 운영 설정을 불러온다.
 package l1j.server.server.model.world.event.bugrace;
 
 import java.util.Arrays;
@@ -5,7 +6,6 @@ import java.util.List;
 
 import l1j.server.server.shared.PropertyReader;
 
-/** Race definitions. Live runners, tickets and deadlines belong to CBugRace. */
 final class CMonRaceDB {
     private CMonRaceDB() {}
 
@@ -31,7 +31,6 @@ final class CMonRaceDB {
             new CMonRaceData(19, 3511, "버루얼"),
             new CMonRaceData(20, 3512, "일레자"));
 
-    // Each lane turns after four measured sections, then runs east to the finish line.
     record Track(int startX, int startY, List<Integer> steps) {
         Track {
             steps = List.copyOf(steps);
@@ -72,7 +71,6 @@ final class CMonRaceDB {
 
     static Settings settings() { return current; }
 
-    /** A failed read or validation leaves the previous settings in effect. */
     static void reload() {
         final var reader = new PropertyReader("./config/bug_race.properties");
         try {

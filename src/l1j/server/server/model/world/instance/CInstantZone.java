@@ -1,21 +1,23 @@
+// 인스턴스 구역의 입장과 퇴장, 귀환 위치를 관리한다.
 package l1j.server.server.model.world.instance;
 
-import java.util.Objects;
+import java.util.Arrays;
 import java.util.HashSet;
+import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import java.util.function.BooleanSupplier;
-import l1j.server.server.model.CWorld;
-import l1j.server.server.model.CSetting;
-import l1j.server.server.model.map.CWorldMap;
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.network.thread.CIOThreadCallback;
-import java.util.concurrent.Future;
-import l1j.server.server.model.map.CMap;
 
-/** One dungeon generation. Callbacks retain this handle, never just its reusable map number. */
+import l1j.server.server.model.CSetting;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.map.CWorldMap;
+import l1j.server.server.model.network.thread.CIOThreadCallback;
+
 public final class CInstantZone<T> {
     private static final Logger LOG = Logger.getLogger(CInstantZone.class.getName());
     private static final Runnable NO_CLEANUP = () -> {};
@@ -34,9 +36,6 @@ public final class CInstantZone<T> {
     private Runnable cleanup;
     private int exitX, exitY, exitMap = -1;
     private volatile long exitPoint = CSetting.NO_RESTART_POINT;
-    // Append-only pairs (character/session stamp, unique CacheD session).
-    // Publish the length last. Saves take no room or player monitor and
-    // never retain a character, its socket or its dungeon after a close.
     private volatile long[] enteredUserMap;
     private volatile int enteredLength;
     private long closedAt;
@@ -65,8 +64,6 @@ public final class CInstantZone<T> {
                 : CSetting.NO_RESTART_POINT;
     }
 
-    /** Encounters with a capacity limit reserve a place before starting the
-     * asynchronous PC teleport. Only actual arrivals become participants. */
     public interface UserAdmission {
         boolean RequestEnterZone(User pc);
         boolean OnEnterZone(User pc, boolean arrived);
@@ -83,8 +80,6 @@ public final class CInstantZone<T> {
         });
     }
 
-    /** Called with the PC monitor held by finish/cancel/session teardown.
-     * A forced move can supersede an outstanding request to another terrain. */
     public void OnEnterZone(User pc, boolean arrived) {
         if (encounter() instanceof UserAdmission admission
                 && admission.OnEnterZone(pc, arrived && pc.getMap() == map && !pc.isLogoutStarted())) {
@@ -99,8 +94,6 @@ public final class CInstantZone<T> {
             admission.LeaveZoneWithoutTeleport(pc);
     }
 
-    /** Scripts call this only after party, ticket and encounter checks. Pin
-     * this generation through teleport admission, never through its ACK. */
     public boolean EnterZoneWithNoCheck(User pc, int x, int y, int heading, int effect, boolean showEffect) {
         return tryEnter(() -> {
             synchronized (pc) {
@@ -121,7 +114,7 @@ public final class CInstantZone<T> {
         if (epoch == 0 || entered(key, epoch)) return;
         int used = enteredLength;
         if (enteredUserMap == null) enteredUserMap = new long[2];
-        else if (enteredUserMap.length == used) enteredUserMap = java.util.Arrays.copyOf(enteredUserMap, used * 2);
+        else if (enteredUserMap.length == used) enteredUserMap = Arrays.copyOf(enteredUserMap, used * 2);
         enteredUserMap[used] = key;
         enteredUserMap[used + 1] = epoch;
         enteredLength = used + 2;
@@ -140,8 +133,6 @@ public final class CInstantZone<T> {
         return x > 0 && y > 0 && x <= 0xffff && y <= 0xffff && target >= 0 && target <= Short.MAX_VALUE;
     }
 
-    /** Called under user-state ownership, including while a room drains.
-     * Admission alone does not take effect until the actual terrain changes. */
     public long GetSavingPos(User pc, CSetting settings) {
         final CMap terrain = map;
         if (terrain == null || pc.getMap() != terrain || pc.isDead() || pc.getCurrentHp() <= 0
@@ -162,9 +153,6 @@ public final class CInstantZone<T> {
                 || CInstantZoneManager.destination(target) != null) return CSetting.NO_RESTART_POINT;
 
         if (!CSetting.IsKeepPositionMap(target) || settings.GetRestartPointForMap(target) != CSetting.NO_RESTART_POINT) {
-            // E.g. the ice caves redirect to 622. Saving 622 directly would
-            // trigger a second return during login. Persist the permanent
-            // template key so login applies its configured rule exactly once.
             if (template == id || settings.GetRestartPointForMap(template) != point)
                 return CSetting.NO_RESTART_POINT;
             final CMap base = world.findMap(template);
@@ -204,7 +192,6 @@ public final class CInstantZone<T> {
                         pc.TeleportImmediately(x, y, destination, false);
                 }, failure -> finishEvacuation(playerId));
             } catch (RuntimeException | LinkageError failure) {
-                // Submission itself may throw before installing its completion.
                 finishEvacuation(playerId);
                 LOG.log(Level.WARNING, "Dungeon evacuation admission failed: " + playerId, failure);
             }
@@ -228,7 +215,6 @@ public final class CInstantZone<T> {
 
     synchronized T encounter() { return closing ? null : encounter; }
 
-    /** Pin the generation while an already-admitted operation enters the world. */
     public boolean enter(Runnable action) {
         return tryEnter(() -> { action.run(); return true; });
     }
@@ -246,7 +232,6 @@ public final class CInstantZone<T> {
         }
     }
 
-    /** Finish a corpse/ground transaction on its original terrain, including during evacuation. */
     public boolean trySettle(CMap expected, BooleanSupplier action) {
         synchronized (this) {
             if (expected == null || map != expected || retiring || (closing && cleanup == null && !cleaned))
@@ -314,8 +299,6 @@ public final class CInstantZone<T> {
     private void requestClose(Runnable action) {
         final Future<?> cancel;
         synchronized (this) {
-            // Terrain still being copied is rolled back by the allocator
-            // after the shutdown admission cutoff.
             if (closing || map == null) return;
             closing = true;
             if (action != null) cleanup = action;

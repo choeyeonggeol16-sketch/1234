@@ -1,7 +1,8 @@
+// 아이템 번호별 보너스 값을 기본형 배열로 저장하고 조회한다.
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.shared.CObjectHash;
-/** Existing allocation-free primitive maps shared by item bonus domains. */
+
 final class ItemBonusPrimitiveMaps {
     private ItemBonusPrimitiveMaps() {}
 

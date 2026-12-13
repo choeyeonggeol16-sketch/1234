@@ -1,28 +1,11 @@
-/*
- * This program is free software; you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation; either version 2, or (at your option)
- * any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA
- * 02111-1307, USA.
- *
- * http://www.gnu.org/copyleft/gpl.html
- */
+// 몬스터 무리별 구성 정보를 불러오고 번호로 조회한다. (GPL 2 이상, 무보증. src/NOTICE.txt 참조)
 package l1j.server.server.model.npc.spawn.group;
-
-import java.sql.SQLException;
-import java.util.logging.Logger;
 
 import gnu.trove.map.TIntObjectMap;
 import gnu.trove.map.hash.TIntObjectHashMap;
+import java.sql.SQLException;
+import java.util.logging.Logger;
+
 import l1j.server.server.model.item.CDefinitionScript;
 
 public class MobGroupTable {
@@ -53,7 +36,7 @@ public class MobGroupTable {
 
 	private void loadMobGroup() {
 		try (var rs = CDefinitionScript.open("mobgroup")) {
-			
+
 			synchronized (_mobGroupIndex) {
 				_mobGroupIndex.clear();
 				while (rs.next()) {
@@ -78,7 +61,7 @@ public class MobGroupTable {
 					mobGroup.setMinion7Count(rs.getInt("minion7_count"));
 					mobGroup.setMinion8Id(rs.getInt("minion8_id"));
 					mobGroup.setMinion8Count(rs.getInt("minion8_count"));
-					
+
 					_mobGroupIndex.put(mobGroupId, mobGroup);
 				}
 			}

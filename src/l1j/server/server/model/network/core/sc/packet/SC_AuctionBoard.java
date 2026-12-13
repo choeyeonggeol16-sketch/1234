@@ -1,5 +1,7 @@
+// 경매 게시판의 매물 목록을 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
+import java.nio.charset.Charset;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -8,17 +10,18 @@ import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import l1j.server.DatabaseFactory;
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
-import l1j.server.server.model.network.core.connection.CUserSocket;
-import java.nio.charset.Charset;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
-
-import l1j.server.server.storage.CacheD;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
+import l1j.server.server.storage.CacheD;
 
 public final class SC_AuctionBoard {
 
@@ -40,14 +43,7 @@ public final class SC_AuctionBoard {
 		}
 	}
 
-	
-	
-
-	/**
-	 * [C패킷 / 게임 스레드 처리]
-	 * DB 조회를 선행하여 스냅샷 패킷을 생성하는 정적 팩토리 메서드
-	 */
-	public static void sendAsync(l1j.server.server.model.Instance.User pc, CNPC board) {
+	public static void sendAsync(User pc, CNPC board) {
 		if (pc == null || board == null) return;
 		final CUserSocket owner = pc.getNetConnection();
 		if (owner == null || !owner.isConnected() || owner.getActiveChar() != pc) return;
@@ -61,8 +57,8 @@ public final class SC_AuctionBoard {
 				});
 			});
 		} catch (RuntimeException e) {
-			java.util.logging.Logger.getLogger(SC_AuctionBoard.class.getName())
-					.log(java.util.logging.Level.WARNING, "Auction board list request rejected", e);
+			Logger.getLogger(SC_AuctionBoard.class.getName())
+					.log(Level.WARNING, "Auction board list request rejected", e);
 		}
 	}
 
@@ -73,23 +69,21 @@ public final class SC_AuctionBoard {
 		return new Data(board.getId(), loadAuctionNodes(board.getX(), board.getY()));
 	}
 
-	
-
 	private static List<AuctionNode> loadAuctionNodes(int bx, int by) {
 		List<AuctionNode> list = new ArrayList<AuctionNode>();
 		int minHouseId = 0;
 		int maxHouseId = 0;
 
-		if (bx == 33424 && by == 32824) { // 경매 게시판(기란)
+		if (bx == 33424 && by == 32824) {
 			minHouseId = 262145;
 			maxHouseId = 262189;
-		} else if (bx == 33585 && by == 33235) { // 경매 게시판(하이네)
+		} else if (bx == 33585 && by == 33235) {
 			minHouseId = 327681;
 			maxHouseId = 327691;
-		} else if (bx == 33959 && by == 33253) { // 경매 게시판(아덴)
+		} else if (bx == 33959 && by == 33253) {
 			minHouseId = 458753;
 			maxHouseId = 458819;
-		} else if (bx == 32612 && by == 32775) { // 경매 게시판(글루디오)
+		} else if (bx == 32612 && by == 32775) {
 			minHouseId = 524289;
 			maxHouseId = 524294;
 		}
@@ -99,7 +93,7 @@ public final class SC_AuctionBoard {
 		}
 
 		String sql = "SELECT house_id, house_name, house_area, deadline, price FROM board_auction WHERE house_id >= ? AND house_id <= ? ORDER BY house_id";
-		
+
 		try (Connection con = DatabaseFactory.getInstance().getConnection();
 			 PreparedStatement pstm = con.prepareStatement(sql)) {
 
@@ -133,22 +127,11 @@ public final class SC_AuctionBoard {
 		return list;
 	}
 
-	/**
-	 * [AIO 스레드 처리]
-	 * 순수 메모리 버퍼 직렬화 연산 수행
-	 */
-	
-
     private static final Charset MS949 = Charset.forName("MS949");
 
     private static int stringBytes(String s) {
         return (s == null ? 0 : s.getBytes(MS949).length) + 1;
     }
-
-    
-
-    
-
 
     public static final class Data {
 private final int _boardObjId;

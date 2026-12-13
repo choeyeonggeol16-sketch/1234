@@ -1,3 +1,4 @@
+// 제작에 필요한 외형 조건 목록을 담는다.
 package l1j.server.server.packets.Protocol.MainServer.Proto.Craft;
 
 import java.io.IOException;
@@ -6,24 +7,15 @@ import java.util.ArrayList;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Stream.ProtoInputStream;
 
-/**
- * 제작 필요 스프라이트 조건
- * 1 and_or(bool) / 2 count / 3 sprites(repeated msg: sprite_id / count)
- *
- * ⚠ CraftRequiredSprite 서브메시지 필드번호는 server 원본 CraftRequiredSpriteList의
- *    내부 클래스 writeTo 기준으로 아래 SPRITE_FIELD_* 상수 확인 필요 (미확정 표시)
- */
 public class CraftRequiredSpriteList {
 
-    // ⚠ server 원본 내부 CraftRequiredSprite의 writeTo에서 번호 확인 (아마 1=sprite_id, 2=count)
     private static final int SPRITE_FIELD_ID	= 1;
     private static final int SPRITE_FIELD_COUNT	= 2;
 
     private boolean _andOr;
     private int _count;
-    private ArrayList<int[]> _sprites = new ArrayList<int[]>();	// [0]=spriteId, [1]=count
+    private ArrayList<int[]> _sprites = new ArrayList<int[]>();
 
-    // getter/setter
     public boolean get_andOr(){ return _andOr; }
     public void set_andOr(boolean v){ _andOr = v; }
     public int get_count(){ return _count; }
@@ -33,7 +25,6 @@ public class CraftRequiredSpriteList {
         _sprites.add(new int[]{ spriteId, spriteCount });
     }
 
-    // ── 역직렬화 ──
     public static CraftRequiredSpriteList parse(ProtoInputStream in) throws IOException {
         CraftRequiredSpriteList s = new CraftRequiredSpriteList();
         while(!in.isAtEnd()){
@@ -63,7 +54,6 @@ public class CraftRequiredSpriteList {
         target.add_sprite(spriteId, spriteCount);
     }
 
-    // ── 직렬화 ──
     public void writeTo(ProtoWriter w){
         w.bool(1, _andOr);
         w.int32(2, _count);

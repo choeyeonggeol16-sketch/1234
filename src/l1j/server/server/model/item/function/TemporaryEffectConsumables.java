@@ -1,21 +1,8 @@
+// 일시적 효과를 주는 소모품의 사용 조건과 효과를 처리한다.
 package l1j.server.server.model.item.function;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import static l1j.server.server.model.character.skill.CSkillId.STATUS_HOLY_MITHRIL_POWDER;
-import static l1j.server.server.model.character.skill.CSkillId.STATUS_HOLY_WATER;
-import static l1j.server.server.model.character.skill.CSkillId.STATUS_HOLY_WATER_OF_EVA;
-import l1j.server.Config;
-import l1j.server.server.datatables.ClanTable;
-import l1j.server.server.model.CPledge;
-import l1j.server.server.model.CWorld;
+
 import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.character.skill.CSkillId;
-import l1j.server.server.model.network.core.sc.packet.SC_Board;
-import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
-import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
-import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
-import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
 final class TemporaryEffectConsumables {
@@ -38,12 +25,11 @@ final class TemporaryEffectConsumables {
 			GuardianFluteTransactions.useGuardianFlute(pc, itemInstance);
 			break;
 
-		case 41019:// 라스타바드 역사서 1권
+		case 41019:
 			pc.TeleportToLocation(32597, 32909, 400, pc.getHeading(), 169, true, pc.getAutoHunt());
 			break;
 
-		case 41027:// 완성한 라스타바드의 역사서
-			//pc.sendPackets(new S_UserCommands7(1));
+		case 41027:
 			pc.TeleportToLocation(32745, 32791, 536, pc.getHeading(), 169, true, pc.getAutoHunt());
 			break;
 

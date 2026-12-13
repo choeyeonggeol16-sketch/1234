@@ -1,6 +1,6 @@
+// 무기 변환에 사용할 원본과 결과 아이템의 대응표를 정의한다.
 package l1j.server.server.model.item.function;
 
-/** Immutable legacy item result tables; initialized on first relevant item action. */
 final class WeaponTransformationTables {
     private WeaponTransformationTables() {}
 

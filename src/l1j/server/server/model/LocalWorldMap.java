@@ -1,7 +1,12 @@
+// 지도를 구역으로 나눠 가까운 객체와 플레이어를 조회한다.
 package l1j.server.server.model;
 
-import l1j.server.server.shared.CObjectHash;
+import static l1j.server.server.types.Point.SCREEN_RADIUS;
 
+import gnu.trove.list.array.TLongArrayList;
+import gnu.trove.map.hash.TIntIntHashMap;
+import gnu.trove.map.hash.TLongObjectHashMap;
+import gnu.trove.procedure.TLongProcedure;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.IdentityHashMap;
@@ -10,11 +15,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.StampedLock;
 import java.util.function.BiPredicate;
 
-import gnu.trove.list.array.TLongArrayList;
-import gnu.trove.map.hash.TIntIntHashMap;
-import gnu.trove.map.hash.TLongObjectHashMap;
-import gnu.trove.procedure.TLongProcedure;
-
 import l1j.server.Config;
 import l1j.server.server.model.Instance.CGuardian;
 import l1j.server.server.model.Instance.CItem;
@@ -22,24 +22,14 @@ import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.action.CCreatureController;
-import l1j.server.server.model.world.trap.CWorldTrap;
 import l1j.server.server.model.inventory.CGroundInventory;
 import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.network.core.broadcast.CTLMFilter;
 import l1j.server.server.model.npc.CIceMan;
 import l1j.server.server.model.npc.ai.NpcEventFactory;
+import l1j.server.server.model.world.trap.CWorldTrap;
+import l1j.server.server.shared.CObjectHash;
 
-import static l1j.server.server.types.Point.SCREEN_RADIUS;
-
-/**
- * Concurrent canonical 8x8 world map. No CIO shard replica, spatial delta pipe,
- * external MPSC queue, or timer-dependent AOI drain.
- *
- * Mutations complete under the original object monitor + 32 striped locks.
- * Sight candidate snapshots are collected under short read locks and submitted
- * after releasing those locks to each PC's CCreatureController serializer.
- * PC move broadcasts can read a separate snapshot of player memberships.
- */
 public final class LocalWorldMap {
 
     private static final int CELL_SHIFT = 3;
@@ -67,8 +57,6 @@ public final class LocalWorldMap {
     private static final class CanonicalStripe {
         final StampedLock lock = new StampedLock();
         final TLongObjectHashMap<CellBucket> cells = new TLongObjectHashMap<>(64);
-        // Only touched under the stripe write lock. Published player snapshots
-        // own their arrays and never refer to the bucket itself.
         CellBucket spare;
     }
 
@@ -83,7 +71,6 @@ public final class LocalWorldMap {
     private final ThreadLocal<MoveBroadcastScan> _moveBroadcastScans =
             ThreadLocal.withInitial(MoveBroadcastScan::new);
 
-    /** Directory keys never change. Each reader reuses a probe that is never inserted. */
     private static final class MoveCellKey {
         long packed;
 
@@ -113,8 +100,6 @@ public final class LocalWorldMap {
     private final ThreadLocal<SightScratch> _sightScratch =
             ThreadLocal.withInitial(SightScratch::new);
 
-    // Unlike the legacy single queryNearbyReusable buffer, this scoped
-    // snapshot survives callbacks that recursively query nearby objects.
     private static final class NearbyFrame {
         @SuppressWarnings("unchecked")
         ArrayList<CWorldObject>[] slots =
@@ -124,12 +109,10 @@ public final class LocalWorldMap {
     private final ThreadLocal<NearbyFrame> _nearbyFrames =
             ThreadLocal.withInitial(NearbyFrame::new);
 
-    /** Borrow a reentrant thread-local snapshot; release in finally. */
     public List<CWorldObject> borrowNearby(CWorldObject origin, int radius) {
         return borrowNearby(origin, radius, UNLIMITED);
     }
 
-    /** Borrow at most the first limit distinct nearby objects in cell order. */
     public List<CWorldObject> borrowNearby(CWorldObject origin, int radius, int limit) {
         final NearbyFrame frame = _nearbyFrames.get();
         final int depth = frame.depth;
@@ -240,7 +223,6 @@ public final class LocalWorldMap {
                 || positionY(position) > MAX_TILE ? NO_POSITION : position;
     }
 
-    /** Call under the object monitor when pairing this generation with its published tile. */
     static CMap publishedTerrain(CWorldObject object) {
         return object.clusterTerrain();
     }
@@ -252,21 +234,16 @@ public final class LocalWorldMap {
 
         private CWorldObject[] _objects = new CWorldObject[OBJECT_INIT_CAPACITY];
         private int _objectCount;
-        private int _groundCount; // item objects + NPC lookup tiles
+        private int _groundCount;
 
         private User[] _players;
         private int _playerCount;
         private int _playerRevision;
         private MoveCellKey _moveBroadcastKey;
 
-
-        // On L1 maps the usual 8x8 cell is sparse: keep its compact linear array.
-        // Only dense cells build an allocation-free int -> array-slot index.
         private static final int DENSE_THRESHOLD = 128;
         private static final int DENSE_RELEASE = 96;
         private int[] _denseSlots;
-        // One bit per dense array slot, updated under the existing stripe lock.
-        // The order is the canonical array order, not ID or insertion order.
         private long[] _nonGroundSlots;
 
         private void markDenseSlot(int index, CWorldObject object) {
@@ -276,7 +253,6 @@ public final class LocalWorldMap {
         }
 
         private long[] nonGroundMask() {
-            // A plain scan wins when most objects still need to be read.
             return _groundCount > (_objectCount >>> 1) ? _nonGroundSlots : null;
         }
 
@@ -310,7 +286,6 @@ public final class LocalWorldMap {
                 capacity <<= 1;
             }
             final int[] dense = new int[capacity];
-            // The dense ID index grows before its load exceeds one half.
             final long[] mask = new long[(capacity >>> 1) / Long.SIZE];
             for (int i = 0; i < _objectCount; i++) {
                 insertDenseEntry(dense, i + 1, _objects[i].getId());
@@ -340,8 +315,6 @@ public final class LocalWorldMap {
                 return;
             }
 
-            // Back-shift by reinserting the following probe cluster; no
-            // tombstone objects or long-lived deleted entries.
             dense[pos] = 0;
             pos = (pos + 1) & mask;
             while (dense[pos] != 0) {
@@ -372,7 +345,6 @@ public final class LocalWorldMap {
                 return;
             }
 
-            // Preserve the original flat-array hot path for sparse 2D cells.
             final int id = obj.getId();
             for (int i = 0; i < _objectCount; i++) {
                 if (_objects[i].getId() == id) {
@@ -444,9 +416,6 @@ public final class LocalWorldMap {
             }
         }
 
-        // Player AOI ignores ground tile buckets, but NPCs still need them.
-        // Count both tile buckets and items as ground-only cell entries so
-        // a stationary viewport can skip an entire crowded 8x8 tile cell.
         private static boolean isGroundEntry(CWorldObject object) {
             return object instanceof CItem
                     || object instanceof CGroundInventory;
@@ -483,7 +452,6 @@ public final class LocalWorldMap {
                 return;
             }
 
-            // The short scan beats a hash lookup for ordinary sparse cells.
             for (int i = 0; i < _objectCount; i++) {
                 if (_objects[i] == obj) {
                     if (isGroundEntry(obj)) _groundCount--;
@@ -515,8 +483,6 @@ public final class LocalWorldMap {
                     _denseSlots = null;
                     _nonGroundSlots = null;
                 } else if (_denseSlots.length >= (long) _objectCount * 8L) {
-                    // Dense item piles can shrink to a handful of objects:
-                    // release the oversized id-index before the cell retires.
                     buildDenseIndex(_objectCount << 1);
                 } else {
                     if (index != last) markDenseSlot(index, _objects[index]);
@@ -529,7 +495,6 @@ public final class LocalWorldMap {
             }
         }
 
-        /** Shrink only after a 4x occupancy drop; never allocate on reads/moves. */
         private void trimObjectCapacity() {
             final int capacity = _objects.length;
             if (capacity <= 32 || _objectCount > (capacity >>> 2)) return;
@@ -595,8 +560,6 @@ public final class LocalWorldMap {
 
     }
 
-    // A null mask keeps sparse cells and full-object queries on a linear scan.
-    // Clamp to the page boundary as a visitor can change the cell between pages.
     private static int nextSlot(long[] mask, int from, int end) {
         if (mask == null || from >= end) return from;
         int word = from >>> 6;
@@ -639,12 +602,8 @@ public final class LocalWorldMap {
         cell.removeUnsafe(obj);
         if (cell._playerRevision != before) publishMoveBroadcastCell(key, cell);
         if (cell.isEmptyUnsafe()) {
-            // Trove may reallocate all three arrays on every last removal
-            // from a tiny table. Reset it in place once it is already small.
             if (stripe.cells.size() == 1 && stripe.cells.capacity() <= 8) stripe.cells.clear();
             else stripe.cells.remove(key);
-            // Removal nulls each vacated slot. Never retain a crowded cell's
-            // backing arrays, a player membership, or a published movement key.
             if (stripe.spare == null && cell._objects.length <= 8 && cell._denseSlots == null
                     && cell._players == null && cell._playerCount == 0 && cell._groundCount == 0
                     && cell._moveBroadcastKey == null) {
@@ -654,7 +613,6 @@ public final class LocalWorldMap {
         }
     }
 
-    /** Called under the same stripe write lock as the canonical membership change. */
     private void publishMoveBroadcastCell(long key, CellBucket cell) {
         if (cell._playerCount == 0) {
             if (cell._moveBroadcastKey != null) {
@@ -703,7 +661,6 @@ public final class LocalWorldMap {
         return NO_POSITION;
     }
 
-    /** Caller holds the object monitor, ahead of the stripe locks. */
     private void commitPosition(CWorldObject object, long previous, long current, CMap terrain) {
         final long oldKey = previous == NO_POSITION ? NO_POSITION : cellKey(previous);
         final long newKey = current == NO_POSITION ? NO_POSITION : cellKey(current);
@@ -713,7 +670,6 @@ public final class LocalWorldMap {
         if (newKey != NO_POSITION) canonicalAdd(newKey, object);
     }
 
-    /** Exact viewer -> tile predicate, matching Point.isInScreen and canSeeObject. */
     private static boolean groundVisibleAt(long position, CWorldObject tile, int radius) {
         if (position == NO_POSITION || positionMap(position) != tile.getMapId()) return false;
         return visibleAt(position, tile.getX(), tile.getY(), radius);
@@ -726,7 +682,6 @@ public final class LocalWorldMap {
         return insideScreen(dx, dy);
     }
 
-    /** Point.isInScreen uses an asymmetric 20–22 tile border. */
     private static boolean insideScreen(int dx, int dy) {
         final int distance = Math.abs(dx) + Math.abs(dy);
         if (distance <= 19) return true;
@@ -735,7 +690,6 @@ public final class LocalWorldMap {
         return shifted >= 23 && shifted <= 56;
     }
 
-    /** Same map/screen predicate as the unbounded radius=-1 object query. */
     public boolean isPublishedScreenNeighbor(CMap map, int x, int y, int originId, CWorldObject candidate) {
         if (map == null || candidate == null || candidate.getId() == originId
                 || candidate.getMap() != map || publishedTerrain(candidate) != map
@@ -751,7 +705,6 @@ public final class LocalWorldMap {
         return Math.max(Math.abs(lo - value), Math.abs(hi - value));
     }
 
-    /** 0: entirely outside, 1: entirely inside, -1: test boundary tiles. */
     private static int groundCellSight(long position, int map, int cx, int cy, int radius) {
         if (position == NO_POSITION || positionMap(position) != map) return 0;
         final int x = positionX(position), y = positionY(position);
@@ -810,7 +763,6 @@ public final class LocalWorldMap {
                         playersOnly, groundDelta, oldPos, newPos, radius, result);
             }
             if (!indexed || playerDensity.unchanged(stamps)) return;
-            // Preserve the previous rectangle and retry just this one, once.
             result.subList(start, result.size()).clear();
             indexed = false;
         }
@@ -837,9 +789,6 @@ public final class LocalWorldMap {
                     }
                 }
             } else {
-                // Interior ground-only cells have no sight work. In mixed
-                // cells preserve creature reconciliation, but visit ground
-                // item objects only on the exact old/new tile difference.
                 final boolean sameGroundSight = groundDelta && cell._groundCount != 0
                         && unchangedGroundCell(oldPos, newPos, mapId, cx, cy, radius);
                 if (sameGroundSight && cell._groundCount == cell._objectCount) return;
@@ -889,7 +838,6 @@ public final class LocalWorldMap {
         }
     }
 
-    /** Same synchronous read that the mover's inline sight action would make. */
     private static boolean unchangedOwnedSight(User viewer, CWorldObject observed,
             CCreatureController controller, long before, long after, CMap terrain, int radius,
             int sightEpoch, int sessionStamp) {
@@ -900,8 +848,6 @@ public final class LocalWorldMap {
         if (observed.getX() != x || observed.getY() != y
                 || !visibleAt(after, x, y, radius) || !visibleAt(before, x, y, radius)) return false;
 
-        // Unknown or unadmitted objects, and ordinary objects becoming hidden,
-        // must reach reconciliation at their original point in the loop.
         return viewer.knownsObject(observed) && publishedPosition(observed) == position
                 && publishedTerrain(observed) == terrain
                 && controller.IsExecutingActor(viewer)
@@ -916,11 +862,8 @@ public final class LocalWorldMap {
 
     private void LookNeighbor(int op, long oldPosition,
             long newPosition, CWorldObject object, CMap unchangedTerrain, long steppedAtNanos) {
-        // Tile inventories remain spatial for NPC/pet looting, but they are
-        // never sent as player AOI objects. Only their CItem entries are.
         if (object == null || object instanceof CGroundInventory) return;
         final SightScratch local = _sightScratch.get();
-        // Nested notifications cannot overwrite the outer candidate list.
         final SightScratch scratch = local.inUse ? new SightScratch() : local;
         scratch.inUse = true;
         try {
@@ -942,12 +885,7 @@ public final class LocalWorldMap {
                     pc.getCreatureController().ReconcileSight(object, leaving);
                 }
             }
-            // When the moved object is itself a player, also reconcile that
-            // player's known objects. Never involve CIO shard affinity.
             if (object instanceof User pc && publishedPosition(pc) != NO_POSITION) {
-                // Movement between two established positions changes only the
-                // ground sight boundary. Login, leave and map resets retain full
-                // reconciliation; rejected SENDs retain the existing repair path.
                 final int sightEpoch = pc.groundSightEpoch();
                 final boolean samePublishedScene = unchangedTerrain != null && pc.getMap() == unchangedTerrain
                         && publishedPosition(pc) == newPosition;
@@ -980,8 +918,6 @@ public final class LocalWorldMap {
                         controller.ReconcileSight(candidate, leaving);
                     }
                 }
-                // A failed ground SEND is repaired on the next real movement,
-                // not by a recursive refresh that could spin on a full socket.
                 if (pc.needsGroundSightRepair())
                     controller.RefreshSight();
             }
@@ -994,7 +930,6 @@ public final class LocalWorldMap {
         }
     }
 
-    /** Canonical registration while caller may hold world/identity locks. */
     long enterSilently(CWorldObject object) {
         if (object == null) return NO_POSITION;
         synchronized (object) {
@@ -1017,7 +952,6 @@ public final class LocalWorldMap {
         if (position != NO_POSITION) LookNeighbor(DELTA_VIEW_ENTER, NO_POSITION, position, object, null, 0L);
     }
 
-    /** Return the last published tile so the caller can notify after its outer locks. */
     long leaveSilently(CWorldObject object) {
         if (object == null) return NO_POSITION;
         synchronized (object) {
@@ -1049,7 +983,6 @@ public final class LocalWorldMap {
         }
     }
 
-    /** Caller holds the PC monitor and has admitted the destination in the world map. */
     long movePcSilently(User pc, int x, int y, CMap terrain) {
         final long current = packPosition(terrain.getId(), x, y);
         final long from = cellKey(publishedPosition(pc));
@@ -1069,8 +1002,6 @@ public final class LocalWorldMap {
         } finally {
             destination.lock.unlockWrite(stamp);
         }
-        // A source reader filters against the new live position until this
-        // removal finishes. Never acquire a second stripe while holding one.
         if (source != destination) canonicalRemove(from, pc);
         return current;
     }
@@ -1100,13 +1031,11 @@ public final class LocalWorldMap {
         else LookNeighbor(DELTA_VIEW_MOVE, previous, current, object, unchangedTerrain, 0L);
     }
 
-    /** Ordinary PC walk after CWorld committed occupancy and the two published tiles. */
     void reconcileWalk(User pc, long previous, long current, CMap terrain, long steppedAtNanos) {
         if (previous == NO_POSITION || current == NO_POSITION) reconcileMove(pc, previous, current, terrain);
         else LookNeighbor(DELTA_VIEW_WALK, previous, current, pc, terrain, steppedAtNanos);
     }
 
-    /** Trap movement needs one tile and one stable priority, without an AOI result allocation. */
     public CWorldTrap findArmedTrapAt(CMap map, int x, int y) {
         if (map == null || !isSanePosition(map.getId(), x, y)) return null;
         final long key = packedKey(map.getId(), toCell(x), toCell(y));
@@ -1146,7 +1075,6 @@ public final class LocalWorldMap {
         collectObjectsAround(origin, radius < 0 ? -1 : radius, limit, result);
     }
 
-    /** Snapshot only matching helper templates. AI checks run after the stripe lock is released. */
     public List<CWorldObject> borrowClanHelpers(CNPC source, int radius, int family, boolean includeGuardians) {
         final ArrayList<CWorldObject> result = borrowObjects(_nearbyFrames.get());
         try {
@@ -1169,9 +1097,6 @@ public final class LocalWorldMap {
         }
     }
 
-    /** Visit characters in canonical order, in bounded pages. The visitor runs
-     * outside all grid locks and returns true to stop. Movers may be seen twice,
-     * so only the visitor's accepted, distinct targets count toward its limit. */
     public <T> void visitNearbyCharacters(CWorldObject origin, int radius, T context,
             BiPredicate<T, CCreature> visitor) {
         if (visitor == null) throw new NullPointerException("visitor");
@@ -1196,7 +1121,6 @@ public final class LocalWorldMap {
         return beginQuery(origin.getMap(), x - range, y - range, x + range, y + range, origin, x, y, radius < 0);
     }
 
-    /** Legacy visible-object semantics use only -1 for screen distance. */
     public void collectVisibleObjects(CWorldObject origin, int radius, List<CWorldObject> result) {
         collectObjectsAround(origin, radius, UNLIMITED, result);
     }
@@ -1226,7 +1150,6 @@ public final class LocalWorldMap {
         finishQuery(result, target);
     }
 
-    /** Inclusive tile bounds on the exact map generation. */
     public void queryRectangle(CMap map, int minX, int minY, int maxX, int maxY, List<CWorldObject> result) {
         result.clear();
         final List<CWorldObject> target = lockedDestination(result);
@@ -1234,7 +1157,6 @@ public final class LocalWorldMap {
         finishQuery(result, target);
     }
 
-    /** Borrow the same inclusive rectangle snapshot using the existing reentrant nearby frames. */
     public List<CWorldObject> borrowRectangle(CMap map, int minX, int minY, int maxX, int maxY) {
         final ArrayList<CWorldObject> result = borrowObjects(_nearbyFrames.get());
         try {
@@ -1285,13 +1207,11 @@ public final class LocalWorldMap {
             final long stepY = ((long) object.getY() - y0) * sy;
             final long along = xMajor ? stepX : stepY;
             if (along < 0L || along > major) continue;
-            // Match the direction-dependent Bresenham half-step over the full int span.
             final long across = major == 0L ? 0L
                     : Long.divideUnsigned(along * minor + major / 2L, major);
             if ((xMajor ? stepY : stepX) == across) result.set(kept++, object);
         }
         for (int i = result.size() - 1; i >= kept; i--) result.remove(i);
-        // A narrow line can leave a large rectangle's backing array behind.
         if (borrowed && rectangleSize > RETAINED_SCAN_SIZE && kept <= RETAINED_SCAN_SIZE)
             result.trimToSize();
     }
@@ -1320,7 +1240,6 @@ public final class LocalWorldMap {
 
         final int x = origin.getX(), y = origin.getY();
         if (origin.getMap() != map) return;
-        // The rotated box is additionally bounded by Chebyshev distance.
         queryRectangle(map, Math.clamp((long) x - height, Integer.MIN_VALUE, Integer.MAX_VALUE),
                 Math.clamp((long) y - height, Integer.MIN_VALUE, Integer.MAX_VALUE),
                 Math.clamp((long) x + height, Integer.MIN_VALUE, Integer.MAX_VALUE),
@@ -1372,11 +1291,6 @@ public final class LocalWorldMap {
         collectVisiblePlayers(origin, -1, result);
     }
 
-    /**
-     * Candidate lookup for PC movement broadcasts. The caller uses the canonical query
-     * on false. Live tiles and the cell snapshots are checked around the scan because
-     * a cross-cell move can temporarily appear in both cells.
-     */
     boolean collectMoveBroadcastPlayers(CWorldObject origin, List<User> result) {
         result.clear();
         if (!(origin instanceof User) || result.getClass() != ArrayList.class) return false;
@@ -1390,7 +1304,7 @@ public final class LocalWorldMap {
         final int maxCellX = toCell(Math.min(MAX_TILE, x + SCREEN_RADIUS));
         final int maxCellY = toCell(Math.min(MAX_TILE, y + SCREEN_RADIUS));
         final MoveBroadcastScan scan = _moveBroadcastScans.get();
-        if (scan.inUse) return false; // Nested callers keep the outer snapshot intact.
+        if (scan.inUse) return false;
         final QueryIds seen = scanIds(MOVE_BROADCAST_LIMIT, 64);
         scan.inUse = true;
         int cellCount = 0;
@@ -1409,9 +1323,6 @@ public final class LocalWorldMap {
                         final int id = candidate.getId();
                         if (id == origin.getId()) continue;
                         final CMap candidateMap = candidate.getMap();
-                        // Membership is installed in the destination before the
-                        // live tile during a teleport. A different numeric map
-                        // or cell can therefore be an in-flight arrival.
                         if (candidateMap == null || candidateMap.getId() != map.getId()) return false;
                         final long tile = candidate.publishedTileOn(candidateMap);
                         if (tile == CWorldObject.NO_PUBLISHED_TILE) return false;
@@ -1451,7 +1362,6 @@ public final class LocalWorldMap {
                 radius < 0 ? -1 : radius, true, null, null, UNLIMITED);
     }
 
-    /** Resurrection uses numeric map IDs and all live PCs, including non-occupying ones. */
     boolean hasOtherLivingPlayerAt(CWorld world, int mapId, int x, int y, int excludedId) {
         if (!isSanePosition(mapId, x, y)) return false;
         final long key = packedKey(mapId, toCell(x), toCell(y));
@@ -1530,8 +1440,6 @@ public final class LocalWorldMap {
     private <T> boolean scanCells(int mapId, CellQuery scan, T context, BiPredicate<T, CCreature> visitor) {
         final int minX = toCell(scan.minX), minY = toCell(scan.minY);
         final int maxX = toCell(scan.maxX), maxY = toCell(scan.maxY);
-        // Presence checks have no encounter order. A player sharing the
-        // origin cell resolves a busy NPC check before traversing the screen.
         if (scan.playersOnly && scan.players == null && minX != maxX
                 && scan.originX >= scan.minX && scan.originX <= scan.maxX
                 && scan.originY >= scan.minY && scan.originY <= scan.maxY
@@ -1555,15 +1463,11 @@ public final class LocalWorldMap {
                 if (scanCell(keys.getQuick(i), scan, context, visitor)) return true;
             }
             if (!indexed || playerDensity.unchanged(stamps)) return false;
-            // A player could have moved to a previously player-free cell.
-            // No callbacks have run on this player-only branch.
             if (scan.players != null) scan.players.clear();
             indexed = false;
         }
     }
 
-    // Skip an empty column or its empty prefix. Once a populated cell is
-    // found, walk the rest directly so busy streets pay only one index probe.
     private int firstY(boolean indexed, int mapId, int x, int minY, int maxY) {
         return indexed && maxY - minY >= 2
                 ? playerDensity.nextY(packedKey(mapId, x, minY), maxY) : minY;
@@ -1571,12 +1475,10 @@ public final class LocalWorldMap {
 
     private boolean useGrid(boolean playersOnly, int minX, int minY, int maxX, int maxY) {
         final long area = (long) (maxX - minX + 1) * (maxY - minY + 1);
-        // Only broad rectangles pay to inspect occupancy. Ordinary local lookups never scan the map.
         return area <= SMALL_QUERY_CELLS || area <= (playersOnly ? _moveBroadcastCells.size() : getCellCount());
     }
 
     private TLongArrayList occupiedCellKeys(int mapId, int minX, int minY, int maxX, int maxY, boolean playersOnly) {
-        // Avoid enumerating empty cells for a range wider than the populated index.
         final TLongArrayList keys = new TLongArrayList();
         final TLongProcedure collect = key -> {
             if ((int) (key >>> 32) == mapId
@@ -1585,8 +1487,6 @@ public final class LocalWorldMap {
             return true;
         };
         if (playersOnly) {
-            // Include oversized cells too. Only keys are needed for the ordered
-            // walk, and scanCell reads current members under the canonical lock.
             for (MoveCellKey key : _moveBroadcastCells.keySet()) collect.execute(key.packed);
             keys.sort();
             return keys;
@@ -1651,8 +1551,6 @@ public final class LocalWorldMap {
 
         private <T> boolean visitCharacters(CanonicalStripe stripe, long key, T context,
                 BiPredicate<T, CCreature> visitor) {
-            // Never chase newly appended entries in a busy cell. Limit raw slots
-            // per lock acquisition in mixed cells. Skip ground-only cells outright.
             int offset = 0, end = Integer.MAX_VALUE;
             do {
                 final long stamp = stripe.lock.readLock();
@@ -1731,7 +1629,6 @@ public final class LocalWorldMap {
         }
 
         private boolean allSelectedIdsPublished() {
-            // A removed identity already in the prefix can be replaced by a later cell.
             resolveDeferredDuplicates();
             for (int i = 0; i < objects.size(); i++) {
                 final CWorldObject candidate = objects.get(i);
@@ -1764,14 +1661,12 @@ public final class LocalWorldMap {
     }
 
     private static <T> List<T> lockedDestination(List<T> result) {
-        // Custom list methods may enter world code, so call them without a stripe lock.
         return result.getClass() == ArrayList.class ? result : new ArrayList<>();
     }
 
     private static <T extends CWorldObject> void finishQuery(List<T> result, List<T> target) {
         final int size = target.size();
         if (size > 1) {
-            // A concurrent move or replacement may appear in two different cells.
             final QueryIds ids = scanIds(size, size);
             IdentityHashMap<CWorldObject, Boolean> seen = null;
             try {
@@ -1808,13 +1703,8 @@ public final class LocalWorldMap {
         }
     }
 
-    /**
-     * Each word holds a positive ID, a 16-bit scan generation and its first
-     * result index. Advancing the generation avoids clearing a crowd-sized
-     * table on every small scan. No world references survive a query.
-     */
     private static final class QueryIds {
-        private static final int MAX_IDS = 2048; // At most 4096 longs per worker.
+        private static final int MAX_IDS = 2048;
         private static final int INDEX_MASK = 0xffff;
         private long[] words;
         private int generation;
@@ -1823,7 +1713,6 @@ public final class LocalWorldMap {
 
         void begin(int maximum, int initialSize) {
             if (maximum > MAX_IDS) {
-                // A huge limit may still select only a few objects.
                 overflow = new TIntIntHashMap(initialSize, 0.5f, 0, -1);
             } else {
                 if (words == null || words.length < maximum * 2) {
@@ -1878,7 +1767,6 @@ public final class LocalWorldMap {
         return size <= RETAINED_SCAN_SIZE && cached.isEmpty() ? cached : new IdentityHashMap<>(size);
     }
 
-    /** Compatibility entry point. Use borrowNearby/releaseNearby for a scoped reusable list. */
     public List<CWorldObject> queryNearbyReusable(CWorldObject origin, int radius) {
         return queryNearby(origin, radius);
     }

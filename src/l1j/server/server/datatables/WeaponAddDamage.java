@@ -1,16 +1,15 @@
+// 무기별 추가 피해량을 조회한다.
 package l1j.server.server.datatables;
-
-import java.util.logging.Level;
-import java.util.logging.Logger;
 
 import it.unimi.dsi.fastutil.HashCommon;
 import it.unimi.dsi.fastutil.ints.Int2LongMap;
 import it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import l1j.server.server.model.item.ItemScript;
 import l1j.server.server.templates.CWeapon;
 
-/** Hidden PvP weapon adjustments from one immutable script snapshot. */
 public final class WeaponAddDamage {
     private static final Logger LOG = Logger.getLogger(WeaponAddDamage.class.getName());
     private static volatile WeaponAddDamage instance;
@@ -89,7 +88,6 @@ public final class WeaponAddDamage {
         return current;
     }
 
-    /** Retain the last published snapshot when the new script cannot be loaded. */
     public static synchronized boolean reload() {
         try {
             instance = load();
@@ -100,7 +98,6 @@ public final class WeaponAddDamage {
         }
     }
 
-    /** High 32 bits = signed PvP hit bonus, low 32 bits = signed PvP damage bonus. */
     public long getPvpStatsPacked(int itemId) {
         if (itemId <= 0) return 0L;
         int index = slot(itemId, mask);

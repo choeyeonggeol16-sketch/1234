@@ -1,3 +1,4 @@
+// 무기 강화 주문서별 최대 강화 단계를 확인한다.
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.Instance.CItem;

@@ -1,25 +1,29 @@
+// 오림 던전의 입장 예약과 출발, 선상 이벤트 진행을 관리한다.
 package l1j.server.server.model.world.instance.dungeon.orim;
 
 import java.util.ArrayList;
-import l1j.server.server.model.network.core.sc.packet.SC_EffectLocation;
+import java.util.Arrays;
 import java.util.Iterator;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.Config;
+import l1j.server.server.Opcodes;
 import l1j.server.server.model.CLocation;
-import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CEffect;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
-
+import l1j.server.server.model.network.core.sc.packet.SC_EffectLocation;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.utils.CommonUtil;
 import l1j.server.server.utils.CSpawnUtil;
+import l1j.server.server.utils.CommonUtil;
 
 public class OrimController extends Thread {
 	private static final Logger LOG = Logger.getLogger(OrimController.class.getName());
@@ -30,7 +34,6 @@ public class OrimController extends Thread {
 
 	private volatile boolean _InDunOpen = false;
 
-	// Admission publishes one ordered snapshot. Only removal and cleanup replace it.
 	private static final User[] EMPTY_MEMBERS = new User[0];
 	private volatile User[] playmember = EMPTY_MEMBERS;
 
@@ -47,7 +50,7 @@ public class OrimController extends Thread {
 	private int attackCount;
 	private int dangerCount;
 	public boolean explain;
-	int[][] _MonsterList = { 
+	int[][] _MonsterList = {
 			{ 91214, 91213, 91216, 91215, 91214 }, { 91202, 91203, 91204, 91205, 91206 },
 			{ 91203, 91204, 91205, 91208, 91209 }, { 91209, 91204, 91208, 91205, 91202 },
 			{ 91207, 91209, 91211, 91208, 91210 }, { 91211, 91212, 91218, 91217, 91219 },
@@ -96,7 +99,7 @@ public class OrimController extends Thread {
 		synchronized (OrimController.class) {
 			if (_instance != this || !admissionReserved || _InDunOpen)
 				throw new IllegalStateException("Orim admission is no longer reserved");
-			playmember = java.util.Arrays.copyOf(players, players.length, User[].class);
+			playmember = Arrays.copyOf(players, players.length, User[].class);
 			_InDunOpen = true;
 			try {
 				start();
@@ -158,8 +161,6 @@ public class OrimController extends Thread {
 		return playmember.clone();
 	}
 
-	// The entry teleport is asynchronous. Only discard retired slots here;
-	// the initial difficulty remains fixed for every subsequent stage.
 	private int initialMemberCount() {
 		for (User pc : playmember) {
 			if (pc == null || pc.isLogoutStarted()) removePlayMember(pc);
@@ -168,7 +169,6 @@ public class OrimController extends Thread {
 	}
 
 	private void checkMember() {
-		// Read the player's teleport state outside the membership monitor.
 		for (User pc : playmember) {
 			if (pc == null) {
 				removePlayMember(null);
@@ -242,7 +242,7 @@ public class OrimController extends Thread {
 			try {
 				Thread.sleep(10000L);
 			} catch (Exception e) {
-				
+
 			}
 			spawnCount = initialMemberCount();
 			if (spawnCount == 0) return;
@@ -260,7 +260,7 @@ public class OrimController extends Thread {
 			try {
 				Thread.sleep(15000L);
 			} catch (Exception e) {
-				
+
 			}
 			getScore();
 			int stage = 1;
@@ -276,14 +276,14 @@ public class OrimController extends Thread {
 				try {
 					Thread.sleep(15000L);
 				} catch (Exception e) {
-					
+
 				}
 				MSGOrim(2, stageNum);
 				StarZone(1, 1);
 				try {
 					Thread.sleep(15000L);
 				} catch (Exception e) {
-					
+
 				}
 				attackFormat();
 
@@ -292,7 +292,7 @@ public class OrimController extends Thread {
 				try {
 					Thread.sleep(15000L);
 				} catch (Exception e) {
-					
+
 				}
 				spawnShelling();
 
@@ -305,7 +305,7 @@ public class OrimController extends Thread {
 				try {
 					Thread.sleep(15000L);
 				} catch (Exception e) {
-					
+
 				}
 				attackFormat();
 
@@ -313,7 +313,7 @@ public class OrimController extends Thread {
 				try {
 					Thread.sleep(10000L);
 				} catch (Exception e) {
-					
+
 				}
 				MSG1(stageNum, 0);
 
@@ -324,7 +324,7 @@ public class OrimController extends Thread {
 				try {
 					Thread.sleep(20000L);
 				} catch (Exception e) {
-					
+
 				}
 				getScore();
 				MSG1(stageNum, 2);
@@ -334,7 +334,7 @@ public class OrimController extends Thread {
 				try {
 					Thread.sleep(10000L);
 				} catch (Exception e) {
-					
+
 				}
 				getScore();
 				if (_list1.size() > spawnCount + 1)
@@ -342,7 +342,7 @@ public class OrimController extends Thread {
 				try {
 					Thread.sleep(10000L);
 				} catch (Exception e) {
-					
+
 				}
 				MSG1(stageNum, 3);
 				SpawnMonster(stageNum, 0);
@@ -352,7 +352,7 @@ public class OrimController extends Thread {
 				try {
 					Thread.sleep(15000L);
 				} catch (Exception e) {
-					
+
 				}
 				getScore();
 				if (_list1.size() > spawnCount + 1) {
@@ -361,7 +361,7 @@ public class OrimController extends Thread {
 				try {
 					Thread.sleep(5000L);
 				} catch (Exception e) {
-					
+
 				}
 				getScore();
 
@@ -371,7 +371,7 @@ public class OrimController extends Thread {
 					try {
 						Thread.sleep(10000L);
 					} catch (Exception e) {
-						
+
 					}
 					getScore();
 				}
@@ -383,7 +383,7 @@ public class OrimController extends Thread {
 				try {
 					Thread.sleep(2000L);
 				} catch (Exception e) {
-					
+
 				}
 				if (getPlayMembersCount() == 0) return;
 				OrimFight summonTrd = OrimFight.getInstance(shipType);
@@ -393,13 +393,13 @@ public class OrimController extends Thread {
 				try {
 					Thread.sleep(5000L);
 				} catch (Exception e) {
-					
+
 				}
 				MSGOrim(6, stageNum);
 				try {
 					Thread.sleep(20000L);
 				} catch (Exception e) {
-					
+
 				}
 				getScore();
 				checkMember();
@@ -412,7 +412,7 @@ public class OrimController extends Thread {
 				try {
 					Thread.sleep(100000L);
 				} catch (Exception e) {
-					
+
 				}
 			}
 		} catch (RuntimeException failure) {
@@ -444,7 +444,7 @@ public class OrimController extends Thread {
 		}
 		addScore(subScore);
 		} catch (Exception e) {
-			
+
 		}
 	}
 
@@ -457,7 +457,7 @@ public class OrimController extends Thread {
 		CNPC Npc = null;
 
 		Iterator<CWorldObject> localIterator = CWorld.getInstance().getMapObjects(9101).iterator();
-	
+
 		while (localIterator.hasNext()) {
 			Object obj = localIterator.next();
 			if ((obj instanceof CMonster)) {
@@ -507,13 +507,13 @@ public class OrimController extends Thread {
 	private void eventSpawn(int i) {
 		switch (i) {
 		case 0:
-			try(var shared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
+			try(var shared=new CAsyncSendConstBuffer(
                     SC_EffectLocation.nativeWriter(32801,32788,8142),
                     Integer.MIN_VALUE,Integer.MAX_VALUE)) {
                     for (User pc : playmember)
                         try {
-                            l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(shared,pc);
-                            l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(shared,pc);
+                            CSharedBroadcast.sendRecipient(shared,pc);
+                            CSharedBroadcast.sendRecipient(shared,pc);
                         } catch(Exception e) {
                         }
                 }
@@ -591,17 +591,17 @@ public class OrimController extends Thread {
 	}
 
 	private void sendMessage(String msg) {
-        l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendWrittenArrayBestEffort(
+        CSharedBroadcast.sendWrittenArrayBestEffort(
                 playmember, SC_PacketBox.nativeGreenWriter(msg));
     }
 
 	private void sendMessage1(String msg) {
-          l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendWrittenArrayBestEffort(playmember,
+          CSharedBroadcast.sendWrittenArrayBestEffort(playmember,
                   SC_PacketBox.nativeColorNoticeWriter(SC_PacketBox.YELLOW_MESSAGE,msg));
       }
 
 	private void sendMessage2(String msg) {
-          l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendWrittenArrayBestEffort(playmember,
+          CSharedBroadcast.sendWrittenArrayBestEffort(playmember,
                   SC_PacketBox.nativeColorNoticeWriter(SC_PacketBox.RED_MESSAGE,msg));
       }
 
@@ -613,25 +613,22 @@ public class OrimController extends Thread {
         final var party = leader.getParty();
         if (party == null || !party.isLeader(leader)) return;
         final var chatWire = SC_ChatPacket.nativeWriter(
-                l1j.server.server.Opcodes.S_SAY, 15, leader.getId(), msg, true);
+                Opcodes.S_SAY, 15, leader.getId(), msg, true);
         if (chatWire == null) return;
-        l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer shared = null;
+        CAsyncSendConstBuffer shared = null;
         try {
-            shared = new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
+            shared = new CAsyncSendConstBuffer(
                     chatWire, Integer.MIN_VALUE, Integer.MAX_VALUE);
-            // The original loop sent the same packet to the leader once for
-            // *each* viewer. Self must be sent once, before visible members.
-            l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipientBestEffort(shared, leader);
+            CSharedBroadcast.sendRecipientBestEffort(shared, leader);
             for (User viewer : CWorld.getInstance().getVisiblePlayer(leader)) {
-                if (viewer == leader) continue; // Do not duplicate the self SEND if AOI includes self.
-                l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipientBestEffort(shared, viewer);
+                if (viewer == leader) continue;
+                CSharedBroadcast.sendRecipientBestEffort(shared, viewer);
             }
         } catch (RuntimeException noticeFailure) {
-            // Narrative speech is optional, not the Orim round controller.
-            java.util.logging.Logger.getLogger(OrimController.class.getName())
-                    .log(java.util.logging.Level.WARNING, "Orim leader broadcast failed", noticeFailure);
+            Logger.getLogger(OrimController.class.getName())
+                    .log(Level.WARNING, "Orim leader broadcast failed", noticeFailure);
         } finally {
-            l1j.server.server.model.network.core.broadcast.CSharedBroadcast.closeOptional(shared);
+            CSharedBroadcast.closeOptional(shared);
         }
 	}
 
@@ -863,12 +860,12 @@ public class OrimController extends Thread {
 
 	private void stageMark(int stageNum) {
           checkMember();
-          l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendWrittenArrayBestEffort(playmember,SC_PacketBox.nativeRoundWriter(stageNum));
+          CSharedBroadcast.sendWrittenArrayBestEffort(playmember,SC_PacketBox.nativeRoundWriter(stageNum));
       }
 
 	private void scoreMark() {
           checkMember();
-          l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendWrittenArrayBestEffort(playmember,
+          CSharedBroadcast.sendWrittenArrayBestEffort(playmember,
                   SC_PacketBox.nativeScoreWriter(Integer.toString(totalScore)));
       }
 
@@ -891,17 +888,17 @@ public class OrimController extends Thread {
             default -> 0;
         };
         if(first==0)return;
-        try(var primary=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
+        try(var primary=new CAsyncSendConstBuffer(
                 SC_PacketBox.nativeHadinDisplayWriter(first),
                 Integer.MIN_VALUE,Integer.MAX_VALUE);
-            var secondary=i==0 ? new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
+            var secondary=i==0 ? new CAsyncSendConstBuffer(
                 SC_PacketBox.nativeHadinDisplayWriter(2),
                 Integer.MIN_VALUE,Integer.MAX_VALUE) : null) {
             for (User c : playmember)
                 try {
-                    l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(primary,c);
+                    CSharedBroadcast.sendRecipient(primary,c);
                     if(secondary!=null)
-                        l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(secondary,c);
+                        CSharedBroadcast.sendRecipient(secondary,c);
                 } catch(Exception e) {
                 }
         }
@@ -917,13 +914,13 @@ public class OrimController extends Thread {
 					SC_EffectLocation.send(pc, x, y, 762);
 					SC_EffectLocation.send(pc, x, 32815, 8233);
 				} catch (Exception e) {
-					
+
 				}
 			Effect(2);
 			try {
 				Thread.sleep(1000L);
 			} catch (Exception e) {
-				
+
 			}
 			if (shellCount + 1 > dependCount) {
 				int x = 32789 + GameRandom.nextInt(18);
@@ -936,14 +933,14 @@ public class OrimController extends Thread {
 					try {
 						Thread.sleep(5000L);
 					} catch (Exception e) {
-						
+
 					}
 				} else if (dangerCount > 17) {
 					MSGOrim(8, 0);
 					try {
 						Thread.sleep(10000L);
 					} catch (Exception e) {
-						
+
 					}
 					Close = true;
 					break;
@@ -968,7 +965,7 @@ public class OrimController extends Thread {
 					if (pc.getMapId() == 9101 && (pc.getX() == dependLoc[i].getX()) && (pc.getY() == dependLoc[i].getY()))
 						count++;
 				} catch (Exception e) {
-					
+
 				}
 		}
 		if (count == dependLoc.length) {
@@ -987,7 +984,7 @@ public class OrimController extends Thread {
 				if (pc.getMapId() == 9101 && (pc.getX() == attackLoc.getX()) && (pc.getY() == attackLoc.getY()))
 					tr = true;
 			} catch (Exception e) {
-				
+
 			}
 		}
 		return Boolean.valueOf(tr);

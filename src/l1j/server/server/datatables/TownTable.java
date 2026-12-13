@@ -1,3 +1,4 @@
+// 마을별 운영 정보를 불러오고 갱신한다.
 package l1j.server.server.datatables;
 
 import java.sql.Connection;

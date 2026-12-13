@@ -1,19 +1,18 @@
+// 기존 장비를 교환하고 대체 아이템 지급 결과를 저장한다.
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.network.core.cs.packet.CDB;
-import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import l1j.server.server.model.inventory.CInventoryTransaction;
+
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.item.CItemId;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.network.core.cs.packet.CDB;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
+import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.storage.CacheD;
 
-/** Dedicated item action; original transaction and effect ordering preserved. */
 final class LegacyEquipmentExchangeReceipt {
     private LegacyEquipmentExchangeReceipt() {}
     private static final Logger LOG = Logger.getLogger("l1j.server.server.model.item.function.EconomyRewardItems");
@@ -44,7 +43,7 @@ final class LegacyEquipmentExchangeReceipt {
             CDB.RequestUseItem(pc, tx, () -> {
                 try {
                     try {
-                        l1j.server.server.model.network.core.sc.packet.SC_ServerMessage.send(pc, 403,
+                        SC_ServerMessage.send(pc, 403,
                                 reward.getLogName());
                     } catch (RuntimeException outputFailure) {
                         LOG.log(Level.WARNING, "Committed equipment exchange notice failed: " + id,

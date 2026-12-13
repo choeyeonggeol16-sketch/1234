@@ -1,12 +1,13 @@
+// 파푸리온 레이드에서 보스전을 진행하고 전투 중 등장하는 객체를 관리한다.
 package l1j.server.server.model.world.instance.raid.objects;
 
 import java.util.ArrayList;
 import java.util.TimerTask;
 
-import l1j.server.server.model.world.instance.CInstantZoneEvents;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_NpcChatPacket;
+import l1j.server.server.model.world.instance.CInstantZoneEvents;
 import l1j.server.server.model.world.instance.raid.RaidObject;
 import l1j.server.server.model.world.instance.raid.RaidType;
 import l1j.server.server.model.world.instance.raid.boss.skill.RaidBossCombo;
@@ -39,37 +40,36 @@ public class RaidFafurion extends RaidObject{
 			RaidBossCombo combo		= null;
 			long startTime				= System.currentTimeMillis();
 			long cur					= 0;
-			
+
 			perToHp = ((double)_boss.getMaxHp() / 100D);
 			if(_skills != null)
 				ssize = _skills.size();
-			
+
 			if(_combos != null)
 				csize = _combos.size();
-			
+
 			while (_state == RS_START && !CInstantZoneEvents.isStopping()) {
 				try{
 					Thread.sleep(RaidLoadManager.MRS_THREAD_CLOCK);
-					
-					// 한번 더 검사.
+
 					if (_state != RS_START || CInstantZoneEvents.isStopping())
 						return;
-					
+
 					if(!isInRaid()){
 						requestReset();
 						return;
 					}
-					
+
 					if(_boss == null)
 						continue;
-					
+
 					if(_boss.isDead()){
 						successRaid();
 						waitClose();
 						closeRaid();
 						return;
 					}
-					
+
 					cur = System.currentTimeMillis();
 					if(cur - startTime >= RaidLoadManager.MRS_SP_PRODUCT_TIME){
 						startTime = cur;
@@ -78,7 +78,7 @@ public class RaidFafurion extends RaidObject{
 						Thread.sleep(3000);
 						continue;
 					}
-					
+
 					if(csize != 0 && (++count % RaidLoadManager.MRS_CB_COUNT) == 0){
 						combo = _combos.get(GameRandom.nextInt(csize));
 						phase = combo.getPhase();
@@ -87,7 +87,7 @@ public class RaidFafurion extends RaidObject{
 							continue;
 						}
 					}
-					
+
 					if(ssize != 0 && GameRandom.nextInt(100) <= RaidLoadManager.MRS_BS_USE_RATE){
 						skill = _skills.get(GameRandom.nextInt(ssize));
 						skill.action(_boss, _users);
@@ -103,26 +103,26 @@ public class RaidFafurion extends RaidObject{
 			e.printStackTrace();
 		}
 	}
-	
+
 	private RaidNpcSpawn createSpawn(int npcId, int type, int numOfSpawn, int range, int heading){
 		return new RaidNpcSpawn(
-				npcId, 
-				type, 
-				numOfSpawn, 
+				npcId,
+				type,
+				numOfSpawn,
 				_boss.getX() - range,
 				_boss.getY() - range,
 				_boss.getX() + range,
 				_boss.getY() + range,
 				0);
 	}
-	
+
 	class SpawnProductTask extends TimerTask{
 		ArrayList<CNPC> 	_pearlList;
 		ArrayList<CNPC> 	_torList;
 		CNPC 				_mystPearl;
 		CNPC 				_sael1;
 		CNPC 				_sael2;
-		
+
 		public SpawnProductTask(){
 			int mid				= getCopyMapId();
 			RaidNpcSpawn sp 	= createSpawn(RaidLoadManager.MRS_SP_5COLOR_PEARL_ID, RaidNpcSpawn.ST_RECT, 3, 10, 0);
@@ -138,8 +138,6 @@ public class RaidFafurion extends RaidObject{
 			try {
 				scheduleProduct(this, RaidLoadManager.MRS_SP_PRODUCT_DESTTIME - 50);
 			} catch (RuntimeException | Error failure) {
-				// This wave is already in the world. The combat loop can
-				// continue after rejection, so retire only its own products.
 				removeProducts(failure);
 				throw failure;
 			}

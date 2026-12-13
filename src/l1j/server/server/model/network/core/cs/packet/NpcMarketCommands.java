@@ -1,13 +1,13 @@
+// 시장 이용과 상점 거래 명령을 처리한다.
 package l1j.server.server.model.network.core.cs.packet;
 
 import java.util.List;
 
-import l1j.server.server.model.character.combat.arena.dogfight.DogFightSettings;
-import l1j.server.server.model.character.combat.arena.dogfight.history.DogFightHistory;
-import l1j.server.server.model.shop.ShopTable;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.character.combat.arena.dogfight.DogFightSettings;
+import l1j.server.server.model.character.combat.arena.dogfight.history.DogFightHistory;
 import l1j.server.server.model.network.core.sc.packet.SC_ClassShop;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.network.core.sc.packet.SC_NoSell;
@@ -18,6 +18,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_ShopSellList;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.shop.CAssessedItem;
 import l1j.server.server.model.shop.CBuySell;
+import l1j.server.server.model.shop.ShopTable;
 import l1j.server.server.packets.Protocol.MainServer.Inventory.Proto.SC_PERSONAL_SHOP_ITEM_LIST_NOTI;
 
 final class NpcMarketCommands {
@@ -32,7 +33,6 @@ final class NpcMarketCommands {
 		return false;
 	}
 
-    /** True stops the packet; ordinary shop listing keeps legacy fallthrough. */
     static boolean buy(User pc, CWorldObject obj, int objid) {
 		int npcid = ((CNPC) obj).getNpcTemplate().get_npcId();
 		if (npcid == 7320055) {
@@ -51,11 +51,10 @@ final class NpcMarketCommands {
 		if (isNpcSellOnly(npc)) {
 			return true;
 		}
-		/** 프리미엄 상점목록 상점 추가 [3] **/
 		if (npcid == 5 || npcid == 200000 || npcid == 200060 || npcid == 200061 || npcid == 200062 || npcid == 200063
 				|| npcid == 5000000 || npcid == 5000006 || npcid == 900047 || npcid == 5072 || npcid == 5073 || npcid == 523
 				|| npcid == 7000077 || npcid == 900107 || npcid == 7200002 || npcid == 6000002 || npcid == 7310101 || npcid == 8500140
-				/*|| npcid == 7310103*/ || npcid == 7310113 || npcid == 91245 || npcid == 7310119 || npcid == 7310120
+				|| npcid == 7310113 || npcid == 91245 || npcid == 7310119 || npcid == 7310120
 				|| npcid == 7310126 || npcid == 7310124 || npcid == 7310128 || npcid == 70017 || npcid == 200005 || npcid == 7320250
 				|| npcid == 7320222 || npcid == 7320223 || npcid == 460000361 || npcid == 460000360
 				|| npcid == 7320124 || npcid == 519 || npcid == 520 || npcid == 521 || npcid == 224 || npcid == 2999 || npcid == 2998) {
@@ -63,7 +62,7 @@ final class NpcMarketCommands {
 			return true;
 		} else if (npcid == 81005 ||npcid == 81008 || npcid == 200004 || npcid == 900171 || npcid == 70010 || npcid == 81006
 				|| npcid == 5000009 || npcid == 5000007 || npcid == 5000008 || npcid == 5000010 || npcid == 779199
-				|| npcid >= 5000001 && npcid <= 5000004 || npcid >= 5000011 && npcid <= 5000018 
+				|| npcid >= 5000001 && npcid <= 5000004 || npcid >= 5000011 && npcid <= 5000018
 				|| npcid == 900173 || npcid == 7310103 || npcid == 7310200 || npcid == 7310201|| npcid == 7310202 || npcid == 7310104 || npcid == 7310199 || npcid == 7310102 || npcid == 7310125) {
 			SC_PERSONAL_SHOP_ITEM_LIST_NOTI.do_send_for_npc(pc, objid, SC_PERSONAL_SHOP_ITEM_LIST_NOTI.ePersonalShopType.TRADE_BUY);
 			return true;
@@ -72,18 +71,17 @@ final class NpcMarketCommands {
 			SC_ClassShop.send(pc, objid);
 			return true;
 		}
-		if (npcid == 2020561) {// 훈련 교관 레벨 제한
+		if (npcid == 2020561) {
 			SC_ClassShop.send(pc, objid);
 			return true;
 		}
-		if (npcid == 415333) {// 방어구 상점
+		if (npcid == 415333) {
 			SC_ClassShop.send(pc, objid);
-			return true;				
+			return true;
 		}
 		SC_ShopSellList.send(objid, pc);
         return false;
     }
-
 
     static void sell(User pc, CWorldObject obj, int objid) {
         String htmlid = null;
@@ -120,7 +118,7 @@ final class NpcMarketCommands {
 						DogFightHistory.getInstance().on_show_sells_view(pc, (CNPC) obj);
 						return;
 					}
-					
+
 					if (npcid == 70041 || npcid == 70042 || npcid == 70035) {
 						if (obj instanceof CNPC) {
 							CNPC npc = (CNPC) obj;

@@ -1,19 +1,16 @@
+// 퀘스트 진행에 따른 장비 슬롯 개방 상태를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-
-import l1j.server.server.model.CCreature;
-import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.quest.CQuestSystem;
 import l1j.server.server.model.network.buffer.Assemble;
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
+import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.model.quest.CQuestSystem;
 
 public final class SC_SlotOpen {
     private SC_SlotOpen() {}
 
-    /** Full persisted unlock mask; a new slot must not hide previously opened slots. */
     public static boolean sendCurrent(User pc) {
         return pc != null && send(pc, SC_ReturnedStat.SUBTYPE_RING, computeSlotOpenStatus(pc));
     }

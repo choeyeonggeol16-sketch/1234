@@ -1,3 +1,4 @@
+// 경주 결과 안내를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
@@ -10,11 +11,8 @@ import l1j.server.server.model.network.core.connection.CUserSocket;
 public final class SC_GameOver {
     private SC_GameOver() {}
 
-
-    /** Same fixed 10-byte packet as S_EVENT 0x45 direct writer. */
     public static CSharedBroadcast.NativeWireWriter nativeWriter() { return b -> b.put((byte)Opcodes.S_EVENT).put((byte)0x45).put((byte)10).put((byte)109).put((byte)85).put((byte)208).put((byte)2).put((byte)220);
     }
-
 
     public static boolean send(CUserSocket client) {
         if (client == null || !client.isConnected()) return false;

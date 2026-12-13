@@ -1,41 +1,43 @@
+// 투견장에 출전한 개의 전투 상태와 행동을 관리한다.
 package l1j.server.server.model.character.combat.arena.dogfight.instance;
 
-import l1j.server.server.datatables.CObjectDB;
 import java.util.ArrayList;
 
-import l1j.server.server.model.character.combat.arena.dogfight.game.trigger.DogFightTrigger;
-import l1j.server.server.model.character.combat.arena.dogfight.game.trigger.DogFightTriggerInfo;
 import l1j.server.server.ActionCodes;
 import l1j.server.server.IdFactory;
-import l1j.server.server.model.world.instance.CInstantZoneWork;
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.datatables.ExpTable;
-import l1j.server.server.model.Instance.CNPC;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.combat.arena.dogfight.game.trigger.DogFightTrigger;
+import l1j.server.server.model.character.combat.arena.dogfight.game.trigger.DogFightTriggerInfo;
 import l1j.server.server.model.character.companion.basic.classinfo.CompanionClassInfo;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_HPMeter;
 import l1j.server.server.model.network.core.sc.packet.SC_NpcChatPacket;
+import l1j.server.server.model.world.instance.CInstantZoneWork;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_WORLD_PUT_OBJECT_NOTI;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.templates.CNPCClassConst;
 import l1j.server.server.utils.GameUtils;
+
 public class CDogFightFighter extends CNPC{
 	private static final long serialVersionUID = 1L;
 
 	public static CDogFightFighter newInstance(
-			CompanionClassInfo cInfo, 
-			String name, 
-			int level, 
-			int max_hp, 
-			int corner_id, 
-			String corner_name, 
-			double attackdelay_reduce, 
-			double movedelay_reduce, 
-			int x, 
-			int y, 
-			int heading, 
+			CompanionClassInfo cInfo,
+			String name,
+			int level,
+			int max_hp,
+			int corner_id,
+			String corner_name,
+			double attackdelay_reduce,
+			double movedelay_reduce,
+			int x,
+			int y,
+			int heading,
 			int map_id,
 			int min_damage,
 			int max_damage,
@@ -72,11 +74,11 @@ public class CDogFightFighter extends CNPC{
 		dogfight.do_store_object();
 		return dogfight;
 	}
-	
+
 	public static CDogFightFighter newInstance(){
 		return new CDogFightFighter();
 	}
-	
+
 	private CompanionClassInfo m_class_info;
 	private int m_corner_id;
 	private String m_corner_name;
@@ -96,7 +98,7 @@ public class CDogFightFighter extends CNPC{
 		m_death_lock = new Object();
 		m_is_non_update = true;
 	}
-	
+
 	public void begin_update(){
 		m_is_non_update = true;
 	}
@@ -197,10 +199,10 @@ public class CDogFightFighter extends CNPC{
 	public void set_target(CCreature target){
 		if(target == null)
 			return;
-		
+
 		if(m_is_non_update)
 			return;
-		
+
 		setHate(target, 0);
 		if(_target != null){
 			setHate(_target, 0);
@@ -212,7 +214,7 @@ public class CDogFightFighter extends CNPC{
 	public void set_targets(ArrayList<CDogFightFighter> targets){
 		if(m_is_non_update)
 			return;
-		
+
 		GameRandom.shuffle(targets);
 		if(_target != null)
 			setHate(_target, 0);
@@ -229,36 +231,36 @@ public class CDogFightFighter extends CNPC{
 			onPerceive(pc);
 		}
 	}
-	
+
 	public void death(CDogFightFighter last_attacker){
 		synchronized(m_death_lock){
 			if(isDead())
 				return;
-			
+
 			setDead(true);
 		}
-		
+
 		setStatus(ActionCodes.ACTION_Die);
 		setCurrentHp(0);
 		send_action(ActionCodes.ACTION_Die);
 		final var handler = m_dead_notify_handler;
 		if (handler != null) handler.on_dead_fighter(this);
 	}
-	
+
 	@Override
 	public void setCurrentHp(int i){
 		super.setCurrentHp(i);
 		if(m_is_non_update)
 			return;
-		
+
 		SC_HPMeter.broadcast(this, this);
 	}
-	
+
 	@Override
 	public void onPerceive(User perceivedFrom){
 		if(m_is_non_update)
 			return;
-		
+
 	    perceivedFrom.addKnownObject(this);
 	    SC_WORLD_PUT_OBJECT_NOTI.sendNewInstance(perceivedFrom, this);
 	    SC_HPMeter.send(perceivedFrom, this);
@@ -268,20 +270,20 @@ public class CDogFightFighter extends CNPC{
 	                getId(),
 	                ActionCodes.ACTION_Die);
 	}
-	
+
 	@Override
 	public boolean noTarget(){
 		return false;
 	}
-	
+
 	@Override
 	public void receiveDamage(CCreature attacker, int damage){
 		if(!(attacker instanceof CDogFightFighter))
 			return;
-		
+
 		if(m_is_non_update)
 			return;
-		
+
 		CDogFightFighter attacker_dog = (CDogFightFighter)attacker;
 		if(getCurrentHp() <= 0){
 			if(!isDead())
@@ -294,7 +296,7 @@ public class CDogFightFighter extends CNPC{
 		else
 			setCurrentHp(new_hp);
 	}
-	
+
 	@Override
 	public void onAction(User player){
 	}
@@ -302,7 +304,7 @@ public class CDogFightFighter extends CNPC{
 	public boolean checkCondition(){
 		return false;
 	}
-	
+
 	private void on_trigger_sended(DogFightTrigger trigger){
 		if(trigger.get_send_action() > 0 && !isDead())
 			send_action(trigger.get_send_action());
@@ -311,7 +313,7 @@ public class CDogFightFighter extends CNPC{
 		if(!GameUtils.isNullOrEmpty(trigger.get_send_message()))
 			SC_NpcChatPacket.broadcastNpc(this, this, trigger.get_send_message(), 0);
 	}
-	
+
 	private void on_trigger_sended(DogFightTrigger trigger, boolean is_non_send){
 		long sleeps = 0L;
 		if(trigger.get_move_x() > 0 && trigger.get_move_y() > 0 && !isDead()){
@@ -323,7 +325,7 @@ public class CDogFightFighter extends CNPC{
 		}
 		if(is_non_send)
 			return;
-		
+
 		if(trigger.get_is_move_ended_send()){
 			if(sleeps > 0){
 				CInstantZoneWork.scheduleRequired(new Runnable(){
@@ -333,44 +335,40 @@ public class CDogFightFighter extends CNPC{
 					}
 				}, sleeps);
 				return;
-			}	
+			}
 		}
 		on_trigger_sended(trigger);
 	}
-	
+
 	public void on_three_seconds_trigger(int remain_seconds){
 		if(m_trigger.get_three_seconds_before_start() == null)
 			return;
-		
+
 		final DogFightTrigger trigger = m_trigger.get_three_seconds_before_start();
 		on_trigger_sended(trigger, trigger.get_is_move_ended_send() && remain_seconds != 1);
 	}
-	
+
 	public void on_game_start_trigger(){
 		if(m_trigger.get_on_game_start() == null)
 			return;
-	
+
 		on_trigger_sended(m_trigger.get_on_game_start(), false);
 	}
-	
+
 	public void on_game_win_trigger(){
 		if(m_trigger.get_on_game_win() == null)
 			return;
-		
+
 		on_trigger_sended(m_trigger.get_on_game_win(), false);
 	}
-	
+
 	public void on_game_lose_trigger(){
 		if(m_trigger.get_on_game_lose() == null)
 			return;
-		
+
 		on_trigger_sended(m_trigger.get_on_game_lose(), false);
 	}
-	
-	
-	/**
-	 * 승률 조작 
-	 */
+
 	private long m_total_price;
 	public long getTotalPrice(){
 		return m_total_price;

@@ -1,18 +1,17 @@
+// 지역별 대화창에서 선택한 명령을 실행한다.
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.server.model.item.function.TeleportItemPayment;
-
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.quest.CQuestSystem;
+import l1j.server.server.model.item.function.TeleportItemPayment;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.model.quest.CQuestSystem;
 import l1j.server.server.shared.GameRandom;
 
-/** Regional NPCs, class quests and training services. */
 final class NpcRegionalHtmlCommands {
     private NpcRegionalHtmlCommands() {}
 
@@ -119,7 +118,6 @@ final class NpcRegionalHtmlCommands {
         } else if (templateId == 83014) {
             if (NpcQuestTransactions.handleBlessingBuyback(pc, (CNPC) obj, s)) return;
 
-            // 카좀스(해적섬)
         } else if (templateId == 71061) {
             if (s.equalsIgnoreCase("A")) {
                 final int step = pc.getQuest().get_step(CQuestSystem.QUEST_CADMUS);
@@ -137,19 +135,16 @@ final class NpcRegionalHtmlCommands {
                 return;
             }
         } else if (templateId == 71036) {
-            if (s.equalsIgnoreCase("b")) { // 카 미라(흐랑코의 미궁)
+            if (s.equalsIgnoreCase("b")) {
                 if (pc.getQuest().get_step(CQuestSystem.QUEST_KAMYLA) == 1) {
-                    // true);
                     pc.TeleportToLocation(32679, 32742, 482, 5, 169, true, false);
                 }
-            } else if (s.equalsIgnoreCase("d")) { // 카 미라(디에고가 닫힌 뇌)
+            } else if (s.equalsIgnoreCase("d")) {
                 if (pc.getQuest().get_step(CQuestSystem.QUEST_KAMYLA) == 3) {
-                    // true);
                     pc.TeleportToLocation(32736, 32800, 483, 5, 169, true, false);
                 }
-            } else if (s.equalsIgnoreCase("f")) { // 카 미라(호세 지하소굴)
+            } else if (s.equalsIgnoreCase("f")) {
                 if (pc.getQuest().get_step(CQuestSystem.QUEST_KAMYLA) == 4) {
-                    // true);
                     pc.TeleportToLocation(32746, 32807, 484, 5, 169, true, false);
                 }
             }
@@ -166,8 +161,6 @@ final class NpcRegionalHtmlCommands {
         } else if (templateId == 80079) {
             if (s.equalsIgnoreCase("0")) {
                 if (!pc.getInventory().HaveItemByClassId(41312)) {
-                    // The first clue is a one-time quest award; after it was
-                    // consumed, another click must not mint a second clue.
                     if (pc.getQuest().get_step(CQuestSystem.QUEST_KEPLISHA) == 0)
                         NpcQuestTransactions.questGrantOnce(pc, (CNPC) obj, CQuestSystem.QUEST_KEPLISHA,
                                 0, CQuestSystem.QUEST_END, 41312, 1, "keplisha7");
@@ -224,7 +217,7 @@ final class NpcRegionalHtmlCommands {
                 return;
             }
 
-        } else if (templateId == 71181) { // 에마이
+        } else if (templateId == 71181) {
             final int materialId;
             final int rewardId;
             final String page;
@@ -251,13 +244,11 @@ final class NpcRegionalHtmlCommands {
                 return;
             }
 
-        } else if (templateId == 4202000) { // 용기사
-            // 피에나
+        } else if (templateId == 4202000) {
             if (s.equalsIgnoreCase("teleportURL") && pc.isDragonknight()) {
                 htmlid = "feaena3";
             }
-        } else if (templateId == 4201000) { // 환술사
-            // 아샤
+        } else if (templateId == 4201000) {
             if (s.equalsIgnoreCase("teleportURL") && pc.isBlackwizard()) {
                 htmlid = "asha3";
             }
@@ -294,7 +285,7 @@ final class NpcRegionalHtmlCommands {
                 htmlid = "subsusp4";
             }
 
-        } else if (templateId == 200075) { // 샤르나
+        } else if (templateId == 200075) {
             htmlid = NpcExchangeCommands.sharna(pc, objid, s, ((CNPC) obj).getNpcTemplate().get_name());
         } else if (!ownsLegacyQuestDialogue(templateId)) {
             NpcEquipmentHtmlCommands.handle(client, pc, obj, objid, s, s2, htmlid, templateId);
@@ -304,7 +295,6 @@ final class NpcRegionalHtmlCommands {
                 null, null, null);
     }
 
-    /** These regional dialogues already ended here when a command had no match. */
     private static boolean ownsLegacyQuestDialogue(int templateId) {
         return switch (templateId) {
             case 71055, 71056, 71057, 71059, 71060, 71089 -> true;

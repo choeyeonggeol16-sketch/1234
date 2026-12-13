@@ -1,22 +1,9 @@
+// 잠재력 스킬의 경험치와 속성 저항 등 보너스를 적용한다.
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.network.core.cs.packet.CDB;
-import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
-import java.util.logging.Logger;
-import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.util.logging.Level;
-import l1j.server.Config;
-import l1j.server.server.utils.CommonUtil;
-import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
-import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
-/** Domain-specific item handler; original transaction ordering preserved. */
 final class PotentialSkillEffects {
     private PotentialSkillEffects() {}
 

@@ -1,9 +1,11 @@
+// 변신 카드와 수호성을 등록하고 계정의 수집 점수를 갱신한다.
 package l1j.server.server.model.item.Card;
 
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+
 import l1j.server.server.Account;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
@@ -13,17 +15,11 @@ import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.storage.CacheD;
 
-/**
- * 카드 컬렉션과 수호성 등록: 아이템 차감과 계정 필드 변경을 하나의
- * CacheD/InnoDB receipt로 확정하고, 메모리/패킷은 커밋 후 반영한다.
- * 카드 번호는 정의 스크립트의 정렬된 primitive 배열에서 조회한다.
- */
 public final class CCardAdd {
     private static final Logger LOG = Logger.getLogger(CCardAdd.class.getName());
 
     private CCardAdd() {}
 
-    // Collection score updates keep their independent historical semantics.
     private static int collectionScore(Account acc, int type) {
         if (type <= 2) return acc.getInfo_col_l();
         if (type <= 4) return acc.getInfo_col_h();
@@ -68,8 +64,6 @@ public final class CCardAdd {
         final String itemName = item.getItem().getNameId();
         try (CInventoryTransaction tx = CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
                 CacheD.accountOrderKey(accountName))) {
-            // Recheck after the inventory gate: the selected item and account
-            // balance may have changed since this menu action captured them.
             if (pc.getAccount() != acc || pc.getCollecItem() != item
                     || acc.getTransformCard(cardId) != before
                     || (first && collectionScore(acc, type) != scoreBefore)) {
@@ -94,8 +88,6 @@ public final class CCardAdd {
                     throw new IllegalStateException("Card collection memory/session preimage changed");
                 acc.setTransformCard(cardId, before + 1);
                 if (first) incrementScore(acc, type);
-                // Applying a newly earned stat bonus is part of game state;
-                // never let a failure sending the success text skip it.
                 showCollectionBonus(pc, type);
                 try {
                     if (first) {
@@ -113,7 +105,6 @@ public final class CCardAdd {
             LOG.log(Level.WARNING, "Card collection receipt prepare failed: " + pc.getId(), failure);
             SC_SystemMessage.send(pc, "카드 등록을 처리하지 못했습니다.");
         } finally {
-            // Preserve a newer UI selection; retire only our captured token.
             if (pc.getCollecItem() == item) pc.setCollecItem(null);
         }
     }
@@ -124,7 +115,6 @@ public final class CCardAdd {
     public static void hero2(User pc)   { processCollection(pc, 4); }
     public static void myth(User pc)    { processCollection(pc, 5); }
 
-    // The tree card group has 14 distinct fields and four existing UI categories.
     private static String treeColumn(int itemId) {
         return switch (itemId) {
             case 875640331 -> "tree_iceq";
@@ -214,7 +204,6 @@ public final class CCardAdd {
         final String sql = "UPDATE accounts SET " + column + "=1 WHERE login=? AND " + column + "=0";
         try (CInventoryTransaction tx = CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
                 CacheD.accountOrderKey(accountName))) {
-            // An earlier selection must not consume the newly selected item.
             if (pc.getAccount() != acc || pc.getCollecItem() != item
                     || treeCount(acc, itemId) != 0) {
                 SC_SystemMessage.send(pc, "수호성 선택 또는 등록 상태가 변경되었습니다. 다시 확인해 주세요.");
@@ -238,8 +227,6 @@ public final class CCardAdd {
                 if (pc.getAccount() != acc || treeCount(acc, itemId) != 0)
                     throw new IllegalStateException("Guardian tree memory/session preimage changed");
                 registerTree(acc, itemId);
-                // The account skill bit is already committed and mirrored.
-                // UI rendering and chat are optional, independent effects.
                 try {
                     if (category == 1) CSkillTree.Info(pc);
                     else if (category == 2) CSkillTree.Info2(pc);

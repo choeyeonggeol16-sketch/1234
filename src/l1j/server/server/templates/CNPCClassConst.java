@@ -1,3 +1,4 @@
+// NPC 종류별 기본 능력과 행동 설정을 제공한다.
 package l1j.server.server.templates;
 
 import java.sql.ResultSet;
@@ -5,16 +6,16 @@ import java.sql.SQLException;
 import java.util.Arrays;
 
 import l1j.server.server.datatables.CObjectDB;
-import l1j.server.server.model.Instance.CNPC;
-import l1j.server.server.model.CWorldObject;
 import l1j.server.server.datatables.CObjectDB.CNpcClassDropData;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.item.drop.ItemDropStruct;
-import l1j.server.server.model.npc.ai.CNpcItemUse;
-import l1j.server.server.model.npc.ai.CClanHelpTable;
-import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
+import l1j.server.server.model.npc.ai.CClanHelpTable;
+import l1j.server.server.model.npc.ai.CNpcItemUse;
 import l1j.server.server.shared.GameRandom;
 
 public class CNPCClassConst extends CWorldObject implements Cloneable {
@@ -41,7 +42,7 @@ public class CNPCClassConst extends CWorldObject implements Cloneable {
 	public int getUseAction(){
 		return _useAction;
 	}
-	
+
 	public void setUseAction(String s){
 		if(s.equalsIgnoreCase("move"))
 			_useAction = USE_ACTION_MOVABLE;
@@ -52,24 +53,22 @@ public class CNPCClassConst extends CWorldObject implements Cloneable {
 		else
 			_useAction = USE_ACTION_NONE;
 	}
-	
+
 	public boolean isMovable(){
 		return (_useAction & USE_ACTION_MOVABLE) > 0;
 	}
-	
+
 	public boolean isActionable(){
 		return (_useAction & USE_ACTION_ACTIONABLE) > 0;
 	}
-	
+
 	public boolean isDynamic(){
 		return isMovable() && isActionable();
 	}
-	
+
 	private volatile int _npcid;
-    // Like CNPCClassConst, the template owns a stable shared class-level drop reference.
     private transient volatile CNpcClassDropData m_DropData;
 
-    /** CNPCClassConst-equivalent immutable drop data for this prototype. */
     public final DropDefinition GetDropDefinition() {
         return GetDropData().GetLoadedSnapshot();
     }
@@ -84,7 +83,6 @@ public class CNPCClassConst extends CWorldObject implements Cloneable {
         }
     }
 
-    /** Complete immutable definition, published as one reference. */
     public static final class DropDefinition {
         public static final DropDefinition EMPTY = new DropDefinition(new ItemDropStruct[0], null);
         private final ItemDropStruct[] items;
@@ -100,7 +98,6 @@ public class CNPCClassConst extends CWorldObject implements Cloneable {
             for (int i = 0; i < items.length; i++) {
                 final int id = items[i].itemClassId();
                 sorted[i] = id;
-                // Preserve the original living NPC's real potion/light inventory.
                 final CItemConstInfo item = CObjectDB.GetItem(id);
                 live |= id == CItemId.POTION_OF_HEALING
                         || id == CItemId.POTION_OF_EXTRA_HEALING
@@ -123,7 +120,6 @@ public class CNPCClassConst extends CWorldObject implements Cloneable {
         public int GetDisplayItemClassId(int index) { return displayIds[index]; }
     }
 
-    // Client NPC kind ID for world-object field 39; zero preserves the old wire.
     private int _npc_class_id;
 
     public int get_npc_class_id() {
@@ -169,7 +165,6 @@ public class CNPCClassConst extends CWorldObject implements Cloneable {
 	}
 
 	public int getCreationType() {
-		// Older serialized templates may not contain the new discriminator.
 		return _creationType == 0 && _impl != null
 				? CObjectDB.ResolveNPCType(_impl) : _creationType;
 	}
@@ -314,8 +309,6 @@ public class CNPCClassConst extends CWorldObject implements Cloneable {
 		_weakAttr= i;
 	}
 
-	
-    // Shared prototype-only NC combat fields; no additional per-creature objects.
     private byte _cha;
     private short _magicLevel = -1, _magicBonus = -1;
     private byte _magicEvasion;
@@ -356,7 +349,6 @@ public class CNPCClassConst extends CWorldObject implements Cloneable {
         _earthResistance = e;
     }
 
-    /** NC definition scale: 100 = neutral, 0 = immune, values above 100 amplify. */
     public int getElementDamageRate(int element) {
         return switch (element) {
             case CSkillData.ATTR_FIRE -> Byte.toUnsignedInt(_fireResistance);
@@ -473,8 +465,6 @@ public class CNPCClassConst extends CWorldObject implements Cloneable {
 		return _family;
 	}
 
-	// Templates can also be cloned or constructed outside the definition
-	// loader. In either setter order, publish eligibility before the fields.
 	public synchronized void set_family(int i) {
 		if (_agrofamily > 0) CClanHelpTable.registerHelper(i);
 		_family = i;
@@ -760,17 +750,17 @@ public class CNPCClassConst extends CWorldObject implements Cloneable {
 	public void setChangeHead(boolean changeHead) {
 		_changeHead = changeHead;
 	}
-	
+
 	private int doorId;
-	
+
 	public void setDoor(int doorId){
 		this.doorId = doorId;
 	}
-	
+
 	public int getDoor(){
 		return doorId;
 	}
-	
+
 	private boolean _isCantResurrect;
 
 	public boolean isCantResurrect() {
@@ -781,10 +771,10 @@ public class CNPCClassConst extends CWorldObject implements Cloneable {
 	}
 
 	private boolean _isShapeChange;
-	
+
 	public boolean isShapeChange() { return _isShapeChange; }
 	public void setShapeChange(boolean a) { _isShapeChange = a; }
-	
+
 	private BornAction _born;
 	public void createBorn(ResultSet rs) throws SQLException {
         createBorn(rs.getInt("action"), rs.getInt("probability"));
@@ -795,26 +785,26 @@ public class CNPCClassConst extends CWorldObject implements Cloneable {
         _born.bornAction = action;
         _born.probability_byMillion = probability * 10000;
     }
-	
+
 	public void doBornNpc(CNPC npc){
 		if(_born != null)
 			_born.doBorn(npc);
 	}
-	
+
 	public long doProbabilityBornNpc(CNPC npc){
 		return (_born != null && GameRandom.isWinning(1000000, _born.probability_byMillion)) ? _born.doBornAndGetInterval(npc) : 0L;
 	}
-	
+
 	public class BornAction{
 		public int bornAction;
 		public int probability_byMillion;
 		public void doBorn(CNPC npc){
 			npc.setParalysisTime((int)doBornAndGetInterval(npc));
 		}
-		
+
 		public long doBornAndGetInterval(CNPC npc){
 			SC_WorldPutObject.broadcastNpc(npc);
-			SC_DoActionGFX.broadcast(npc, bornAction);	
+			SC_DoActionGFX.broadcast(npc, bornAction);
 			return npc.getCurrentSpriteInterval(bornAction);
 		}
 	}

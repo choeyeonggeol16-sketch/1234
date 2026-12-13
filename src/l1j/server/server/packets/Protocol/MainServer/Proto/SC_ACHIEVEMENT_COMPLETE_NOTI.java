@@ -1,17 +1,10 @@
+// 업적 완료 알림을 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.MonsterBook.CompletedAchievement;
 
-/**
- * SC_ACHIEVEMENT_COMPLETE_NOTI — 업적 완료 알림
- * wire: [1]=achievement_id uint32, [2]=completed_time uint64
- */
 public final class SC_ACHIEVEMENT_COMPLETE_NOTI extends ProtoPacket {
 
     private final int _achievementId;
@@ -33,13 +26,10 @@ public final class SC_ACHIEVEMENT_COMPLETE_NOTI extends ProtoPacket {
 
     @Override
     protected void body(ProtoWriter w) {
-        w.uint32(1, _achievementId);   
-        w.uint64(2, _completedTime); 
+        w.uint32(1, _achievementId);
+        w.uint64(2, _completedTime);
     }
 
-
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, int _achievementId, long _completedTime) {
         w.uint32(1, _achievementId);
             w.uint64(2, _completedTime);

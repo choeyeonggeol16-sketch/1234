@@ -1,6 +1,6 @@
+// 장신구 종류별 최대 강화 단계를 확인한다.
 package l1j.server.server.model.item.enchant;
 
-/** Fixed strengthening ceiling for the original Snapper, Roomtis and insignia families. */
 public final class AccessoryEnchantCap {
     public static final int MAX_LEVEL = 8;
     public static final String NOTICE = "이 장신구는 +8까지만 강화할 수 있습니다.";

@@ -1,3 +1,4 @@
+// 캐릭터의 결혼 요청을 처리한다.
 package l1j.server.server.model.network.core.cs.packet;
 
 import l1j.server.server.model.Instance.User;
@@ -55,9 +56,6 @@ public final class CS_Marriage {
             return;
         }
 
-        /*
-         * 자신이 이미 결혼 상태.
-         */
         if (pc.getPartnerId() != 0) {
 
             SC_ServerMessage.send(pc, 657);
@@ -65,9 +63,6 @@ public final class CS_Marriage {
             return;
         }
 
-        /*
-         * 상대가 이미 결혼 상태.
-         */
         if (target.getPartnerId() != 0) {
 
             SC_ServerMessage.send(pc, 658);
@@ -75,9 +70,6 @@ public final class CS_Marriage {
             return;
         }
 
-        /*
-         * 동성 여부.
-         */
         if (pc.get_sex()
                 == target.get_sex()) {
 
@@ -86,19 +78,12 @@ public final class CS_Marriage {
             return;
         }
 
-        /*
-         * 원본 결혼식장 범위 그대로.
-         */
         if (!isWeddingZone(pc)
                 || !isWeddingZone(target)) {
 
             return;
         }
 
-        /*
-         * 상대가 Y/N 응답할 때 사용할
-         * 신청자 object id 보존.
-         */
         target.setTempID(
                 pc.getId());
 

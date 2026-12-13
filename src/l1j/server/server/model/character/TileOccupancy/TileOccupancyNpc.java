@@ -1,9 +1,10 @@
+// NPC 이동 시 타일을 확보하고 사망한 NPC의 점유를 해제한다.
 package l1j.server.server.model.character.TileOccupancy;
 
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.map.CMap;
 
 public final class TileOccupancyNpc {
 
@@ -37,7 +38,6 @@ public final class TileOccupancyNpc {
             final int owner = super.reservationOwner(key);
             if (owner != 0 && isGhostOccupier(owner)) {
                 releaseReserve(key, owner);
-                // A different owner may have claimed between the read and release.
                 return super.reservationOwner(key);
             }
             return owner;
@@ -77,10 +77,6 @@ public final class TileOccupancyNpc {
         registry.retireMap(terrain);
     }
 
-    // =========================================================
-    // Public APIs
-    // =========================================================
-
     public int getOccupier(short mapId, int x, int y) {
         final MapContext ctx = peekContext(mapId);
         return ctx == null ? 0 : ctx.liveOccupier(x, y);
@@ -108,7 +104,6 @@ public final class TileOccupancyNpc {
         }
     }
 
-    /** Rind may share a tile only with the player selected for its landing. */
     public boolean claimLandingTile(CNPC npc, User target, CMap terrain, int x, int y) {
         final short mapId = npc.getMapId();
         final MapContext ctx = getContext(mapId);
@@ -144,7 +139,6 @@ public final class TileOccupancyNpc {
         releaseNow(ctx, mapId, x, y, occupierId);
     }
 
-    /** Deferred corpse release checks the exact registration under the cell write lock. */
     public void releaseDeadNpcTile(CMap terrain, int x, int y, long smartId) {
         if (terrain == null || smartId == 0L) return;
         final MapContext ctx = peekContext(terrain.getId());
@@ -258,17 +252,13 @@ public final class TileOccupancyNpc {
         resetAll();
     }
 
-    // =========================================================
-    // Ghost Detection & Safe Cleanup
-    // =========================================================
-
     public boolean isGhostOccupier(int occupierId) {
         return TileOccupancyContext.isGhostOccupier(occupierId);
     }
-    
+
     public int getReservedBy(short mapId, int x, int y) {
         final MapContext ctx = peekContext(mapId);
         return ctx == null ? 0 : ctx.reservationOwner(ctx.getKey(x, y));
     }
-    
+
 }

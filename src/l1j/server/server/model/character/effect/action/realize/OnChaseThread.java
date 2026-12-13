@@ -1,11 +1,10 @@
+// 대상을 따라 움직이는 시각 효과를 처리한다.
 package l1j.server.server.model.character.effect.action.realize;
-
-import l1j.server.server.shared.GameRandom;
-
 
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.effect.action.EffectModel;
+import l1j.server.server.shared.GameRandom;
 
 public final class OnChaseThread extends OnEffectThread {
     private User target;
@@ -26,7 +25,6 @@ public final class OnChaseThread extends OnEffectThread {
 
     @Override protected long executeStep() {
         if (target == null || target.isDead() || target.getMapId() != owner.getMapId()) return -1L;
-        // The original first chase hit happened after the first delay.
         if (!initialDelayElapsed) {
             initialDelayElapsed = true;
             return model.getDelay();

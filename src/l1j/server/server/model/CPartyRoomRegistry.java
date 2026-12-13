@@ -1,3 +1,4 @@
+// 파티 모집 글을 등록하고 만료되거나 취소된 글을 정리한다.
 package l1j.server.server.model;
 
 import java.util.ArrayList;
@@ -12,7 +13,6 @@ import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.combat.arena.stadium.StadiumManager;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 
-/** Opt-in party notices. Only the requester receives output. Invitations stay with the existing party commands. */
 public final class CPartyRoomRegistry {
     private static final CPartyRoomRegistry INSTANCE = new CPartyRoomRegistry(System::nanoTime);
     private static final long TTL = TimeUnit.MINUTES.toNanos(10);
@@ -138,7 +138,6 @@ public final class CPartyRoomRegistry {
         pc.sendPackets(result);
     }
 
-    /** A delayed logout must not erase a replacement character's new post. */
     public boolean Unregister(User pc) {
         synchronized (rooms) {
             expire(clock.getAsLong());
@@ -151,7 +150,6 @@ public final class CPartyRoomRegistry {
         }
     }
 
-    // All notices have the same lifetime and updates move to the end. Expiry requires no per-user timers.
     private void expire(long now) {
         while (!rooms.isEmpty() && now - rooms.firstEntry().getValue().expiresAt() >= 0) {
             rooms.pollFirstEntry();

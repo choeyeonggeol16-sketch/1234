@@ -1,3 +1,4 @@
+// 사용자별 출석 진행 정보를 묶어 저장한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto.Attend;
 
 import java.io.IOException;
@@ -6,13 +7,6 @@ import l1j.server.server.model.Attendance.AttendanceLoadManager;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Stream.ProtoInputStream;
 
-/**
- * 출석 데이터 슬롯 (UserAttendanceDataGroup의 반복 요소)
- *  1 index int32 [required]  2 state enum [required]  3 time int32 [required]
- *
- * DB blob(attendance_data)이 바이너리 형식이라 fromBinary 역직렬화 유지.
- * 직렬화는 신규 엔진(writeTo(ProtoWriter))만 사용.
- */
 public class UserAttendanceDataExtend {
 
 	public static UserAttendanceDataExtend newInstance(){
@@ -68,7 +62,6 @@ public class UserAttendanceDataExtend {
 		return !_state.equals(UserAttendanceState.INIT);
 	}
 
-	/** DB blob 역직렬화 — 바이너리 형식 (태그: 0x08 index, 0x10 state, 0x18 time) */
 	public static UserAttendanceDataExtend fromBinary(ProtoInputStream input) throws IOException {
 		UserAttendanceDataExtend data = new UserAttendanceDataExtend();
 		while(!input.isAtEnd()){
@@ -83,7 +76,6 @@ public class UserAttendanceDataExtend {
 		return data;
 	}
 
-	/** 신규 직렬화 — 전 필드 required, 항상 방출 */
 	public void writeTo(ProtoWriter w){
 		w.int32(1, _index)
 		.int32(2, _state.toInt())

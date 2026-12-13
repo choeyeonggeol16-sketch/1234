@@ -1,13 +1,16 @@
+// 캐릭터의 호칭을 변경한다.
 package l1j.server.server.model.network.core.cs.packet;
 
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.Config;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_CharTitle;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
@@ -78,9 +81,6 @@ public final class CS_Title {
             }
         }
 
-        /*
-         * GM은 즉시 변경.
-         */
         if (pc.isGm()) {
 
             changeTitle(
@@ -94,9 +94,6 @@ public final class CS_Title {
                 pc.getId()
                         == target.getId();
 
-        /*
-         * 군주 / 수호 / 부군주 계열.
-         */
         if (hasTitleManagementPermission(
                 pc,
                 target)) {
@@ -142,7 +139,7 @@ public final class CS_Title {
 
             if (clan != null) {
 
-                try(var shared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
+                try(var shared=new CAsyncSendConstBuffer(
        SC_ServerMessage.nativeWriter(203,pc.getName(),charName,title),Integer.MIN_VALUE,Integer.MAX_VALUE)) {
 for (User clanPc :
                         clan.getOnlineClanMember()) {
@@ -151,7 +148,7 @@ for (User clanPc :
                         continue;
                     }
 
-                    l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(shared,clanPc);
+                    CSharedBroadcast.sendRecipient(shared,clanPc);
                 }
 }
             }
@@ -159,9 +156,6 @@ for (User clanPc :
             return;
         }
 
-        /*
-         * 일반 유저.
-         */
         if (self) {
 
             if (pc.getClanid() != 0
@@ -186,11 +180,6 @@ for (User clanPc :
             return;
         }
 
-        /*
-         * 원본 로직 그대로.
-         *
-         * 메시지 조건도 원본의 == 그대로 유지.
-         */
         if (pc.isCrown()) {
 
             if (pc.getClanid()
@@ -215,11 +204,6 @@ for (User clanPc :
         final int rank =
                 pc.getClanRank();
 
-        /*
-         * 원본 semantics 그대로.
-         *
-         * 여기서 getClan() null guard를 일부러 추가하지 않음.
-         */
         final boolean leader =
                 pc.isCrown()
                 && pc.getId()

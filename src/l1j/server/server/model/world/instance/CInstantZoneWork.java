@@ -1,3 +1,4 @@
+// 인스턴스 작업을 실행하고 종료 시 남은 작업이 끝날 때까지 기다린다.
 package l1j.server.server.model.world.instance;
 
 import java.util.concurrent.TimeUnit;
@@ -5,7 +6,6 @@ import java.util.concurrent.TimeUnit;
 import l1j.server.server.model.network.thread.CServerTimer;
 import l1j.server.server.task.COwnedWork;
 
-/** Finite instance actions that sweep a room, settle rewards, or access storage. */
 public final class CInstantZoneWork {
     private static final COwnedWork WORK = new COwnedWork(
             "RKern-Instance-", Math.clamp(Runtime.getRuntime().availableProcessors(), 4, 16),

@@ -1,3 +1,4 @@
+// 수신 패킷에서 자료형별로 필드를 읽는다.
 package l1j.server.server.model.network.buffer;
 
 import java.nio.BufferUnderflowException;
@@ -6,32 +7,21 @@ import java.nio.ByteOrder;
 import java.nio.InvalidMarkException;
 import java.util.Objects;
 
-/**
- * 패킷 수신용 ByteBuffer wrapper.
- */
 public final class Disassemble {
 
     private ByteBuffer _buf;
 
-    /** 원본 ByteBuffer에서 현재 payload가 시작되는 절대 offset. */
     private int _base;
 
-    /** payload 기준 상대 position. */
     private int _position;
 
-    /** payload 기준 상대 limit. */
     private int _limit;
 
-    /** payload 기준 mark. */
     private int _mark = -1;
 
     public Disassemble() {
     }
 
-    /**
-     * 일반/호환 경로.
-     * ByteOrder까지 여기서 확정한다.
-     */
     public void reset(ByteBuffer buffer, int base, int length) {
         Objects.requireNonNull(buffer, "Disassemble buffer must not be null");
 
@@ -51,14 +41,6 @@ public final class Disassemble {
         _mark = -1;
     }
 
-    /**
-     * network completion hot path.
-     *
-     * RWorker registered RECV view와 ReadHandler scratch는 생성 시 이미
-     * LITTLE_ENDIAN으로 고정되어 있고, base/length도 RConnection이 검증한
-     * frame 범위에서만 들어온다. 패킷마다 Objects/order/bounds 검사를
-     * 반복하지 않기 위한 trusted reset이다.
-     */
     public void resetTrusted(ByteBuffer buffer, int base, int length) {
         _buf = buffer;
         _base = base;
@@ -70,10 +52,6 @@ public final class Disassemble {
     public boolean isValid() {
         return _buf != null;
     }
-
-    // -------------------------------------------------------------------------
-    // Sequential reads
-    // -------------------------------------------------------------------------
 
     public char readChar() {
         require(2);
@@ -87,7 +65,6 @@ public final class Disassemble {
         return _buf.get(_base + _position++);
     }
 
-    /** unsigned byte. */
     public int readUnsignedByte() {
         require(1);
         return _buf.get(_base + _position++) & 0xff;
@@ -100,7 +77,6 @@ public final class Disassemble {
         return value;
     }
 
-    /** LITTLE_ENDIAN unsigned short. */
     public int readUnsignedShort() {
         require(2);
         final int value = _buf.getShort(_base + _position) & 0xffff;
@@ -108,9 +84,6 @@ public final class Disassemble {
         return value;
     }
 
-    /**
-     * LITTLE_ENDIAN unsigned 24-bit integer.
-     */
     public int readUnsignedMedium() {
         require(3);
         final int absolute = _base + _position;
@@ -149,10 +122,6 @@ public final class Disassemble {
         return value;
     }
 
-    // -------------------------------------------------------------------------
-    // Sequential bulk reads
-    // -------------------------------------------------------------------------
-
     public byte[] readBytes(int length) {
         require(length);
         final byte[] dst = new byte[length];
@@ -177,10 +146,6 @@ public final class Disassemble {
         return _limit - _position;
     }
 
-    // -------------------------------------------------------------------------
-    // Absolute access - payload 상대 index
-    // -------------------------------------------------------------------------
-
     public byte readByte(int index) {
         checkIndex(index, 1);
         return _buf.get(_base + index);
@@ -201,16 +166,11 @@ public final class Disassemble {
         return _buf.getLong(_base + index);
     }
 
-    /** CPacketCryptor용 absolute bulk read. */
     public void readBytes(int index, byte[] dst, int offset, int length) {
         Objects.requireNonNull(dst, "dst");
         checkIndex(index, length);
         _buf.get(_base + index, dst, offset, length);
     }
-
-    // -------------------------------------------------------------------------
-    // Absolute writes - CPacketCryptor용
-    // -------------------------------------------------------------------------
 
     public void writeByte(int index, byte value) {
         checkIndex(index, 1);
@@ -232,16 +192,11 @@ public final class Disassemble {
         _buf.putLong(_base + index, value);
     }
 
-    /** CPacketCryptor용 absolute bulk write. */
     public void writeBytes(int index, byte[] src, int offset, int length) {
         Objects.requireNonNull(src, "src");
         checkIndex(index, length);
         _buf.put(_base + index, src, offset, length);
     }
-
-    // -------------------------------------------------------------------------
-    // Buffer state - payload 상대 좌표
-    // -------------------------------------------------------------------------
 
     public int limit() {
         return _limit;
@@ -285,7 +240,6 @@ public final class Disassemble {
         _mark = _position;
     }
 
-    /** mark 위치로 복원. */
     public void reset() {
         if (_mark < 0) {
             throw new InvalidMarkException();
@@ -296,10 +250,6 @@ public final class Disassemble {
     public void resetMark() {
         reset();
     }
-
-    // -------------------------------------------------------------------------
-    // Internal bounds
-    // -------------------------------------------------------------------------
 
     private void require(int bytes) {
         if (bytes < 0 || bytes > _limit - _position) {
@@ -315,10 +265,6 @@ public final class Disassemble {
                             + ", limit=" + _limit);
         }
     }
-
-    // -------------------------------------------------------------------------
-    // Lifecycle
-    // -------------------------------------------------------------------------
 
     public void clear() {
         _buf = null;

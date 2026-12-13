@@ -1,4 +1,6 @@
+// 자동 입력 방지 문제 목록을 불러와 관리한다.
 package l1j.server.server.auth.captcha.loader;
+
 import java.io.FileWriter;
 import java.io.IOException;
 import java.io.PrintWriter;
@@ -8,8 +10,8 @@ import java.util.TimeZone;
 
 import l1j.server.Config;
 import l1j.server.server.auth.captcha.Captcha;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_Ability;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.shared.PropertyReader;
@@ -58,16 +60,16 @@ public class CaptchaLoadManager implements Command{
 	private CaptchaLoadManager(){
 		_commands = createCommand();
 	}
-	
+
 	public void load(){
 		loadConfig();
 		CaptchaDataLoader.getInstance();
 	}
-	
+
 	private void loadConfig(){
 		PropertyReader reader = null;
 		try{
-			
+
 			reader = new PropertyReader("./config/mj_captcha.properties");
 			CAPTCHA_IS_RUNNING = reader.readBoolean("CaptchaIsRunning", "true");
 			CAPTCHA_SHOW_PROBABILITY_BYMILLIMON = reader.readInt("ShowProbability", "200");
@@ -81,18 +83,18 @@ public class CaptchaLoadManager implements Command{
 					reader.readInt("Assert_mapId", "38")
 			};
 			CAPTCHA_MESSAGE_COLOR = SimpleRgb.fromRgb(
-					reader.readInt("MessageColor_R", "255"), 
-					reader.readInt("MessageColor_G", "50"), 
+					reader.readInt("MessageColor_R", "255"),
+					reader.readInt("MessageColor_G", "50"),
 					reader.readInt("MessageColor_B", "50"));
-			
+
 		}catch(Exception e){
 			e.printStackTrace();
 		}finally{
 			if(reader != null)
-				reader.dispose();			
+				reader.dispose();
 		}
 	}
-	
+
 	public boolean is_in_assert(User pc){
 		return pc.getMapId() == CAPTCHA_TELEPORT_INFO[2];
 	}
@@ -100,55 +102,37 @@ public class CaptchaLoadManager implements Command{
 	public void do_assert(User pc){
 		if(pc == null)
 			return;
-//		Calendar rightNow = Calendar.getInstance();
-//		int year = rightNow.get(Calendar.YEAR);
-//		int month = rightNow.get(Calendar.MONTH) + 1;
-//		int date = rightNow.get(Calendar.DATE);
-//		int hour = rightNow.get(Calendar.HOUR);
-//		int min = rightNow.get(Calendar.MINUTE);
-//		String stryyyy = "";
-//		String strmmmm = "";
-//		String strDate = "";
-//		String strhour = "";
-//		String strmin = "";
-//		stryyyy = Integer.toString(year);
-//		strmmmm = Integer.toString(month);
-//		strDate = Integer.toString(date);
-//		strhour = Integer.toString(hour);
-//		strmin = Integer.toString(min);
 	SimpleDateFormat sdf = new SimpleDateFormat("MM-dd HH:mm:ss");
-		
+
 		Calendar Rtime = getRealTime();
 		String nowToday = sdf.format(Rtime.getTime());
 		String str = "";
-		
-		
+
 		str = new String("[" +nowToday+ "] 감옥 간 유저 : "+pc.getName());
-		
+
 		StringBuffer FileName = new StringBuffer("감옥이동유저목록/오토방지실패.txt");
 		PrintWriter out = null;
-		
+
 		try {
 			out = new PrintWriter(new FileWriter(FileName.toString(), true));
 			out.println(str);
 			out.close();
 		} catch (IOException e) {
-			// TODO Auto-generated catch block
 			e.printStackTrace();
 		}
 		SC_Ability.send(pc, 3, false);
 		SC_SystemMessage.send(pc, "해당 맵에서는 라이트가 실행 되지 않습니다.");
 		pc.TeleportImmediately(CAPTCHA_TELEPORT_INFO[0], CAPTCHA_TELEPORT_INFO[1], CAPTCHA_TELEPORT_INFO[2]);
 	}
-	
+
 	public boolean do_auth_captcha(User pc, String text){
 		Captcha captcha = pc.get_captcha();
 		if(captcha == null)
 			captcha = pc.create_captcha();
-		
+
 		if(!captcha.is_keep_captcha())
 			return false;
-		
+
 		try{
 			Integer answer = Integer.parseInt(text);
 			if(answer >= 0 && answer <= 9){
@@ -158,14 +142,14 @@ public class CaptchaLoadManager implements Command{
 		}catch(Exception e){}
 		return false;
 	}
-	
+
 	private CommandTree createCommand(){
 		return new CommandTree(".캡챠", "캡챠 관련 명령어를 실행합니다.", null)
 			.add_command(createReloadCommand())
 			.add_command(createUserInitializeCommand())
 			.add_command(createAllInitializeCommand());
 	}
-	
+
 	private CommandTree createUserInitializeCommand(){
 		return new CommandTree("케릭터초기화", "선택된 케릭터의 캡차 정보를 초기화합니다.", new String[]{"케릭터이름"}){
 			@Override
@@ -176,7 +160,7 @@ public class CaptchaLoadManager implements Command{
 					args.notify("케릭터 이름 %s을(를) 찾을 수 없습니다.");
 					return;
 				}
-				
+
 				Captcha captcha = pc.get_captcha();
 				if(captcha != null){
 					captcha
@@ -189,7 +173,7 @@ public class CaptchaLoadManager implements Command{
 			}
 		};
 	}
-	
+
 	private CommandTree createAllInitializeCommand(){
 		return new CommandTree("전체초기화", "전체 유저의 캡차 정보를 초기화합니다.", null){
 			@Override
@@ -211,7 +195,7 @@ public class CaptchaLoadManager implements Command{
 			}
 		};
 	}
-	
+
 	private CommandTree createReloadCommand(){
 		return new CommandTree("리로드", "리로드 관련 명령을 수행합니다.", null)
 		.add_command(new CommandTree("정보", "", null){
@@ -229,7 +213,7 @@ public class CaptchaLoadManager implements Command{
 			}
 		});
 	}
-	
+
 	public void dispose(){
 	}
 

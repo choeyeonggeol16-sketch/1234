@@ -1,25 +1,20 @@
+// 펫에 적용된 강화 효과 목록을 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Companion.Proto;
 
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import java.util.ArrayList;
 import java.util.List;
 
 import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
 
-/**
- * SC_COMPANION_BUFF_NOTI (0x07D5) — 컴패니언 버프 목록 통지
- * wire: [1]=buff_list repeated message
- *  Buff: [1]=spell_id int32 (required), [2]=duration uint32 (required)
- */
 public final class SC_COMPANION_BUFF_NOTI extends ProtoPacket {
 
-    /** 서브메시지 Buff — required: spell_id + duration 둘 다 (구 isInitialized 계승) */
     public static final class Buff {
         private int _spellId;
         private int _duration;
@@ -39,9 +34,9 @@ public final class SC_COMPANION_BUFF_NOTI extends ProtoPacket {
 
         void body(ProtoWriter w) {
             if (has_spell_id())
-                w.int32(1, _spellId);       // 구: wirteInt32(1, ...) — 오타 포함 int32
+                w.int32(1, _spellId);
             if (has_duration())
-                w.uint32(2, _duration);     // 구: writeUInt32(2, ...)
+                w.uint32(2, _duration);
         }
     }
 
@@ -65,13 +60,9 @@ public final class SC_COMPANION_BUFF_NOTI extends ProtoPacket {
         return _buffList;
     }
 
-    // ── 구 send 2종 — 시그니처 동일 유지 ──
-
-    /** 단일 버프 추가 통지 */
     public static void send(User master, int spellId, int duration) {
         if (master == null) return;
         List<Buff> notiWire_buffList = null;
-
 
         Buff buff = Buff.newInstance();
         buff.set_spell_id(spellId);
@@ -85,11 +76,9 @@ public final class SC_COMPANION_BUFF_NOTI extends ProtoPacket {
         SC_COMPANION_BUFF_NOTI.sendFields(master, notiWire_buffList);
     }
 
-    /** 컴패니언 현재 버프 전체 통지 */
     public static void send(User master, CPet companionInstance) {
         if (master == null || companionInstance == null) return;
         List<Buff> notiWire_buffList = null;
-        // The NPC owner can still be applying the effects admitted at summon.
         int[] seconds = companionInstance.GetInfectedSkillsToDBSave();
         for (int i = 0; i < seconds.length; i++) {
             if (seconds[i] <= 0) continue;
@@ -109,15 +98,13 @@ public final class SC_COMPANION_BUFF_NOTI extends ProtoPacket {
     protected void body(ProtoWriter w) {
         if (has_buff_list()) {
             for (Buff val : _buffList) {
-                w.msg(1);                   // 구: writeMessage(1, val)
+                w.msg(1);
                 val.body(w);
                 w.end();
             }
         }
     }
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, List<Buff> _buffList) {
         if ((_buffList != null)) {
                 for (Buff val : _buffList) {
@@ -151,7 +138,6 @@ public final class SC_COMPANION_BUFF_NOTI extends ProtoPacket {
 
     private static boolean sendCtor(CUserSocket protoRecipient) {
         List<Buff> proto20_buffList = null;
-
 
         return sendFields(protoRecipient, proto20_buffList);
     }

@@ -1,3 +1,4 @@
+// 펫 종류에 맞는 대사를 찾아 제공한다.
 package l1j.server.server.model.character.companion.basic.joke;
 
 import java.sql.SQLException;
@@ -26,20 +27,19 @@ public class CompanionJokeInfo {
 		}
 		m_joke_info = joke_info;
 	}
-	
+
 	public static CompanionJokeInfo find_joke_info(String class_name, int level){
 		ArrayList<CompanionJokeInfo> jokes = m_joke_info.get(class_name);
 		if(jokes == null)
 			return null;
-		
+
 		for(CompanionJokeInfo jInfo : jokes){
 			if(IntRange.includes(level, jInfo.get_min_level(), jInfo.get_max_level()))
 				return jInfo;
 		}
 		return null;
 	}
-	
-	
+
 	private static CompanionJokeInfo newInstance(CDefinitionScript.Rows rs) throws SQLException{
 		return newInstance()
 				.set_class_name(rs.getString("class_name"))
@@ -47,18 +47,18 @@ public class CompanionJokeInfo {
 				.set_max_level(rs.getInt("max_level"))
 				.set_joke_effect(rs.getInt("joke_effect"));
 	}
-	
+
 	private static CompanionJokeInfo newInstance(){
 		return new CompanionJokeInfo();
 	}
-	
+
 	private String m_class_name;
 	private int m_min_level;
 	private int m_max_level;
 	private int m_joke_effect;
-	
+
 	private CompanionJokeInfo(){}
-	
+
 	public CompanionJokeInfo set_class_name(String class_name){
 		m_class_name = class_name;
 		return this;
@@ -75,7 +75,7 @@ public class CompanionJokeInfo {
 		m_joke_effect = joke_effect;
 		return this;
 	}
-	
+
 	public String get_class_name(){
 		return m_class_name;
 	}
@@ -88,4 +88,4 @@ public class CompanionJokeInfo {
 	public int get_joke_effect(){
 		return m_joke_effect;
 	}
-}	
+}

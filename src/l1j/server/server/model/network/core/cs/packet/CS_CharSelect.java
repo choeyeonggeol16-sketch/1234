@@ -1,17 +1,18 @@
+// 접속할 캐릭터 선택 요청을 처리한다.
 package l1j.server.server.model.network.core.cs.packet;
-
 
 import java.util.concurrent.RejectedExecutionException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.model.AreaBasedRule;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.combat.arena.CombatObserver;
 import l1j.server.server.model.character.combat.arena.loader.CombatLoadManager;
 import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.inventory.CTrade;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_Unknown2;
 import l1j.server.server.model.network.core.session.CSessionLifecycle;
@@ -42,9 +43,6 @@ public final class CS_CharSelect {
             return;
         }
 
-        /*
-         * 데스페라도 상태에서는 리스 불가.
-         */
         if (pc.hasSkillEffect(CSkillId.DESPERADO)) {
             return;
         }
@@ -52,16 +50,10 @@ public final class CS_CharSelect {
         restartProcess(pc, client, true);
     }
 
-    /**
-     * 캐릭터 리스 / 선택창 이동.
-     *
-     * 다른 게임 로직에서도 직접 사용하므로 public static 유지.
-     */
     public static void restartProcess(User pc) {
         if (pc != null) restartProcess(pc, pc.getNetConnection(), false);
     }
 
-    /** A class/appearance change retires the original session after its final visual frame. */
     public static void requestRestartAfter(User pc, long delayMs) {
         final CUserSocket client = pc.getNetConnection();
         if (client == null || client.getActiveChar() != pc) return;
@@ -147,7 +139,6 @@ public final class CS_CharSelect {
         CopyMapObservable.getInstance().resetPosition(pc);
         RaidSpace.getInstance().getBackPc(pc);
     }
-    /** Explicit .무인상점 command: keep the merchant and inventory, retire only its session. */
     public static void RequestOfflinePrivateStore(User pc) {
         if (pc == null) return;
         final CUserSocket client = pc.getNetConnection();
@@ -168,19 +159,17 @@ public final class CS_CharSelect {
         }
     }
 
-    /** Caller owns the same reentrant inventory gate as private-store settlement. */
     private static void detachPrivateShop(User pc, CUserSocket client) {
         if (!pc.isItemTransferSession(client, pc.getSessionStamp()) || !pc.isPrivateShop()
                 || !AreaBasedRule.isMarketMap(pc.getMapId()) || pc.isDead() || pc.isGhost() || pc.get_teleport()
                 || pc.is무인상점() || pc.GetTrade() != null
-                || l1j.server.server.model.inventory.CTrade.HasPendingTradeBlocker(pc)
-                || l1j.server.server.storage.CacheD.getInstance().hasPendingOwnerApply(pc.getId())) return;
+                || CTrade.HasPendingTradeBlocker(pc)
+                || CacheD.getInstance().hasPendingOwnerApply(pc.getId())) return;
         if (CWorld.getInstance().hasOtherPrivateShop(pc)) {
             pc.sendPackets("\\f3이미 당신의 보조 캐릭터가 무인상점 상태입니다.");
             pc.sendPackets("\\f3상점을 종료하시길 바랍니다.");
             return;
         }
-        // A rejected attendance write must not detach the only owner of that snapshot.
         try {
             pc.savePrivateStoreAttendance();
         } catch (RuntimeException failure) {
@@ -207,13 +196,11 @@ public final class CS_CharSelect {
         } catch (RuntimeException failure) {
             LOGGER.log(Level.WARNING, "Offline shop clan update failed", failure);
         }
-        // Unregister while the original socket still identifies its CIO shard.
         pc.releasePrivateStoreSessionResources();
         try {
             client.clearGameSessionReady();
             pc.setNetConnection(null);
             client.setActiveChar(null);
-            // Same state as ordinary character selection; EnterWorld accepts it.
             client.setConnectionState(CConnectionState.AUTHENTICATED);
             SC_Unknown2.send(client, 1);
         } catch (RuntimeException failure) {

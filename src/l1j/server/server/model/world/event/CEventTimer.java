@@ -1,8 +1,8 @@
+// 지정한 대기 시간이 지나면 작업을 한 번 실행하거나 일정한 간격으로 반복한다.
 package l1j.server.server.model.world.event;
 
 import java.util.Objects;
 
-/** A fixed-rate world action or a one-shot owner-admission action. */
 public final class CEventTimer extends CEvent {
     private final long firstDelay;
     private final long interval;

@@ -1,15 +1,17 @@
+// 접속 시 불러온 기억 장소 목록을 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
+
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.bookmark.CUserBookmark;
 import l1j.server.server.model.network.buffer.Assemble;
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
-import java.util.Arrays;
-import java.util.Comparator;
-import java.util.logging.Level;
-import java.util.logging.Logger;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.templates.BookmarkSlot;
 
 public final class SC_BookMarkLoad {
@@ -43,8 +45,6 @@ public final class SC_BookMarkLoad {
             final BookmarkSlot[] slots = pc.getBookMarkArray();
             if (slots.length > markCount) return false;
             marks = new Entry[slots.length];
-            // Freeze the row fields before frame admission. Display order may
-            // have changed while session IDs stay stable until a full reload.
             boolean ordered = true;
             long payload = 0;
             for (int i = 0; i < slots.length; ++i) {
@@ -53,8 +53,6 @@ public final class SC_BookMarkLoad {
                 payload += 10L + Assemble.GetStringSize(entry.name);
             }
             if (!ordered) Arrays.sort(marks, DISPLAY_ORDER);
-            // The five shortcut bytes and unused list positions share 0xff
-            // padding, so sparse shortcuts need no search for the last one.
             Arrays.fill(speed, (byte) 0xFF);
             for (BookmarkSlot mark : pc.getSpeedBookMarkArray()) {
                 final int index = mark.getSpeed_id();

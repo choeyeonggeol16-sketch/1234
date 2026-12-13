@@ -1,41 +1,34 @@
+// 이동과 공격 상태에 맞춰 캐릭터의 체력과 마나 회복을 조절한다.
 package l1j.server.server.model.character.scheduler;
 
-import l1j.server.server.model.AreaBasedRule;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-
 import l1j.server.Config;
+import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.CPledge;
-import l1j.server.server.model.world.residence.CHouseLocation;
-import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.CMagicDoll;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CDollHandler;
 import l1j.server.server.model.Instance.CEffect;
+import l1j.server.server.model.Instance.CMagicDoll;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
-
+import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
+import l1j.server.server.model.world.residence.CHouseLocation;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.utils.CPCParamDB;
 
-/**
- * Per-PC creature heartbeat regen owner.
- *
- * This object owns only creature-local state and game logic.
- */
 public final class CRegenController {
 
     private static final long HEARTBEAT_MS = 666L;
 
-    // Existing L1 cadence converted to the closest 666ms heartbeat count.
-    private static final int HP_IDLE_TICKS = ticksForSeconds(3);   // 5  = 3.330s
-    private static final int HP_MOVE_TICKS = ticksForSeconds(6);   // 9  = 5.994s
-    private static final int HP_ATK_TICKS  = ticksForSeconds(12);  // 18 = 11.988s
+    private static final int HP_IDLE_TICKS = ticksForSeconds(3);
+    private static final int HP_MOVE_TICKS = ticksForSeconds(6);
+    private static final int HP_ATK_TICKS  = ticksForSeconds(12);
 
-    private static final int MP_IDLE_TICKS = ticksForSeconds(16);  // 24 = 15.984s
-    private static final int MP_MOVE_TICKS = ticksForSeconds(32);  // 48 = 31.968s
-    private static final int MP_ATK_TICKS  = ticksForSeconds(64);  // 96 = 63.936s
+    private static final int MP_IDLE_TICKS = ticksForSeconds(16);
+    private static final int MP_MOVE_TICKS = ticksForSeconds(32);
+    private static final int MP_ATK_TICKS  = ticksForSeconds(64);
 
     private static final int DOLL_HP_TICKS     = ticksForSeconds(32);
     private static final int DOLL_MP_TICKS     = ticksForSeconds(64);
@@ -50,15 +43,12 @@ public final class CRegenController {
 
     private final User actor;
 
-    // These two can be touched by packet/action/damage paths outside the heartbeat callback.
     private volatile long lastMoveMs;
     private volatile long lastAttackMs;
 
-    // Doll change can arrive outside the owner heartbeat. Epoch collapse is fine: one reset is enough.
     private volatile int dollEpoch;
     private int seenDollEpoch;
 
-    // Owner-thread heartbeat state. No atomics/collections/nodes are required.
     private volatile int lastLocKey;
     private int hpTicks;
     private int mpTicks;
@@ -105,9 +95,6 @@ public final class CRegenController {
         dollEpoch++;
     }
 
-    /**
-     * Called only by the actor's CIOThread creature heartbeat.
-     */
     public void TimerExpired() {
         final User pc = actor;
         if (isPcCk(pc)) {
@@ -170,12 +157,10 @@ public final class CRegenController {
         }
     }
 
-    /** Compatibility hook for old direct callers while the old scheduler is removed. */
     public void RegenHpNow() {
         regenHp(actor);
     }
 
-    /** Compatibility hook for old direct callers while the old scheduler is removed. */
     public void RegenMpNow() {
         regenMp(actor);
     }

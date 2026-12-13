@@ -1,3 +1,4 @@
+// 공격 대기 시간을 처리하고 다음 동작으로 넘긴다.
 package l1j.server.server.model.character.action;
 
 import l1j.server.server.model.Instance.User;
@@ -24,12 +25,10 @@ public final class CAttackWaitAction extends CNewAction {
             return true;
         }
 
-        // wait 중 새 입력이 들어왔으면 pending action이 먼저 실행된다.
         if (controller.HasPendingAction()) {
             return true;
         }
 
-        // 실제 공격 가능 여부는 CAttackAction이 다시 판정한다.
         controller.ResumeAttackFromWait();
         return false;
     }

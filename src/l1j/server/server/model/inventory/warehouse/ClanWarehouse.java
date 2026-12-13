@@ -1,30 +1,14 @@
-/*
- * This program is free software; you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation; either version 2, or (at your option)
- * any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA
- * 02111-1307, USA.
- *
- * http://www.gnu.org/copyleft/gpl.html
- */
+// 혈맹원이 함께 사용하는 혈맹 창고의 품목과 입출고 내역을 관리한다. (GPL 2 이상, 무보증. src/NOTICE.txt 참조)
 package l1j.server.server.model.inventory.warehouse;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.List;
 
 import l1j.server.Config;
+import l1j.server.server.model.CPledge;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CPledge;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.storage.CacheD;
@@ -38,13 +22,12 @@ public class ClanWarehouse extends Warehouse {
 	public ClanWarehouse(String clan) {
 		super(clan);
 	}
-	
+
 	@Override
 	protected int getMax() {
 		return Config.MAX_CLAN_WAREHOUSE_ITEM;
 	}
-	
-    /** Explicit administrator/legacy load only; player requests use CacheD. */
+
     @Override
     public synchronized void loadItems() {
         assertWarehouseActive();
@@ -58,12 +41,10 @@ public class ClanWarehouse extends Warehouse {
         }
     }
 
-    static java.util.List<CItem> readDetachedSnapshot(ResultSet rows) throws SQLException {
+    static List<CItem> readDetachedSnapshot(ResultSet rows) throws SQLException {
         return readWarehouseRows(rows, CLAN_ROWS);
     }
 
-    /** This is only a memory-side rejection, never proof that the DB is empty.
-     * Dismissal and merge still lock/check clan_warehouse in their SQL receipt. */
     public synchronized boolean HasKnownItemsOrPending() {
         return isRetired() || hasPendingLazyLoad() || _items.size() != 0;
     }
@@ -98,8 +79,6 @@ public class ClanWarehouse extends Warehouse {
 		return _warehouse;
 	}
 
-    // All lease transitions share the existing warehouse mutation monitor.
-    // No socket or inventory monitor is acquired here.
     public synchronized boolean AcquireWarehouseUser(User pc, CUserSocket session, long lease) {
         if (!ItemsLoaded() || pc == null || session == null || lease <= 0L
                 || pc.getId() <= 0 || pc.isLogoutStarted() || pc.isDead()
@@ -110,7 +89,6 @@ public class ClanWarehouse extends Warehouse {
         if (_warehouse != 0) {
             if (warehouseUserLease == lease && warehouseUserSession == session
                     && warehouseUserPc == pc) return true;
-            // Reclaim only when the existing holder is no longer eligible.
             if (warehouseUserSession == null || warehouseUserPc == null) return false;
             if (warehouseUserSession.IsWarehouseLeaseTargetLive(warehouseUserPc)
                     && CanWithdraw(warehouseUserPc)) return false;
@@ -135,15 +113,12 @@ public class ClanWarehouse extends Warehouse {
         return true;
     }
 
-    /** Death/teleport cleanup must not release another incarnation of the same character ID. */
     public synchronized boolean ReleaseWarehouseUser(User pc) {
         if (pc == null || warehouseUserPc != pc) return false;
         ClearWarehouseUser();
         return true;
     }
 
-    /** Legacy membership-removal hook. Release only an ineligible holder.
-     * An old packet or stale session must never clear a new lease by character ID alone. */
     public synchronized boolean releaseWarehouseUser(int ownerId) {
         if (ownerId <= 0 || _warehouse != ownerId) return false;
         if (warehouseUserPc != null && !warehouseUserPc.isLogoutStarted()
@@ -175,7 +150,6 @@ public class ClanWarehouse extends Warehouse {
         _warehouse = 0;
     }
 
-    /** Compatibility for old callers: cannot steal or clear a leased view. */
     @Deprecated
     public synchronized boolean setWarehouseUsingChar(int objid, int prevOwner) {
         if (warehouseUserLease != 0L || isRetired()) return false;

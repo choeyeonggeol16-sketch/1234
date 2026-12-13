@@ -1,8 +1,10 @@
+// 지정한 좌표에 표시할 효과를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CCreature;
+import l1j.server.server.model.CLocation;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -14,13 +16,11 @@ public final class SC_EffectLocation {
     private SC_EffectLocation() {
     }
 
-
     public static CSharedBroadcast.NativeWireWriter nativeWriter(int x,int y,int gfxId) {
         return b -> b.put((byte)Opcodes.S_EFFECT_LOC)
             .putShort((short)x).putShort((short)y)
             .putShort((short)gfxId).put((byte)0);
     }
-
 
     public static boolean send(CUserSocket client, int x, int y, int gfxId) {
         if (client == null || !client.isConnected()) {
@@ -65,53 +65,53 @@ public final class SC_EffectLocation {
         return ((long) (x & 0xffff) << 32) | ((long) (y & 0xffff) << 16) | (gfxId & 0xffffL);
     }
 
-    public static long pack(l1j.server.server.model.CLocation loc, int gfxId) {
+    public static long pack(CLocation loc, int gfxId) {
         return pack(loc == null ? 0 : loc.getX(), loc == null ? 0 : loc.getY(), gfxId);
     }
 
-    public static int locX(l1j.server.server.model.CLocation loc) { return loc == null ? 0 : loc.getX(); }
-    public static int locY(l1j.server.server.model.CLocation loc) { return loc == null ? 0 : loc.getY(); }
+    public static int locX(CLocation loc) { return loc == null ? 0 : loc.getX(); }
+    public static int locY(CLocation loc) { return loc == null ? 0 : loc.getY(); }
 
-    public static void sendPacked(l1j.server.server.model.CCreature target, long packet) {
+    public static void sendPacked(CCreature target, long packet) {
         if (target instanceof User) {
             send((User) target, (int) (packet >> 32) & 0xffff,
                     (int) (packet >> 16) & 0xffff, (int) packet & 0xffff);
         }
     }
 
-    public static void send(l1j.server.server.model.CCreature pc, int x, int y, int gfxId) {
+    public static void send(CCreature pc, int x, int y, int gfxId) {
         if (pc instanceof User) send((User) pc, x, y, gfxId);
     }
 
-    public static void broadcastPacked(l1j.server.server.model.CCreature c, long p) {
+    public static void broadcastPacked(CCreature c, long p) {
         broadcast(c, (int) (p >> 32) & 0xffff, (int) (p >> 16) & 0xffff, (int) p & 0xffff);
     }
 
-    public static void broadcastFast(l1j.server.server.model.CCreature c, int x, int y, int gfxId) {
+    public static void broadcastFast(CCreature c, int x, int y, int gfxId) {
         CSharedBroadcast.sendFormattedBestEffort(
                 c, CSharedBroadcast.FORMAT_EFFECT_LOCATION,
                 Opcodes.S_EFFECT_LOC, x, y, gfxId, 0, true, -1, null);
     }
 
-    public static void broadcastFastPacked(l1j.server.server.model.CCreature c, long p) {
+    public static void broadcastFastPacked(CCreature c, long p) {
         broadcastFast(c, (int) (p >> 32) & 0xffff, (int) (p >> 16) & 0xffff, (int) p & 0xffff);
     }
 
-    public static void broadcastWide(l1j.server.server.model.CCreature c, int x, int y, int gfxId) {
+    public static void broadcastWide(CCreature c, int x, int y, int gfxId) {
         CSharedBroadcast.sendFormattedBestEffort(
                 c, CSharedBroadcast.FORMAT_EFFECT_LOCATION,
                 Opcodes.S_EFFECT_LOC, x, y, gfxId, 0, false, 50, null);
     }
 
-    public static void broadcastWidePacked(l1j.server.server.model.CCreature c, long p) {
+    public static void broadcastWidePacked(CCreature c, long p) {
         broadcastWide(c, (int) (p >> 32) & 0xffff, (int) (p >> 16) & 0xffff, (int) p & 0xffff);
     }
 
-    public static void sendAndBroadcast(l1j.server.server.model.CCreature c, int x, int y, int gfxId) {
+    public static void sendAndBroadcast(CCreature c, int x, int y, int gfxId) {
         send(c, x, y, gfxId); broadcast(c, x, y, gfxId);
     }
 
-    public static void sendAndBroadcastPacked(l1j.server.server.model.CCreature c, long p) {
+    public static void sendAndBroadcastPacked(CCreature c, long p) {
         sendAndBroadcast(c, (int) (p >> 32) & 0xffff, (int) (p >> 16) & 0xffff, (int) p & 0xffff);
     }
 }

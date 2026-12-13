@@ -1,8 +1,10 @@
+// 장비 강화 결과에 맞는 빛 효과와 안내 문구를 표시한다.
 package l1j.server.server.model.item.function;
 
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+import l1j.server.server.logd.CLogD;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.inventory.CUserInventory;
@@ -10,10 +12,9 @@ import l1j.server.server.model.item.enchant.AccessoryEnchantCap;
 import l1j.server.server.model.item.enchant.ItemEnchantAnnouncer;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus;
-import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
+import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.logd.CLogD;
 
 final class EnchantmentOutcomeEffects {
     private static final Logger LOG = Logger.getLogger(EnchantmentOutcomeEffects.class.getName());
@@ -42,7 +43,6 @@ final class EnchantmentOutcomeEffects {
         showSuccess(pc, item, previous, delta);
     }
 
-    /** The committed receipt already applied the level, equipment delta and item packet. */
     static void SuccessEnchantCommitted(User pc, CItem item, CUserSocket client, int delta) {
         showSuccess(pc, item, item.getEnchantLevel() - delta, delta);
     }
@@ -106,7 +106,6 @@ final class EnchantmentOutcomeEffects {
         return (enchant > 0 ? "+" : "") + enchant + " " + name;
     }
 
-    /** Use one explicit separator and a single final period instead of client template padding. */
     private static String subjectParticle(String name) {
         int end = name.length() - 1;
         while (end >= 0 && name.charAt(end) == ')') --end;

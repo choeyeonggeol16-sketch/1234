@@ -1,15 +1,13 @@
+// NPC에 전달할 사건 정보와 인자를 담고 처리가 끝나면 반환한다.
 package l1j.server.server.model.npc.ai;
 
-import org.jctools.queues.MpmcArrayQueue;
 import l1j.server.server.model.CCreature;
+import org.jctools.queues.MpmcArrayQueue;
 
-/** Compact NPC input event. One lease is the payload AND the inbox link. */
 public final class CNPCEvent {
-    // The free pool is bounded; the backlog must remain lossless.
     private static final MpmcArrayQueue<CNPCEvent> POOL = new MpmcArrayQueue<>(4096);
     public static final CNPCEvent CLOSED = new CNPCEvent();
 
-    // Script event IDs for the shared actions, negative IDs for local inputs.
     public static final byte ATTACKED = 0x01;
     public static final byte SEE_CREATURE = 0x05;
     public static final byte CLAN_ATTACKED = 0x16;
@@ -24,11 +22,7 @@ public final class CNPCEvent {
 
     private byte m_nEventId;
     public CCreature cha;
-    // Ordinary signed hate or command argument. Attack events retain their
-    // old tagged value for legacy readers only. Dispatch never decodes it.
     public int value;
-    // The 24-bit damage limit leaves one byte for the event kind in the
-    // existing object alignment gap. Signed hate still has all 32 bits.
     private short damageLow;
     private byte damageHigh;
     public int epoch;
@@ -57,7 +51,6 @@ public final class CNPCEvent {
         return event;
     }
 
-    /** An atomic detach owns the entire chain. Reverse once for FIFO order. */
     public static CNPCEvent Reverse(CNPCEvent head) {
         CNPCEvent ordered = null;
         while (head != null && head != CLOSED) {

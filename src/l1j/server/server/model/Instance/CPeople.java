@@ -1,30 +1,24 @@
+// 일반 주민 NPC의 대화와 행동 및 피격 반응을 처리한다.
 package l1j.server.server.model.Instance;
 
-import l1j.server.server.model.quest.CQuestSystem;
-
-import l1j.server.server.model.character.action.CAttackAction;
-
-
 import l1j.server.server.ActionCodes;
-import l1j.server.server.model.npc.dialog.NPCTalkDataTable;
 import l1j.server.server.model.CCreature;
-import l1j.server.server.model.npc.dialog.CNpcTalkData;
-import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.character.action.CAttackAction;
 import l1j.server.server.model.character.skill.CSkillId;
-import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
-
-import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
-import l1j.server.server.templates.CNPCClassConst;
-
 import l1j.server.server.model.network.core.sc.packet.SC_ChangeHeading;
-import l1j.server.server.utils.GameUtils;
+import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
+import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
+import l1j.server.server.model.npc.dialog.CNpcTalkData;
+import l1j.server.server.model.npc.dialog.NPCTalkDataTable;
+import l1j.server.server.model.quest.CQuestSystem;
+import l1j.server.server.templates.CNPCClassConst;
+import l1j.server.server.utils.GameUtils;
+
 public class CPeople extends CNPC {
 	private static final long serialVersionUID = 1L;
-	/**
-	 * @param template
-	 */
 	public CPeople(CNPCClassConst template) {
 		super(template);
 	}
@@ -86,15 +80,14 @@ public class CPeople extends CNPC {
 				htmldata = null;
 				break;
 			}
-			// html 표시 패킷 송신
-			if (htmlid != null) { // htmlid가 지정되고 있는 경우
-				if (htmldata != null) { // html 지정이 있는 경우는 표시
+			if (htmlid != null) {
+				if (htmldata != null) {
 					SC_NPCTalkReturn.send(player, objid, htmlid, htmldata);
 				} else {
 					SC_NPCTalkReturn.send(player, objid, htmlid);
 				}
 			} else {
-				if (player.getLawful() < -1000) { // 플레이어가 카오틱
+				if (player.getLawful() < -1000) {
 					SC_NPCTalkReturn.send(player, talking, objid, 2);
 				} else {
 					SC_NPCTalkReturn.send(player, talking, objid, 1);
@@ -133,8 +126,6 @@ public class CPeople extends CNPC {
 					removeSkillEffect(CSkillId.DARK_BLIND);
 				}
 			}
-
-			// onNpcAI();
 
 			if (attacker instanceof User && damage > 0) {
 				User pc = (User) attacker;

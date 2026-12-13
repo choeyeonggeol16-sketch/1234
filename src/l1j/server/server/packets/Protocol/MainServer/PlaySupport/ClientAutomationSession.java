@@ -1,6 +1,6 @@
+// 사용자별 자동 사냥의 실행 상태와 남은 시간을 관리한다.
 package l1j.server.server.packets.Protocol.MainServer.PlaySupport;
 
-/** One connection-owned lease. No player/item reference is retained. */
 public record ClientAutomationSession(int mode, int playerStamp, int mapId,
         long deadlineNanos, int quotaCharId, long quotaDayStartMs, long quotaToken, long quotaExpiresMs, long quotaNextResetMs) {
     public static final ClientAutomationSession SERVER = new ClientAutomationSession(0, 0, 0, 0L);

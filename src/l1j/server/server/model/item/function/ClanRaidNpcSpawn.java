@@ -1,10 +1,11 @@
+// 혈맹 레이드에 지정된 NPC를 배치한다.
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.IdFactory;
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.shared.GameRandom;
 
 final class ClanRaidNpcSpawn {

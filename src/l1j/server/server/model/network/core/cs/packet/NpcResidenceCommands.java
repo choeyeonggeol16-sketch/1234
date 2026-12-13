@@ -1,10 +1,11 @@
+// 거주지 관련 대화 명령을 처리한다.
 package l1j.server.server.model.network.core.cs.packet;
 
 import l1j.server.server.datatables.TownTable;
+import l1j.server.server.model.CTownLocation;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.CTownLocation;
 import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;

@@ -1,22 +1,8 @@
+// 탐 상자 등 보상 소모품의 지급 요청을 처리한다.
 package l1j.server.server.model.item.function;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import static l1j.server.server.model.character.skill.CSkillId.STATUS_HOLY_MITHRIL_POWDER;
-import static l1j.server.server.model.character.skill.CSkillId.STATUS_HOLY_WATER;
-import static l1j.server.server.model.character.skill.CSkillId.STATUS_HOLY_WATER_OF_EVA;
-import l1j.server.Config;
-import l1j.server.server.datatables.ClanTable;
-import l1j.server.server.model.CPledge;
-import l1j.server.server.model.CWorld;
+
 import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.character.skill.CSkillId;
-import l1j.server.server.model.network.core.sc.packet.SC_Board;
-import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
-import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
-import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
-import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
 final class RewardReceiptConsumables {
     private RewardReceiptConsumables() {}
@@ -30,7 +16,7 @@ final class RewardReceiptConsumables {
 			ClassGiftRewardTransactions.useClassGiftBundle(pc, itemInstance);
 			break;
 
-		case 3000175: // 탐상자
+		case 3000175:
 			TamPointBoxReceipt.useTamBoxAtomic(pc, itemInstance);
 			break;
 

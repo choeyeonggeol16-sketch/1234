@@ -1,3 +1,4 @@
+// 캐릭터별 퀘스트 진행 단계를 조회하고 변경 내용을 저장한다.
 package l1j.server.server.model.quest;
 
 import java.sql.Connection;
@@ -22,7 +23,7 @@ public class CQuestSystem {
 	public static final int QUEST_수련자물품 = 6;
 	public static final int QUEST_LEVEL55 = 7;
 
-	public static final int QUEST_FIRSTQUEST = 40; // ## A70 말하는 두루마리 퀘스트 추가
+	public static final int QUEST_FIRSTQUEST = 40;
 
 	public static final int QUEST_LYRA = 10;
 	public static final int QUEST_OILSKINMANT = 11;
@@ -51,20 +52,16 @@ public class CQuestSystem {
 	public static final int QUEST_ICEQUEENRING = 41;
 	public static final int QUEST_END = 255;
 
-	// 스냅퍼 방지/귀걸이
 	public static final int QUEST_SLOT76 = 60;
 	public static final int QUEST_SLOT81 = 61;
 	public static final int QUEST_SLOT59 = 62;
 	public static final int QUEST_SAI_RUNE70 = 63;
-	public static final int QUEST_SLOT_SHOULD = 64;	// 견갑
-	public static final int QUEST_SLOT_BADGE = 65;	// 휘장
+	public static final int QUEST_SLOT_SHOULD = 64;
+	public static final int QUEST_SLOT_BADGE = 65;
 	public static final int QUEST_HAMO = 80;
 
     private static final char[] EMPTY_QUESTS = new char[0];
     private final User _owner;
-    // Sorted player progress only. One unsigned char per standard (ID, step)
-    // pair, or long[] for full signed int pairs. Keep one backing array and
-    // promote the entire index on the first wider write. null = not loaded.
     private Object questRows;
     private int questCount;
 
@@ -114,8 +111,6 @@ public class CQuestSystem {
         if (pairs == null || (pairs.length & 1) != 0)
             throw new IllegalArgumentException("Invalid quest snapshot");
         final int count = pairs.length >>> 1;
-        // Login can contain custom quest IDs and signed states. Pick the
-        // representation before allocating, so wide snapshots need one array too.
         boolean compact = true;
         for (int i = 0; i < pairs.length; i += 2) {
             if (!fitsSmall(pairs[i], pairs[i + 1])) {
@@ -138,7 +133,6 @@ public class CQuestSystem {
             if (idAt(loaded, i - 1) == id)
                 throw new IllegalArgumentException("Duplicate quest ID: " + id);
         }
-        // Publish only after every row has been validated.
         questRows = loaded;
         questCount = count;
     }
@@ -175,7 +169,6 @@ public class CQuestSystem {
         return ~lo;
     }
 
-    // Cache-only mutation; callers publish after the existing durable write.
     private void SetSelectedQuest(int questId, int step) {
         final int index = FindQuest(questId);
         final int capacity = Math.max(4, questCount + (questCount >>> 1) + 1);
@@ -208,7 +201,6 @@ public class CQuestSystem {
         return loadedStep(quest_id);
     }
 
-    /** Shared SQL staging for quest-only and quest/item receipts. No I/O on the CIO owner. */
     public static void StageQuestStep(CInventoryTransaction tx, int characterId,
             int questId, int expectedStep, int nextStep, int resetQuestId) {
         if (questId <= 0 || resetQuestId < 0 || resetQuestId == questId)
@@ -254,10 +246,8 @@ public class CQuestSystem {
         update.executeUpdate();
     }
 
-    /** nextStep -1 means a read-only prerequisite. */
     public record ScriptStep(int questId, int expectedStep, int nextStep) {}
 
-    /** Locks the primary row and scripted prerequisites in quest ID order. */
     public static void StageScriptSteps(CInventoryTransaction tx, int characterId,
             int questId, int expectedStep, int nextStep, ScriptStep[] prerequisites) {
         if (prerequisites.length == 0) {
@@ -306,9 +296,6 @@ public class CQuestSystem {
         return questRows != null && loadedStep(questId) == expectedStep;
     }
 
-    /** Standalone quest transition; the callback may send a reply, not start another receipt.
-     * The existing inventory transaction gate protects admission and cache publication.
-     * Never wait for the DB worker while holding this quest monitor. */
     public final boolean RequestSetSelectedQuest(int questId, int expectedStep, int nextStep,
             Runnable afterCommitted) {
         return RequestSetSelectedQuest(questId, expectedStep, nextStep, afterCommitted, null, false, null);
@@ -319,8 +306,6 @@ public class CQuestSystem {
         return RequestSetSelectedQuest(questId, expectedStep, nextStep, afterCommitted, null, false, prerequisites);
     }
 
-    /** XML continuation must run after owner replay and receipt retirement,
-     * since its next action may itself submit an inventory/quest receipt. */
     public final boolean RequestSetSelectedQuestDeferred(int questId, int expectedStep, int nextStep,
             Runnable resume, Runnable rejected) {
         return RequestSetSelectedQuest(questId, expectedStep, nextStep, resume, rejected, true, null);
@@ -342,7 +327,6 @@ public class CQuestSystem {
                 SC_SystemMessage.send(_owner, "퀘스트 진행 상태를 저장하지 못했습니다.");
                 if (rejected != null) rejected.run();
             });
-            // Publish under the receipt owner gate BEFORE releasing it.
             if (resumeAfterRelease) {
                 tx.commitAfterInventoryRelease(
                         () -> applyCommittedStepIfLoaded(questId, nextStep), afterCommitted);
@@ -359,12 +343,8 @@ public class CQuestSystem {
     }
 
     public final synchronized void set_step(int quest_id, int step) {
-        // Remaining synchronous XML/legacy callers must not overtake a
-        // submitted quest receipt between SQL COMMIT and owner replay.
         if (_owner.isItemTransferBusy())
             throw new IllegalStateException("Quest write while an owner receipt is pending");
-        // Preserve the existing synchronous durability contract. Call sites
-        // which need an item + quest receipt keep their CacheD transaction.
         try (Connection con = DatabaseFactory.getInstance().getConnection();
              PreparedStatement pstm = con.prepareStatement(
                      "insert into character_quests set char_id=?, quest_id=?, quest_step=? "
@@ -382,7 +362,6 @@ public class CQuestSystem {
         else SetSelectedQuest(quest_id, step);
     }
 
-    /** Cache-only replay of an already committed quest row. */
     public final synchronized void applyCommittedStepIfLoaded(int questId, int step) {
         if (questRows != null) SetSelectedQuest(questId, step);
     }

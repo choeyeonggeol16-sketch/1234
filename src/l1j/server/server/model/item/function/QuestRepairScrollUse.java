@@ -1,25 +1,15 @@
+// 수리 주문서로 손상된 장비의 내구도를 복구한다.
 package l1j.server.server.model.item.function;
 
-import l1j.server.Config;
+import static l1j.server.server.model.item.function.DurabilityRepairItems.UseDurableRepair;
+
+import java.util.logging.Level;
+
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.network.core.cs.packet.CDB;
-import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
-import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
-import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
-import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.storage.CacheD;
-import static l1j.server.server.model.item.function.CreatureItemActions.ITEM_USE2_LOG;
-import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableConsume;
-import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableConsumeTwoInput;
-import static l1j.server.server.model.item.function.DurabilityRepairItems.UseDurableRepair;
-import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableTwoInput;
-import static l1j.server.server.model.item.function.SpecialEnchantScrolls.isOwnedScrollTarget;
 
-/** Dedicated item-use handler extracted from a mixed domain. */
 final class QuestRepairScrollUse {
     private QuestRepairScrollUse() {}
 
@@ -43,7 +33,7 @@ final class QuestRepairScrollUse {
                         try {
                             SC_OwnCharAttrDef.send(pc);
                         } catch (RuntimeException packetFailure) {
-                            CreatureItemActions.ITEM_USE2_LOG.log(java.util.logging.Level.WARNING,
+                            CreatureItemActions.ITEM_USE2_LOG.log(Level.WARNING,
                                     "Whetstone armor status notice failed after commit", packetFailure);
                         }
                     }
@@ -51,7 +41,7 @@ final class QuestRepairScrollUse {
                         SC_ServerMessage.send(pc, repairTarget.get_durability() == 0 ? 464 : 463,
                                 repairTarget.getLogName());
                     } catch (RuntimeException packetFailure) {
-                        CreatureItemActions.ITEM_USE2_LOG.log(java.util.logging.Level.WARNING,
+                        CreatureItemActions.ITEM_USE2_LOG.log(Level.WARNING,
                                 "Whetstone result notice failed after commit", packetFailure);
                     }
                 } finally {

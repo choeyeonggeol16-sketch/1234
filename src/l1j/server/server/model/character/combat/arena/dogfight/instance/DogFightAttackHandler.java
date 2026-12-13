@@ -1,9 +1,10 @@
+// 투견의 공격 명중 여부와 피해량을 계산한다.
 package l1j.server.server.model.character.combat.arena.dogfight.instance;
 
-import l1j.server.server.model.character.combat.arena.dogfight.DogFightSettings;
-import l1j.server.server.model.character.combat.arena.dogfight.skills.DogFightSkill;
 import l1j.server.server.model.CCreature;
 import l1j.server.server.model.character.action.CAttackAction.AttackTargetDataType;
+import l1j.server.server.model.character.combat.arena.dogfight.DogFightSettings;
+import l1j.server.server.model.character.combat.arena.dogfight.skills.DogFightSkill;
 import l1j.server.server.shared.GameRandom;
 
 public final class DogFightAttackHandler {
@@ -16,22 +17,21 @@ public final class DogFightAttackHandler {
 	}
 
 	public static void on_hit_notify(AttackTargetDataType attack_object, CCreature attacker, CCreature target, boolean is_hit) {
-		
+
 	}
 
 	public static int do_calculate_damage(AttackTargetDataType attack_object, CCreature attacker, CCreature target) {
 		if(attacker instanceof CDogFightFighter && target instanceof CDogFightFighter){
 			int added_percent = 100 - (int)attacker.getCurrentHpPercent();
-			
+
 			if(attacker instanceof CDogFightFighter && target instanceof CDogFightFighter){
 				CDogFightFighter npc = (CDogFightFighter) attacker;
 				CDogFightFighter target_npc = (CDogFightFighter) target;
-				//System.out.println("공격자 : " + npc.getTotalPrice() + " || 타겟 : " + target_npc.getTotalPrice());
 				if(npc.getTotalPrice() > target_npc.getTotalPrice()) {
 					added_percent -= DogFightSettings.FAKE_SKILL_RATE;
 				}
 			}
-			
+
 			if(GameRandom.isWinning(100, DogFightSettings.ON_SKILL_PERCENT + added_percent)){
 				DogFightSkill skill = DogFightSkill.select_skill();
 				attack_object.set_is_critical(true);

@@ -1,3 +1,4 @@
+// NPC의 생성과 변신, 체력 변화에 맞춰 특수 행동을 실행한다.
 package l1j.server.server.model.npc.ai;
 
 import l1j.server.Config;
@@ -8,7 +9,6 @@ import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.shared.GameRandom;
 
-/** Immutable parameters shared by all instances of one NPC class. */
 public record CNpcSpecialAction(AIClass aiClass, int dx, int dy, int range, int scatter,
         int hpPercent, int wakeAction, int waitMs, int cut1, int cut2, int cut3, int cut4) {
     enum AIClass { MoveShip, SandStorm, FieldTrap, AncientGuardian }
@@ -76,7 +76,6 @@ public record CNpcSpecialAction(AIClass aiClass, int dx, int dy, int range, int 
                     npc.setSleepTime(waitMs);
                     return true;
                 }
-                // A newly raised threshold may be met without another HP write.
                 if (npc.getStatus() == 6) Awaken(npc);
             }
             case HpChanged -> {
@@ -90,14 +89,12 @@ public record CNpcSpecialAction(AIClass aiClass, int dx, int dy, int range, int 
         synchronized (npc) {
             if (npc.getNpcId() != CNPCAIManager.ANCIENT_GUARDIAN || npc.isDestroyed() || npc.isDead()
                     || npc.getCurrentHp() <= 0 || npc.getStatus() != 6 || HpPercent(npc) > hpPercent) return;
-            // Claim the awakening before emitting the one-shot animation.
             npc.setStatus(0);
             SC_DoActionGFX.broadcast(npc, wakeAction);
         }
     }
 
     private static int HpPercent(final CNPC npc) {
-        // Preserve the original truncation and floating-point boundary.
         return (int) (((double) npc.getCurrentHp() / (double) npc.getMaxHp()) * 100D);
     }
 

@@ -1,16 +1,18 @@
+// 창고에서 찾을 수 있는 아이템 목록을 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
-import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.network.buffer.Assemble;
-import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import java.nio.charset.Charset;
 import java.util.List;
+
+import l1j.server.server.Opcodes;
 import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.inventory.warehouse.ElfWarehouse;
 import l1j.server.server.model.inventory.warehouse.PrivateWarehouse;
 import l1j.server.server.model.inventory.warehouse.WarehouseManager;
+import l1j.server.server.model.network.buffer.Assemble;
+import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 
 public final class SC_RetrieveList {
     private static final Charset MS949 = Charset.forName("MS949");
@@ -72,7 +74,7 @@ public final class SC_RetrieveList {
         if (raw == null || raw.isEmpty()) return true;
         if (!client.IsPendingWarehouseView(pc, objId, type == 15 ? 10 : type, generation)) return false;
         final int size = raw.size();
-        if (size > 0xffff) return false; // count is encoded as unsigned short
+        if (size > 0xffff) return false;
         final int[] items = new int[size * 4];
         final int[] listedItemIds = new int[size];
         final byte[][] names = new byte[size][];
@@ -87,7 +89,6 @@ public final class SC_RetrieveList {
             final int bless = template == null ? 1 : template.getBless();
             items[p] = item.getId();
             listedItemIds[count] = items[p];
-            // Wire widths: C(type2), H(gfx), C(bless). Preserve low bits exactly.
             items[p + 1] = (type2 & 0xff) | ((item.get_gfxid() & 0xffff) << 8)
                     | ((bless & 0xff) << 24);
             items[p + 2] = item.getCount();

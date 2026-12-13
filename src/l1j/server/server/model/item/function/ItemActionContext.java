@@ -1,3 +1,4 @@
+// 아이템 사용 한 건에 필요한 사용자와 대상, 좌표를 보관한다.
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.Instance.CItem;
@@ -5,10 +6,6 @@ import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.templates.CEtcItem;
 
-/** Immutable packet and selected-item snapshot for one synchronous use.
- * Decoded fields are derived from a shared targeting mode, without a per-use array.
- * This object is never retained by a CacheD completion callback.
- */
 final class ItemActionContext {
     private final CUserSocket client;
     private final User player;
@@ -24,8 +21,6 @@ final class ItemActionContext {
         this.targetId=targetId; this.x=x; this.y=y; this.name=name; this.skillId=skillId;
         mode=ItemTargetDecoder.modeOf(itemId,item.getItem().getUseType());
         delayEffect=item.getItem().getType2()==0 && ((CEtcItem)item.getItem()).get_delayEffect()>0;
-        // A zero target is not an item object id. Avoid the inventory's
-        // linear scan for the overwhelmingly common untargeted consumable.
         final int selectedObjectId = targetItemObjectId();
         targetItem = selectedObjectId == 0 ? null : player.getInventory().GetByServerID(selectedObjectId);
     }

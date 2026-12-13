@@ -1,3 +1,4 @@
+// 여러 연결의 패킷 처리 작업을 분담한다.
 package l1j.server.server.model.network.thread;
 
 import java.util.ArrayDeque;
@@ -5,7 +6,6 @@ import java.util.concurrent.TimeUnit;
 
 import l1j.server.server.model.network.core.execution.CIOShardContext;
 
-/** A fixed group that executes exclusive, reusable CIO shard turns. */
 final class CIOSharedPacketWorkers {
     private final ArrayDeque<CIOThreadCallback.CIOThread> ready;
     private final int capacity;
@@ -72,8 +72,6 @@ final class CIOSharedPacketWorkers {
             try {
                 wait();
             } catch (InterruptedException ignored) {
-                // Only requestStop closes admission. One handler's interrupt
-                // does not cancel accepted turns for other logical shards.
             }
         }
         return ready.pollFirst();

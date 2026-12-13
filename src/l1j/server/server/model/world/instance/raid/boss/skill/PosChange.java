@@ -1,3 +1,4 @@
+// 레이드 보스가 선택한 참가자들의 위치를 서로 바꾼다.
 package l1j.server.server.model.world.instance.raid.boss.skill;
 
 import java.util.ArrayList;
@@ -6,7 +7,7 @@ import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.shared.GameRandom;
-/** 유저들의 위치를 바꾼다. **/
+
 public class PosChange extends TargetedRaidBossSkill{
     @Override
     public String toString(){
@@ -53,12 +54,6 @@ public class PosChange extends TargetedRaidBossSkill{
 
     @Override
     protected void processAction(CNPC own, User pc){
-        // [TEST] S_OnlyEffect 임시 주석 처리
-        /*if(_effectId > 0){
-            S_OnlyEffect oe = new S_OnlyEffect(pc.getId(), _effectId);
-            pc.sendPackets(oe, false);
-            Broadcaster.broadcastPacket(pc, oe);
-        }*/
 
         int div = _range / 2;
         int x 	= GameRandom.nextInt(div);

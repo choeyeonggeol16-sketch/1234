@@ -1,9 +1,12 @@
+// 마을의 일일 마감과 월별 정산을 진행하고 처리 결과를 기록한다.
 package l1j.server.server.model.world.town;
 
+import gnu.trove.map.hash.TIntObjectHashMap;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.Calendar;
@@ -12,13 +15,12 @@ import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import gnu.trove.map.hash.TIntObjectHashMap;
 import l1j.server.server.datatables.TownTable;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.gametime.CDateTime;
-import l1j.server.server.model.gametime.CTimeListener;
 import l1j.server.server.model.gametime.CGameTime;
+import l1j.server.server.model.gametime.CTimeListener;
 import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
@@ -62,12 +64,10 @@ public final class CResidenceSettlement implements CTimeListener {
     public static boolean isTown(int id) { return id >= FIRST_TOWN && id <= LAST_TOWN; }
     public static boolean isTracked(int id) { return id == -1 || isTown(id); }
 
-    /** Character reads and deferred writes must agree with the published month. */
     public static void lockPersistence() { PERSISTENCE.readLock().lock(); }
 
     public static void unlockPersistence() { PERSISTENCE.readLock().unlock(); }
 
-    /** Game actions can decline quickly while the DB worker closes a period. */
     public static boolean tryMembershipChange() {
         if (isSettling() || !PERSISTENCE.readLock().tryLock()) return false;
         if (!isSettling()) return true;
@@ -224,13 +224,11 @@ public final class CResidenceSettlement implements CTimeListener {
         }
     }
 
-    /** Lock and advance one scheduled boundary in the same transaction as the settlement. */
     private static boolean advanceStamp(Connection con, StampIndex index, LocalDate date) throws SQLException {
         index.ensureRow(con);
         try (var update = con.prepareStatement(
                 "UPDATE index_stamp SET stamp=? WHERE idx=? AND (stamp IS NULL OR stamp<?)")) {
-            // Legacy Connector/J serializes unsupported java.time values in setObject.
-            var boundary = java.sql.Timestamp.valueOf(date.atStartOfDay());
+            var boundary = Timestamp.valueOf(date.atStartOfDay());
             update.setTimestamp(1, boundary);
             update.setInt(2, index.to_int());
             update.setTimestamp(3, boundary);
@@ -301,7 +299,6 @@ public final class CResidenceSettlement implements CTimeListener {
             var data = pc.captureHomeTown();
             if (isTracked(data.townId())) pending.put(pc.getId(), data);
         }
-        // Logout queues its last save before it leaves the resident index.
         CacheD.getInstance().collectPendingHomeTowns(period, pending);
         if (pending.isEmpty()) return;
 

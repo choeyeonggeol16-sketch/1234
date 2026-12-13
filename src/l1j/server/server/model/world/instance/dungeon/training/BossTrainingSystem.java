@@ -1,15 +1,16 @@
+// 보스 훈련장 입장을 예약하고 입장이나 취소 요청을 처리한다.
 package l1j.server.server.model.world.instance.dungeon.training;
 
-import l1j.server.server.datatables.CObjectDB;
-import l1j.server.server.model.world.instance.CInstantZone;
-import l1j.server.server.model.world.instance.CInstantZoneManager;
 import java.util.concurrent.RejectedExecutionException;
 
 import l1j.server.server.IdFactory;
-import l1j.server.server.model.world.instance.CInstantZoneWork;
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.world.instance.CInstantZone;
+import l1j.server.server.model.world.instance.CInstantZoneManager;
+import l1j.server.server.model.world.instance.CInstantZoneWork;
 
 public class BossTrainingSystem {
     private static final BossTrainingSystem INSTANCE = new BossTrainingSystem();
@@ -53,8 +54,6 @@ public class BossTrainingSystem {
 
     public void cancel(BossTraining room) {
         room.cancelled = true;
-        // Keep the slot reserved until the old keeper is out of the world.
-        // A rejected cleanup submission can close the same generation inline.
         if (CInstantZoneWork.schedule(() -> expire(room), 0L) == null) expire(room);
     }
 
@@ -62,8 +61,6 @@ public class BossTrainingSystem {
         synchronized (room) {
             if (room.closing) return;
             if (!room.cancelled && !room.isActive()) {
-                // An unresolved key receipt still owns the reservation. A rejected
-                // retry is completed by its eventual activation or terminal cancel.
                 room.expiry = CInstantZoneWork.schedule(() -> expire(room), 30_000L);
                 room.expiredPending = room.expiry == null;
                 return;

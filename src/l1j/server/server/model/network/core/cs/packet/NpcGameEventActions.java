@@ -1,45 +1,42 @@
+// 게임 이벤트와 던전 입장 조건을 확인한다.
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.server.datatables.CObjectDB;
-import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
-import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.model.CParty;
-import l1j.server.server.model.CWorldObject;
-import l1j.server.server.datatables.KeyTable;
-import l1j.server.server.model.network.thread.CIOThreadCallback;
-import l1j.server.server.model.world.instance.dungeon.valakasroom.ValakasRoomSystem;
-import l1j.server.server.model.world.instance.dungeon.valakasroom.ValakasReady;
-import l1j.server.server.model.world.instance.dungeon.valakasroom.ValakasStart;
-import l1j.server.server.model.world.instance.dungeon.valakasroom.ValakasReadyStart;
-import l1j.server.server.model.world.instance.dungeon.training.BossTraining;
-import l1j.server.server.model.world.instance.dungeon.training.BossTrainingSystem;
-import l1j.server.server.model.world.instance.dungeon.orim.OrimController;
-import l1j.server.server.model.world.instance.dungeon.fanstasyisland.FantasyIslandSystem;
+import java.sql.SQLException;
+import java.util.Random;
 
-import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.Config;
+import l1j.server.server.datatables.CObjectDB;
+import l1j.server.server.datatables.KeyTable;
 import l1j.server.server.datatables.UBTable;
 import l1j.server.server.model.CHauntedHouse;
+import l1j.server.server.model.CParty;
 import l1j.server.server.model.CRacing;
 import l1j.server.server.model.CUltimateBattle;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
+import l1j.server.server.model.network.core.sc.packet.SC_NpcChatPacket;
+import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-
-import java.util.Random;
-import l1j.server.Config;
-import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.CNPC;
-import l1j.server.server.model.network.core.sc.packet.SC_NpcChatPacket;
+import l1j.server.server.model.network.thread.CIOThreadCallback;
+import l1j.server.server.model.world.instance.dungeon.bossraid.BossRaidSystem;
+import l1j.server.server.model.world.instance.dungeon.bossraid2.QueenSystem2;
+import l1j.server.server.model.world.instance.dungeon.fanstasyisland.FantasyIslandSystem;
+import l1j.server.server.model.world.instance.dungeon.orim.OrimController;
+import l1j.server.server.model.world.instance.dungeon.training.BossTraining;
+import l1j.server.server.model.world.instance.dungeon.training.BossTrainingSystem;
+import l1j.server.server.model.world.instance.dungeon.valakasroom.ValakasReady;
+import l1j.server.server.model.world.instance.dungeon.valakasroom.ValakasReadyStart;
+import l1j.server.server.model.world.instance.dungeon.valakasroom.ValakasRoomSystem;
+import l1j.server.server.model.world.instance.dungeon.valakasroom.ValakasStart;
 import l1j.server.server.utils.CSpawnUtil;
 import l1j.server.server.utils.TYUtil;
-
-
-import l1j.server.server.model.world.instance.dungeon.bossraid.BossRaidSystem;
-
-
-import l1j.server.server.model.world.instance.dungeon.bossraid2.QueenSystem2;
 
 final class NpcGameEventActions {
     private NpcGameEventActions() {}
@@ -80,7 +77,6 @@ final class NpcGameEventActions {
 
 			CHauntedHouse.getInstance().addMember(pc);
 		}
-
 
 		if (CRacing.getInstance().contains(0, pc)) {
 			CRacing.getInstance().remove(0, pc);
@@ -125,7 +121,6 @@ final class NpcGameEventActions {
 			CRacing.getInstance().add(0, pc);
 		}
 
-
 		if (CHauntedHouse.getInstance().isMember(pc)) {
 			CRacing.getInstance().remove(0, pc);
 		}
@@ -160,8 +155,6 @@ final class NpcGameEventActions {
         final int race = pc.getPetRacePiece(), pet = pc.getComaFourthPiece();
         final int battle = pc.getUltimateBattlePiece();
         final long sum = (long) death + ghost + race + pet + battle;
-        // Reset the submitted selection synchronously; a delayed receipt must
-        // never erase the next menu's selection.
         resetPiece(pc);
         if (death < 0 || ghost < 0 || race < 0 || pet < 0 || battle < 0 || sum < 3 || sum == 4) {
             SC_NPCTalkReturn.send(pc, objid, "coma3_3");
@@ -197,7 +190,6 @@ final class NpcGameEventActions {
         });
     }
 
-
 	static void resetPiece(User pc) {
 		pc.setComaFirstPiece(0);
 		pc.setGhostHousePiece(0);
@@ -213,7 +205,6 @@ final class NpcGameEventActions {
 		SC_NPCTalkReturn.send(pc, objid, "coma5", htmldata);
 	}
 
-    // Preserve legacy ordered independent matches, including ambiguous A/a etc.
     private static final String[] BOSS_COMMANDS = {"A", "B", "C", "D", "E", "F", "G", "H", "a", "b", "c", "L", "M", "N", "O", "P", "Q", "S", "T", "U", "V", "W", "X", "Y", "Z", "I", "J", "K", "VV", "d"};
     private static final int[] BOSS_KEYS = {80466, 80467, 80450, 80451, 80452, 80453, 80454, 80455, 80456, 80457, 80458, 80459, 80460, 80461, 80462, 80463, 80464, 80465, 80468, 80469, 80470, 80471, 80472, 80473, 80474, 80475, 80476, 80477, 80479, 80478};
     private static final int[] BOSS_IDS = {5020, 7310175, 45829, 81201, 45955, 45959, 45956, 45546, 7123, 45583, 7000093, 45795, 45676, 45863, 7310015, 7310021, 45952, 45601, 7310148, 7310154, 7310028, 7310034, 7310041, 7310046, 7310051, 7310056, 7310061, 7310066, 8500129, 45600};
@@ -261,10 +252,8 @@ final class NpcGameEventActions {
                 return "bosskey10";
             }
             if (bosses.length == 0) return "bosskey10";
-            // Validate every possible random destination before consuming the key.
             for (int id : bosses) if (CObjectDB.LoadNPC().getTemplate(id) == null) return "bosskey10";
             if (!pc.getInventory().DeleteItemInInventory(80479, 1)) return "bosskey10";
-            // Keep the existing 0..99 modulo selection and shared RNG order.
             spawn(32878, 32816, (short) pc.getMapId(), 0, bosses[random.nextInt(bosses.length)], 0);
             SC_NpcChatPacket.sendNpc(pc, npc, "어떤 몬스터가 나왔을까요??", 0);
             return tail;
@@ -283,7 +272,7 @@ final class NpcGameEventActions {
     }
 
 	private static void spawn(int x, int y, short MapId, int Heading, int npcId, int randomRange) {
-		try {// 타입이란부분에 월래2였는데 얼음여왕은 1을 죠 타입을따라가보면
+		try {
             CNPC npc = CObjectDB.LoadNPC().newNpcInstance(npcId);
 			CSpawnUtil.prepareLegacyEventSpawn(npc, x, y, MapId, Heading, randomRange);
 
@@ -296,13 +285,11 @@ final class NpcGameEventActions {
 
 	static String fantasyIsland(User pc, String s, String htmlid) {
 				if (s.equalsIgnoreCase("enter")) {
-						FantasyIslandSystem.getInstance().startRaid(pc);	
+						FantasyIslandSystem.getInstance().startRaid(pc);
 						}
 
-				/** 하버트 **/
 		return htmlid;
 	}
-
 
     static String bossTraining(User pc, CNPC npc, String s, String htmlid) {
         final BossTrainingSystem training = BossTrainingSystem.getInstance();
@@ -494,7 +481,7 @@ final class NpcGameEventActions {
             }
             tx.sql(con -> {
                 if (!orimPartyCurrent(leader, party, members))
-                    throw new java.sql.SQLException("Orim party changed before the admission debit");
+                    throw new SQLException("Orim party changed before the admission debit");
             });
             tx.onTerminalFailure(room::cancelAdmission);
             tx.onFailure(() -> SC_SystemMessage.send(leader, "해상던전 입장에 실패했습니다."));

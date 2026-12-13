@@ -1,21 +1,20 @@
+// 소환수와 주인의 연결 관계 및 소환 유지 시간을 관리한다.
 package l1j.server.server.model.Instance;
 
-import l1j.server.server.datatables.CObjectDB;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import l1j.server.server.model.AreaBasedRule;
-import l1j.server.server.model.world.CWorldWork;
 
 import l1j.server.server.ActionCodes;
 import l1j.server.server.IdFactory;
+import l1j.server.server.datatables.CObjectDB;
+import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.CCreature;
-import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.action.CAttackAction;
 import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.npc.ai.CNPCServer;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_HPMeter;
 import l1j.server.server.model.network.core.sc.packet.SC_PetMenuPacket;
@@ -23,11 +22,14 @@ import l1j.server.server.model.network.core.sc.packet.SC_ReturnedStat;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
+import l1j.server.server.model.npc.ai.CNPCServer;
 import l1j.server.server.model.npc.ai.action.dPetDefault;
+import l1j.server.server.model.world.CWorldWork;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_WORLD_PUT_OBJECT_NOTI;
-import l1j.server.server.shared.GameRandom;
 import l1j.server.server.shared.CObjectType;
+import l1j.server.server.shared.GameRandom;
 import l1j.server.server.templates.CNPCClassConst;
+
 public class CSummon extends CNPC {
 	private static final long serialVersionUID = 1L;
 
@@ -43,7 +45,6 @@ public class CSummon extends CNPC {
 	private boolean _tamed;
 	private boolean _isReturnToNature = false;
 
-	// 타겟이 없는 경우의 처리
 	@Override
 	public boolean noTarget() {
 		final CCreature master = _master;
@@ -62,12 +63,10 @@ public class CSummon extends CNPC {
 		return noTarget();
 	}
 
-
 	public CSummon(CNPCClassConst template, User master) {
 		super(template);
         summonerId = master.getId();
 		setId(IdFactory.getInstance().nextId());
-
 
 		setMaster(master);
 		setMap(master.getMapId());
@@ -82,11 +81,11 @@ public class CSummon extends CNPC {
 
 		setX(nx);
 		setY(ny);
-		
+
 		setHeading(GameRandom.nextInt(8));
 		setLightSize(template.getLightSize());
 		_currentPetStatus = 1;
-		
+
 		_tamed = false;
 
 		CWorld.getInstance().storeAndEnterWorld(this);
@@ -97,15 +96,15 @@ public class CSummon extends CNPC {
                     onPerceive(pc);
             }
         }
-		
+
 		master.addPet(this);
 		SC_ReturnedStat.sendPetParty(master, (master.getPetList().size() + 1) * 3, getId(), true);
-		
+
 		CNPC Npc = (CNPC) this;
 		Npc.startAI();
 
 		armLifetimeTimer();
-		
+
 	}
 
 	public CSummon(CNPC target, User master,boolean isCreateZombie) {
@@ -113,7 +112,7 @@ public class CSummon extends CNPC {
         summonerId = master.getId();
 		setId(IdFactory.getInstance().nextId());
 
-		if (isCreateZombie) { 
+		if (isCreateZombie) {
 			int npcId = 45065;
 			User pc = (User) master;
 			int level = pc.getLevel();
@@ -138,13 +137,12 @@ public class CSummon extends CNPC {
 			}
 			CNPCClassConst template = CObjectDB.GetNPC(npcId);
 			CopyFrom(template);
-		} else { 
+		} else {
 
 			CopyFrom(target.getNpcTemplate());
 			setCurrentHp(target.getCurrentHp());
 			setCurrentMp(target.getCurrentMp());
 		}
-
 
 		setMaster(master);
 		setX(target.getX());
@@ -182,10 +180,8 @@ public class CSummon extends CNPC {
 		armLifetimeTimer();
 	}
 
-    /** The actor pointer can be cleared before the world unregisters a summon. */
     public int GetSummonerId() { return summonerId; }
 
-    // World removal holds an ID stripe. Never enter a PC or NPC monitor here.
     public void UnlinkSummonedNpc() {
         final User previous = _master;
         if (previous != null) previous.getPetList().remove(getId(), this);
@@ -195,17 +191,14 @@ public class CSummon extends CNPC {
         final User previous = _master;
         if (previous == null || previous.getId() != summonerId || owner.getId() != summonerId
                 || isDead() || isDeathProcessing() || isDestroyed() || getCurrentHp() <= 0) return false;
-        // Never steal a still-connected actor or redirect an in-flight logout settlement.
         return previous == owner || previous.isLogoutComplete()
                 || (!previous.isLogoutStarted() && previous.getNetConnection() == null);
     }
 
-    /** Reattach an existing live actor only. Keep its original AI, lifetime,
-     * inventory and map. Death settlement is synchronized on this same actor. */
     public boolean SummonPendingSummonOrPet(User owner, CUserSocket session, int stamp, long sid) {
         if (!CanSummon(owner) || !owner.isItemTransferSession(session, stamp)) return false;
         final CWorld world = CWorld.getInstance();
-        final var pets = owner.GetSummonList(); // lazy allocation can take the PC lock
+        final var pets = owner.GetSummonList();
         synchronized (this) {
             final User previous = _master;
             if (!world.LinkSummonedNpc(this, sid, () -> {
@@ -230,8 +223,6 @@ public class CSummon extends CNPC {
 
     private void scheduleSummonTimer(int timer, int generation, long delay) {
         if (CIOThreadCallback.getInstance().tryScheduleNpcTimer(this, timer, generation, delay)) return;
-        // A full NPC queue must not strand a death settlement. Only the world
-        // generation crosses the timer boundary, never the owner or summon.
         final long identity = CWorld.getInstance().smartIdOf(this);
         if (identity == 0L) return;
         CWorldWork.scheduleActorTimer(identity, delay, sid -> {
@@ -294,7 +285,7 @@ public class CSummon extends CNPC {
     private void receiveDamage(CCreature attacker, int damage, boolean showDamageMotion, boolean spellHpDrain) {
 		if (getCurrentHp() > 0) {
 			if (damage > 0) {
-				setHate(attacker, 0); 
+				setHate(attacker, 0);
 				if(hasSkillEffect(CSkillId.FOG_OF_SLEEPING)){
 					removeSkillEffect(CSkillId.FOG_OF_SLEEPING);
 				}else if (hasSkillEffect(CSkillId.PHANTASM)){
@@ -324,7 +315,6 @@ public class CSummon extends CNPC {
         finishSummonDeath();
     }
 
-    // A roster snapshot can outlive a handoff to another session.
     final synchronized void onOwnerLogout(User owner) {
         if (_master != owner) {
             owner.getPetList().remove(getId(), this);
@@ -333,8 +323,6 @@ public class CSummon extends CNPC {
         try {
             onDeath(null);
         } finally {
-            // Retries for an offline owner use this actor's tile. Retain the
-            // actor and any outstanding stacks, not the disconnected session.
             if (_master == owner && isDead()) {
                 owner.getPetList().remove(getId(), this);
                 _master = null;
@@ -342,14 +330,12 @@ public class CSummon extends CNPC {
         }
     }
 
-    // Keep death processing open until every confirmed transfer settles.
     private synchronized void finishSummonDeath() {
         if (_destroyed || !isDead() || !isDeathProcessing()) return;
         boolean settled = false;
         final CInventory source = getInventoryIfPresent();
         try {
             final User master = _master;
-            // The initial logout transfer can still precede the final save.
             final var masterInventory = master != null && !master.isLogoutComplete()
                     && CWorld.getInstance().getPlayer(master.getName()) == master
                     ? master.getInventory() : null;
@@ -365,7 +351,6 @@ public class CSummon extends CNPC {
                     final CInventory ground = CWorld.getInstance().getInventory(getX(), getY(), getMapId());
                     if (source.tradeItem(item, count, ground) == null) return;
                 }
-                // An unretired stack is still pending. Do not announce it twice.
                 if (source.GetByServerID(item.getId()) == item) return;
                 if (sentToOwner) notifyReturn(master, item);
             }
@@ -408,9 +393,6 @@ public class CSummon extends CNPC {
         deleteMe();
     }
 
-    // A refused transfer must leave this live summon and its remaining stacks
-    // available for a later return. Never redirect an admitted owner's stack
-    // to the ground just because an earlier stack did not fit.
     private boolean returnSummonItems() {
         final CInventory source = getInventoryIfPresent();
         if (source == null || source.getItems().isEmpty()) return true;
@@ -443,8 +425,6 @@ public class CSummon extends CNPC {
         if (_destroyed) return;
         final CInventory source = getInventoryIfPresent();
         if (source != null && !source.getItems().isEmpty()) {
-            // Death owns its own retry. Live replacement and war-zone removal
-            // must not let CNPC.clearItems discard a pending transfer either.
             if (isDead() || isDeathProcessing() || !returnSummonItems()) return;
         }
         final CCreature master = _master;
@@ -566,7 +546,6 @@ public class CSummon extends CNPC {
                 return;
             }
         }
-        // Visit a stable roster without nesting different summon monitors.
         for (var pet : player.getPetList().values()) {
             if (pet instanceof CSummon summon) summon.applyOwnerCommand(player, status);
         }
@@ -580,7 +559,7 @@ public class CSummon extends CNPC {
 	@Override
 	public void onPerceive(User perceivedFrom) {
 		if (perceivedFrom == null) return;
-		
+
 		if (SC_WORLD_PUT_OBJECT_NOTI.sendNewInstance(perceivedFrom, this, perceivedFrom)) {
 			perceivedFrom.addKnownObject(this);
 		}
@@ -598,17 +577,17 @@ public class CSummon extends CNPC {
 
 	private int ActionType(String action) {
 		int status = 0;
-		if (action.equalsIgnoreCase("aggressive")) { 
+		if (action.equalsIgnoreCase("aggressive")) {
 			status = 1;
-		} else if (action.equalsIgnoreCase("defensive")) { 
+		} else if (action.equalsIgnoreCase("defensive")) {
 			status = 2;
-		} else if (action.equalsIgnoreCase("stay")) { 
+		} else if (action.equalsIgnoreCase("stay")) {
 			status = 3;
-		} else if (action.equalsIgnoreCase("extend")) { 
+		} else if (action.equalsIgnoreCase("extend")) {
 			status = 4;
-		} else if (action.equalsIgnoreCase("alert")) { 
+		} else if (action.equalsIgnoreCase("alert")) {
 			status = 5;
-		} else if (action.equalsIgnoreCase("dismiss")) { 
+		} else if (action.equalsIgnoreCase("dismiss")) {
 			status = 6;
 		}
 		return status;

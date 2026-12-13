@@ -1,3 +1,4 @@
+// 제작 성공 또는 실패에 따른 확정 및 확률 결과를 묶는다.
 package l1j.server.server.packets.Protocol.MainServer.Proto.Craft;
 
 import java.io.IOException;
@@ -6,11 +7,6 @@ import java.util.LinkedList;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Stream.ProtoInputStream;
 
-/**
- * 성공/실패 결과 리스트
- * 1 on_flag(msg) / 2 off_flag(msg) / 3 prob_count / 4 non_prob_count
- * 5 output_prob_items(repeated) / 6 output_items(repeated) / 7 events(repeated) / 8 event_count
- */
 public class CraftOutputSFList {
 
     private long _onFlag1;
@@ -24,7 +20,6 @@ public class CraftOutputSFList {
     private LinkedList<CraftEvent> _events;
     private int _eventCount;
 
-    // getter/setter
     public long get_onFlag1(){ return _onFlag1; }
     public void set_onFlag1(long v){ _onFlag1 = v; }
     public long get_onFlag2(){ return _onFlag2; }
@@ -53,14 +48,13 @@ public class CraftOutputSFList {
     public int get_eventCount(){ return _eventCount; }
     public void set_eventCount(int v){ _eventCount = v; }
 
-    // ── 역직렬화 (craftinfo.dat) ──
     public static CraftOutputSFList parse(ProtoInputStream in) throws IOException {
         CraftOutputSFList l = new CraftOutputSFList();
         while(!in.isAtEnd()){
             int tag = in.readTag();
             switch(tag >>> 3){
-            case 1: parseQuestFlag(in, l, true); break;      // on_flag
-            case 2: parseQuestFlag(in, l, false); break;     // off_flag
+            case 1: parseQuestFlag(in, l, true); break;
+            case 2: parseQuestFlag(in, l, false); break;
             case 3: l._probCount = in.readInt32(); break;
             case 4: l._nonProbCount = in.readInt32(); break;
             case 5: l.add_outputProbItem(CraftOutputItem.parse(in.readSlice())); break;
@@ -73,7 +67,6 @@ public class CraftOutputSFList {
         return l;
     }
 
-    /** CraftQuestFlag(flag1/flag2) 서브메시지 파싱 — 별도 클래스 대신 인라인 */
     private static void parseQuestFlag(ProtoInputStream in, CraftOutputSFList target, boolean isOn) throws IOException {
         byte[] b = in.readBytes();
         ProtoInputStream sub = ProtoInputStream.newInstance(b == null ? new byte[0] : b);
@@ -95,13 +88,12 @@ public class CraftOutputSFList {
         }
     }
 
-    // ── 직렬화 ──
     public void writeTo(ProtoWriter w){
-        w.msg(1);                                    // on_flag
+        w.msg(1);
         w.int64(1, _onFlag1);
         w.int64(2, _onFlag2);
         w.end();
-        w.msg(2);                                    // off_flag
+        w.msg(2);
         w.int64(1, _offFlag1);
         w.int64(2, _offFlag2);
         w.end();

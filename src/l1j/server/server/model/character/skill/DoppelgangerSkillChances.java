@@ -1,12 +1,11 @@
+// 도펠겡어의 스킬 발동 확률을 불러온다.
 package l1j.server.server.model.character.skill;
 
 import java.util.Arrays;
 
 import l1j.server.server.model.item.ItemScript;
 
-/** Per-class chances for the skills a transformed Doppelganger can imitate. */
 final class DoppelgangerSkillChances {
-    // Matches the player class IDs used by CDoppelganger.
     private enum PlayerClass {
         CROWN, KNIGHT, ELF, WIZARD, DARK_ELF, DRAGON_KNIGHT, ILLUSIONIST, WARRIOR
     }

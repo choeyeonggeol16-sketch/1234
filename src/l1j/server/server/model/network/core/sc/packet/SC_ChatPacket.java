@@ -1,11 +1,13 @@
+// 대화 채널에 맞춘 채팅 내용을 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import java.nio.ByteBuffer;
 import java.nio.charset.Charset;
+import java.util.List;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -13,7 +15,6 @@ import l1j.server.server.model.network.core.connection.CUserSocket;
 
 public final class SC_ChatPacket {
 
-    // Direct SEND variants for immediate chat sends; cached/broadcast packets stay immutable.
     public static boolean sendDirect(User recipient, User source, String chat) {
         return sendDirectRaw(recipient, MODE_MSG_TYPE1, Opcodes.S_MESSAGE, 1, 0,
                 chat == null ? "" : chat, "", 0, 0);
@@ -34,12 +35,8 @@ public final class SC_ChatPacket {
                 0, chat == null ? "" : chat, "", 0, 0);
     }
 
-    /** The L1 length field is 16-bit, measured in encoded wire bytes.
-     * A prior 4x-char precheck rejected valid long MS949 broadcasts, even
-     * when the actual packet fit. Avoid encoding in the common fast case.
-     */
     private static boolean fitsBroadcastChat(String text, boolean includeObjectId) {
-        final long fixed=5L+(includeObjectId?4L:0L); // header, opcode, type, NUL
+        final long fixed=5L+(includeObjectId?4L:0L);
         if(fixed+2L*text.length()<=0xFFFFL)return true;
         return fixed+text.getBytes(Charset.forName("MS949")).length<=0xFFFFL;
     }
@@ -71,7 +68,7 @@ public final class SC_ChatPacket {
         final String formatted=name+": "+(chat==null?"":chat);
         if(!fitsBroadcastChat(formatted,true))return;
         final CWorld world=CWorld.getInstance();
-        final java.util.List<User> visible=world.borrowVisiblePlayerFast(source);
+        final List<User> visible=world.borrowVisiblePlayerFast(source);
         try {
             CSharedBroadcast.sendWrittenRecipientsBestEffort(visible,
                 b -> writeNativeChat(b,opcode,0,source.getId(),formatted,true));
@@ -80,9 +77,6 @@ public final class SC_ChatPacket {
         }
     }
 
-
-    // Original sharedWire() is kept as a test oracle and for 1:1 callers.
-    // The broadcast itself always writes directly into the pooled native slab.
     private static void writeNativeChat(ByteBuffer b,int opcode,
             int type,int objectId,String text,boolean includeObjectId) {
         b.put((byte)opcode).put((byte)type);
@@ -91,11 +85,6 @@ public final class SC_ChatPacket {
         b.put((byte)0);
     }
 
-    /** Full immutable frame matching MODE_MSG_TYPE1, MODE_OPCODE_TYPE2,
-     * MODE_SAY_TEST and MODE_COMPLEX_0: S_*(opcode), C(type),
-     * optional D(objectId), MS949 nul-terminated text. Native transport
-     * applies receiver-specific encryption after enqueue.
-     */
     public static CSharedBroadcast.NativeWireWriter nativeWriter(int opcode,int type,int objectId,String text,boolean includeObjectId) {
         final String value=text==null?"":text;
         if(!fitsBroadcastChat(value,includeObjectId))return null;
@@ -107,9 +96,6 @@ public final class SC_ChatPacket {
         return nativeWriter(Opcodes.S_MESSAGE,type,0,value,false);
     }
 
-
-
-    
     private static boolean sendDirectRaw(User recipient, int mode, int opcode,
             int type, int objectId, String text1, String text2, int x, int y) {
         if (recipient == null || mode == 0) return false;
@@ -132,7 +118,6 @@ public final class SC_ChatPacket {
         }
     }
 
-	// 패킷 직렬화 서브 모드 정의
 	private static final int MODE_TARGET_MSG   = 1;
 	private static final int MODE_TELL         = 2;
 	private static final int MODE_MSG_TYPE1    = 3;
@@ -140,17 +125,14 @@ public final class SC_ChatPacket {
 	private static final int MODE_SAY_TEST     = 5;
 	private static final int MODE_OPCODE_TYPE2 = 6;
 
-	// 복합 채팅 서브 모드
-	private static final int MODE_COMPLEX_0     = 10; // opcode + type + id + text
-	private static final int MODE_COMPLEX_2     = 12; // opcode + type + id + text + x + y
-	private static final int MODE_COMPLEX_SIMPLE = 13; // opcode + type + text
-	private static final int MODE_COMPLEX_14    = 14; // opcode + type + id + text
-	private static final int MODE_COMPLEX_16    = 16; // opcode + text1 + text2
+	private static final int MODE_COMPLEX_0     = 10;
+	private static final int MODE_COMPLEX_2     = 12;
+	private static final int MODE_COMPLEX_SIMPLE = 13;
+	private static final int MODE_COMPLEX_14    = 14;
+	private static final int MODE_COMPLEX_16    = 16;
 
     private SC_ChatPacket() {}
 
-
-    
     public static boolean sendTargetMsg(User receiver, String targetName, int type, String chat) {
         final String formatted = "[" + (targetName == null ? "" : targetName) + "] " + (chat == null ? "" : chat);
         return sendDirectRaw(receiver, MODE_TARGET_MSG, Opcodes.S_MESSAGE, type, 0, formatted, "", 0, 0);
@@ -239,6 +221,5 @@ public final class SC_ChatPacket {
 			break;
 		}
 	}
-
 
 }

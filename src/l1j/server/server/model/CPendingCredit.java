@@ -1,6 +1,6 @@
+// 지급이 보류된 내역을 기록하고 수령자가 접속하면 정산한다.
 package l1j.server.server.model;
 
-import l1j.server.server.datatables.CObjectDB;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -8,25 +8,22 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.RejectedExecutionException;
-import java.util.logging.Level;
 import java.util.logging.Logger;
+
 import l1j.server.DatabaseFactory;
 import l1j.server.server.IdFactory;
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.network.thread.CIOThreadCallback;
-import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.shared.GameRandom;
-import l1j.server.server.storage.CacheD;
-import l1j.server.server.storage.cached.CTransaction;
-import l1j.server.server.storage.cached.CCachedItem;
 import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.network.thread.CIOThreadCallback;
+import l1j.server.server.shared.GameRandom;
+import l1j.server.server.storage.CacheD;
+import l1j.server.server.storage.cached.CCachedItem;
+import l1j.server.server.storage.cached.CTransaction;
 
-/** A durable credit, never a fire-and-forget payment to an offline object.
- * Created in the payer's receipt; consumed in the recipient's receipt. No
- * executor/worker/queue is added. Undelivered credits survive reconnect/crash.
- */
 public final class CPendingCredit {
     private static final Logger LOG=Logger.getLogger(CPendingCredit.class.getName());
     private static final int KEY=CacheD.accountOrderKey("$pending-credit");
@@ -70,9 +67,6 @@ public final class CPendingCredit {
             if(ps.executeUpdate()!=1)throw new SQLException("Credit already claimed/changed");
         }
     }
-    /** May be called after an auction receipt. Failure keeps the ledger entry;
-     * login performs authoritative recovery if the current session is busy.
-     */
     public static void notifyOnline(int characterId) {
         CWorldObject object=CWorld.getInstance().findObject(characterId);
         if(!(object instanceof User))return;
@@ -81,8 +75,6 @@ public final class CPendingCredit {
         try {
             CacheD.getInstance().submitDbJob(() -> deliverOnline(pc, stamp, characterId));
         } catch (RejectedExecutionException busy) {
-            // The auction and credit already committed. Login will read the durable
-            // ledger even if the optional online delivery job cannot enter CacheD.
             LOG.fine("Credit delivery deferred to login");
         }
     }
@@ -104,13 +96,12 @@ public final class CPendingCredit {
             },failure->{if(failure!=null)LOG.fine("Credit delivery deferred to login");});
         } catch(SQLException failure){throw new IllegalStateException("Credit read failed",failure);}
     }
-    /** Existing CacheD login worker calls this BEFORE loading item rows. */
     public static void recoverBeforeLoad(int characterId)throws SQLException {
         try(Connection con=DatabaseFactory.getInstance().getConnection();
             PreparedStatement ps=con.prepareStatement("SELECT ENGINE FROM information_schema.TABLES "
                 +"WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='character_pending_credits'")) {
             try(ResultSet rows=ps.executeQuery()) {
-                if(!rows.next())return; // migration absent: no credits can have been accepted
+                if(!rows.next())return;
                 if(!"InnoDB".equalsIgnoreCase(rows.getString(1)))throw new SQLException("Credit ledger must be InnoDB");
             }
             if(read(con,characterId,false).isEmpty())return;
@@ -132,7 +123,7 @@ public final class CPendingCredit {
                 }}
             }
             for(Credit credit:credits) {
-                if(total+credit.amount>CInventory.MAX_AMOUNT)continue; // credit remains durable at the cap
+                if(total+credit.amount>CInventory.MAX_AMOUNT)continue;
                 if(stack==0) {
                     CItem item=new CItem(CObjectDB.GetItem(40308),credit.amount);
                     item.setId(IdFactory.getInstance().nextId());item.setIdentified(true);

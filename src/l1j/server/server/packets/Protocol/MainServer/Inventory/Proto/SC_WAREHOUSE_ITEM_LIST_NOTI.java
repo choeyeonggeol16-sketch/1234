@@ -1,17 +1,16 @@
+// 창고에 보관된 아이템 목록을 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Inventory.Proto;
 
-import l1j.server.server.datatables.CObjectDB;
 import java.io.UnsupportedEncodingException;
 import java.util.ArrayDeque;
 import java.util.LinkedList;
 import java.util.List;
 
 import l1j.server.server.IdFactory;
+import l1j.server.server.datatables.CObjectDB;
+import l1j.server.server.model.CPledge;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CPledge;
-import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.CWorld;
 import l1j.server.server.model.inventory.warehouse.ClanWarehouse;
 import l1j.server.server.model.inventory.warehouse.PrivateWarehouse;
 import l1j.server.server.model.inventory.warehouse.SupplementaryService;
@@ -27,22 +26,19 @@ import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
 import l1j.server.server.templates.CItemConstInfo;
 
-/**
- * 창고 아이템 목록 통지 (0x0408)
- */
 public final class SC_WAREHOUSE_ITEM_LIST_NOTI extends ProtoPacket {
 
     private static final int WH_CHUNK_MAX_ITEMS = 40;
     private static final int WH_CHUNK_MAX_BYTES = 12 * 1024;
 
-    private Integer checker;              // 1 int32
-    private Integer count;                // 2 int32
-    private eWarehouseType warehouseType; // 3 enum
-    private Integer price;                // 4 int32
-    private Integer warehouseSize;        // 5 int32
-    private final List<WarehouseItemInfo> items = new LinkedList<>();   // 6 (라이브)
-    private final List<byte[]> rawItems = new LinkedList<>();           // 6 (선인코딩)
-    private Boolean serialLast;           // 7 bool
+    private Integer checker;
+    private Integer count;
+    private eWarehouseType warehouseType;
+    private Integer price;
+    private Integer warehouseSize;
+    private final List<WarehouseItemInfo> items = new LinkedList<>();
+    private final List<byte[]> rawItems = new LinkedList<>();
+    private Boolean serialLast;
 
     private SC_WAREHOUSE_ITEM_LIST_NOTI() {}
 
@@ -73,14 +69,11 @@ public final class SC_WAREHOUSE_ITEM_LIST_NOTI extends ProtoPacket {
             w.end();
         }
         for (byte[] raw : rawItems) {
-            w.bytes(6, raw);   // tag+varint+len+body = msg(6)/end()와 바이트 동일
+            w.bytes(6, raw);
         }
         if (serialLast != null) w.bool(7, serialLast);
     }
 
-    // ============================================================
-    // 1) 혈맹 창고
-    // ============================================================
     public static void send_user_pledge_warehouse_items(User pc, int npc_object_id){
         final CUserSocket client = pc == null ? null : pc.getNetConnection();
         final int clanId = pc == null ? 0 : pc.getClanid();
@@ -126,9 +119,6 @@ public final class SC_WAREHOUSE_ITEM_LIST_NOTI extends ProtoPacket {
         }
     }
 
-    // ============================================================
-    // 2) 부가 창고
-    // ============================================================
     public static void send_user_supplementary_service(User pc, int npc_object_id){
         send_user_supplementary_service(pc, npc_object_id, false);
     }
@@ -160,15 +150,11 @@ public final class SC_WAREHOUSE_ITEM_LIST_NOTI extends ProtoPacket {
         if (listed != null) client.BindWarehouseView(pc, npc_object_id, 20, 0, 0, generation, listed);
     }
 
-    // ============================================================
-    // 3) 개인 창고
-    // ============================================================
     public static void send_user_warehouse_items(User pc, int npc_object_id){
         final CUserSocket client = pc == null ? null : pc.getNetConnection();
         if (client == null) return;
         final int generation = client.BeginWarehouseView(pc, npc_object_id, 3, 0, 0);
         if (generation == 0) {
-            // Password-protected accounts must use the existing CS_WarehouseControl authentication.
             if (client.IsWarehouseNpcInRange(pc, npc_object_id)
                     && !client.getAccount().isGamePasswordChanging()
                     && client.getAccount().getGamePassword() != 0) SC_ServerMessage.send(pc, 835);
@@ -192,9 +178,6 @@ public final class SC_WAREHOUSE_ITEM_LIST_NOTI extends ProtoPacket {
         if (listed != null) client.BindWarehouseView(pc, npc_object_id, 3, 0, 0, generation, listed);
     }
 
-    // ============================================================
-    // 청크 전송 
-    // ============================================================
     private static int[] sendWarehouseItemsChunked(CUserSocket client, User pc, int npc_object_id,
             List<CItem> items, int price, eWarehouseType type, int kind, int generation){
         if (pc == null || items == null || items.isEmpty()
@@ -204,7 +187,6 @@ public final class SC_WAREHOUSE_ITEM_LIST_NOTI extends ProtoPacket {
         final int[] listedItemIds = new int[totalSize];
         int listed = 0;
         int count = 0;
-        // Stage one complete row so a chunk boundary never rereads a mutable item.
         try (ProtoWriter chunk = ProtoWriter.borrow(); ProtoWriter row = ProtoWriter.borrow()) {
             for (CItem item : items) {
                 if (item == null || item.getItem() == null) continue;
@@ -236,7 +218,6 @@ public final class SC_WAREHOUSE_ITEM_LIST_NOTI extends ProtoPacket {
                 }
             }
             if (listed == 0) return null;
-            // An oversized last row is followed by the protocol's empty final chunk.
             return sendWarehouseViewChunk(client, pc, npc_object_id, price, totalSize, type, kind,
                     generation, chunk, count, true) ? listedItemIds : null;
         }
@@ -285,15 +266,11 @@ public final class SC_WAREHOUSE_ITEM_LIST_NOTI extends ProtoPacket {
         }
     }
 
-    // ============================================================
-    // CT / 디스플레이 생성
-    // ============================================================
     public static SC_WAREHOUSE_ITEM_LIST_NOTI create_ct_sp_info(ArrayDeque<CollectionSpell> spQ){
         SC_WAREHOUSE_ITEM_LIST_NOTI noti = newInstance();
         noti.set_checker(1);
         int real_size = 0;
 
-        // Preserve the per-list ID sequence, including empty lists, without publishing a preview.
         CItemConstInfo template = CObjectDB.GetItem(40005);
         int displayId = template == null ? 0 : IdFactory.getInstance().nextId();
         if (spQ != null && !spQ.isEmpty()) {
@@ -387,13 +364,10 @@ public final class SC_WAREHOUSE_ITEM_LIST_NOTI extends ProtoPacket {
         return noti;
     }
 
-    // ============================================================
-    // 서브메시지
-    // ============================================================
     public static final class WarehouseItemInfo {
-        private Integer index;          // 1 int32
-        private ItemInfo itemInfo;      // 2 message
-        private byte[] rawItemBody;     // 2 (선인코딩)
+        private Integer index;
+        private ItemInfo itemInfo;
+        private byte[] rawItemBody;
 
         private WarehouseItemInfo() {}
         public static WarehouseItemInfo newInstance() { return new WarehouseItemInfo(); }
@@ -412,7 +386,6 @@ public final class SC_WAREHOUSE_ITEM_LIST_NOTI extends ProtoPacket {
             }
         }
 
-        /** 전체 본문 선인코딩 — 청킹 측정/재사용용 */
         public byte[] encodeBody() {
             try (ProtoWriter w = ProtoWriter.borrow()) {
                 body(w);
@@ -442,8 +415,6 @@ public final class SC_WAREHOUSE_ITEM_LIST_NOTI extends ProtoPacket {
         }
     }
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, long presentMask, int checker, int count, eWarehouseType warehouseType, int price, int warehouseSize, List<WarehouseItemInfo> items, List<byte[]> rawItems, boolean serialLast) {
         if ((presentMask & (1L << 0)) != 0) w.int32(1, checker);
             if ((presentMask & (1L << 1)) != 0) w.int32(2, count);
@@ -494,7 +465,6 @@ public final class SC_WAREHOUSE_ITEM_LIST_NOTI extends ProtoPacket {
         List<WarehouseItemInfo> proto102_items = new LinkedList<>();
         List<byte[]> proto102_rawItems = new LinkedList<>();
         boolean proto102_serialLast = false;
-
 
         return sendFields(
                 protoRecipient, proto102_present, proto102_checker, proto102_count, proto102_warehouseType, proto102_price,

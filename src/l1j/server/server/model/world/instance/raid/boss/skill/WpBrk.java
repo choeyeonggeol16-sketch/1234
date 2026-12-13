@@ -1,3 +1,4 @@
+// 레이드 보스가 대상의 장착 무기를 손상시키고 결과를 알린다.
 package l1j.server.server.model.world.instance.raid.boss.skill;
 
 import l1j.server.server.model.Instance.CItem;
@@ -5,7 +6,6 @@ import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 
-/** weapon break. **/
 public class WpBrk extends TargetedRaidBossSkill{
     @Override
     public String toString(){
@@ -19,11 +19,5 @@ public class WpBrk extends TargetedRaidBossSkill{
             SC_ServerMessage.send(pc, 268, weapon.getLogName());
         }
 
-        // [TEST] S_OnlyEffect 임시 주석 처리 - 3.8 미지원 effectId 크래시 원인 확인용
-        /*if(_effectId > 0){
-            S_OnlyEffect oe = new S_OnlyEffect(pc.getId(), _effectId);
-            pc.sendPackets(oe);
-            Broadcaster.broadcastPacket(pc, oe);
-        }*/
     }
 }

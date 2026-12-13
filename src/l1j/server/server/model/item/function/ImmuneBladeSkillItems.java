@@ -1,7 +1,5 @@
+// 무기 착용과 직업 조건을 확인하고 이뮨 투 함 블레이드를 적용한다.
 package l1j.server.server.model.item.function;
-
-
-import static l1j.server.server.model.item.function.CreatureItemActions.*;
 
 import java.util.logging.Logger;
 

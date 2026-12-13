@@ -1,3 +1,4 @@
+// 보스가 나타나면 대상 플레이어에게 이동을 제안하고 초대 상태를 관리한다.
 package l1j.server.server.model.npc.spawn.boss;
 
 import java.util.concurrent.TimeUnit;
@@ -19,7 +20,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.shared.geometry.GamePoint;
 
-/** Single-flight boss teleport invitation for the existing unkeyed client replies. */
 public final class BossTeleportInvites {
     private static final Logger LOG = Logger.getLogger(BossTeleportInvites.class.getName());
     private static final long LIFETIME_NANOS = TimeUnit.SECONDS.toNanos(10);
@@ -48,7 +48,7 @@ public final class BossTeleportInvites {
         private final Spawn spawn;
         private final CUserSocket session;
         private final int sessionStamp;
-        private boolean delivered; // guarded by session
+        private boolean delivered;
 
         private Invitation(Spawn spawn, CUserSocket session, int sessionStamp) {
             this.spawn = spawn;
@@ -67,8 +67,6 @@ public final class BossTeleportInvites {
         final long smartId = world.smartIdOf(npc);
         final CMap map = npc.getMap();
         if (smartId == 0 || map == null || map.getId() != definition.getMap()) return;
-        // Preserve the configured meeting point, including for bosses that
-        // spawn at a random offset or move before the player answers.
         final Spawn spawn = new Spawn(world, smartId, CBossSpawnKey.of(definition), definition, definition.getX(), definition.getY(),
                 map, System.nanoTime() + LIFETIME_NANOS);
         if (!spawn.isLive()) return;
@@ -99,8 +97,6 @@ public final class BossTeleportInvites {
 
     private static void offer(Spawn spawn, CAsyncSendConstBuffer question,
             User pc, CUserSocket session, int stamp) {
-        // Use the same session boundary as the ActionUI ingress. A response
-        // may arrive before a foreign broadcast caller returns from SEND.
         synchronized (session) {
             final long now = System.nanoTime();
             if (!eligible(pc, session, stamp) || !spawn.isCurrent() || spawn.expired(now)) return;
@@ -118,8 +114,6 @@ public final class BossTeleportInvites {
 
     private static boolean install(User pc, Invitation current, Invitation next) {
         if (pc.replaceBossTeleportInvitation(current, next)) return true;
-        // The heartbeat can clear an expired offer between the read and CAS.
-        // Retry only an empty slot, while still owning the same session.
         return current != null && current.spawn.expired(System.nanoTime())
                 && eligible(pc, next.session, next.sessionStamp)
                 && pc.replaceBossTeleportInvitation(null, next);
@@ -134,8 +128,6 @@ public final class BossTeleportInvites {
         }
     }
 
-    /** Reuse the character heartbeat for unanswered offers. A newer offer may
-     * replace the expired one while the controller is reading its deadline. */
     public static void expirePending(User pc) {
         final Invitation pending = pc.bossTeleportInvitation();
         if (pending != null && pending.spawn.expired(System.nanoTime())) {

@@ -1,3 +1,4 @@
+// 현재 상태와 맵에 따라 기억 장소 이동과 무작위 이동을 제한한다.
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.AreaBasedRule;
@@ -8,7 +9,6 @@ import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
-/** Item and skill teleport restrictions. Original ordering/message behavior retained. */
 final class TeleportItemRules {
     private static final int[] TOWER_KEYS = {
         830022, 830023, 830024, 830025, 830026, 830027, 830028, 830029, 830030, 830031
@@ -28,8 +28,7 @@ final class TeleportItemRules {
             pc.RejectTeleportRequest();
     			return false;
     		}
-        	// 스킬 상태나 어떠한 경우에 실패처리
-        	
+
         } catch (Throwable ignore) {}
         return true;
     }

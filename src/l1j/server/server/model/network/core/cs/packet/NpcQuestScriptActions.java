@@ -1,5 +1,7 @@
+// 퀘스트 진행 단계에 맞는 대화 동작을 실행한다.
 package l1j.server.server.model.network.core.cs.packet;
 
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -9,7 +11,6 @@ import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CItem;
@@ -24,7 +25,6 @@ import l1j.server.server.model.quest.CQuestSystem;
 import l1j.server.server.model.quest.CQuestSystem.ScriptStep;
 import l1j.server.server.shared.GameRandom;
 
-/** NPC command lookup and the existing quest receipt for configured dialogue actions. */
 public final class NpcQuestScriptActions {
     private static final Logger LOG = Logger.getLogger(NpcQuestScriptActions.class.getName());
     private static final String HEADER =

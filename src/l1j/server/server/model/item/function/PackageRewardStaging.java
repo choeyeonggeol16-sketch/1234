@@ -1,17 +1,17 @@
+// 패키지 보상을 봉인 상태에 맞게 지급하도록 준비한다.
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.datatables.CObjectDB;
 import java.util.ArrayList;
+
 import l1j.server.server.IdFactory;
-import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.templates.CItemConstInfo;
 import l1j.server.server.utils.CommonUtil;
 
-/** Detached rewards staged inside an existing CacheD-backed inventory receipt. */
 final class PackageRewardStaging {
     private PackageRewardStaging() {}
-	/** Prepare a detached reward. Never publish or announce it before the receipt commits. */
 	static void stageReward(CInventoryTransaction tx, ArrayList<String> notices, int itemId,
 			int count, int enchant, int bless, int attr, boolean identified) {
 		stage(tx, notices, itemId, count, enchant, bless, attr, true, true);

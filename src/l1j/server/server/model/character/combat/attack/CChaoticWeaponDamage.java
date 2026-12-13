@@ -1,9 +1,9 @@
+// 무기별 성향 조건에 따른 추가 피해를 계산한다.
 package l1j.server.server.model.character.combat.attack;
 
 import gnu.trove.map.hash.TIntObjectHashMap;
 import l1j.server.server.model.item.ItemScript;
 
-/** Alignment-based physical damage from the equipped weapon definition. */
 public final class CChaoticWeaponDamage {
     private static final String FILE_NAME = "chaotic-weapon-damage.txt";
     private static final String PATH_PROPERTY = "rkern.equipment.chaoticDamage";
@@ -22,7 +22,6 @@ public final class CChaoticWeaponDamage {
     private CChaoticWeaponDamage() {}
 
     public static void initialize() {
-        // Class initialization loads the script before combat.
     }
 
     public static void reload() {

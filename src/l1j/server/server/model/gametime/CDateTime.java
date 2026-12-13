@@ -1,10 +1,10 @@
+// 게임 시각을 날짜와 달력 값으로 변환하고 지정한 시간 조건을 확인한다.
 package l1j.server.server.model.gametime;
 
 import java.time.LocalDate;
 import java.util.Calendar;
 import java.util.TimeZone;
 
-/** Immutable calendar fields for one real-world or game-world second. */
 public final class CDateTime {
     static final int SECONDS_PER_DAY = 86_400;
     static final int KST_OFFSET = 9 * 3600;

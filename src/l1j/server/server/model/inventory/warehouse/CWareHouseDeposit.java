@@ -1,3 +1,4 @@
+// 창고 종류별로 아이템을 맡길 수 있는지 검사하고 입고를 요청한다.
 package l1j.server.server.model.inventory.warehouse;
 
 import l1j.server.server.datatables.NoShopAndWare;
@@ -10,7 +11,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
-/** Game-server warehouse deposit policy. CacheD remains the transfer owner. */
 final class CWareHouseDeposit {
     private CWareHouseDeposit() {}
 

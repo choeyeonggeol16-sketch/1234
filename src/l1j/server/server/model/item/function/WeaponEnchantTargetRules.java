@@ -1,3 +1,4 @@
+// 선택한 무기에 해당 강화 주문서를 사용할 수 있는지 확인한다.
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.Instance.CItem;
@@ -6,7 +7,6 @@ import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 
-/** Weapon enchant pipeline: original Phase 10 branch, with unchanged decision order. */
 final class WeaponEnchantTargetRules {
     private WeaponEnchantTargetRules() {}
 
@@ -16,7 +16,6 @@ final class WeaponEnchantTargetRules {
         CItem item = use.item();
         CItem targetItem = use.targetItem();
         int itemId = use.itemId();
-        // BEGIN_ORIGINAL_WEAPONENCHANTTARGETRULES
                             if (targetItem == null || targetItem.getItem().getType2() != 1) {
                                 SC_ServerMessage.send(pc, 79);
                                 return ItemActionResult.STOP;
@@ -139,7 +138,6 @@ final class WeaponEnchantTargetRules {
                                 SC_ServerMessage.send(pc, 1294);
                                 return ItemActionResult.STOP;
                             }
-        // END_ORIGINAL_WEAPONENCHANTTARGETRULES
         return ItemActionResult.COMPLETE;
     }
 }

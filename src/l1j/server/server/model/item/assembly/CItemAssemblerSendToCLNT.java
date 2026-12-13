@@ -1,3 +1,4 @@
+// 클라이언트에 보낼 아이템 이름과 상세 정보를 구성한다.
 package l1j.server.server.model.item.assembly;
 
 import java.util.logging.Level;
@@ -33,7 +34,6 @@ public final class CItemAssemblerSendToCLNT {
         }
     }
 
-    /** Summon-icon tooltip: render the full item, using text option 39 for doll proc descriptions. */
     public static byte[] AssembleDollIcon(CItem item) {
         try (ItemPresentOutStream out = borrowItemInfo(item, item._cha, TooltipView.DOLL_ICON, false)) {
             return out == null ? EMPTY : out.getBytes();
@@ -64,7 +64,6 @@ public final class CItemAssemblerSendToCLNT {
         }
     }
 
-    /** Legacy packets carry the tooltip length in a single unsigned byte. */
     public static byte[] AssembleLegacyStatus(CItem item, User pc) {
         try (ItemPresentOutStream out = BorrowLegacyStatus(item, pc)) {
             return out == null ? null : out.getBytes();
@@ -76,7 +75,6 @@ public final class CItemAssemblerSendToCLNT {
         return borrowBounded(item, item._cha != null ? item._cha : pc);
     }
 
-    /** Shop entries are public template previews, including unidentified dummy instances. */
     public static byte[] AssembleShopStatus(CItem preview) {
         try (ItemPresentOutStream out = borrowBounded(preview, preview._cha)) {
             return out == null ? EMPTY : out.getBytes();

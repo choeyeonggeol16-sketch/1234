@@ -1,18 +1,40 @@
+// 스킬 특성별 설정에 따라 성공 확률을 계산한다.
 package l1j.server.server.model.character.skill;
 
-import static l1j.server.server.model.character.skill.CSkillId.*;
+import static l1j.server.server.model.character.skill.CSkillId.AREA_OF_SILENCE;
+import static l1j.server.server.model.character.skill.CSkillId.ARMOR_BRAKE;
+import static l1j.server.server.model.character.skill.CSkillId.BONE_BREAK;
+import static l1j.server.server.model.character.skill.CSkillId.CONFUSION;
+import static l1j.server.server.model.character.skill.CSkillId.DARK_BLIND;
+import static l1j.server.server.model.character.skill.CSkillId.DESPERADO;
+import static l1j.server.server.model.character.skill.CSkillId.EARTH_BIND;
+import static l1j.server.server.model.character.skill.CSkillId.ELEMENTAL_FALL_DOWN;
+import static l1j.server.server.model.character.skill.CSkillId.EMPIRE;
+import static l1j.server.server.model.character.skill.CSkillId.ERASE_MAGIC;
+import static l1j.server.server.model.character.skill.CSkillId.FEAR;
+import static l1j.server.server.model.character.skill.CSkillId.GUARD_BREAK;
+import static l1j.server.server.model.character.skill.CSkillId.HORROR_OF_DEATH;
+import static l1j.server.server.model.character.skill.CSkillId.MOB_SHOCKSTUN_30;
+import static l1j.server.server.model.character.skill.CSkillId.NPC_STRIKER_GALE;
+import static l1j.server.server.model.character.skill.CSkillId.PANIC;
+import static l1j.server.server.model.character.skill.CSkillId.PHANTASM;
+import static l1j.server.server.model.character.skill.CSkillId.POLLUTE_WATER;
+import static l1j.server.server.model.character.skill.CSkillId.POWERRIP;
+import static l1j.server.server.model.character.skill.CSkillId.SHOCK_STUN;
+import static l1j.server.server.model.character.skill.CSkillId.STRIKER_GALE;
+import static l1j.server.server.model.character.skill.CSkillId.THUNDER_GRAB;
+import static l1j.server.server.model.character.skill.CSkillId.TOMAHAWK;
 
+import gnu.trove.map.hash.TIntObjectHashMap;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.util.regex.Pattern;
 
-import gnu.trove.map.hash.TIntObjectHashMap;
 import l1j.server.server.model.CCreature;
 import l1j.server.server.model.item.ItemScript;
 import l1j.server.server.utils.eKind;
 
-/** Special piercing and resistance combine once, using the same stats for PCs and NPCs. */
 public final class SkillTraitProbability {
     public static final int BASIS_POINTS = 10_000;
     private static final Pattern PERCENT = Pattern.compile("[0-9]{1,3}(?:\\.[0-9]{1,2})?");

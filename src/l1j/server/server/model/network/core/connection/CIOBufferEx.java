@@ -1,10 +1,12 @@
+// 소켓 입출력 버퍼의 읽기와 쓰기를 관리한다.
 package l1j.server.server.model.network.core.connection;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.concurrent.atomic.AtomicIntegerFieldUpdater;
+
 import l1j.server.server.model.network.buffer.Assemble;
-/** L1 Java view of a pooled CIOBufferEx; JVM object layout is not the original C++ ABI. */
+
 public final class CIOBufferEx {
     private static final AtomicIntegerFieldUpdater<CIOBufferEx> ACTIVE =
             AtomicIntegerFieldUpdater.newUpdater(CIOBufferEx.class, "_active");
@@ -15,7 +17,6 @@ public final class CIOBufferEx {
     private int _generation;
     boolean _writePrepared;
     boolean _packedFrames;
-    // Only the internal fixed 8-byte action encoder sets this metadata.
     boolean _actionOnly;
     volatile boolean _ioPending;
     private ByteBuffer _bytes;
@@ -52,7 +53,6 @@ public final class CIOBufferEx {
         return _directFrame;
     }
 
-    /** Re-arm the same pooled buffer for an existing IPacketWriter.writeData(). */
     Assemble beginPacket(Class<?> packetClass) {
         if (_active != 1 || _writer == null || _writePrepared)
             throw new IllegalStateException("not a reserved SEND packet slot");
@@ -63,8 +63,6 @@ public final class CIOBufferEx {
     }
 
     void start(boolean send, int capacity) {
-        // The slot bitmap CAS has already granted exclusive ownership.
-        // Avoid an unnecessary second CAS on the lease state.
         if (_active != 0) throw new IllegalStateException("lease acquired twice");
         _active = 1;
         try {
@@ -114,9 +112,6 @@ public final class CIOBufferEx {
         final int prior = ACTIVE.getAndSet(this, 0);
         if (prior == 0)
             throw new IllegalStateException("double lease release");
-        // Final Native ref release can throw (e.g. DLL/FFM shutdown). Retire
-        // the physical slot even in that case, and preserve the first error.
-        // Otherwise one failed cleanup permanently consumes a pool slot.
         Throwable failure = null;
         try {
             if (_writer != null) _writer.releaseResources();
@@ -136,7 +131,6 @@ public final class CIOBufferEx {
         if (failure instanceof Error error) throw error;
     }
 
-    /** Reusable direct SEND lease handle; owned by CIOBufferPool. */
     public static final class CIOFrame {
         private CUserSocket owner;
         private CIOBufferEx lease;

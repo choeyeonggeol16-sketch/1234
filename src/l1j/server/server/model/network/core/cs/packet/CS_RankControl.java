@@ -1,22 +1,26 @@
+// 혈맹 계급과 동맹 관계를 관리한다.
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.server.storage.CUserDb;
-import l1j.server.server.storage.CacheD;
-import l1j.server.server.model.network.thread.CIOThreadCallback;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
+
 import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ActionUI2;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-
+import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.network.thread.CIOThreadCallback;
+import l1j.server.server.storage.CUserDb;
+import l1j.server.server.storage.CacheD;
+import l1j.server.server.templates.CCharName;
 import l1j.server.server.utils.FaceToFace;
 
 public final class CS_RankControl {
@@ -42,44 +46,26 @@ public final class CS_RankControl {
 
             switch (type) {
 
-                /*
-                 * 계급 부여
-                 */
                 case 1:
                     handleRankAssignment(client, pc, clan, rank, name);
                     return;
 
-                /*
-                 * 동맹 목록
-                 */
                 case 2:
                     AllianceInfoPacket(pc, clan);
                     return;
 
-                /*
-                 * 동맹 가입
-                 */
                 case 3:
                     JoinAlliancePacket(pc, clan);
                     return;
 
-                /*
-                 * 동맹 탈퇴
-                 */
                 case 4:
                     WithdrawAlliancePacket(pc, clan);
                     return;
 
-                /*
-                 * 생존의 외침
-                 */
                 case 5:
                     handleCryOfSurvival(pc);
                     return;
 
-                /*
-                 * 무기 허세
-                 */
                 case 6:
                     handleWeaponShowOff(pc);
                     return;
@@ -89,13 +75,12 @@ public final class CS_RankControl {
             }
 
         } catch (Exception ignored) {
-       
+
         }
     }
 
     private static void handleRankAssignment(CUserSocket client, User pc, CPledge clan, int rank, String name) throws Exception {
 
-   
         if (clan == null) {
             SC_SystemMessage.send(pc, "혈맹에 가입되어 있지 않습니다.");
             return;
@@ -123,13 +108,7 @@ public final class CS_RankControl {
             return;
         }
 
-        // An offline rank assignment previously restored the character through
-        // JDBC on the shared NIO.2 completion/packet thread. Resolve its ID
-        // from the resident name index and load it on an existing CacheD worker.
-        // Key the read to the target character so earlier ordered saves finish
-        // before the snapshot is restored. The owner handoff revalidates all
-        // mutable privileges and the live target before applying the result.
-        final l1j.server.server.templates.CCharName known =
+        final CCharName known =
                 CUserDb.getInstance().GetCharName(name);
         if (known == null || known.getId() <= 0) {
             SC_SystemMessage.send(pc, "그러한 캐릭터는 없습니다.");
@@ -156,9 +135,6 @@ public final class CS_RankControl {
                                     && pc.getClanRank() != CPledge.부군주)) {
                         return;
                     }
-                    // The offline character may have logged in while the DB
-                    // worker was loading it. Never save a detached snapshot
-                    // over a freshly connected instance.
                     final User live = CWorld.getInstance().getPlayer(name);
                     final User target = live != null ? live : restored;
                     if (target == null || target.getId() != targetId
@@ -169,12 +145,12 @@ public final class CS_RankControl {
                     processRankAssignment(pc, target, clan, rank);
                     if (live == null) {
                         final String rankString = getRankString(rank);
-                        try(var shared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
+                        try(var shared=new CAsyncSendConstBuffer(
 SC_SystemMessage.nativeWriter(target.getName()
                                         + " 님의 계급이 " + rankString + "(으)로 변경되었습니다."),Integer.MIN_VALUE,Integer.MAX_VALUE)) {
 for (User member : clan.getOnlineClanMember()) {
                             if (member != null) {
-                                l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(shared,member);
+                                CSharedBroadcast.sendRecipient(shared,member);
                             }
                         }
 }
@@ -189,8 +165,6 @@ for (User member : clan.getOnlineClanMember()) {
         }
     }
 
-    // The stored alliance value blocks disbanding but does not identify a
-    // verified member list. Event 62 requires a string, never just its header.
     private static void AllianceInfoPacket(User pc, CPledge clan) {
         if (clan == null) return;
         if (clan.getAlliance() == 0) {
@@ -228,8 +202,6 @@ for (User member : clan.getOnlineClanMember()) {
         }
 
         if (allianceLeader.getLevel() > 24 && allianceLeader.isCrown()) {
-            // No supported reply or durable operation for YN 223. Do not
-            // overwrite a pending interaction on the other player's session.
             SC_SystemMessage.send(pc, "현재 동맹 가입을 처리할 수 없습니다.");
         } else {
             SC_ServerMessage.send(pc, 1201);
@@ -248,7 +220,6 @@ for (User member : clan.getOnlineClanMember()) {
         }
 
         if (clan.getAlliance() != 0) {
-            // YN 1210 has no persistence handler. Keep the existing value.
             SC_SystemMessage.send(pc, "현재 동맹 탈퇴를 처리할 수 없습니다.");
         } else {
             SC_ServerMessage.send(pc, 1233);
@@ -279,7 +250,7 @@ for (User member : clan.getOnlineClanMember()) {
         if (fullTime < 30) {
             if (!(pc.getLevel() >= 90 && fullTime >= 10)) {
                 final long time = (pc.getCryOfSurvivalTime() + (60L * 30L)) - curTime;
-                
+
                 SC_SystemMessage.send(pc, "생존의 외침: " + (time / 60L) + "분 " + (time % 60L) + "초 후 사용 가능.");
                 return;
             }
@@ -362,9 +333,6 @@ for (User member : clan.getOnlineClanMember()) {
     private static void processRankAssignment(User pc, User target, CPledge clan, int rank) {
 
         try {
-            /*
-             * 군주 계급은 다른 사람에게 지정할 수 없습니다.
-             */
             if (target.isCrown() && target.getId() == clan.getLeaderId()) {
                 SC_SystemMessage.send(pc, "계급 부여 실패 : 대상이 혈맹의 군주");
                 return;
@@ -372,17 +340,11 @@ for (User member : clan.getOnlineClanMember()) {
 
             final int pcRank = pc.getClanRank();
 
-            /*
-             * 부군주 권한 제한.
-             */
             if (pcRank == CPledge.부군주 && rank == 3) {
                 SC_SystemMessage.send(pc, "계급 부여 실패 : 부여 계급이 자신보다 높거나 같은 계급");
                 return;
             }
 
-            /*
-             * 수호기사 권한 제한.
-             */
             if (pcRank == CPledge.수호) {
                 if (rank == 9) {
                     SC_SystemMessage.send(pc, "계급 부여 실패 : 부여 계급이 자신보다 높거나 같은 계급");

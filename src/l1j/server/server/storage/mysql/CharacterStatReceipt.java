@@ -1,3 +1,4 @@
+// 능력치 투자 내역을 거래와 함께 기록한다.
 package l1j.server.server.storage.mysql;
 
 import java.sql.Connection;
@@ -7,17 +8,15 @@ import java.sql.SQLException;
 import java.util.function.ToIntFunction;
 
 import l1j.server.server.datatables.ExpTable;
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.HpMpGrowthHistory;
 import l1j.server.server.model.CReturnStatTemp;
+import l1j.server.server.model.HpMpGrowthHistory;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_CHAR_STAT;
 
-/** Persist only the character fields changed by a confirmed stat operation. */
 public final class CharacterStatReceipt {
     private CharacterStatReceipt() {}
 
-    // Same fixed order as the reset packet and its detached allocation.
     private enum Stat {
         STR("Str", User::GetStatStr, User::GetOriginalStatStr),
         INT("Intel", User::GetStatInt, User::GetOriginalStatInt),
@@ -32,8 +31,6 @@ public final class CharacterStatReceipt {
         Stat(String column, ToIntFunction<User> pure, ToIntFunction<User> original) {
             this.pure = pure;
             this.original = original;
-            // Legacy rows can have a recorded pure value below their original.
-            // Character loading applies the same lower bounds.
             String base = "Base" + column;
             whereStat = " AND GREATEST(0," + base + ")=? AND GREATEST(0," + base + "," + column + ")=?";
             String guard = " WHERE objid=? AND account_name=? AND char_name=? AND Type=?"
@@ -48,7 +45,6 @@ public final class CharacterStatReceipt {
     }
     private static final Stat[] STATS = Stat.values();
 
-    /** Caller holds the character's state lock and has reserved its receipt. */
     public static void stageInvestment(CInventoryTransaction tx, User pc, int packetStat) {
         Stat stat = switch (packetStat) {
             case SC_CHAR_STAT.Stat_Str -> Stat.STR;
@@ -100,9 +96,6 @@ public final class CharacterStatReceipt {
                 bindPreimage(ps, i);
                 if (ps.executeUpdate() == 1) return;
             }
-            // The new level can be eligible before the first ordinary autosave.
-            // Lock and verify the old progression, then persist the new level,
-            // its growth and its point together without saving unrelated fields.
             try (PreparedStatement ps = con.prepareStatement(stat.readOlderProgression)) {
                 bindPreimage(ps, 0);
                 try (ResultSet old = ps.executeQuery()) {
@@ -159,8 +152,6 @@ public final class CharacterStatReceipt {
         return sql.toString();
     }
 
-    /** Freeze all inputs while the allocating CIO still owns the reset stage.
-     * No SQL worker reads the stage, character, equipment or a mutable growth history. */
     public static void stageReset(CInventoryTransaction tx, User pc, CReturnStatTemp stage,
             int str, int intel, int wis, int dex, int con, int cha, int currentHp, int currentMp, int finalAc) {
         int marker = pc.getReturnStat(), exp = pc.getExp(), level = pc.getLevel();
@@ -208,9 +199,6 @@ public final class CharacterStatReceipt {
                 ps.setInt(++i, elixirs);
                 ps.setInt(++i, high);
                 ps.setInt(++i, Math.max(marker, exp));
-                // While a reset is open, ordinary autosaves can be deferred. A
-                // different durable level legitimately has different historical
-                // growth/maxima; the new ledger replaces those together.
                 ps.setInt(++i, ExpTable.getExpByLevel(level));
                 ps.setLong(++i, level < ExpTable.MAX_LEVEL
                         ? ExpTable.getExpByLevel(level + 1) : (long) Integer.MAX_VALUE + 1);

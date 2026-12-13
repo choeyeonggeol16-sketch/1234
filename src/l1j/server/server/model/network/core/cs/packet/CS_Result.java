@@ -1,16 +1,17 @@
+// 선택창에서 받은 응답을 진행 중인 거래에 반영한다.
 package l1j.server.server.model.network.core.cs.packet;
 
 import java.util.ArrayList;
 
-import l1j.server.server.model.CWorldObject;
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.inventory.warehouse.CWareHouseRequest;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.warehouse.CWareHouseRequest;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.shop.CEquipmentExchange;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
+import l1j.server.server.model.shop.CEquipmentExchange;
 
 public final class CS_Result {
 
@@ -42,7 +43,7 @@ public final class CS_Result {
 		}
 
 		if (npcObjectId == -1) {
-            return; // Retired legacy auto-potion selection packet.
+            return;
         }
 
         if (CEquipmentExchange.handleResult(client, pc, npcObjectId, resultType, size,
@@ -58,7 +59,6 @@ public final class CS_Result {
         }
 
 		CWorldObject findObject = CWorld.getInstance().findObject(npcObjectId);
-        // Also handle cancel after the NPC disappeared; only the matching view is affected.
         if (size == 0 && (resultType == 2 || resultType == 3 || resultType == 5
                 || resultType == 8 || resultType == 9 || resultType == 10 || resultType == 20)
                 && client.CloseWarehouseView(pc, npcObjectId, resultType)) return;
@@ -111,8 +111,6 @@ public final class CS_Result {
 
         final boolean warehouse = (resultType == 20 && pc == findObject)
                 || (warehouseNpc && CWareHouseRequest.IsDwarfAction(resultType));
-        // Warehouse result kinds are disjoint from ordinary shop/exchange kinds.
-        // Route every selection count, including one, before legacy exchange flags.
         if (warehouse) {
             CWareHouseRequest.Request(client, pc, npcObjectId, resultType, size, packed0, params);
             return;
@@ -135,12 +133,6 @@ public final class CS_Result {
 
 	public static long param2D(long packed0, byte[] rest, int index) {
 		if (index == 0) {
-			/*
-			 * legacy:
-			 * long x = readD();
-			 *
-			 * readD() returns signed int, then widens to long.
-			 */
 			return (long) (int) (packed0 >>> 32);
 		}
 		return (long) readD(rest, ((index - 1) << 3) + 4);

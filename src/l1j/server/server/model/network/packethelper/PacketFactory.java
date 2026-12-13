@@ -1,24 +1,27 @@
+// 명령 번호와 데이터로 송신 패킷을 생성한다.
 package l1j.server.server.model.network.packethelper;
-
-import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 
 import java.io.IOException;
 import java.util.concurrent.ConcurrentHashMap;
 
 import l1j.server.server.Opcodes;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.network.buffer.Assemble;
+import l1j.server.server.model.network.core.connection.CIOBufferEx;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_BuilderPacket;
 import l1j.server.server.shared.builder.ServerPacketBuilder;
 
 public class PacketFactory {
 	public static final int MSPF_IDX_OFFTIME 	= 6;
-	
+
 	private static ConcurrentHashMap<Integer, SC_BuilderPacket> _packs = new ConcurrentHashMap<Integer, SC_BuilderPacket>(32);
-	
+
 	public static SC_BuilderPacket create(int idx) throws Exception{
 		SC_BuilderPacket pck = _packs.get(idx);
 		if(pck != null)
 			return pck;
-		
+
 		ServerPacketBuilder builder;
 		switch(idx){
 		case MSPF_IDX_OFFTIME:
@@ -29,14 +32,14 @@ public class PacketFactory {
 		default:
 			throw new NullPointerException(String.format("invalid Packet type %d", idx));
 		}
-		
+
 		pck = builder.build();
 		builder.dispose();
 		builder = null;
 		_packs.put(idx, pck);
 		return pck;
 	}
-	
+
 	@SuppressWarnings("resource")
 	public static SC_BuilderPacket createTime(long l){
 		SC_BuilderPacket 				pck 	= null;
@@ -58,17 +61,17 @@ public class PacketFactory {
 		return pck;
 	}
 
-    public static boolean sendOffTime(l1j.server.server.model.Instance.User pc) {
+    public static boolean sendOffTime(User pc) {
         if (pc == null) return false;
-        final l1j.server.server.model.network.core.connection.CUserSocket socket = pc.getNetConnection();
+        final CUserSocket socket = pc.getNetConnection();
         if (socket == null || !socket.isConnected()) return false;
-        final l1j.server.server.model.network.core.connection.CUserSocket connection = socket;
+        final CUserSocket connection = socket;
         if (connection == null || !connection.isClientConnected()) return false;
-        final l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame frame = connection.beginDirectFrame(8);
+        final CIOBufferEx.CIOFrame frame = connection.beginDirectFrame(8);
         if (frame == null) return false;
         boolean committed = false;
         try {
-            final l1j.server.server.model.network.buffer.Assemble buffer = frame.buffer();
+            final Assemble buffer = frame.buffer();
             buffer.writeC(Opcodes.S_EVENT);
             buffer.writeC(0x48);
             committed = connection.commitDirectFrame(frame);
@@ -78,17 +81,17 @@ public class PacketFactory {
         }
     }
 
-    public static boolean sendTime(l1j.server.server.model.Instance.User pc, long seconds) {
+    public static boolean sendTime(User pc, long seconds) {
         if (pc == null) return false;
-        final l1j.server.server.model.network.core.connection.CUserSocket socket = pc.getNetConnection();
+        final CUserSocket socket = pc.getNetConnection();
         if (socket == null || !socket.isConnected()) return false;
-        final l1j.server.server.model.network.core.connection.CUserSocket connection = socket;
+        final CUserSocket connection = socket;
         if (connection == null || !connection.isClientConnected()) return false;
-        final l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame frame = connection.beginDirectFrame(8);
+        final CIOBufferEx.CIOFrame frame = connection.beginDirectFrame(8);
         if (frame == null) return false;
         boolean committed = false;
         try {
-            final l1j.server.server.model.network.buffer.Assemble buffer = frame.buffer();
+            final Assemble buffer = frame.buffer();
             buffer.writeC(Opcodes.S_EVENT);
             buffer.writeC(0x47);
             buffer.writeH((int) seconds);

@@ -1,8 +1,9 @@
+// 지정한 거리까지 대상을 따라가고 추적이 끊기면 이동을 정리한다.
 package l1j.server.server.model.character.action;
 
 import l1j.server.server.model.CCreature;
-import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.packets.Protocol.MainServer.PlaySupport.PlaySupport2019;
 
@@ -80,11 +81,9 @@ public final class CMoveToTargetAction extends CNewAction {
     }
 
     public void SetDistance() {
-        // L1은 actor.getAttackRang()을 실시간 사용한다.
     }
 
     public void SetValidPendingAction() {
-        // pending validation은 CCreatureController가 owner thread에서 직렬화한다.
     }
 
     public void SetMoving() {

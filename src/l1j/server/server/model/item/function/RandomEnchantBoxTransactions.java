@@ -1,27 +1,22 @@
+// 상자 보상의 강화 단계를 추첨하고 지급 결과를 저장한다.
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.shared.GameRandom;
-import l1j.server.server.datatables.CObjectDB;
-import java.sql.PreparedStatement;
-import java.sql.SQLException;
-import l1j.server.server.datatables.ExpTable;
-import l1j.server.server.storage.CacheD;
-import l1j.server.server.storage.cached.CUser.CharacterSnapshot;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import l1j.server.server.utils.CommonUtil;
+import static l1j.server.server.model.item.function.EnchantBoxRollTables.ENCHANT_BOX_3000039_ENCHANTS;
+import static l1j.server.server.model.item.function.EnchantBoxRollTables.ENCHANT_BOX_3000039_REWARDS;
+import static l1j.server.server.model.item.function.EnchantBoxRollTables.ENCHANT_BOX_3000169_ENCHANTS;
+import static l1j.server.server.model.item.function.EnchantBoxRollTables.ENCHANT_BOX_3000169_REWARDS;
+import static l1j.server.server.model.item.function.EnchantBoxRollTables.ENCHANT_BOX_718_ENCHANTS;
+import static l1j.server.server.model.item.function.EnchantBoxRollTables.ENCHANT_BOX_718_REWARDS;
 
-
-import l1j.server.Config;
 import l1j.server.server.IdFactory;
-import l1j.server.server.model.inventory.CInventoryTransaction;
-import l1j.server.server.model.inventory.CInventory;
-import l1j.server.server.templates.CItemConstInfo;
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-
-import static l1j.server.server.model.item.function.EnchantBoxRollTables.*;
-import static l1j.server.server.model.item.function.ClassGiftBundleTable.*;
+import l1j.server.server.shared.GameRandom;
+import l1j.server.server.templates.CItemConstInfo;
 
 final class RandomEnchantBoxTransactions {
     private RandomEnchantBoxTransactions() {}
@@ -56,8 +51,6 @@ final class RandomEnchantBoxTransactions {
                 SC_SystemMessage.send(pc, "상자 보상 아이템 설정을 확인해 주세요.");
                 return;
             }
-            // Build the reward with its enchant before granting, so a stack
-            // merge cannot be performed using a different enchant level.
             final CItem rewardImage = new CItem(template, 1);
             rewardImage.setId(IdFactory.getInstance().nextId());
             rewardImage.setBless(template.getBless());

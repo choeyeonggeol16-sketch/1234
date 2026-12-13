@@ -1,8 +1,9 @@
+// 마법 효과를 재생할 대상과 효과 번호를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CCreature;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -55,7 +56,6 @@ public final class SC_SkillSound {
         broadcast0(anchor, objectId, gfxId, true);
     }
 
-
     public static CSharedBroadcast.NativeWireWriter nativeWriter(int objectId,int gfxId) {
         return b -> b.put((byte)Opcodes.S_EFFECT).putInt(objectId)
             .putShort((short)gfxId).putShort((short)0).putInt(0);
@@ -67,7 +67,7 @@ public final class SC_SkillSound {
                 Opcodes.S_EFFECT, objectId, gfxId, 0, 0, fast, -1, null);
     }
 
-    public static boolean send(l1j.server.server.model.CCreature target, int objectId, int gfxId) {
+    public static boolean send(CCreature target, int objectId, int gfxId) {
         return target instanceof User && send((User) target, objectId, gfxId);
     }
 
@@ -79,39 +79,39 @@ public final class SC_SkillSound {
         return pack(objectId, gfxId);
     }
 
-    public static void sendPacked(l1j.server.server.model.CCreature pc, long packet) {
+    public static void sendPacked(CCreature pc, long packet) {
         send(pc, (int) (packet >> 32), (int) packet & 0xffff);
     }
 
-    public static void sendAndBroadcast(l1j.server.server.model.CCreature c, int objectId, int gfxId) {
+    public static void sendAndBroadcast(CCreature c, int objectId, int gfxId) {
         send(c, objectId, gfxId);
         broadcast(c, objectId, gfxId);
     }
 
-    public static void sendAndBroadcast(l1j.server.server.model.CCreature c, int gfxId) {
+    public static void sendAndBroadcast(CCreature c, int gfxId) {
         if (c != null) sendAndBroadcast(c, c.getId(), gfxId);
     }
 
-    public static void sendAndBroadcastPacked(l1j.server.server.model.CCreature c, long p) {
+    public static void sendAndBroadcastPacked(CCreature c, long p) {
         sendAndBroadcast(c, (int) (p >> 32), (int) p & 0xffff);
     }
 
-    public static void broadcastPacked(l1j.server.server.model.CCreature c, long p) {
+    public static void broadcastPacked(CCreature c, long p) {
         broadcast(c, (int) (p >> 32), (int) p & 0xffff);
     }
 
-    public static void broadcastFastPacked(l1j.server.server.model.CCreature c, long p) {
+    public static void broadcastFastPacked(CCreature c, long p) {
         broadcastFast(c, (int) (p >> 32), (int) p & 0xffff);
     }
 
-    public static void broadcastWide(l1j.server.server.model.CCreature c, int objectId, int gfxId) {
+    public static void broadcastWide(CCreature c, int objectId, int gfxId) {
         if (c == null) return;
         CSharedBroadcast.sendFormattedBestEffort(
                 c, CSharedBroadcast.FORMAT_SKILL_SOUND,
                 Opcodes.S_EFFECT, objectId, gfxId, 0, 0, false, 50, null);
     }
 
-    public static void broadcastWidePacked(l1j.server.server.model.CCreature c, long p) {
+    public static void broadcastWidePacked(CCreature c, long p) {
         broadcastWide(c, (int) (p >> 32), (int) p & 0xffff);
     }
 }

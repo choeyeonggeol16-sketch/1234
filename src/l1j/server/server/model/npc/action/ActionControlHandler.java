@@ -1,37 +1,31 @@
+// NPC 대화창 선택과 아이템 사용 요청에 맞는 동작을 실행한다.
 package l1j.server.server.model.npc.action;
 
-import l1j.server.server.model.character.transform.TransformType;
-import l1j.server.server.model.character.transform.CTransform;
-import l1j.server.server.shared.GameRandom;
-import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-
 import java.util.ArrayList;
-
-import l1j.server.server.model.world.community.CCommunity;
-import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
-import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import java.util.Calendar;
 import java.util.HashMap;
 import java.util.Map;
 
-import l1j.server.Config;
-import l1j.server.server.model.world.event.CFieldCycleSystem;
-import l1j.server.server.model.item.teleport.NeigeTower;
 import l1j.server.server.model.CNeigeSaveChar;
-import l1j.server.server.model.SeasonRewardHandler;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.SeasonRewardHandler;
+import l1j.server.server.model.character.transform.CTransform;
+import l1j.server.server.model.character.transform.TransformType;
 import l1j.server.server.model.item.Card.CCardCollection;
 import l1j.server.server.model.item.Card.CCardFusion;
-import l1j.server.server.model.item.Card.command.NeigeMorph;
 import l1j.server.server.model.item.Card.CSkillTree;
+import l1j.server.server.model.item.Card.command.NeigeMorph;
+import l1j.server.server.model.item.teleport.NeigeTower;
+import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
+import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
+import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
+import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.world.community.CCommunity;
+import l1j.server.server.model.world.event.CFieldCycleSystem;
+import l1j.server.server.shared.GameRandom;
 
-/**
- * 게임 내 NPC 대화창 및 아이템 액션 통합 핸들러
- */
 public class ActionControlHandler {
 
     private static final ActionControlHandler instance = new ActionControlHandler();
@@ -49,30 +43,25 @@ public class ActionControlHandler {
     }
 
     private void init() {
-        // --- 메뉴 및 UI 관련 ---
         _actionMap.put("neiyuilm", pc -> { CCardFusion.showUnique(pc, false); return true; });
         _actionMap.put("neigemenu01", pc -> { SC_NPCTalkReturn.send(pc, pc.getId(), "neigetele1"); return true; });
-        _actionMap.put("neigemenu02", this::handleScheduleMenu); // 스케줄 메뉴 
+        _actionMap.put("neigemenu02", this::handleScheduleMenu);
         _actionMap.put("neigemenu03", pc -> { SC_NPCTalkReturn.send(pc, pc.getId(), "neigetele3", new String[0]); return true; });
         _actionMap.put("neigemenu04", pc -> { SC_NPCTalkReturn.send(pc, pc.getId(), "neigetele4"); return true; });
         _actionMap.put("neigesce", pc -> { SC_NPCTalkReturn.send(pc, pc.getId(), "rudcia4"); return true; });
         _actionMap.put("neifirla", pc -> { SC_NPCTalkReturn.send(pc, pc.getId(), "neiffsa"); return true; });
 
-        // --- 카드 연금 및 초기화 ---
         _actionMap.put("neifirl", pc -> { if (pc.isItemTransferBusy()) return true; CCardFusion.reset(pc.getAccount()); CCardFusion.LEGEND.open(pc); return true; });
         _actionMap.put("neifirmy", pc -> { if (pc.isItemTransferBusy()) return true; CCardFusion.reset(pc.getAccount()); CCardFusion.MYTH.open(pc); return true; });
 
-        // --- 캐릭터 정보 저장 관련 ---
         _actionMap.put("savecharm1", pc -> { CNeigeSaveChar.CharInfo(pc, pc.getFindchar()); return true; });
         _actionMap.put("savecharm2", pc -> { CNeigeSaveChar.CharInventory(pc, pc.getFindchar()); return true; });
         _actionMap.put("savecharm3", pc -> { CNeigeSaveChar.CharSkill(pc, pc.getFindchar()); return true; });
         _actionMap.put("request oman book", pc -> { NeigeTower.Create(pc); return false; });
 
-        // --- 특수 변신 (Kir 포함) ---
         _actionMap.put("neikir", this::handleKirPolyAction);
         _actionMap.put("neicen", pc -> { pc.CancelTransform(); return false; });
-        
-        // 일반 변신 데이터 매핑
+
         _actionMap.put("neibapo", pc -> applySimplePoly(pc, pc.getAccount().getInfo_bapo_poly(), 13863));
         _actionMap.put("neids",   pc -> applySimplePoly(pc, pc.getAccount().getInfo_ds_poly(), 19094));
         _actionMap.put("neidru",  pc -> applySimplePoly(pc, pc.getAccount().getInfo_dru_poly(), 19168));
@@ -85,7 +74,6 @@ public class ActionControlHandler {
         _actionMap.put("neimar",  pc -> applySimplePoly(pc, pc.getAccount().getInfo_mar_poly(), 18295));
         _actionMap.put("classmythm", pc -> { NeigeMorph.myth(pc); return false; });
 
-        // --- 고정 좌표 텔레포트 (장비 상점 등) ---
         _actionMap.put("neigea1", pc -> directTele(pc, 33488, 32782, 4));
         _actionMap.put("neigea2", pc -> directTele(pc, 33469, 32780, 4));
         _actionMap.put("neigea3", pc -> directTele(pc, 33457, 32782, 4));
@@ -99,29 +87,27 @@ public class ActionControlHandler {
         _actionMap.put("neigea12",pc -> directTele(pc, 33444, 32764, 4));
         _actionMap.put("neigea13",pc -> directTele(pc, 32736, 32798, 16896));
 
-        // --- 사냥터 랜덤 텔레포트 ---
-        _actionMap.put("neiget01", pc -> rndTele(pc, 33054, 32984, 4, 3));      // 오우거밭
-        _actionMap.put("neiget02", pc -> rndTele(pc, 32732, 32768, 812, 3));    // 본던6
-        _actionMap.put("neiget03", pc -> rndTele(pc, 32777, 32942, 420, 3));    // 지저호수
-        _actionMap.put("neiget04", pc -> directTele(pc, 33430, 32821, 4));      // 기감
-        _actionMap.put("neiget05", pc -> rndTele(pc, 34251, 33452, 4, 2));      // 오만1
-        _actionMap.put("neiget06", pc -> rndTele(pc, 32703, 32820, 36, 3));     // 용던6
-        _actionMap.put("neiget07", pc -> rndTele(pc, 32937, 32277, 4, 2));      // 요던
-        _actionMap.put("neiget08", pc -> rndTele(pc, 32671, 32794, 284, 2));     // 상아탑8
-        _actionMap.put("neiget09", pc -> directTele(pc, 32735, 32446, 4));      // 화전민마을
-        _actionMap.put("neiget10", pc -> directTele(pc, 32863, 32915, 304));    // 라스타바드
-        _actionMap.put("neiget11", pc -> directTele(pc, 33693, 32495, 4));      // 지배결계
-        _actionMap.put("neilava",  pc -> directTele(pc, 32833, 32889, 320));    // 디아드요새
-        _actionMap.put("neiget12", pc -> { 
+        _actionMap.put("neiget01", pc -> rndTele(pc, 33054, 32984, 4, 3));
+        _actionMap.put("neiget02", pc -> rndTele(pc, 32732, 32768, 812, 3));
+        _actionMap.put("neiget03", pc -> rndTele(pc, 32777, 32942, 420, 3));
+        _actionMap.put("neiget04", pc -> directTele(pc, 33430, 32821, 4));
+        _actionMap.put("neiget05", pc -> rndTele(pc, 34251, 33452, 4, 2));
+        _actionMap.put("neiget06", pc -> rndTele(pc, 32703, 32820, 36, 3));
+        _actionMap.put("neiget07", pc -> rndTele(pc, 32937, 32277, 4, 2));
+        _actionMap.put("neiget08", pc -> rndTele(pc, 32671, 32794, 284, 2));
+        _actionMap.put("neiget09", pc -> directTele(pc, 32735, 32446, 4));
+        _actionMap.put("neiget10", pc -> directTele(pc, 32863, 32915, 304));
+        _actionMap.put("neiget11", pc -> directTele(pc, 33693, 32495, 4));
+        _actionMap.put("neilava",  pc -> directTele(pc, 32833, 32889, 320));
+        _actionMap.put("neiget12", pc -> {
             if(pc.getLevel() < 60) { SC_SystemMessage.send(pc, "60레벨부터 입장이 가능합니다."); return false; }
-            return directTele(pc, 32538, 32958, 777); 
+            return directTele(pc, 32538, 32958, 777);
         });
         _actionMap.put("neiget13", pc -> {
             if(pc.getLevel() < 83) { SC_SystemMessage.send(pc, "83레벨부터 입장이 가능합니다."); return false; }
             return directTele(pc, 34001, 32330, 4);
         });
 
-        // --- Config 기반 특수 던전 ---
         _actionMap.put("neiger01", pc -> configTele(pc, 70086, 32785, 32762, 1710, "잊혀진 섬", 3));
         _actionMap.put("neiger02", pc -> configTele(pc, 77103, 32769, 32877, 624, "고대인의 무덤", 2));
         _actionMap.put("neiger05", pc -> configTele(pc, 7320177, 34150, 32793, 15410, "풍룡의 둥지", 3));
@@ -130,7 +116,6 @@ public class ActionControlHandler {
         _actionMap.put("neiger08", pc -> configTele(pc, 7320190, 33332, 32445, 15430, "용의 계곡", 3));
         _actionMap.put("neiger09", pc -> configTele(pc, 50000020, 32692, 32893, 10502, "테베라스", 3));
 
-        // --- 기타 메뉴 및 게시판 ---
         _actionMap.put("neigeguide", pc -> { openBoardUI(pc, 4200015); return false; });
         _actionMap.put("neitrees",   pc -> { CSkillTree.Info4(pc); return true; });
         _actionMap.put("neiherot",   pc -> { CCardFusion.HERO.showCollection(pc); return false; });
@@ -143,29 +128,24 @@ public class ActionControlHandler {
         _actionMap.put("prisondef5", pc -> { SeasonRewardHandler.claimLevelReward(pc); return true; });
         _actionMap.put("prisondef6", pc -> { SC_SkillSound.send(pc, pc.getId(), 21178); openBoardUI(pc, 4200013); return true; });
         _actionMap.put("a1-1",       pc -> { openBoardUI(pc, 4200015); return false; });
-        
-        // 스킬 트리 관련 추가
+
         _actionMap.put("neigetreem01", pc -> { CSkillTree.Info(pc); return true; });
         _actionMap.put("neigetreem02", pc -> { CSkillTree.Info2(pc); return true; });
         _actionMap.put("neigetreem03", pc -> { CSkillTree.Info3(pc); return true; });
         _actionMap.put("neigetreem04", pc -> { CSkillTree.Info5(pc); return true; });
     }
 
-    /** 메인 실행 진입점 */
     public boolean handleAction(User pc, String actionStr) {
         if (pc == null) return false;
         if (pc.isGm()) SC_SystemMessage.send(pc, "실행 명령: " + actionStr);
 
         GameAction action = _actionMap.get(actionStr);
         if (action != null) {
-            // 기본 클릭 사운드 (선택 사항)
             SC_SkillSound.send(pc, pc.getId(), 21174);
             return action.run(pc);
         }
         return false;
     }
-
-    // --- 비즈니스 로직 헬퍼 메서드 ---
 
     private boolean applySimplePoly(User pc, int authCheck, int polyId) {
         if (authCheck != 0 && pc.Transform(polyId, 7200, TransformType.ITEM_MAGIC, true))
@@ -221,26 +201,23 @@ public class ActionControlHandler {
         SC_SkillSound.broadcast(pc, pc.getId(), soundId);
     }
 
-    /** 복잡한 요일별 스케줄 로직 */
     private boolean handleScheduleMenu(User pc) {
         ArrayList<String> res = new ArrayList<>();
         int day = Calendar.getInstance().get(Calendar.DAY_OF_WEEK);
-        
-        // 요일별 시간표 데이터
+
         String[][] timeTable = {
-            {}, 
-            {"00/09/18시", "01/10/19시", "02/11/20시", "03/12/21시", "04/13/22시", "05/14/23시", "06/15시", "07/16시", "08/17시"}, // 일(1)
-            {"06/15/21시", "07/16/22시", "08/17/23시", "00/09/18시", "01/10/19시", "02/11/20시", "03/12시", "04/13시", "05/14시"}, // 월(2)
-            {"03/12/18시", "04/13/19시", "05/14/20시", "06/15/21시", "07/16/22시", "08/17/23시", "00/09시", "01/10시", "02/11시"}, // 화(3)
-            {"00/09/15시", "01/10/16시", "02/11/17시", "03/12/18시", "04/13/19시", "05/14/20시", "06/21시", "07/22시", "08/23시"}, // 수(4)
-            {"06/12/21시", "07/13/22시", "08/14/23시", "00/09/15시", "01/10/16시", "02/11/17시", "03/18시", "04/19시", "05/20시"}, // 목(5)
-            {"03/09/18시", "04/10/19시", "05/11/20시", "06/12/21시", "07/13/22시", "08/14/23시", "00/15시", "01/16시", "02/17시"}, // 금(6)
-            {"00/06/15시", "01/07/16시", "02/08/17시", "03/09/18시", "04/10/19시", "05/11/20시", "12/21시", "13/22시", "14/23시"}  // 토(7)
+            {},
+            {"00/09/18시", "01/10/19시", "02/11/20시", "03/12/21시", "04/13/22시", "05/14/23시", "06/15시", "07/16시", "08/17시"},
+            {"06/15/21시", "07/16/22시", "08/17/23시", "00/09/18시", "01/10/19시", "02/11/20시", "03/12시", "04/13시", "05/14시"},
+            {"03/12/18시", "04/13/19시", "05/14/20시", "06/15/21시", "07/16/22시", "08/17/23시", "00/09시", "01/10시", "02/11시"},
+            {"00/09/15시", "01/10/16시", "02/11/17시", "03/12/18시", "04/13/19시", "05/14/20시", "06/21시", "07/22시", "08/23시"},
+            {"06/12/21시", "07/13/22시", "08/14/23시", "00/09/15시", "01/10/16시", "02/11/17시", "03/18시", "04/19시", "05/20시"},
+            {"03/09/18시", "04/10/19시", "05/11/20시", "06/12/21시", "07/13/22시", "08/14/23시", "00/15시", "01/16시", "02/17시"},
+            {"00/06/15시", "01/07/16시", "02/08/17시", "03/09/18시", "04/10/19시", "05/11/20시", "12/21시", "13/22시", "14/23시"}
         };
 
         for (String t : timeTable[day]) res.add("   [" + t + "]");
 
-        // 오픈 여부 
         int[] fieldNpcIds = {70086, 77108, 7320177, 7320179, 7320183, 7320190, 50000020, 7320148, 77103};
         for (int npcId : fieldNpcIds) res.add(CFieldCycleSystem.IsOpen(npcId) ? "401" : "399");
 

@@ -1,32 +1,28 @@
+// 월드에 새로 나타난 객체의 표시 정보를 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.character.combat.arena.dogfight.instance.CDogFightFighter;
-import l1j.server.server.model.npc.dialog.NPCTalkDataTable;
 import l1j.server.server.datatables.NpcMarkTable;
-import l1j.server.server.model.Instance.CPet;
-import l1j.server.server.model.Instance.CMagicDoll;
+import l1j.server.server.model.CPledge;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.CFieldObject;
-import l1j.server.server.model.Instance.CShopKeeper;
+import l1j.server.server.model.Instance.CMagicDoll;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.CNPC;
-import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.Instance.CPet;
+import l1j.server.server.model.Instance.CShopKeeper;
 import l1j.server.server.model.Instance.CSignBoard;
 import l1j.server.server.model.Instance.CSummon;
-import l1j.server.server.model.CPledge;
-import l1j.server.server.model.npc.dialog.CNpcTalkData;
-import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.animation.EActionCodes;
+import l1j.server.server.model.character.combat.arena.dogfight.instance.CDogFightFighter;
 import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.model.npc.dialog.CNpcTalkData;
+import l1j.server.server.model.npc.dialog.NPCTalkDataTable;
 import l1j.server.server.model.world.instance.shared.CEffectTrigger;
 import l1j.server.server.utils.GameUtils;
 
-/**
- * SC_WORLD_PUT_OBJECT_NOTI (0x0077) — 오브젝트 스폰 통보
- * server 원본과 필드번호·조건부 방출(has bit) 완전 동일.
- * 스폰 핫패스: encode() 1회 → Raw 공유 권장.
- */
 public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
 
     private long _bit;
@@ -71,8 +67,6 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
     private boolean _proclamation_siege_mark;
     private int _npc_class_id;
     private Companion _companion;
-
-    // ────────────── 표시용 헬퍼 ──────────────
 
     private static int get_presentation_npc_emblem(CNPC npc){
         if (npc.getNpcId() == 6200008) {
@@ -128,8 +122,6 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
         return npc.getStatus();
     }
 
-    // ────────────── 팩토리 (server 시그니처 유지) ──────────────
-
     public static SC_WORLD_PUT_OBJECT_NOTI newInstance(CEffectTrigger trigger){
         SC_WORLD_PUT_OBJECT_NOTI noti = new SC_WORLD_PUT_OBJECT_NOTI();
         noti.set_point(trigger.get_long_location_reverse());
@@ -164,7 +156,6 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
         return noti;
     }
 
-    /** 원본 메서드명(오타 포함) 유지 — 호출부 호환용 */
     public static SC_WORLD_PUT_OBJECT_NOTI newNameChat(CNPC npc, String name, boolean is_ghost){
         SC_WORLD_PUT_OBJECT_NOTI noti = new SC_WORLD_PUT_OBJECT_NOTI();
         noti.set_point(npc.getLongLocationReverse());
@@ -289,10 +280,7 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
         }
         return noti;
     }
-    
-    /**
-     * 마법인형 전용 팩토리
-     */
+
     public static SC_WORLD_PUT_OBJECT_NOTI newInstance(CMagicDoll doll){
         SC_WORLD_PUT_OBJECT_NOTI noti = new SC_WORLD_PUT_OBJECT_NOTI();
         if (doll == null) return noti;
@@ -314,7 +302,7 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
                 masterName = doll.getMaster().getName();
         } catch (Exception ignored) {}
 
-        noti.set_point(doll.getLongLocationReverse());  
+        noti.set_point(doll.getLongLocationReverse());
         noti.set_objectnumber(id);
         noti.set_objectsprite(spriteId);
         noti.set_action(status);
@@ -343,10 +331,6 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
         noti.set_boundarylevelindex(0);
         return noti;
     }
-   /* **
-    * 서먼(소환수) 전용 팩토리
-    * 주인 본인에게는 HP/MP 게이지(hitratio/manaratio) 노출, 타인에게는 미노출
-    */
    public static SC_WORLD_PUT_OBJECT_NOTI newInstance(CSummon summon, User viewer){
        SC_WORLD_PUT_OBJECT_NOTI noti = new SC_WORLD_PUT_OBJECT_NOTI();
        if (summon == null) return noti;
@@ -376,7 +360,6 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
                    isOwner = true;
                }
            }
-           
 
            if (isOwner) {
                int maxHp = summon.getMaxHp();
@@ -426,8 +409,6 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
     }
 
     private SC_WORLD_PUT_OBJECT_NOTI() {}
-
-    // ────────────── setter/has  ──────────────
 
     public void set_point(int v){ _bit |= 0x1L; _point = v; }
     public boolean has_point(){ return (_bit & 0x1L) != 0L; }
@@ -510,8 +491,6 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
     public void set_companion(Companion v){ _bit |= 0x8000000000L; _companion = v; }
     public boolean has_companion(){ return (_bit & 0x8000000000L) != 0L; }
 
-    // ────────────── 직렬화 ──────────────
-
     @Override
     public int msgId() { return ProtoMsg.SC_WORLD_PUT_OBJECT_NOTI; }
 
@@ -525,8 +504,6 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
                 _dialog_radius, _speed_value_flag, _second_speed_type, _explosion_remain_time_ms,
                 _proclamation_siege_mark, _npc_class_id, _companion);
     }
-
-    // ────────────── Companion 서브메시지 (field 40) ──────────────
 
     public static final class Companion {
         private double _move_delay_reduce;
@@ -542,14 +519,12 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
         }
     }
 
-
     private static void writeCompanionFields(ProtoWriter writer, double moveDelay, double attackDelay, int pvpRatio) {
         writer.doubleV(1, moveDelay);
         writer.doubleV(2, attackDelay);
         writer.uint32(3, pvpRatio);
     }
 
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(
             ProtoWriter w, long _bit, int _point, int _objectnumber, int _objectsprite, int _action, int _direction,
             int _lightRadius, int _objectcount, int _alignment, String _desc, String _title, int _speeddata, int _emotion,
@@ -706,13 +681,11 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
         }
     }
 
-    // Fields 1–24 and 26–28 are present even when zero. Field 25 (shop title) is absent.
     private static final long BASIC_FIELDS = ((1L << 28) - 1) & ~(1L << 24);
     private static final long MANA_RATIO = 1L << 29;
     private static final long SPEED_FIELDS = (1L << 34) | (1L << 35);
     private static final long EXPLOSION_TIME = 1L << 36;
 
-    // Keep the primitive direct path. Capture the caller-specific values before reserving a frame.
     private static boolean sendBasicNpc(CUserSocket recipient, long extraFields,
             int point, int id, int sprite, int action, int direction, int light, int alignment,
             String name, String title, int speed, int emotion, boolean ghost, boolean poisoned,
@@ -771,7 +744,6 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
         return writeNpcForSend(protoRecipient, npc, null);
     }
 
-    /** Freeze the current presentation once for all viewers of a rename. */
     public static CAsyncSendConstBuffer openNpcBroadcast(CNPC npc) {
         try (ProtoWriter writer = ProtoWriter.borrow()) {
             writeNpcForSend(null, npc, writer);
@@ -823,7 +795,6 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
                 double companionMoveDelay = 0;
                 double companionAttackDelay = 0;
                 int companionPvpRatio = 0;
-
 
                 boolean is_companion = npc instanceof CPet;
                 CPet companion_instance = is_companion ? (CPet)npc : null;

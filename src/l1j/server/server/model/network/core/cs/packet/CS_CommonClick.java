@@ -1,22 +1,4 @@
-/*
- * This program is free software; you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation; either version 2, or (at your option)
- * any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
- * General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA
- * 02111-1307, USA.
- *
- * http://www.gnu.org/copyleft/gpl.html
- */
-
+// 계정의 캐릭터 목록 조회 요청을 처리한다. (GPL 2 이상, 무보증. src/NOTICE.txt 참조)
 package l1j.server.server.model.network.core.cs.packet;
 
 import java.sql.SQLException;
@@ -26,8 +8,8 @@ import java.util.logging.Logger;
 
 import l1j.server.Config;
 import l1j.server.server.Account;
-import l1j.server.server.model.CWorld;
 import l1j.server.server.model.CPledge;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_CharAmount;
 import l1j.server.server.model.network.core.sc.packet.SC_CharPacks;
@@ -42,7 +24,7 @@ import l1j.server.server.storage.cached.CAccount;
 import l1j.server.server.storage.cached.CAccount.CharacterInfo;
 
 public class CS_CommonClick {
-	
+
     private static final Logger LOG = Logger.getLogger(CS_CommonClick.class.getName());
     private static final String C_COMMON_CLICK = "[C] C_CommonClick";
 
@@ -84,8 +66,6 @@ public class CS_CommonClick {
             final int accountKey = CacheD.accountOrderKey(account.getName());
             final CWorld world = CWorld.getInstance();
             final int ownerShard = client.affinityShard();
-            // The scan owns only the account. Deletion must reserve the character too,
-            // so it cannot wait for an older job that this account lane is blocking.
             for (int i = first; i < rows.size(); i++) {
                 final CharacterInfo entry = rows.get(i);
                 if (!entry.expired()) continue;
@@ -108,7 +88,6 @@ public class CS_CommonClick {
         }
         final String accountName = account.getName();
         try {
-            // Deletion may have been cancelled, refused, or committed. Only that path needs a fresh read.
             final List<CharacterInfo> rows = initialRows != null ? initialRows : CAccount.GetChars(accountName);
             try {
                 account.tamUpdate(account);
@@ -155,7 +134,6 @@ public class CS_CommonClick {
     private static void deleteExpiredCharacter(
             String account, CharacterInfo entry, CWorld world, int ownerShard) {
         try {
-            // Another queued account operation may have changed this row since the scan.
             if (!CDB.RequestDeleteExpiredCharacter(account, entry)) return;
         } catch (Exception e) {
             LOG.log(Level.WARNING, "Expired character delete failed: " + entry.name(), e);
@@ -172,7 +150,7 @@ public class CS_CommonClick {
     }
 
     private static void sendCharPack(CUserSocket client, CharacterInfo row) {
-        SC_CharPacks.send(client, 
+        SC_CharPacks.send(client,
                 row.name(), row.clanName(), row.type(), row.sex(), row.lawful(),
                 row.hp(), row.mp(), row.ac(), row.level(), row.str(), row.dex(),
                 row.con(), row.wis(), row.cha(), row.intel(), row.accessLevel(), row.birth());
@@ -182,9 +160,6 @@ public class CS_CommonClick {
         submitCharList(client, false);
     }
 
-    /** Account-ordered DB read replaces a synchronous countCharacters() on the
-     * CIO owner. Count and packets use the SAME snapshot on the SAME session.
-     */
     public static void sendCharAmountAndPacks(CUserSocket client) {
         submitCharList(client, true);
     }

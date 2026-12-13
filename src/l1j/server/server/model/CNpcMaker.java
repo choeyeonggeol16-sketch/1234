@@ -1,8 +1,6 @@
+// 설정된 수와 위치에 맞춰 NPC를 생성하고 다시 배치한다.
 package l1j.server.server.model;
 
-import l1j.server.server.model.npc.spawn.group.CMobGroupInfo;
-import l1j.server.server.model.npc.spawn.group.CMobGroupSpawn;
-import l1j.server.server.datatables.CObjectDB;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 import java.util.concurrent.atomic.AtomicIntegerFieldUpdater;
@@ -11,6 +9,7 @@ import java.util.logging.Logger;
 
 import l1j.server.Config;
 import l1j.server.server.IdFactory;
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
@@ -20,6 +19,8 @@ import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.map.CWorldMap;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
+import l1j.server.server.model.npc.spawn.group.CMobGroupInfo;
+import l1j.server.server.model.npc.spawn.group.CMobGroupSpawn;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.templates.CNPCClassConst;
 
@@ -27,10 +28,6 @@ public class CNpcMaker {
 
     private static final Logger _log = Logger.getLogger(CNpcMaker.class.getName());
 
-    /*
-     * Local timer ids for the CIO-backed NpcMaker bridge.
-     * These numeric ids are our implementation detail, not reference design ids.
-     */
     public static final int TIMER_NPC_MAKER_WAKE = 1;
     public static final int TIMER_NPC_MAKER_RESPAWN = 2;
 
@@ -73,10 +70,8 @@ public class CNpcMaker {
     private static final long SLOT_PHASE_MASK = (1L << SLOT_PHASE_BITS) - 1;
     private static final long MAX_SPAWN_EPOCH = Long.MAX_VALUE >>> SLOT_PHASE_BITS;
 
-    /** 생성 실패 시 busy-loop를 피하면서 population을 다시 채우는 재시도 간격. */
     private static final long SPAWN_RETRY_MS = 1_000L;
 
-    /** Maker 하나가 owner를 독점하지 않도록 한 번에 처리할 due slot 상한. */
     private static final int MAKER_STEP_BUDGET = 32;
 
     private static final AtomicIntegerFieldUpdater<CNpcMaker> NPC_MAKER_QUEUED =
@@ -95,33 +90,22 @@ public class CNpcMaker {
     @SuppressWarnings("unused")
     private volatile int _npcMakerQueued;
 
-    // The epoch and phase share the CAS word. The winning producer publishes
-    // the full reuse ID and death timestamp before the READY release-store.
     private long[] _slotWords;
     private long[] _respawnAtMs;
     private int[] _respawnObjectId;
     private long[] _decayAtMs;
 
-    /** Initialized before the first spawn is published. Slot 1 keeps its external number. */
     private boolean _singleSlot;
     private long _singleSlotWord;
-    // Exact slot deadline for a single spawn, minimum WAIT deadline otherwise.
     private long _nextRespawnAtMs = Long.MAX_VALUE;
     private int _singleRespawnObjectId;
     private long _singleDecayAtMs;
     private long _nextSpawnEpoch;
     private volatile boolean _retired;
 
-    /** 통계/검증용. write는 owner-only, 외부 조회를 위해 volatile. */
     private volatile int _activeSpawnCount;
     private volatile int _pendingRespawnCount;
 
-    /**
-     * CIO shared wheel timer generation.
-     *
-     * NPC owner만 변경한다. 새로운 decay wake가 들어오면 generation을
-     * 전진시켜 이미 wheel에 남아 있는 이전 respawn task를 stale 처리한다.
-     */
     private volatile int _npcMakerTimerGeneration;
 
     public CNpcMaker(CNPCClassConst mobTemplate) throws SecurityException, ClassNotFoundException {
@@ -314,8 +298,6 @@ public class CNpcMaker {
         _singleSlot = _maximumCount == 1;
         if (!_singleSlot) {
             _slotWords = new long[size];
-            // Slots start at 1. Reuse index 0 for the first 64 flags. Larger
-            // makers append one word per extra block to each existing array.
             final int indexedSize = size + Math.max(0, (_maximumCount - 1) >> 6);
             _respawnAtMs = new long[indexedSize];
             _respawnObjectId = new int[size];
@@ -362,7 +344,6 @@ public class CNpcMaker {
         doSpawn(spawnNumber, 0);
     }
 
-    /** Compatibility for one-off placement. Managed slots are advanced by their owner timer. */
     public synchronized void doSpawn(int spawnNumber, int objectId) {
         if (!_retired && !_singleSlot && _slotWords == null) doSpawnInternal(spawnNumber, objectId, false);
     }
@@ -384,12 +365,6 @@ public class CNpcMaker {
                 || (timerId == TIMER_NPC_MAKER_RESPAWN && generation == _npcMakerTimerGeneration));
     }
 
-    /**
-     * 실제 NPC 생성 primitive.
-     *
-     * true  : 최소한 world object 등록까지 성공하여 slot을 ACTIVE로 볼 수 있음
-     * false : world 등록 전에 실패. NpcMaker가 동일 slot을 재시도해야 함
-     */
     private boolean doSpawnInternal(int spawnNumber, int objectId, boolean managed) {
         final CWorld world = CWorld.getInstance();
         final CMobGroupSpawn groupSpawner = CMobGroupSpawn.getInstance();
@@ -457,7 +432,6 @@ public class CNpcMaker {
             }
 
             if (createsMonster) {
-                // Failed slots can retry without constructing a throwaway monster.
                 if (tryCount > 50) return false;
                 mob = CObjectDB.CreateNPC(_template);
                 if (mob == null) return false;
@@ -488,8 +462,6 @@ public class CNpcMaker {
 
             if (getGroupId() != 0) group = groupSpawner.prepareGroup(mob, getGroupId());
 
-            // Arm this cohort before exposing it. A newborn may be deleted
-            // before this owner returns from world publication or group creation.
             if (managed) setSlotWord(spawnNumber, slotWord(epoch, SLOT_ACTIVE));
             storedInWorld = world.storeAndEnterWorldIfAbsent(mob);
             if (!storedInWorld && objectId != 0) {
@@ -561,25 +533,11 @@ public class CNpcMaker {
     private boolean isRandomSpawn() {
         return getRandomx() != 0 || getRandomy() != 0;
     }
-  
+
     public long calcRespawnDelayPublic() {
         return calcRespawnDelay();
     }
 
-    // ---------------------------------------------------------------------
-    // CIO-backed NpcMaker bridge.
-    //
-    // external thread:
-    //   npcMakerPublishDecay() + CIOThreadCallback.wakeNpcMaker()
-    //
-    // owner CIOThread only:
-    //   TimerExpired()
-    //   npcMakerDrainDecayEvents()
-    //   npcMakerStep()
-    //   npcMakerRecover()
-    // ---------------------------------------------------------------------
-
-    /** The callback identifies the NPC or group cohort, even for a reused ID. */
     public final boolean npcMakerPublishDecay(int spawnNumber, long epoch, int objectId, long deathAtMs) {
         if (_retired || epoch <= 0L || epoch > MAX_SPAWN_EPOCH
                 || !validSlot(spawnNumber)) return false;
@@ -589,8 +547,6 @@ public class CNpcMaker {
         else _decayAtMs[spawnNumber] = deathAtMs;
         setSlotWord(spawnNumber, slotWord(epoch, SLOT_READY));
         if (!_singleSlot) {
-            // Publish last. A concurrent drain either takes this bit or leaves
-            // it for the following wake. Only the epoch CAS winner can add it.
             final int bit = spawnNumber - 1;
             SLOT_WORD_HANDLE.getAndBitwiseOr(_decayAtMs, maskIndex(bit >>> 6), 1L << (bit & 63));
         }
@@ -620,7 +576,6 @@ public class CNpcMaker {
         } else if (_slotWords != null) {
             for (int block = 0, blocks = maskCount(); block < blocks; block++) {
                 final int index = maskIndex(block);
-                // Atomic exchange keeps notifications arriving on the same word.
                 long ready = (long) SLOT_WORD_HANDLE.getAndSet(_decayAtMs, index, 0L);
                 while (ready != 0L) {
                     final int slot = (block << 6) + Long.numberOfTrailingZeros(ready) + 1;
@@ -637,7 +592,6 @@ public class CNpcMaker {
         _pendingRespawnCount++;
     }
 
-    // Only the owner writes the WAIT masks, deadlines and their minimum.
     private void RegisterRespawn(int slot, long deadline) {
         if (_singleSlot) {
             _nextRespawnAtMs = deadline;
@@ -699,11 +653,9 @@ public class CNpcMaker {
         _npcMakerQueued = 0;
     }
 
-    /** 현재 Maker가 가진 가장 빠른 WAIT_RESPAWN deadline. owner thread 전용. */
     public final synchronized long npcMakerNextDeadlineMs() {
         if (_retired || _nextRespawnAtMs == Long.MAX_VALUE) return -1L;
         if (_nextRespawnAtMs > 0L) return _nextRespawnAtMs;
-        // Preserve the legacy positive-deadline filter on nonpositive clocks.
         if (_singleSlot || _slotWords == null) return -1L;
         long next = Long.MAX_VALUE;
         for (int slot = 1; slot < _slotWords.length; slot++) {
@@ -713,7 +665,6 @@ public class CNpcMaker {
         return next == Long.MAX_VALUE ? -1L : next;
     }
 
-    /** Existing CIO owner. Preserve ascending slot order even for tied deadlines. */
     public final synchronized long npcMakerStep(final long nowMs) {
         if (_retired || (!_singleSlot && _slotWords == null)) return -1L;
         if (_nextRespawnAtMs > nowMs) return npcMakerNextDeadlineMs();
@@ -724,8 +675,6 @@ public class CNpcMaker {
             _nextRespawnAtMs = Long.MAX_VALUE;
             currentNow = DoRespawn(1);
         } else {
-            // Rebuild the minimum in the same pass that consumes due entries.
-            // A failed slot is re-registered for retry but never retried here.
             _nextRespawnAtMs = Long.MAX_VALUE;
             int budget = MAKER_STEP_BUDGET;
             for (int block = 0, blocks = maskCount(); block < blocks; block++) {
@@ -777,7 +726,6 @@ public class CNpcMaker {
         return currentNow;
     }
 
-    /** Rebuild from the authoritative phases only on an exceptional owner exit. */
     public final synchronized long npcMakerRecover(final long nowMs) {
         if (_retired) return -1L;
         if (_singleSlot) {
@@ -804,26 +752,11 @@ public class CNpcMaker {
         return _pendingRespawnCount;
     }
 
-    /**
-     * CIO raw timer callback.
-     *
-     * WAKE:
-     *   외부 producer가 publish한 decay mailbox를 owner state로 commit하고
-     *   기존 respawn timer generation을 무효화한 뒤 가장 빠른 deadline을 다시 건다.
-     *
-     * RESPAWN:
-     *   generation이 현재 값과 일치할 때만 due slot을 처리한다.
-     */
     public final synchronized void TimerExpired(final int timerId, final int generation) {
         if (_retired) return;
         if (timerId == TIMER_NPC_MAKER_WAKE) {
-            /*
-             * 먼저 queued flag를 내린다.
-             * 이후 새 decay가 들어오면 owner 처리 중에도 다음 wake를 다시 publish할 수 있다.
-             */
             npcMakerClearQueued();
 
-            // The wheel can reclaim the old generation during its next scan.
             nextNpcMakerTimerGeneration();
 
         } else if (timerId == TIMER_NPC_MAKER_RESPAWN) {
@@ -839,22 +772,11 @@ public class CNpcMaker {
         long nextDeadline;
 
         try {
-            /*
-             * timer 만료 직전에 새 decay가 publish됐어도 한 owner에서 함께 commit한다.
-             */
             npcMakerDrainDecayEvents();
 
-            /*
-             * due slot은 최대 MAKER_STEP_BUDGET까지만 처리한다.
-             * 더 남아 있으면 npcMakerStep()이 near-future deadline을 반환하여
-             * CIO에 제어권을 돌려준 뒤 다시 실행된다.
-             */
             nextDeadline = npcMakerStep(nowMs);
 
         } catch (Throwable t) {
-            /*
-             * SPAWNING으로 남은 slot을 WAIT_RESPAWN으로 되돌리고 재시도한다.
-             */
             nextDeadline = npcMakerRecover(nowMs());
 
             _log.log(

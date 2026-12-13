@@ -1,3 +1,4 @@
+// 장비 강화와 보유 재화 순위를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import java.sql.Connection;
@@ -7,10 +8,11 @@ import java.sql.SQLException;
 
 import l1j.server.DatabaseFactory;
 import l1j.server.server.Opcodes;
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-
+import l1j.server.server.templates.CItemConstInfo;
 import l1j.server.server.utils.SQLUtil;
 
 public final class SC_EnchantRanking {
@@ -38,7 +40,7 @@ private final int[] _value = new int[10];
 public Data(User pc, int number) {
 		_number = number;
 		_date = RankingBoardPacket.date();
-		
+
 		String title = "랭킹";
 		switch (number) {
 			case 1: title = "무기 인챈트 랭킹"; break;
@@ -62,7 +64,7 @@ private void loadRankData(int number) {
 		ResultSet rs = null;
 		try {
 			con = DatabaseFactory.getInstance().getConnection();
-            final var catalog = l1j.server.server.datatables.CObjectDB.LoadItem();
+            final var catalog = CObjectDB.LoadItem();
             final int currencyId = number == 3 ? 40308 : number == 5 ? 600254 : number == 7 ? 400254 : 0;
             if (currencyId != 0 && !catalog._etcitems.containsKey(currencyId)) return;
             final int[] rankedIds = number == 1 ? catalog._weapons.keys()
@@ -117,7 +119,7 @@ private void loadRankData(int number) {
 				while (rs.next() && i < 10) {
 					_value[i] = rs.getInt(1);
 					final int itemId = rs.getInt(2);
-                    final var item = number == 1 ? (l1j.server.server.templates.CItemConstInfo) catalog._weapons.get(itemId) : catalog._armors.get(itemId);
+                    final var item = number == 1 ? (CItemConstInfo) catalog._weapons.get(itemId) : catalog._armors.get(itemId);
                     _name[i] = item == null ? Integer.toString(itemId) : item.getName();
 					_name1[i] = rs.getString(3);
 					i++;
@@ -134,7 +136,7 @@ private void loadRankData(int number) {
 					i++;
 				}
 			}
-			
+
 			while (i < 10) {
 				if (_name[i] == null) {
 					_name[i] = "없음.";
@@ -142,7 +144,6 @@ private void loadRankData(int number) {
 				i++;
 			}
 		} catch (SQLException e) {
-			// 예외 처리
 		} finally {
 			SQLUtil.close(rs);
 			SQLUtil.close(pstm);

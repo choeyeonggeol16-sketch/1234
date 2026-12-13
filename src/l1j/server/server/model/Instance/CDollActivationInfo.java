@@ -1,9 +1,11 @@
+// 소환한 마법인형의 활성화와 해제 상태를 개별적으로 기록한다.
 package l1j.server.server.model.Instance;
 
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicIntegerFieldUpdater;
+
 import l1j.server.server.model.item.doll.CDoll;
 
-/** One activation's state; the shared template has no owner-specific data. */
 final class CDollActivationInfo {
     private static final int ACTIVATING = 0;
     private static final int ACTIVE = 1;
@@ -25,7 +27,7 @@ final class CDollActivationInfo {
     private volatile int state;
 
     CDollActivationInfo(CDoll template, int itemObjectId, int itemLevel, long durationMillis) {
-        this.template = java.util.Objects.requireNonNull(template);
+        this.template = Objects.requireNonNull(template);
         this.itemObjectId = itemObjectId;
         this.itemLevel = itemLevel;
         this.expiresAtNanos = System.nanoTime() + durationMillis * 1_000_000L;
@@ -46,14 +48,12 @@ final class CDollActivationInfo {
         return observed != ACTIVATING && observed != ACTIVE && observed != PUBLISHING;
     }
 
-    /** Only the activation owner calls this, after completing all publication. */
     boolean finishActivation() {
         if (STATE.compareAndSet(this, ACTIVATING, ACTIVE)) return true;
         if (STATE.compareAndSet(this, RETIRE_REQUESTED, RETIRED)) return false;
         throw new IllegalStateException("Doll activation already completed");
     }
 
-    /** True grants logical cleanup; during activation defer to its owner. */
     boolean retire() {
         for (;;) {
             final int observed = state;
@@ -68,12 +68,10 @@ final class CDollActivationInfo {
         }
     }
 
-    /** Called only for actual projection movement, not idle/frozen timer ticks. */
     boolean beginProjectionUpdate() {
         return STATE.compareAndSet(this, ACTIVE, PUBLISHING);
     }
 
-    /** Release the publication lease; true transfers physical removal to this caller. */
     boolean finishProjectionUpdate() {
         for (;;) {
             final int observed = state;
@@ -88,7 +86,6 @@ final class CDollActivationInfo {
         }
     }
 
-    /** Logical cleanup has completed. Defer only physical removal until publication ends. */
     boolean claimProjectionRemoval() {
         for (;;) {
             final int observed = state;

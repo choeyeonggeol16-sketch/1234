@@ -1,12 +1,13 @@
+// 레이드 보스의 광역 효과를 바깥에서 안쪽으로 좁혀 가며 실행한다.
 package l1j.server.server.model.world.instance.raid.boss.skill;
 
 import java.util.ArrayList;
 
-import l1j.server.server.model.world.instance.CInstantZoneEvents;
-import l1j.server.server.model.world.instance.raid.RaidSpace;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
+import l1j.server.server.model.world.instance.CInstantZoneEvents;
+import l1j.server.server.model.world.instance.raid.RaidSpace;
 
 public class WideArea extends RaidBossSkill{
 
@@ -58,7 +59,6 @@ public class WideArea extends RaidBossSkill{
         }
     }
 
-    /** 원형으로 조여오는 이펙트 **/
     public class tightenEffectThread implements Runnable{
         private CNPC 			_own;
         private ArrayList<User> _pcs;
@@ -79,24 +79,19 @@ public class WideArea extends RaidBossSkill{
             double cy	= _own.getY();
             int rx		= 0;
             int ry		= 0;
-            // [TEST] S_EffectLocation 임시 주석 처리 - 3.8 미지원 effectId 크래시 원인 확인용
             long eff = 0L;
             for(int z=_range; z>=1 && !CInstantZoneEvents.isStopping(); z-=3){
                 for(int i=1; i<=360; i += radX){
                     rx		= (int)(cx+Math.cos(i) * radX);
                     ry		= (int)(cy+Math.sin(i) * radY);
-                    //eff		= new S_EffectLocation(rx, ry, _effect);
                     for(User pc : _pcs){
                         if(pc == null || pc.getMapId() != _own.getMapId())
                             continue;
-                        // [TEST] eff 전송 주석 - S_EffectLocation 미생성으로 NPE 방지
-                        //pc.sendPackets(eff, false);
                         if(!pc.isDead() && pc.getX() == rx && pc.getY() == ry){
                             if(isSkillSet(_own, pc))
                                 pc.receiveDamage(_own, 500);
                         }
                     }
-                    //eff.clear();
                 }
                 try {
                     Thread.sleep(300);

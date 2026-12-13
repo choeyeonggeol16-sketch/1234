@@ -1,11 +1,12 @@
+// 월드 객체에 고유 번호를 발급한다.
 package l1j.server.server;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.logging.Level;
 import java.util.logging.Logger;
+
 import l1j.server.DatabaseFactory;
 
 public class IdFactory {
@@ -36,8 +37,6 @@ public class IdFactory {
 	}
 
 	private void loadState() {
-        // Select one indexed high-water mark per source before combining tables.
-        // Package gifts reserve persistent IDs even before anyone withdraws them.
         String sql = "SELECT MAX(id)+1 AS nextid FROM ("
                 + "SELECT MAX(id) AS id FROM character_items UNION ALL "
                 + "SELECT MAX(id) AS id FROM character_teleport UNION ALL "
@@ -65,10 +64,7 @@ public class IdFactory {
             if (id >= Integer.MAX_VALUE)
                 throw new IllegalStateException("Persistent object ID overflow: " + id);
 			_curId = (int) id;
-	//		_log.info("■ 오브젝트ID 초기화 완료: " + _curId);
 		} catch (SQLException e) {
-            // Generating an ID from a zero/uninitialized cursor is unsafe:
-            // it may collide with a character or warehouse item after restart.
             throw new IllegalStateException("IdFactory cannot verify persisted object ID high-water mark", e);
 		}
 	}

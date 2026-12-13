@@ -1,18 +1,11 @@
+// 몬스터 도감의 항목 상태 변화를 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.MonsterBook.MonsterBookV2Info;
 import l1j.server.server.packets.Protocol.MainServer.Proto.MonsterBook.eMonsterBookV2DeckState;
 
-/**
- * SC_MONSTER_BOOK_V2_UPDATE_STATE_NOTI (0x032E) — 도감 덱 상태 갱신 통지.
- * 와이어: deck_index(f1, varint), state(f2, enum)
- */
 public final class SC_MONSTER_BOOK_V2_UPDATE_STATE_NOTI extends ProtoPacket {
 
     private int _deckIndex;
@@ -26,10 +19,9 @@ public final class SC_MONSTER_BOOK_V2_UPDATE_STATE_NOTI extends ProtoPacket {
 
     public static void send(User pc, MonsterBookV2Info.DeckT deck) {
         if (pc == null || deck == null) return;
-        
+
         int pWire_deckIndex = 0;
         eMonsterBookV2DeckState pWire_state = null;
-
 
         { pWire_deckIndex = (deck.get_index()); }
         { pWire_state = (deck.get_state()); }
@@ -50,10 +42,6 @@ public final class SC_MONSTER_BOOK_V2_UPDATE_STATE_NOTI extends ProtoPacket {
         if (_state != null) w.enumV(2, _state.toInt());
     }
 
-  
-
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, int _deckIndex, eMonsterBookV2DeckState _state) {
         w.uint32(1, _deckIndex);
             if (_state != null) w.enumV(2, _state.toInt());
@@ -83,7 +71,6 @@ public final class SC_MONSTER_BOOK_V2_UPDATE_STATE_NOTI extends ProtoPacket {
     private static boolean sendCtor(CUserSocket protoRecipient) {
         int proto45_deckIndex = 0;
         eMonsterBookV2DeckState proto45_state = null;
-
 
         return sendFields(protoRecipient, proto45_deckIndex, proto45_state);
     }

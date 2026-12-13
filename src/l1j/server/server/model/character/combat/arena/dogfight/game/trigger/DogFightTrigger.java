@@ -1,9 +1,10 @@
+// 투견 경기 이벤트별 실행 동작을 구성한다.
 package l1j.server.server.model.character.combat.arena.dogfight.game.trigger;
-
-import l1j.server.server.model.item.CDefinitionScript;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+
+import l1j.server.server.model.item.CDefinitionScript;
 
 public class DogFightTrigger {
 	public static DogFightTrigger newInstance(ResultSet rs) throws SQLException {

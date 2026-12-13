@@ -1,21 +1,4 @@
-/*
- * This program is free software; you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation; either version 2, or (at your option)
- * any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA
- * 02111-1307, USA.
- *
- * http://www.gnu.org/copyleft/gpl.html
- */
+// 여러 자료형의 값을 이진 형식으로 기록한다. (GPL 2 이상, 무보증. src/NOTICE.txt 참조)
 package l1j.server.server.utils;
 
 import java.io.ByteArrayOutputStream;
@@ -28,7 +11,7 @@ public class BinaryOutputStream extends OutputStream {
 	public BinaryOutputStream(int capacity){
 		_bao = new ByteArrayOutputStream(capacity);
 	}
-	
+
 	public BinaryOutputStream() {
 		_bao = new ByteArrayOutputStream();
 	}
@@ -57,14 +40,14 @@ public class BinaryOutputStream extends OutputStream {
 			e.printStackTrace();
 		}
 	}
-	
+
 	public void writeD(int value) {
 		_bao.write(value & 0xff);
 		_bao.write(value >> 8 & 0xff);
 		_bao.write(value >> 16 & 0xff);
 		_bao.write(value >> 24 & 0xff);
 	}
-	
+
 	public void writeD(long value) {
 		_bao.write((int) (value & 0xff));
 		_bao.write((int) (value >> 8 & 0xff));
@@ -129,7 +112,7 @@ public class BinaryOutputStream extends OutputStream {
 
 		_bao.write(0);
 	}
-	
+
 	public void writeBit(long value) {
 		if (value < 0L) {
 			String stringValue = Integer.toBinaryString((int) value);

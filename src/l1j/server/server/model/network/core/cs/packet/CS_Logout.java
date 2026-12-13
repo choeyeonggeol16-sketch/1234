@@ -1,3 +1,4 @@
+// 로그아웃 요청을 처리한다.
 package l1j.server.server.model.network.core.cs.packet;
 
 import java.util.logging.Level;
@@ -13,8 +14,6 @@ public final class CS_Logout {
     public static void handle(CUserSocket client) {
         if (client == null || !client.isConnected()) return;
         try {
-            // A live character or an in-flight offline-shop retirement still
-            // owns persistent state. Keep the existing terminal release path.
             if (!client.logoutAccountForRelogin()) client.kick();
         } catch (RuntimeException failure) {
             LOG.log(Level.WARNING, "Account logout failed; closing session", failure);

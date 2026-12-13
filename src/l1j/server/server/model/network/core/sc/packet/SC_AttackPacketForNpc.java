@@ -1,3 +1,4 @@
+// 몬스터의 공격 동작과 대상 정보를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
@@ -90,7 +91,6 @@ public final class SC_AttackPacketForNpc {
 				|| !connection.isClientConnected()) {
 			return false;
 		}
-
 
 		final CIOFrame frame =
 				connection.beginDirectFrame(

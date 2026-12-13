@@ -1,3 +1,4 @@
+// 상인이 사고파는 상품 목록을 읽어 상인별로 정리한다.
 package l1j.server.server.model.shop;
 
 import java.sql.SQLException;
@@ -10,7 +11,6 @@ import java.util.concurrent.ConcurrentMap;
 import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.templates.CShopItem;
 
-/** One index per ShopTable generation. A catalog owns both its revision and its live stock. */
 final class BuySellListCache {
     private final ConcurrentMap<Integer, CBuySell> byNpc = new ConcurrentHashMap<>();
 
@@ -25,7 +25,6 @@ final class BuySellListCache {
             if (npcId != next) {
                 if (npcId != -1) {
                     cache.register(npcId, new CBuySell(npcId, sales, purchases));
-                    // CBuySell snapshots the row order, so only the staging lists are reused.
                     sales.clear();
                     purchases.clear();
                 }

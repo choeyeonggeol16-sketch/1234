@@ -1,3 +1,4 @@
+// 아이템 사용과 캐릭터 저장 요청을 데이터베이스 작업으로 전달한다.
 package l1j.server.server.model.network.core.cs.packet;
 
 import java.sql.SQLException;
@@ -13,30 +14,24 @@ import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.inventory.warehouse.WarehouseManager;
 import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.map.CWorldMap;
-import l1j.server.server.storage.CacheD;
 import l1j.server.server.storage.CUserDb;
+import l1j.server.server.storage.CacheD;
 import l1j.server.server.storage.cached.CAccount;
+import l1j.server.server.storage.cached.CTransaction;
 import l1j.server.server.storage.cached.CUser;
 import l1j.server.server.storage.cached.CUser.CharacterSnapshot;
 import l1j.server.server.storage.cached.CWareHouse;
-import l1j.server.server.storage.cached.CTransaction;
 
 public final class CDB {
     private static final int CHARACTER_IDENTITY_LANE = CacheD.accountOrderKey("$character-create");
 
     private CDB() {}
 
-    // The existing transaction writes through CacheD. Its callback is invoked
-    // after durable commit and inventory replay on the original CIO owner.
     public static void RequestUseItem(User pc, CInventoryTransaction tx,
             Runnable afterCommitted) {
-        // Effects can unequip gear, start a new receipt or save character
-        // progression. Run them on the validated CIO owner only AFTER both the
-        // inventory reservation and CacheD's owner-apply barrier are retired.
         tx.commitAfterInventoryRelease(() -> CUserPacketHandler.OnReplyUseItemPacket(pc, afterCommitted));
     }
 
-    /** True means the snapshot was accepted, unchanged or skipped during stat reset. */
     public static boolean SendSaveCharacterInfo(User pc) {
         pc.lockUserState();
         try {
@@ -192,7 +187,6 @@ public final class CDB {
         }
     }
 
-    /** Detached login state; some saved health or mana may require equipped items or active buffs. */
     public static final class LoginVitals {
         private int savedHp, savedMp, initialHp, initialMp;
 

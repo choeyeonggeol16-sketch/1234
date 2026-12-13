@@ -1,12 +1,13 @@
+// 보물 상자에서 나올 아이템의 확률과 수량 및 강화 상태를 관리한다.
 package l1j.server.server.model.item;
 
-import l1j.server.server.datatables.CObjectDB;
 import java.io.File;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -18,16 +19,20 @@ import javax.xml.bind.annotation.XmlAttribute;
 import javax.xml.bind.annotation.XmlElement;
 import javax.xml.bind.annotation.XmlRootElement;
 import l1j.server.Config;
-import java.util.ArrayList;
+import l1j.server.server.IdFactory;
+import l1j.server.server.datatables.CObjectDB;
+import l1j.server.server.datatables.ClanTable;
+import l1j.server.server.model.CPledge;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.item.RandomBoxItemAnnouncer.Announcement;
+import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
+import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.templates.CEtcItem;
-import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.model.Instance.User;
-
-import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.templates.CItemConstInfo;
 
 @XmlAccessorType(XmlAccessType.FIELD)
 public class CTreasureBox {
@@ -61,13 +66,13 @@ public class CTreasureBox {
 
 		@XmlAttribute(name = "Identi")
 		private boolean _identified;
-		
+
 		@XmlAttribute(name = "Time")
 		private int _time;
-		
+
 		@XmlAttribute(name = "Bless")
 		private int _bless = 1;
-		
+
 		private int _chance;
 
 		@XmlAttribute(name = "Chance")
@@ -83,17 +88,14 @@ public class CTreasureBox {
 			return _count;
 		}
 
-		// 아이템 인첸트 레벨
 		public int getEnchant() {
 			return _enchant;
 		}
 
-		// 속성 인첸트 레벨
 		public int getAttr() {
 			return _attr;
 		}
 
-		// 확인 상태
 		public boolean getIdentified() {
 			return _identified;
 		}
@@ -101,11 +103,11 @@ public class CTreasureBox {
 		public double getChance() {
 			return _chance;
 		}
-		
+
 		public int getTime(){
 			return _time;
 		}
-		
+
 		public int getBless(){
 			return _bless;
 		}
@@ -117,8 +119,6 @@ public class CTreasureBox {
 
 	private static final String PATH = "./data/xml/Item/TreasureBox.xml";
 
-	// Build a complete new definition snapshot before publishing it. A reload
-	// must not keep definitions deleted from the XML or expose a partial map.
 	private static volatile HashMap<Integer, CTreasureBox> _dataMap = new HashMap<>();
 
 	public static CTreasureBox get(int id) {
@@ -168,7 +168,6 @@ public class CTreasureBox {
 	}
 
 	public static boolean load() {
-		// System.out.print("■ 트래져박스 데이터 .......................... ");
 		try {
 			JAXBContext context = JAXBContext.newInstance(CTreasureBox.TreasureBoxList.class);
 
@@ -187,13 +186,9 @@ public class CTreasureBox {
 		} catch (Exception e) {
 			_log.log(Level.SEVERE, PATH + "의 로드에 실패.", e);
 			return false;
-			//System.exit(0);
 		}
-		// System.out.println("■ 로딩 정상 완료 " + timer.get() + "ms");
 	}
 
-
-    // Invalid/unconfigured boxes fail closed rather than using the legacy reward-first path.
     public boolean supportsAtomicOpen() { return true; }
 
     private static final int[] ERZABE_REWARDS = {3000090,3000096,41148};
@@ -211,18 +206,12 @@ public class CTreasureBox {
         openAtomic(pc,source,null);
     }
 
-    /** All inventory and optional clan SQL changes commit in one CacheD receipt.
-     * The callback (also used by starter support items) runs only after owner replay.
-     */
     public void openAtomic(User pc, CItem source, Runnable afterCommitted) {
         openAtomic(pc, source, null, afterCommitted);
     }
 
-    /** Optional item-use settlement is staged before the same inventory COMMIT.
-     * The callback must only stage SQL, never change live owner state.
-     */
     public void openAtomic(User pc, CItem source,
-                           java.util.function.Consumer<CInventoryTransaction> prepareSettlement,
+                           Consumer<CInventoryTransaction> prepareSettlement,
                            Runnable afterCommitted) {
         if (pc == null || source == null || source.getItemId() != getBoxId()
                 || pc.getInventory().GetByServerID(source.getId()) != source) return;
@@ -241,7 +230,7 @@ public class CTreasureBox {
                 : sandworm ? SANDWORM_REWARDS[GameRandom.nextInt(SANDWORM_REWARDS.length)] : 0;
         final int delay=((CEtcItem)source.getItem()).get_delayEffect();
         final long now=System.currentTimeMillis();
-        final l1j.server.server.model.CPledge clan=(_type==TYPE.SPECIFIC
+        final CPledge clan=(_type==TYPE.SPECIFIC
                 && boxId==Config.보스한입상자번호 && Config.혈맹포인트여부2
                 && pc.getClanid()!=0) ? pc.getClan() : null;
         final int pointDelta=clan==null ? 0 : Config.혈맹포인트카운트22;
@@ -275,8 +264,6 @@ public class CTreasureBox {
                     prepareReward(tx,outputs,spec.getItemId(),spec.getCount(),enchant,
                             _type==TYPE.SPECIFIC ? spec.getAttr():0,spec.getBless(),
                             spec.getTime(),now,spec.getChance()>0);
-                    // Legacy RANDOM_SPECIFIC terminates after random success:
-                    // fixed rewards later in XML were never awarded.
                     if (_type!=TYPE.SPECIFIC && spec.getChance()>0) break;
                 }
             }
@@ -284,7 +271,7 @@ public class CTreasureBox {
                 SC_SystemMessage.send(pc,"보물상자 보상을 확인하지 못했습니다.");return;
             }
             if (pointDelta>0)
-                l1j.server.server.datatables.ClanTable.stageWarPointDelta(tx,clan,pointDelta);
+                ClanTable.stageWarPointDelta(tx,clan,pointDelta);
             if (prepareSettlement != null) prepareSettlement.accept(tx);
             tx.onFailure(()->SC_SystemMessage.send(pc,
                     "보물상자 사용을 저장하지 못했습니다. 보유 아이템을 확인해 주세요."));
@@ -318,12 +305,10 @@ public class CTreasureBox {
                                int itemId,int count,int enchant,int attr,int bless,
                                int minutes,long now,boolean randomReward) {
         if(count<=0) throw new IllegalStateException("Nonpositive treasure reward: "+itemId);
-        // Never register a speculative reward in CWorld before its DB receipt.
-        // ItemTable.createItem() publishes immediately and leaves a ghost on rollback.
-        final l1j.server.server.templates.CItemConstInfo template=CObjectDB.GetItem(itemId);
+        final CItemConstInfo template=CObjectDB.GetItem(itemId);
         if(template==null) throw new IllegalStateException("Missing treasure reward: "+itemId);
         CItem reward=new CItem(template,count);
-        reward.setId(l1j.server.server.IdFactory.getInstance().nextId());
+        reward.setId(IdFactory.getInstance().nextId());
         reward.setEnchantLevel(enchant);reward.setBless(bless);
         reward.setIdentified(true);
         if(_type==TYPE.SPECIFIC) reward.setAttrEnchantLevel(attr);

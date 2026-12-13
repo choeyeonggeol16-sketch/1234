@@ -1,29 +1,34 @@
+// 창고에 맡길 소지품을 다시 확인하고 입고 내역을 일괄 처리한다.
 package l1j.server.server.model.inventory;
 
+import java.util.concurrent.RejectedExecutionException;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
 import l1j.server.Config;
-import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.warehouse.ClanWarehouse;
+import l1j.server.server.model.inventory.warehouse.ElfWarehouse;
+import l1j.server.server.model.inventory.warehouse.PrivateWarehouse;
 import l1j.server.server.model.inventory.warehouse.Warehouse;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.storage.CacheD;
 
-/** Warehouse deposit execution. Existing inventory and warehouse monitors own all state. */
 final class WarehouseDepositTransaction {
     private WarehouseDepositTransaction() {}
 
-    /** Persist selected private, clan or elf warehouse deposits in one CacheD receipt.
-     * Memory is published only after the complete DB transaction commits.
-     */
     static boolean RequestBatch(CInventory ownerInventory, int[] ids, int[] counts,
             Warehouse dest, Runnable onCommitted) {
         if (!(ownerInventory instanceof CUserInventory) || ids == null || counts == null
                 || ids.length <= 1 || ids.length != counts.length || ids.length > 100
-                || dest == null || !(dest instanceof l1j.server.server.model.inventory.warehouse.PrivateWarehouse
-                    || dest instanceof l1j.server.server.model.inventory.warehouse.ClanWarehouse
-                    || dest instanceof l1j.server.server.model.inventory.warehouse.ElfWarehouse)
+                || dest == null || !(dest instanceof PrivateWarehouse
+                    || dest instanceof ClanWarehouse
+                    || dest instanceof ElfWarehouse)
                 || ownerInventory.rejectPendingItemTransfer()) return false;
-        final l1j.server.server.model.Instance.User pc =
+        final User pc =
                 ((CUserInventory) ownerInventory).getOwner();
         final CUserSocket session = pc.getNetConnection();
         final int stamp = pc.getSessionStamp();
@@ -67,12 +72,12 @@ final class WarehouseDepositTransaction {
                     groupTotals[g] += count;
                     if (groupTotals[g] + destinationCounts[g] > CInventory.MAX_AMOUNT) return false;
                 }
-                final int maxSlots = dest instanceof l1j.server.server.model.inventory.warehouse.ClanWarehouse
+                final int maxSlots = dest instanceof ClanWarehouse
                         ? Config.MAX_CLAN_WAREHOUSE_ITEM : Config.MAX_PERSONAL_WAREHOUSE_ITEM;
                 if (dest.getSize() + newSlots > maxSlots) return false;
                 final CacheD.WarehouseMove reserved;
                 try { reserved = CacheD.beginWarehouseMove(pc.getId(), dest.transferOrderKey()); }
-                catch (java.util.concurrent.RejectedExecutionException busy) { return false; }
+                catch (RejectedExecutionException busy) { return false; }
                 try (CacheD.WarehouseMove move = reserved) {
                     move.onFailure(() -> pc.quarantineItemTransferSession(session, stamp));
                     for (int i = 0; i < size; i++) {
@@ -132,15 +137,15 @@ final class WarehouseDepositTransaction {
                                     if (onCommitted != null) {
                                         try { onCommitted.run(); }
                                         catch (RuntimeException auditFailure) {
-                                            java.util.logging.Logger.getLogger(CInventory.class.getName())
-                                                    .log(java.util.logging.Level.WARNING,
+                                            Logger.getLogger(CInventory.class.getName())
+                                                    .log(Level.WARNING,
                                                          "Committed warehouse deposit audit dispatch failed", auditFailure);
                                         }
                                     }
                                     try { pc.refreshLight(); }
                                     catch (RuntimeException lightFailure) {
-                                        java.util.logging.Logger.getLogger(CInventory.class.getName())
-                                                .log(java.util.logging.Level.WARNING,
+                                        Logger.getLogger(CInventory.class.getName())
+                                                .log(Level.WARNING,
                                                      "Warehouse batch light refresh failed", lightFailure);
                                     }
                                 }
@@ -160,7 +165,7 @@ final class WarehouseDepositTransaction {
             Runnable onCommitted) {
         if (!(ownerInventory instanceof CUserInventory)) return null;
         final CUserInventory pcInventory = (CUserInventory) ownerInventory;
-        final l1j.server.server.model.Instance.User pc = pcInventory.getOwner();
+        final User pc = pcInventory.getOwner();
         final CUserSocket session = pc.getNetConnection();
         final int sessionStamp = pc.getSessionStamp();
         final int token = pc.tryReserveItemTransfer(session, sessionStamp);
@@ -174,7 +179,7 @@ final class WarehouseDepositTransaction {
 
         final CacheD.WarehouseMove reserved;
         try { reserved = CacheD.beginWarehouseMove(pc.getId(), dest.transferOrderKey()); }
-        catch (java.util.concurrent.RejectedExecutionException busy) { return null; }
+        catch (RejectedExecutionException busy) { return null; }
         try (CacheD.WarehouseMove move = reserved) {
             move.onFailure(() -> pc.quarantineItemTransferSession(session, sessionStamp));
             move.expectOriginal(item);
@@ -197,7 +202,6 @@ final class WarehouseDepositTransaction {
             }
             move.commit(() -> Warehouse.replayCommittedMove(pc,
                     sessionStamp, token, move, () -> {
-                // RECV packet handling uses this same session monitor.
                 synchronized (session) {
                     synchronized (ownerInventory) {
                         synchronized (dest) {
@@ -219,21 +223,20 @@ final class WarehouseDepositTransaction {
                     Warehouse.recordCommittedMove(pc, dest, true, item, count);
                     try { pc.refreshLight(); }
                     catch (RuntimeException lightFailure) {
-                        java.util.logging.Logger.getLogger(CInventory.class.getName())
-                                .log(java.util.logging.Level.WARNING, "Warehouse light refresh failed", lightFailure);
+                        Logger.getLogger(CInventory.class.getName())
+                                .log(Level.WARNING, "Warehouse light refresh failed", lightFailure);
                     }
                     if (onCommitted != null) onCommitted.run();
                 }
             }));
             submitted = true;
-            return item; // accepted; game memory changes ONLY in post-COMMIT callback
+            return item;
         }
         } finally {
             if (!submitted) pc.endItemTransfer(token);
         }
     }
 
-    // Both monitors are already held in inventory -> warehouse order.
     static CItem RequestLocked(CInventory ownerInventory, CItem item, int count,
             Warehouse inventory, Runnable onCommitted) {
         assert Thread.holdsLock(ownerInventory) && Thread.holdsLock(inventory);
@@ -243,7 +246,6 @@ final class WarehouseDepositTransaction {
 			return null;
 		}
 
-		// caller가 들고 온 stale object를 믿지 않는다.
 		final CItem owned = ownerInventory.GetByServerID(item.getId());
 		if (owned != item) {
 			return null;
@@ -258,16 +260,12 @@ final class WarehouseDepositTransaction {
             return Prepare(ownerInventory, item, count, inventory, onCommitted);
         }
 
-        // Warehouse transfers must reserve BOTH DB owner lanes and persist
-        // source and destination rows in the same JDBC transaction.
         if (!(ownerInventory instanceof CUserInventory)) return null;
         final int characterId = ((CUserInventory) ownerInventory).getOwner().getId();
         final CacheD.WarehouseMove reservation;
         try { reservation = CacheD.beginWarehouseMove(characterId, inventory.transferOrderKey()); }
-        catch (java.util.concurrent.RejectedExecutionException busy) { return null; }
+        catch (RejectedExecutionException busy) { return null; }
         try (CacheD.WarehouseMove move = reservation) {
-        // If the SQL transaction fails, do not let the game client continue
-        // mutating memory that is no longer known to match the authoritative DB.
         final CUserSocket session = ((CUserInventory) ownerInventory).getOwner().getNetConnection();
         if (session != null) move.onFailure(() ->
                 CIOThreadCallback.getInstance().completeSession(session, session::kick));
@@ -286,7 +284,6 @@ final class WarehouseDepositTransaction {
             if (carryItem == null)
                 throw new IllegalStateException("Warehouse transfer missing committed item ID");
 
-            // Deposit replay keeps package and expiry from the prepared carry.
             carryItem.CopyItemAttributesFrom(item, count, item.getChargeCount(), false, false);
 
 			ownerInventory.removeItemCountCache(item.getItemId(), count);
@@ -306,8 +303,6 @@ final class WarehouseDepositTransaction {
             return stored;
         }
 
-		// The warehouse rejected the transfer after the source was changed.
-		// Restore the source rather than completing a one-sided move.
 		if (carryItem == item) {
 			ownerInventory._items.Push(item);
 			ownerInventory.insertItem(item);
@@ -319,8 +314,6 @@ final class WarehouseDepositTransaction {
         if (transferFailure != null) throw transferFailure;
 		return null;
         } catch (RuntimeException failure) {
-            // SQL was NEVER submitted. Restore the game state before the
-            // reserved FIFO slot is cancelled by WarehouseMove.close().
             try {
                 if (carryItem != null && inventory.GetByServerID(carryItem.getId()) == carryItem) {
                     inventory.deleteItem(carryItem);
@@ -343,7 +336,7 @@ final class WarehouseDepositTransaction {
             }
             throw failure;
         }
-        } // warehouse move scope
+        }
 
 	}
 

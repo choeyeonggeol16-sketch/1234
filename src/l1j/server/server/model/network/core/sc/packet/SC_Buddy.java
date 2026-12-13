@@ -1,11 +1,14 @@
+// 친구 목록과 접속 상태를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
+import java.util.Objects;
+
 import l1j.server.server.Opcodes;
+import l1j.server.server.model.CFriends;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
-import l1j.server.server.model.CFriends;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 
 public final class SC_Buddy {
     private SC_Buddy() {}
@@ -17,12 +20,10 @@ public final class SC_Buddy {
     public static boolean sendSnapshot(CUserSocket client, CFriends.FriendSnapshot friends) {
         if (client == null || !client.isConnected()) return false;
         final int count = friends == null ? 0 : friends.ids().length;
-        // Keep the exact byte widths for frame admission. Assemble reuses
-        // its MS949 scratch storage instead of retaining one array per name.
         final int[] lengths = new int[count];
         int size = 9;
         for (int i = 0; i < count; i++) {
-            lengths[i] = Assemble.GetStringSize(java.util.Objects.requireNonNull(friends.names()[i])) - 1;
+            lengths[i] = Assemble.GetStringSize(Objects.requireNonNull(friends.names()[i])) - 1;
             size += 8 + lengths[i];
         }
         final CUserSocket connection = client;

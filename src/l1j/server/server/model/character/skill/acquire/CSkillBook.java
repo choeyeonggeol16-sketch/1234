@@ -1,3 +1,4 @@
+// 마법서의 습득 레벨과 조건을 확인하고 스킬을 등록한다.
 package l1j.server.server.model.character.skill.acquire;
 
 import java.util.List;
@@ -9,8 +10,8 @@ import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillDB;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.acquire.CSkillAcquireDB.Book;
-import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import l1j.server.server.model.network.core.sc.packet.SC_AddSkill;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;

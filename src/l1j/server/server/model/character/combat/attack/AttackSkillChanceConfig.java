@@ -1,19 +1,16 @@
+// 공격 연계 스킬의 발동 확률 설정을 읽고 갱신한다.
 package l1j.server.server.model.character.combat.attack;
 
 import java.io.IOException;
 import java.nio.file.Path;
-import java.util.Properties;
 import java.util.HashSet;
+import java.util.Properties;
 import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+
 import l1j.server.server.model.item.ItemScript;
 
-/**
- * Attack skill chances live only in SkillChance.properties.
- * One immutable snapshot is swapped after a fully validated reload.
- * No file IO, locks, parsing or allocation on the attack path.
- */
 public final class AttackSkillChanceConfig {
     private static final Logger LOG = Logger.getLogger(AttackSkillChanceConfig.class.getName());
     private static final String FILE = "SkillChance.properties";
@@ -32,8 +29,6 @@ public final class AttackSkillChanceConfig {
             int weakExposeBaseChance,
             int focusWave1Chance, int focusWave2Chance, int focusWave3Chance) {}
 
-    // Default values preserve the prior external rates except Mortal Body (22%
-    // from src22). Operations may override every value in SkillChance.properties.
     private static volatile Settings current = new Settings(
             1, 65, 5, 80, 1,
             33, 75, 5, 1, 85, 5, 1,
@@ -54,11 +49,7 @@ public final class AttackSkillChanceConfig {
 
     public static Settings get() { return current; }
 
-    /** A failed reload must not expose any partially applied combat settings. */
     public static synchronized Settings reload() throws IOException {
-        // Strict key=value parsing prevents java.util.Properties from silently
-        // accepting a duplicate key and replacing its earlier chance.
-        // Parsing runs only on reload, never in the combat hot path.
         final Properties props = new Properties();
         final Set<String> seen = new HashSet<>();
         try {

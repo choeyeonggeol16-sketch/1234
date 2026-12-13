@@ -1,24 +1,24 @@
+// NPC의 출현 정보를 불러와 배치한다.
 package l1j.server.server.datatables;
-
-import l1j.server.server.model.item.CDefinitionScript;
-
-import java.sql.SQLException;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 
 import gnu.trove.TCollections;
 import gnu.trove.map.TIntObjectMap;
 import gnu.trove.map.hash.TIntObjectHashMap;
 import gnu.trove.set.TIntSet;
 import gnu.trove.set.hash.TIntHashSet;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import l1j.server.Config;
 import l1j.server.server.model.CNpcMaker;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.templates.CNPCClassConst;
 
 public class NpcSpawnTable {
@@ -138,7 +138,7 @@ public class NpcSpawnTable {
 
 	public void storeSpawn(User pc, CNPCClassConst npc) {
         try {
-            CDefinitionScript.addSpawn("spawnlist_npc", java.util.Map.of(
+            CDefinitionScript.addSpawn("spawnlist_npc", Map.of(
                     "location", npc.get_name(), "count", 1, "npc_templateid", npc.get_npcId(),
                     "locx", pc.getX(), "locy", pc.getY(), "heading", pc.getHeading(), "mapid", pc.getMapId()));
         } catch (Exception e) {

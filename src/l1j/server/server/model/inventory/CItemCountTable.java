@@ -1,10 +1,8 @@
+// 아이템 종류별 보유 수량을 정수 키로 집계하고 조회한다.
 package l1j.server.server.model.inventory;
 
 import java.io.Serializable;
 
-/** Packed int key/count table. Zero count is absent; no per-entry objects.
- * Monitor protects probes, deletion and resize; no callbacks under the monitor.
- */
 final class CItemCountTable implements Serializable {
     private static final long serialVersionUID = 1L;
     private long[] rows;
@@ -32,7 +30,6 @@ final class CItemCountTable implements Serializable {
         return value == 0 ? fallback : value;
     }
 
-    /** Count equipped instances, not distinct template IDs. */
     synchronized long countAll() {
         long count = 0;
         if (rows != null) {
@@ -58,7 +55,6 @@ final class CItemCountTable implements Serializable {
 
     synchronized void remove(int key) { putLocked(key, 0); }
 
-    /** Drop the packed backing storage when its owning inventory is retired. */
     synchronized void clear() {
         rows = null;
         size = 0;

@@ -1,15 +1,7 @@
+// 아이템을 소모하고 아인하사드의 축복 충전량을 저장한다.
 package l1j.server.server.model.item.function;
-import l1j.server.server.model.item.CItemId;
-import l1j.server.server.model.character.skill.CSkillId;
-import static l1j.server.server.model.character.skill.CSkillId.DRAGON_PUPLE;
-import static l1j.server.server.model.character.skill.CSkillId.DRAGON_TOPAZ;
-import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableConsume;
-import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
-import l1j.server.server.model.network.core.cs.packet.CDB;
-import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 
+import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -17,13 +9,14 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.Account;
-import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.network.core.cs.packet.CDB;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.storage.CacheD;
 
-/** Commits a dragon gem debit and its account blessing increment in one receipt. */
 public final class AinBlessingItems {
 	private static final Logger LOG = Logger.getLogger(AinBlessingItems.class.getName());
 	private static final int MAX_BLESS = 50000000;
@@ -43,8 +36,6 @@ public final class AinBlessingItems {
 				CacheD.accountOrderKey(login))) {
 			if (!tx.debit(input, 1)) return;
 			tx.requireTables("accounts");
-			// Share the CacheD account owner's FIFO lane. An older account
-			// snapshot must not overwrite a committed gem reward afterwards.
 			tx.sql(con -> {
 				try (PreparedStatement ps = con.prepareStatement(
 						"UPDATE accounts SET bless_of_ain=LEAST(?, bless_of_ain+?) "
@@ -54,9 +45,6 @@ public final class AinBlessingItems {
 					ps.setString(3, login);
 					ps.setInt(4, maximumBefore);
 					if (ps.executeUpdate() != 1) {
-						// Emerald is still usable at the hard blessing cap:
-						// its 30-minute skill effect is independent of the increment.
-						// MySQL reports zero changed rows for a capped value.
 						if (maximumBefore != MAX_BLESS || !atMaximum(con, login))
 							throw new SQLException("Account blessing threshold changed or missing");
 					}
@@ -65,9 +53,6 @@ public final class AinBlessingItems {
 			tx.onFailure(() -> SC_SystemMessage.send(pc,
 					"아인하사드 축복 사용을 저장하지 못했습니다. 아이템을 확인해 주세요."));
 			CDB.RequestUseItem(pc, tx, () -> {
-				// Owner replay runs before the reserved account lane is released.
-				// The ordinary CacheD account snapshot now contains this award
-				// as well as any EXP changes that occurred during the DB job.
 				account.addBlessOfAin(delta, pc);
 				if (afterCommitted != null) afterCommitted.run();
 			});
@@ -77,16 +62,11 @@ public final class AinBlessingItems {
 		}
 	}
 
-
-	// Preserve the formerly fallthrough case 410139 (restricted to level < 82).
-	// true skips the original per-use delay bookkeeping, as a direct return did.
-
-	// Preserve the public item-use entrypoint for existing callers.
 	public static boolean useGemCase(User pc, CItem item, int itemId) {
 		return AinBlessingGemConsumables.useGemCase(pc, item, itemId);
 	}
 
-	private static boolean atMaximum(java.sql.Connection con, String login) throws SQLException {
+	private static boolean atMaximum(Connection con, String login) throws SQLException {
 		try (PreparedStatement ps = con.prepareStatement(
 				"SELECT bless_of_ain FROM accounts WHERE login=? FOR UPDATE")) {
 			ps.setString(1, login);

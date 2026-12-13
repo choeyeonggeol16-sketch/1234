@@ -1,16 +1,9 @@
+// 공성전 구역의 변경 사항을 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 
-/**
- * SC_SIEGE_ZONE_UPDATE_NOT (0x0042) — 공성존 전환 알림
- *  1 siege_zone_kind: 1=BEGIN, 2=END  [required]
- */
 public final class SC_SIEGE_ZONE_UPDATE_NOT extends ProtoPacket {
 
     public enum SiegeZoneKind {
@@ -36,8 +29,6 @@ public final class SC_SIEGE_ZONE_UPDATE_NOT extends ProtoPacket {
         w.int32(1, _kind.toInt());
     }
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, SiegeZoneKind _kind) {
         w.int32(1, _kind.toInt());
     }

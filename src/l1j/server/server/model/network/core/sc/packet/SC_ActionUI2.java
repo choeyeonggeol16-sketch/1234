@@ -1,3 +1,4 @@
+// 혈맹 가입 대기자와 강화 효과 정보를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import java.util.ArrayList;
@@ -11,8 +12,8 @@ import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 
 public final class SC_ActionUI2 {
 
@@ -176,7 +177,7 @@ buffer.writeC(Opcodes.S_EXTENDED_PROTOBUF);
 				break;
 			}
 			buffer.writeH(0);
-			
+
             committed = connection.commitDirectFrame(frame);
             return committed;
         } finally {

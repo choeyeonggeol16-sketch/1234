@@ -1,24 +1,11 @@
+// 혈맹원을 기억한 장소 주변으로 함께 이동시킨다.
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
-
-import l1j.server.Config;
-import l1j.server.server.model.CLocation;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.map.CMap;
-import l1j.server.server.model.map.CWorldMap;
-import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
-import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.templates.BookmarkSlot;
-import l1j.server.server.packets.Protocol.MainServer.PlaySupport.ClientAutomationSession;
 
-
-/** Bookmark mass teleport nearby clan-member fanout. */
 final class TeleportClanBookmarkTravel {
     private TeleportClanBookmarkTravel() {}
     static void teleportClanMembersAroundBookmarkMass(User pc,

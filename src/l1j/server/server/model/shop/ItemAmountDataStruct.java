@@ -1,10 +1,11 @@
+// 구매 주문을 검증하고 총 무게와 세금을 포함한 결제 금액을 계산한다.
 package l1j.server.server.model.shop;
 
 import java.util.ArrayList;
 import java.util.List;
 
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CTaxCalculator;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.templates.CShopItem;

@@ -1,9 +1,9 @@
+// 마법인형의 잠재력 효과 해제 요청을 처리한다.
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
 
-/** Existing item-domain API for removing all doll potential effects. */
 public final class DollEffectItems {
     private DollEffectItems() {}
 

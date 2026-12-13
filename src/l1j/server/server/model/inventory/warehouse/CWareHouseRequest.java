@@ -1,9 +1,10 @@
+// 창고 이용 요청을 분류하고 선택한 품목의 이동 조건을 확인한다.
 package l1j.server.server.model.inventory.warehouse;
 
 import l1j.server.Config;
+import l1j.server.server.model.CPledge;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CPledge;
 import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.inventory.CTrade;
 import l1j.server.server.model.item.ItemTime;
@@ -13,7 +14,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
-/** Common packet selection decoding and existing owner/CacheD admission. */
 public final class CWareHouseRequest {
     private static final int MAX_SELECTION = 100;
 
@@ -82,8 +82,6 @@ public final class CWareHouseRequest {
             pendingDeposit = generation;
         }
         if (!clan && !warehouse.ItemsLoaded(pc.getWarehouseCacheLease())) {
-            // A local deposit selection has no server list. Bind its own
-            // pending view so a zero-count cancel or a new dialogue invalidates it.
             final int generation = deposit
                     ? client.BeginWarehouseView(pc, objectId, kind, 0, 0)
                     : client.WarehouseViewGeneration();
@@ -98,8 +96,6 @@ public final class CWareHouseRequest {
         }
         if (kind == 5) {
             final ClanWarehouse vault = (ClanWarehouse) warehouse;
-            // Same lock order as CacheD owner replay: session -> inventory -> vault.
-            // Keep the view lease until the existing receipt has reserved BOTH lanes.
             synchronized (client) {
                 synchronized (pc.getInventory()) {
                     synchronized (vault) {
@@ -110,8 +106,6 @@ public final class CWareHouseRequest {
                             if (pc.getClan() != membership) return;
                             RequestItems(client, pc, kind, size, first, rest, vault);
                         } finally {
-                            // Submission establishes the CacheD pending-apply fence before
-                            // returning. A failed admission also closes the consumed view.
                             client.ClearWarehouseView();
                         }
                     }
@@ -140,7 +134,6 @@ public final class CWareHouseRequest {
             return;
         }
         synchronized (client) {
-            // Recheck at admission, not only before loading the warehouse reference.
             if (!client.CanUseWarehouse(pc, objectId, kind) || !canMoveItems(pc)) return;
             if (deposit) {
                 if (pendingDeposit != 0 && !client.IsPendingWarehouseView(pc, objectId, kind, pendingDeposit)) return;

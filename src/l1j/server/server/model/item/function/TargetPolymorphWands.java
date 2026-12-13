@@ -1,26 +1,27 @@
+// 변신 지팡이의 소모를 저장하고 지정한 대상에게 효과를 적용한다.
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.character.combat.arena.stadium.StadiumManager;
-import l1j.server.server.ActionCodes;
-import l1j.server.server.model.Instance.CPet;
-import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.model.Instance.CNPC;
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.Instance.CControlTower;
-import l1j.server.server.model.CCastleLocation;
-import l1j.server.server.model.CCreature;
-import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.inventory.CUserInventory;
-import l1j.server.server.model.CWorld;
-import l1j.server.server.model.network.core.sc.packet.SC_AttackStatus;
-import l1j.server.server.model.network.core.sc.packet.SC_MessageYN;
-import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import static l1j.server.server.model.item.function.CreatureItemActions.cancelAbsoluteBarrier;
 import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableConsume;
 import static l1j.server.server.model.item.function.TransformationItems.polyAction;
 
-/** Item-specific action effects dispatched by item ID. */
+import java.util.logging.Level;
+
+import l1j.server.server.ActionCodes;
+import l1j.server.server.model.CCreature;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.inventory.CUserInventory;
+import l1j.server.server.model.network.core.cs.packet.CDB;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
+import l1j.server.server.model.network.core.sc.packet.SC_AttackStatus;
+import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
+import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.storage.CacheD;
+
 final class TargetPolymorphWands {
     private TargetPolymorphWands() {}
 
@@ -46,8 +47,6 @@ final class TargetPolymorphWands {
             if (spellTargetId == pc.getId() || (target != null && target instanceof CCreature)) {
                 CCreature cha = spellTargetId == pc.getId() ? pc : (CCreature) target;
                 if (itemId == 40008 || itemId == 140008) {
-                    // Charged wands must commit the last-charge deletion (or
-                    // charge decrement) before changing the target's form.
                     final int oldCharge = item.getChargeCount();
                     if (oldCharge <= 0) {
                         SC_ServerMessage.send(pc, 79);
@@ -56,18 +55,17 @@ final class TargetPolymorphWands {
                     try {
                         if (item.getRecordingColumns() != 0)
                             pc.getInventory().saveItem(item, CUserInventory.COL_SAVE_ALL);
-                        try (l1j.server.server.model.inventory.CInventoryTransaction tx =
-                                l1j.server.server.model.network.core.cs.packet.CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
-                                l1j.server.server.storage.CacheD.accountOrderKey("item-use:", pc.getId()))) {
+                        try (CInventoryTransaction tx =
+                                CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
+                                CacheD.accountOrderKey("item-use:", pc.getId()))) {
                             if (oldCharge == 1) {
-                                // The old removeItem(item) removed the exhausted instance.
                                 if (!tx.debit(item, item.getCount())) return ItemActionResult.STOP;
                             } else {
                                 tx.changeChargeCount(item, oldCharge - 1);
                             }
                             tx.onFailure(() -> SC_SystemMessage.send(pc,
                                     "변신 지팡이 소모를 저장하지 못했습니다."));
-                            l1j.server.server.model.network.core.cs.packet.CDB.RequestUseItem(pc, tx, () -> {
+                            CDB.RequestUseItem(pc, tx, () -> {
                                 try {
                                     polyAction(pc, cha, itemId, text);
                                     cancelAbsoluteBarrier(pc);
@@ -77,7 +75,7 @@ final class TargetPolymorphWands {
                             });
                         }
                     } catch (RuntimeException ex) {
-                        CreatureItemActions.ITEM_USE2_LOG.log(java.util.logging.Level.WARNING,
+                        CreatureItemActions.ITEM_USE2_LOG.log(Level.WARNING,
                                 "Polymorph wand receipt prepare failed: " + pc.getId(), ex);
                         SC_SystemMessage.send(pc, "변신 지팡이를 사용하지 못했습니다.");
                     }

@@ -1,15 +1,16 @@
+// 상인과의 거래에서 아이템과 대금을 정산한다.
 package l1j.server.server.model.network.core.cs.packet;
 
 import java.util.List;
 
 import l1j.server.Config;
+import l1j.server.server.logd.CLogD;
 import l1j.server.server.model.AreaBasedRule;
-import l1j.server.server.model.character.combat.arena.dogfight.history.DogFightHistory;
-import l1j.server.server.model.world.event.bugrace.CBugRace;
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.combat.arena.dogfight.history.DogFightHistory;
+import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CUserSocket;
@@ -17,10 +18,10 @@ import l1j.server.server.model.network.core.sc.packet.SC_ActionUI;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.shop.CBuySell;
-import l1j.server.server.model.shop.ItemAmountDataStruct;
 import l1j.server.server.model.shop.CShopSellOrderList;
+import l1j.server.server.model.shop.ItemAmountDataStruct;
 import l1j.server.server.model.shop.NpcShopView;
-import l1j.server.server.logd.CLogD;
+import l1j.server.server.model.world.event.bugrace.CBugRace;
 import l1j.server.server.templates.CShopItem;
 
 final class MerchantTransactions {
@@ -109,8 +110,6 @@ final class MerchantTransactions {
             return;
         }
         final ItemAmountDataStruct orders = shop.newBuyOrderList();
-        // Pin the exact products accepted by the order builder. A reload or
-        // stock removal can change list indices before the receipt callback.
         final CShopItem[] auditItems = size > 1 ? new CShopItem[size] : null;
         final int[] auditCounts = size > 1 ? new int[size] : null;
         final int[] auditPrices = size > 1 ? new int[size] : null;

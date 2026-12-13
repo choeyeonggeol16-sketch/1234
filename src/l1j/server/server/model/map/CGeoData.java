@@ -1,10 +1,10 @@
+// 지도 타일의 지형 정보를 보관하고 두 지점 사이의 시야를 판정한다.
 package l1j.server.server.model.map;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 
-/** Owns one immutable terrain image and the shared projectile geometry rules. */
 @SuppressWarnings("preview")
 public final class CGeoData {
     private final Arena arena = Arena.ofAuto();
@@ -46,7 +46,6 @@ public final class CGeoData {
         tiles = writable.asReadOnly();
     }
 
-    /** The attack must be visible in both directions. A door target may occupy a closed destination. */
     public static boolean CanSee(CMap map, int startX, int startY, int targetX, int targetY, boolean targetIsDoor) {
         if (!targetIsDoor && map.isClosedDoorCached(targetX, targetY)) return false;
         if (startX == targetX && startY == targetY) return map.isInMap(startX, startY);

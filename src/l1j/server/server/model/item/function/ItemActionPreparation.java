@@ -1,3 +1,4 @@
+// 아이템 사용 전에 즉시 처리하거나 중단할 요청을 가려낸다.
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.Instance.CItem;
@@ -5,7 +6,6 @@ import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.item.CTreasureBox;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
-/** Preserves ammunition selection, starter support, treasure boxes precedence. */
 final class ItemActionPreparation {
     private ItemActionPreparation() {}
 
@@ -24,7 +24,6 @@ final class ItemActionPreparation {
             else SC_SystemMessage.send(pc, "보물상자 설정을 확인해 주세요.");
             return true;
         }
-
 
         return false;
     }

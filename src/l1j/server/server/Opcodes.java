@@ -1,3 +1,4 @@
+// 네트워크 패킷별 처리 번호를 정의한다.
 package l1j.server.server;
 
 public class Opcodes {
@@ -274,38 +275,35 @@ public class Opcodes {
 	public static final int S_MESSAGE_CODE = 0xFE;
 	public static final int S_BREATH = 0xFF;
 
-	
 	public static final byte[] VERSIONBYTES_HEAD = {
 			(byte) 0x35, (byte) 0x03,
-			(byte) 0xC4, (byte) 0x8E, (byte) 0x03, (byte) 0x09, 
-			(byte) 0xC4, (byte) 0x8E, (byte) 0x03, (byte) 0x09, 
-			(byte) 0x7D, (byte) 0xD6, (byte) 0x1B, (byte) 0x78, 
+			(byte) 0xC4, (byte) 0x8E, (byte) 0x03, (byte) 0x09,
+			(byte) 0xC4, (byte) 0x8E, (byte) 0x03, (byte) 0x09,
+			(byte) 0x7D, (byte) 0xD6, (byte) 0x1B, (byte) 0x78,
 			(byte) 0xC4, (byte) 0x8E, (byte) 0x03, (byte) 0x09,
 			(byte) 0x27, (byte) 0x07, (byte) 0x83, (byte) 0x56,
-			(byte) 0x00, (byte) 0x00, (byte) 0x00, 
-			(byte) 0x8B, (byte) 0xFD, (byte) 0xFF, (byte) 0x34, 
+			(byte) 0x00, (byte) 0x00, (byte) 0x00,
+			(byte) 0x8B, (byte) 0xFD, (byte) 0xFF, (byte) 0x34,
 		};
 
 		public static final byte[] VERSIONBYTES_TAIL = {
-			(byte) 0xFC, (byte) 0xCB, (byte) 0x01, (byte) 0x09, 
-			(byte) 0xDD, (byte) 0xC5, (byte) 0xF5, (byte) 0x08, 
-			(byte) 0x1C, (byte) 0x91, (byte) 0x03, (byte) 0x09, 
+			(byte) 0xFC, (byte) 0xCB, (byte) 0x01, (byte) 0x09,
+			(byte) 0xDD, (byte) 0xC5, (byte) 0xF5, (byte) 0x08,
+			(byte) 0x1C, (byte) 0x91, (byte) 0x03, (byte) 0x09,
 		};
-		
-		/** 160810100 **/
+
 		public static final byte[] S_KEYBYTES = {
 			(byte) (S_KEY & 0xff),
 			(byte) 0x52, (byte) 0x1c, (byte) 0x6e, (byte) 0x45,
 			(byte) 0xd5, (byte) 0x97, (byte) 0xe6, (byte) 0x26
 		  };
 
-
 		public static long getSeed(){
 			long seed = S_KEYBYTES[1] & 0xff;
 			seed |= ((S_KEYBYTES[2] << 8) & 0xff00);
 			seed |= ((S_KEYBYTES[3] << 16) & 0xff0000);
 			seed |= ((S_KEYBYTES[4] << 24) & 0xff000000);
-			
+
 			return seed;
 		}
 	private Opcodes() { }

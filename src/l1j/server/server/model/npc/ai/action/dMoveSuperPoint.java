@@ -1,9 +1,10 @@
+// NPC가 정해진 경유지를 차례로 이동하며 각 지점에서 대기하도록 한다.
 package l1j.server.server.model.npc.ai.action;
 
 import l1j.server.Config;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_NpcChatPacket;
@@ -12,7 +13,6 @@ import l1j.server.server.model.npc.ai.CSuperPoint;
 import l1j.server.server.model.npc.ai.CSuperPointManager;
 import l1j.server.server.utils.GameUtils;
 
-/** One step per existing CIO action deadline. Patrol never teleports or overrides a hate target. */
 final class dMoveSuperPoint {
     private dMoveSuperPoint() {}
 
@@ -49,7 +49,6 @@ final class dMoveSuperPoint {
         cursor.resumeAt = 0;
         final var point = path.GetPath(cursor.index);
         if (npc.getX() == point.x() && npc.getY() == point.y()) {
-            // Consume arrival before notifications. A wake during a pause cannot replay it.
             cursor.index = (cursor.index + 1) % path.Size();
             cursor.blocked = 0;
             cursor.resumeAt = now + point.delay();
@@ -63,8 +62,6 @@ final class dMoveSuperPoint {
         if (radius <= 0 && npc instanceof CMonster)
             radius = npc.getMaxHp() >= 100000 ? Config.Boss_Location : Config.Npc_Location;
         final int generation = npc.npcActionGeneration();
-        // Apply ordinary pathing, occupancy and movement speed. Enforce the original leash
-        // against the actual spawn home (randomized spawns can differ from the TSV origin).
         if (radius <= 0 || Math.hypot(point.x() - npc.getHomeX(), point.y() - npc.getHomeY()) <= radius) {
             int dir = CNpcMoveAction.direction(npc, point.x(), point.y());
             if (dir >= 0 && dir < 8 && (radius <= 0 || Math.hypot(

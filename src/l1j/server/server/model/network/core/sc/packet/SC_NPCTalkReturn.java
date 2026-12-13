@@ -1,16 +1,18 @@
+// 대화창에 표시할 문서와 치환 값을 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
+import java.util.List;
+
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.npc.dialog.CNpcTalkData;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.npc.dialog.CNpcHtml;
 import l1j.server.server.model.network.buffer.Assemble;
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
+import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.model.npc.dialog.CNpcHtml;
+import l1j.server.server.model.npc.dialog.CNpcTalkData;
 
 public final class SC_NPCTalkReturn {
 
-    // Direct async I/O path: no packet object or defensive String[] clone.
     public static boolean send(User pc, int objId, String htmlId) {
         return send(pc, objId, htmlId, (String[]) null);
     }
@@ -23,7 +25,7 @@ public final class SC_NPCTalkReturn {
         return sendRaw(pc, objId, htmlId, data, null, opcode, true);
     }
 
-    public static boolean sendList(User pc, int objId, String htmlId, java.util.List<String> data) {
+    public static boolean sendList(User pc, int objId, String htmlId, List<String> data) {
         return sendRaw(pc, objId, htmlId, null, data, Opcodes.S_HYPERTEXT, false);
     }
 
@@ -47,7 +49,7 @@ public final class SC_NPCTalkReturn {
     }
 
     private static boolean sendRaw(User pc, int objId, String htmlId, String[] array,
-                                   java.util.List<String> list, int opcode, boolean mode2) {
+                                   List<String> list, int opcode, boolean mode2) {
         if (pc == null) return false;
         final CUserSocket socket = pc.getNetConnection();
         if (socket == null || !socket.isConnected()) return false;

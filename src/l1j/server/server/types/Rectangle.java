@@ -1,26 +1,6 @@
-/*
- * This program is free software; you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation; either version 2, or (at your option)
- * any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA
- * 02111-1307, USA.
- *
- * http://www.gnu.org/copyleft/gpl.html
- */
+// 직사각형의 범위와 좌표 포함 여부를 계산한다. (GPL 2 이상, 무보증. src/NOTICE.txt 참조)
 package l1j.server.server.types;
 
-/**
- * 좌표 좌상의 점(left, top), 및 우하의 점(right, bottom)에 의해 둘러싸이는 좌표의 area를 지정하는 클래스.
- */
 public class Rectangle {
 	private int _left;
 	private int _top;
@@ -74,26 +54,10 @@ public class Rectangle {
 		return _bottom - _top;
 	}
 
-	/**
-	 * 지정된 점(x, y)이, 이 Rectangle의 범위내에 있는지를 판정한다.
-	 * 
-	 * @param x
-	 *            판정하는 점의 X좌표
-	 * @param y
-	 *            판정하는 점의 Y좌표
-	 * @return 점(x, y)이 이 Rectangle의 범위내에 있는 경우, true.
-	 */
 	public boolean contains(int x, int y) {
 		return (_left <= x && x <= _right) && (_top <= y && y <= _bottom);
 	}
 
-	/**
-	 * 지정된 Point가, 이 Rectangle의 범위내에 있는지를 판정한다.
-	 * 
-	 * @param pt
-	 *            판정하는 Point
-	 * @return pt가 이 Rectangle의 범위내에 있는 경우, true.
-	 */
 	public boolean contains(Point pt) {
 		return contains(pt.getX(), pt.getY());
 	}

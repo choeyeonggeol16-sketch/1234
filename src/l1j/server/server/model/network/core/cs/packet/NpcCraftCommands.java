@@ -1,28 +1,30 @@
+// 대화로 신청한 제작의 재료를 확인하고 결과물을 지급한다.
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.server.datatables.CObjectDB;
+import java.util.Arrays;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import l1j.server.server.model.inventory.CInventory;
-import l1j.server.server.model.CWorldObject;
+
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.inventory.CInventoryTransaction;
-import l1j.server.server.model.quest.CQuestSystem;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventory;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.item.CItemId;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.quest.CQuestSystem;
 import l1j.server.server.templates.CItemConstInfo;
 
-/** Legacy HTML recipe execution, using the existing owner/receipt boundary. */
 final class NpcCraftCommands {
     private static final Logger LOG = Logger.getLogger(NpcCraftCommands.class.getName());
     private NpcCraftCommands() {}
 
-    /** Read-only vectors shared by the HTML recipes that use unit quantities. */
     static final class UnitCounts {
         static final int[] ONE = {1};
         static final int[] TWO_ITEMS = {1, 1};
@@ -58,7 +60,6 @@ final class NpcCraftCommands {
             if (failure != null) SC_NPCTalkReturn.send(pc, objid, failure, data);
             return;
         }
-        // Preserve the original conservative pre-consumption slot/weight limits.
         long slots = 0, weight = 0;
         for (int i = 0; i < rewards.length; i++) {
             CItemConstInfo def = CObjectDB.LoadItem().getTemplate(rewards[i]);
@@ -96,7 +97,6 @@ final class NpcCraftCommands {
             if (resetLyra) {
                 CQuestSystem.StageQuestStep(tx, pc.getId(), CQuestSystem.QUEST_LYRA,
                         expectedStep, 0, 0);
-                // Publish the committed quest state before releasing the existing owner gate.
                 tx.commit(() -> {
                     pc.getQuest().applyCommittedStepIfLoaded(CQuestSystem.QUEST_LYRA, 0);
                     complete(pc, objid, npcName, rewards, rewardCounts,
@@ -130,7 +130,7 @@ final class NpcCraftCommands {
             }
             for (int count = 1; count < REWARDS.length; count++) {
                 int[] ids = new int[count];
-                java.util.Arrays.fill(ids, l1j.server.server.model.item.CItemId.ADENA);
+                Arrays.fill(ids, CItemId.ADENA);
                 REWARDS[count] = ids;
             }
         }

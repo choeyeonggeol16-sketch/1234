@@ -1,25 +1,28 @@
+// 담당 스레드의 타이머를 등록하고 만료된 작업을 실행한다.
 package l1j.server.server.model.network.thread;
 
 import java.util.Arrays;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import org.jctools.queues.MpmcArrayQueue;
+
 import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CNpcMaker;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.inventory.CEquipmentTimer;
 import l1j.server.server.model.character.action.CCreatureController;
-import l1j.server.server.model.npc.ai.CNPCServer;
+import l1j.server.server.model.inventory.CEquipmentTimer;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.thread.CIOThreadCallback.CIOThread;
 import l1j.server.server.model.network.thread.CIOThreadCallback.NetworkTimeoutTask;
+import l1j.server.server.model.network.thread.CIOThreadCallback.RetainedWheelTask;
 import l1j.server.server.model.network.thread.CIOThreadCallback.TaskHandle;
 import l1j.server.server.model.network.thread.CIOThreadCallback.WheelTask;
-import l1j.server.server.model.network.thread.CIOThreadCallback.RetainedWheelTask;
+import l1j.server.server.model.npc.ai.CNPCServer;
+import org.jctools.queues.MpmcArrayQueue;
 
 public final class CThreadLocalTimer {
     private static final Logger LOGGER = Logger.getLogger(CIOThreadCallback.class.getName());
@@ -48,9 +51,9 @@ public final class CThreadLocalTimer {
     private final int size;
     private int cursor;
     private long tickAtMs;
-    
+
     private boolean closed;
-    
+
     private Node[] distant = new Node[INITIAL_DISTANT_CAPACITY];
     private int distantSize;
     private int distantScanIndex;
@@ -64,7 +67,6 @@ public final class CThreadLocalTimer {
         this.tickAtMs = CIOThread.nowMs();
     }
 
-    /** No publication until kind, identity, generation and payload are set. */
     private Node obtainNode(long delayMs) {
         Node node = NODE_POOL.poll();
         if (node == null) node = new Node();
@@ -74,7 +76,6 @@ public final class CThreadLocalTimer {
         return node;
     }
 
-    /** Must be called with wheel monitor held after full node initialization. */
     private void publish(Node node) {
         if (closed || (node.handle != null && node.handle.isCancelled())
                 || (node.payload instanceof CServerTimer timer && timer.isCancelled())) {
@@ -111,7 +112,6 @@ public final class CThreadLocalTimer {
         }
         distantSize = i + 1;
         siftDistantUp(i, node);
-        // Cancellation may have run just before this node published its wheel.
         final TaskHandle handle = node.handle;
         if (handle != null) {
             handle.distantWheel = this;
@@ -174,14 +174,12 @@ public final class CThreadLocalTimer {
         if (handle.distantWheel == this) recycleNode(removeDistant(handle.distantIndex));
     }
 
-    /** Scan beyond the next deadline so live timers do not pin cancelled work behind them. */
     private void removeStaleDistant() {
         int remaining = Math.min(distantSize, STALE_SCAN_BUDGET);
         while (remaining-- > 0 && distantSize != 0) {
             if (distantScanIndex >= distantSize) distantScanIndex = 0;
             if (isStaleDistantTimer(distant[distantScanIndex])) {
                 final Node stale = removeDistant(distantScanIndex);
-                // Bulk cancellations should release the nodes as well as their payloads.
                 if (stale.kind == KIND_GENERIC) recycleNode(stale);
             } else {
                 distantScanIndex++;
@@ -212,7 +210,6 @@ public final class CThreadLocalTimer {
         distant = Arrays.copyOf(distant, reduced);
     }
 
-    /** Long-timer -> near wheel promotion during this shard's tick. */
     private void promoteDistant() {
         final long window = (long) (size - 1) * tickMs;
         final long threshold = tickAtMs > Long.MAX_VALUE - window
@@ -248,7 +245,6 @@ public final class CThreadLocalTimer {
         publish(node);
     }
 
-    /** Aura deliveries carry their own session identity and use only the wheel lock. */
     synchronized boolean schedulePartyAura(long delayMs, WheelTask task) {
         if (closed || !owner.running) return false;
         schedule(delayMs, task, null);
@@ -271,7 +267,6 @@ public final class CThreadLocalTimer {
         node.kind = KIND_PC_VIOLET;
         node.payload = pc;
         node.p0 = session;
-        // The wheel can retry delivery at a new dueMs without moving the old one-second phase.
         node.l0 = phaseDeadlineMs;
         publish(node);
         return true;
@@ -339,7 +334,7 @@ public final class CThreadLocalTimer {
 			int generation) {
 
         if (closed || !owner.running)
-            throw new java.util.concurrent.RejectedExecutionException("Item timer wheel stopped");
+            throw new RejectedExecutionException("Item timer wheel stopped");
 		final Node node =
 				obtainNode(delayMs);
 
@@ -366,7 +361,6 @@ public final class CThreadLocalTimer {
 		node.p1 = generation;
         publish(node);
     }
-
 
 	synchronized void scheduleCharacterSkill(
 			long delayMs,
@@ -419,7 +413,7 @@ public final class CThreadLocalTimer {
                 continue;
             }
 
-			boolean retryAction = false; // serializer capacity: retry without losing timer
+			boolean retryAction = false;
 			CUserSocket.beginSendBurst();
 			try {
 				if (cur.kind == KIND_ACTION) {
@@ -434,8 +428,6 @@ public final class CThreadLocalTimer {
                     final Object item = CWorld.getInstance().findObjectBySmartId(cur.l0);
                     if (item instanceof CItem live
                             && live.isItemTimerCurrent(cur.p0, cur.p1)) {
-                        // Saturation: keep the same timer node for next tick.
-                        // CWorld rechecks identity and the tile rechecks generation.
                         retryAction = !CWorld.getInstance().AsyncItemTimer(live, cur.p0, cur.p1);
                     }
 				} else {
@@ -524,7 +516,6 @@ public final class CThreadLocalTimer {
             return false;
 		}
 
-
 		case KIND_NPC_MAKER: {
 			final CNpcMaker maker =
 					(CNpcMaker) node.payload;
@@ -535,7 +526,6 @@ public final class CThreadLocalTimer {
             }
             return false;
 		}
-
 
 		case KIND_CHARACTER_SKILL: {
 			final CCreature actor =
@@ -555,8 +545,6 @@ public final class CThreadLocalTimer {
             }
 
             if (actor instanceof CNPC) {
-                // Do not release the heartbeat generation merely because
-                // the NPC event pool is saturated: retry this SAME wheel node.
                 final CNPCServer npcServer = CNPCServer.getInstance();
                 if (npcServer.postNpcSkillHeartbeat((CNPC) actor, generation)) return false;
                 if (npcServer.isRunning()) return true;
@@ -597,14 +585,12 @@ public final class CThreadLocalTimer {
 		}
 	}
 
-    // On stop, a scheduled callback must not retain PCs/NPCs/Spawn and
-    // active timer handles. Reuse the same pooled nodes, no new executor.
     void discardOnShutdown() {
         final CSlot[] pending;
         synchronized (this) {
             closed = true;
             pending = buckets.clone();
-            java.util.Arrays.fill(buckets, null);
+            Arrays.fill(buckets, null);
         }
         for (CSlot bucket : pending) {
             CSlot slot = bucket;
@@ -632,8 +618,6 @@ public final class CThreadLocalTimer {
         }
     }
 
-    // One failing callback must not strand other deadlines, their permits or the
-    // owner's actor states. Call outside the wheel monitor, including on stop mid-tick.
     private void discardStoppedNode(Node node) {
         try {
             try {
@@ -683,8 +667,6 @@ public final class CThreadLocalTimer {
 		}
 	}
 
-    // Each slot stores up to 1,000 callbacks.
-    // Allocate backing references lazily, preserving memory at low load.
     static final class CSlot {
         CThreadLocalTimer.Node[] entries = new CThreadLocalTimer.Node[16];
         int count;

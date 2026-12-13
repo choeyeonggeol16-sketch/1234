@@ -1,3 +1,4 @@
+// 추가 출석 보상 정보를 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import l1j.server.server.model.Attendance.AttendanceLoadManager;
@@ -5,13 +6,6 @@ import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Attend.AttendanceGroupType;
 
-/**
- * SC_ATTENDANCE_BONUS_INFO_EXTEND (0x0220) — 출석 보상 시스템 정보
- *  1 check_interval, 2 reset_period, 3 daily_max_count,
- *  4 weekend_max_count, 5 total_bonus_group_count — 전부 required
- *
- * 내용 고정(로더 설정값) — 서버 시작 시 1회 인코딩 캐시, 전원 Raw 공유
- */
 public final class SC_ATTENDANCE_BONUS_INFO_EXTEND extends ProtoPacket {
 
     private static byte[] _cached;
@@ -31,7 +25,6 @@ public final class SC_ATTENDANCE_BONUS_INFO_EXTEND extends ProtoPacket {
         _totalBonusGroupCount = totalBonusGroupCount;
     }
 
-    /** 로더 설정값으로 캐시 구축. 서버 시작/리로드 시 호출 */
     public static void load(){
         final var settings = AttendanceLoadManager.settings();
         _cached = new SC_ATTENDANCE_BONUS_INFO_EXTEND(
@@ -43,9 +36,8 @@ public final class SC_ATTENDANCE_BONUS_INFO_EXTEND extends ProtoPacket {
                 ).encode();
     }
 
-    /** server send() 이관 — 캐시 공유 전송 */
     public static void send(User pc){
-        l1j.server.server.packets.Protocol.MainServer.Proto.Proto.sendRaw(pc, _cached);
+        Proto.sendRaw(pc, _cached);
     }
 
     @Override
@@ -56,8 +48,6 @@ public final class SC_ATTENDANCE_BONUS_INFO_EXTEND extends ProtoPacket {
         writeFields(w, _checkInterval, _resetPeriod, _dailyMaxCount, _weekendMaxCount, _totalBonusGroupCount);
     }
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, int _checkInterval, int _resetPeriod, int _dailyMaxCount, int _weekendMaxCount, int _totalBonusGroupCount) {
         w.int32(1, _checkInterval)
          .int32(2, _resetPeriod)

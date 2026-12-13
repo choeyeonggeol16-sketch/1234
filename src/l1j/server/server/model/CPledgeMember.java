@@ -1,10 +1,9 @@
+// 혈맹원 명단의 항목을 현재 접속한 캐릭터와 연결한다.
 package l1j.server.server.model;
 
 import l1j.server.server.model.Instance.User;
 
-/** Online state of a roster entry. The public character fields remain on CPledge.ClanMember. */
 abstract class CPledgeMember {
-    // Temporary position guarded by the owning list. Never retain a player or a socket.
     int m_nOnlineIndex;
 
     abstract int GetDBID();

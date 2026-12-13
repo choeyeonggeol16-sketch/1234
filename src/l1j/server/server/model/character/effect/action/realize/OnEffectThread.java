@@ -1,3 +1,4 @@
+// 시각 효과의 반복 실행과 대상 확인을 조율한다.
 package l1j.server.server.model.character.effect.action.realize;
 
 import java.util.ArrayList;
@@ -9,13 +10,15 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.server.model.character.skill.CSkillDB;
-import l1j.server.server.model.Instance.CNPC;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.effect.action.EffectModel;
+import l1j.server.server.model.character.skill.CSkillDB;
 import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_EffectLocation;
 import l1j.server.server.model.network.core.sc.packet.SC_OnlyEffect;
@@ -24,11 +27,6 @@ import l1j.server.server.model.npc.ai.CNPCServer;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.utils.GameUtils;
 
-/**
- * A scheduled callback only requests admission to the existing NPC owner.
- * Every damage/packet step runs on that owner, never on a timer or I/O thread.
- * At most one live cast/timer is retained per NPC (including queued casts).
- */
 public class OnEffectThread {
     private static final Logger LOG = Logger.getLogger(OnEffectThread.class.getName());
     private static final int MAX_STEP_BUDGET = 512;
@@ -36,7 +34,6 @@ public class OnEffectThread {
     private static final long MAX_CAST_NS = 60_000_000_000L;
     private static final AtomicInteger GENERATIONS = new AtomicInteger();
     private static final ConcurrentHashMap<Integer, OnEffectThread> ACTIVE = new ConcurrentHashMap<>();
-    // Passive, allocation-free-per-tick accounting for dense-effect owner load.
     private static final long SLOW_TICK_NS = 10_000_000L;
     private static final AtomicLong SLOW_OWNER_TICKS = new AtomicLong();
     private static final AtomicLong MAX_OWNER_TICK_NS = new AtomicLong();
@@ -75,7 +72,6 @@ public class OnEffectThread {
         this.timer = new EffectTimer(owner == null ? 0 : owner.getId(), nextGeneration());
     }
 
-    /** Called by the NPC action owner, before any delayed work is submitted. */
     public final boolean start() {
         if (model == null || !model.isSafe() || owner == null
                 || owner.isDead() || owner.isDestroyed() || !CNPCServer.getInstance().isRunning()) {
@@ -120,7 +116,6 @@ public class OnEffectThread {
         }
     }
 
-    /** Expire and retry independently of NPC owner admission. */
     private void publishOwnerTick() {
         if (finished.get()) return;
         final CNPCServer npcs = CNPCServer.getInstance();
@@ -172,10 +167,8 @@ public class OnEffectThread {
         }
     }
 
-    /** First tick setup, on NPC owner only. */
     protected void initializePattern() { }
 
-    /** Returns the next delay; negative means complete. A tick has finite work. */
     protected long executeStep() {
         final int impact = model.getImpact();
         final int limit = radius * 2;
@@ -192,7 +185,7 @@ public class OnEffectThread {
             applyPoint(left, bottom - d, impact);
             offset += impact;
         }
-        if (offset < limit) return 1L; // Yield after at most 16 locations.
+        if (offset < limit) return 1L;
         radius -= model.getZPos();
         offset = 0;
         return radius > 0 ? model.getDelay() : -1L;
@@ -203,15 +196,14 @@ public class OnEffectThread {
         final ArrayList<User> snapshot = players;
         if (snapshot == null) return;
         playerChecksThisTick += snapshot.size();
-        var shared = new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
+        var shared = new CAsyncSendConstBuffer(
                 SC_EffectLocation.nativeWriter(x, y, model.getEffectId()),
                 Integer.MIN_VALUE, Integer.MAX_VALUE);
         try {
             for (int i = 0, size = snapshot.size(); i < size; i++) {
                 final User pc = snapshot.get(i);
                 if (pc == null || pc.getMapId() != owner.getMapId()) continue;
-                // Keep the effect ahead of this player's damage reaction in CIO FIFO.
-                l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipientBestEffort(shared, pc);
+                CSharedBroadcast.sendRecipientBestEffort(shared, pc);
                 if (pc.isDead() || isUnBeatable(pc) || isCounterMagic(pc)) continue;
                 final int dx = Math.abs(pc.getX() - x);
                 final int dy = Math.abs(pc.getY() - y);
@@ -221,7 +213,7 @@ public class OnEffectThread {
                 }
             }
         } finally {
-            l1j.server.server.model.network.core.broadcast.CSharedBroadcast.closeOptional(shared);
+            CSharedBroadcast.closeOptional(shared);
         }
     }
 
@@ -232,8 +224,6 @@ public class OnEffectThread {
             finish();
             return false;
         }
-        // Never keep a cast alive past its deadline just because the owner
-        // queue was saturated or the final effect step requested a long delay.
         if (delayMs > 0L) {
             delayMs = Math.min(delayMs,
                     Math.max(1L, TimeUnit.NANOSECONDS.toMillis(remainingNs)));
@@ -253,7 +243,6 @@ public class OnEffectThread {
         owner.endCast();
     }
 
-    /** Clear the cast; the owner wheel only retains its numeric token. */
     public static void cancelNpc(CNPC npc) {
         if (npc == null) return;
         final OnEffectThread task = ACTIVE.get(npc.getId());

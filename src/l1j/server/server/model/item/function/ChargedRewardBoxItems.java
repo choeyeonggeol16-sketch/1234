@@ -1,12 +1,12 @@
+// 사용 횟수가 정해진 상자의 보상을 지급하고 잔여 횟수를 알린다.
 package l1j.server.server.model.item.function;
 
-
-import static l1j.server.server.model.item.function.CreatureItemActions.*;
-
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.network.core.cs.packet.CDB;
 import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
@@ -21,7 +21,7 @@ public final class ChargedRewardBoxItems {
         try {
             SC_ServerMessage.send(pc, 403, rewardName);
         } catch (RuntimeException outputFailure) {
-            ITEM_USE2_LOG.log(java.util.logging.Level.WARNING,
+            ITEM_USE2_LOG.log(Level.WARNING,
                     "Committed charged box reward notice failed: " + pc.getId(), outputFailure);
         }
     }
@@ -30,7 +30,7 @@ public final class ChargedRewardBoxItems {
         try {
             SC_SystemMessage.send(pc, message);
         } catch (RuntimeException outputFailure) {
-            ITEM_USE2_LOG.log(java.util.logging.Level.WARNING,
+            ITEM_USE2_LOG.log(Level.WARNING,
                     "Committed charged box notice failed: " + pc.getId(), outputFailure);
         }
     }
@@ -53,11 +53,10 @@ public final class ChargedRewardBoxItems {
         }
         final boolean exhausted = charge == 1;
         final String boxName = exhausted ? box.getLogName() : null;
-        try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+        try (CInventoryTransaction tx =
                 CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
                         CacheD.accountOrderKey("item-use:", pc.getId()))) {
             if (exhausted) {
-                // Legacy removeItem(box) removed the entire exhausted instance.
                 if (!tx.debit(box, box.getCount())) return;
             } else {
                 tx.changeChargeCount(box, charge - 1);
@@ -106,7 +105,7 @@ public final class ChargedRewardBoxItems {
                 }
             });
         } catch (RuntimeException failure) {
-            ITEM_USE2_LOG.log(java.util.logging.Level.WARNING,
+            ITEM_USE2_LOG.log(Level.WARNING,
                     "Charged box prepare failed: " + pc.getId() + " / " + id, failure);
             SC_SystemMessage.send(pc, "상자 사용을 처리하지 못했습니다.");
         }

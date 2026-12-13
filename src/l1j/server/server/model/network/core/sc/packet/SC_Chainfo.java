@@ -1,5 +1,7 @@
+// 운영자가 조회한 캐릭터의 상세 정보를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
+import java.nio.charset.Charset;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -8,18 +10,15 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.DatabaseFactory;
-import l1j.server.server.model.Instance.User;
+import l1j.server.server.Account;
 import l1j.server.server.Opcodes;
 import l1j.server.server.datatables.ExpTable;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
-
-import l1j.server.server.Account;
-
-import l1j.server.server.storage.CacheD;
-
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
+import l1j.server.server.storage.CacheD;
 
 public final class SC_Chainfo {
 
@@ -39,10 +38,6 @@ public final class SC_Chainfo {
 	}
     }
 
-
-	/**
-	 * DB 조회를 선행하여 완벽한 스냅샷을 생성하는 정적 팩토리 메서드
-	 */
 	private static Data loadData(int number, String cha) {
 		if (cha == null || cha.isEmpty()) {
 			return new Data(number, "", "", false);
@@ -62,10 +57,8 @@ public final class SC_Chainfo {
 		String adenaSql = "SELECT COALESCE(SUM(count),0) AS count FROM character_items WHERE char_id=? AND item_id=40308";
 		String itemSql = "SELECT enchantlvl, item_name FROM character_items WHERE char_id=? ORDER BY enchantlvl DESC LIMIT 14";
 
-		// 단 하나의 DB 커넥션으로 3개의 쿼리를 연쇄 처리 (커넥션 풀 고갈 차단)
 		try (Connection con = DatabaseFactory.getInstance().getConnection()) {
 
-			// 1. 캐릭터 기본 정보 조회
 			try (PreparedStatement pstm = con.prepareStatement(charSql)) {
 				pstm.setString(1, cha);
 				try (ResultSet rs = pstm.executeQuery()) {
@@ -83,7 +76,6 @@ public final class SC_Chainfo {
 				}
 			}
 
-			// 2. 아데나 보유량 조회
 			if (charObjId != null) {
 				try (PreparedStatement pstm = con.prepareStatement(adenaSql)) {
 					pstm.setString(1, charObjId);
@@ -94,7 +86,6 @@ public final class SC_Chainfo {
 					}
 				}
 
-				// 3. 인챈트 높은 순 상위 14개 아이템 조회
 				try (PreparedStatement pstm = con.prepareStatement(itemSql)) {
 					pstm.setString(1, charObjId);
 					try (ResultSet rs = pstm.executeQuery()) {
@@ -112,7 +103,6 @@ public final class SC_Chainfo {
 			return new Data(number, cha, "", false);
 		}
 
-		// 경험치 퍼센트 계산 (0으로 나누기 예외 방지)
 		int expPercent = 0;
 		int currentLvExp = ExpTable.getExpByLevel(level);
 		int nextLvExp = ExpTable.getExpByLevel(level + 1);
@@ -124,15 +114,12 @@ public final class SC_Chainfo {
 
 		String className = getClassType(classType);
 
-		// 게시판 형태로 보일 텍스트 조합 사전 완료
 		String contentText = " <" + cha + " 정보>\n 레벨: " + level + "." + expPercent + "    " +
 				"클래스: " + className + "\n HP:" + hp + "  MP:" + mp + " " +
 				"AC:" + ac + "\n 아데나:" + adenaCount + itemsSb.toString();
 
 		return new Data(number, cha, contentText, true);
 	}
-
-
 
 	private static String getClassType(int classType) {
 		switch (classType) {
@@ -177,8 +164,8 @@ public final class SC_Chainfo {
                 try {
                     obj = loadData(number, cha);
                 } catch (Throwable e) {
-                    java.util.logging.Logger.getLogger(SC_Chainfo.class.getName())
-                            .log(java.util.logging.Level.SEVERE, "SC_Chainfo DB load failed", e);
+                    Logger.getLogger(SC_Chainfo.class.getName())
+                            .log(Level.SEVERE, "SC_Chainfo DB load failed", e);
                     return;
                 }
                 CIOThreadCallback.getInstance().completeSessionReply(client, () -> {
@@ -192,14 +179,14 @@ public final class SC_Chainfo {
             });
             return true;
         } catch (RuntimeException e) {
-            java.util.logging.Logger.getLogger(SC_Chainfo.class.getName())
-                    .log(java.util.logging.Level.WARNING, "SC_Chainfo CacheD submit failed", e);
+            Logger.getLogger(SC_Chainfo.class.getName())
+                    .log(Level.WARNING, "SC_Chainfo CacheD submit failed", e);
             return false;
         }
     }
 
     private static int bytesOf(String s) {
-        return (s == null ? 0 : s.getBytes(java.nio.charset.Charset.forName("MS949")).length) + 1;
+        return (s == null ? 0 : s.getBytes(Charset.forName("MS949")).length) + 1;
     }
 
     private static boolean sendPrepared(CUserSocket client, CUserSocket conn, Data obj) {

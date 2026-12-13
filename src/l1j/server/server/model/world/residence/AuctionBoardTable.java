@@ -1,3 +1,4 @@
+// 아지트 경매 게시판의 등록 내역을 불러오고 조회한다.
 package l1j.server.server.model.world.residence;
 
 import java.sql.Connection;
@@ -5,8 +6,11 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Collection;
+import java.util.HashMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -39,7 +43,7 @@ public class AuctionBoardTable {
         });
     }
 
-	private final java.util.concurrent.ConcurrentHashMap<Integer,CAuctionBoardData> _boards = new java.util.concurrent.ConcurrentHashMap<>();
+	private final ConcurrentHashMap<Integer,CAuctionBoardData> _boards = new ConcurrentHashMap<>();
 
 	private Calendar timestampToCalendar(Timestamp ts) {
 		if (ts == null) {
@@ -55,14 +59,13 @@ public class AuctionBoardTable {
 	}
 
 	private void load() {
-		// This is a constructor-only load. Never publish a partial DB image.
-		final java.util.HashMap<Integer, CAuctionBoardData> loaded = new java.util.HashMap<>();
+		final HashMap<Integer, CAuctionBoardData> loaded = new HashMap<>();
 		String sql = "SELECT house_id,house_name,house_area,deadline,price,location,old_owner,old_owner_id,bidder,bidder_id,"
                 + "auction_id,opening_price,seller_clan_id,bidder_clan_id FROM board_auction ORDER BY house_id";
 		try (Connection con = DatabaseFactory.getInstance().getConnection();
 			 PreparedStatement pstm = con.prepareStatement(sql);
 			 ResultSet rs = pstm.executeQuery()) {
-			
+
 			while (rs.next()) {
 				CAuctionBoardData board = new CAuctionBoardData();
 				board.setHouseId(rs.getInt(1));
@@ -90,14 +93,13 @@ public class AuctionBoardTable {
 	}
 
 	public Collection<CAuctionBoardData> getAuctionBoardTableList() {
-		return new java.util.ArrayList<>(_boards.values());
+		return new ArrayList<>(_boards.values());
 	}
 
 	public CAuctionBoardData getAuctionBoardTable(int houseId) {
 		return _boards.get(houseId);
 	}
 
-    // Advisory check only. The transaction repeats it under the database locks.
     boolean isInAuction(int payerId, int clanId) {
         for (CAuctionBoardData board : _boards.values()) {
             if (board.currentBid().matches(payerId, clanId)) return true;

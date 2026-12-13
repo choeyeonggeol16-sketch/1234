@@ -1,17 +1,19 @@
+// 채팅 메시지를 채널별로 전달한다.
 package l1j.server.server.model.network.core.cs.packet;
 
 import l1j.server.Config;
 import l1j.server.server.BuilderCmdHandler;
 import l1j.server.server.UserCommands;
+import l1j.server.server.model.CExcludingList;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CExcludingList;
 import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_NewChat;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
+import l1j.server.server.packets.Protocol.MainServer.PlaySupport.window.PlaySupportWindow;
 
 public final class CS_Chat {
 
@@ -28,7 +30,7 @@ public final class CS_Chat {
             return;
         }
 
-        if (l1j.server.server.packets.Protocol.MainServer.PlaySupport.window.PlaySupportWindow.handleLinkCommand(pc, chatText)) return;
+        if (PlaySupportWindow.handleLinkCommand(pc, chatText)) return;
 
         if (UserCommands.handleLightCommand(pc, chatText)) return;
         if (".무인상점".equals(chatText.trim())) {
@@ -36,8 +38,6 @@ public final class CS_Chat {
             return;
         }
 
-        // Password commands are not connected to the general chat dispatcher.
-        // Never broadcast their arguments as world chat.
         if (isPasswordCommand(chatText)) {
             pc.sendPackets("현재 채팅 명령으로 암호를 변경할 수 없습니다.");
             return;
@@ -101,8 +101,6 @@ public final class CS_Chat {
 
         final var firstWriter = SC_NewChat.nativeWriter(cp);
         final var secondWriter = SC_NewChat.nativeWriter(cp2);
-        // A frame too large for the L1 16-bit wire length was not deliverable
-        // via the old direct sender either. Never create a legacy SEND fallback.
         if (firstWriter == null || secondWriter == null) return;
 
         try (var first = new CAsyncSendConstBuffer(
@@ -113,7 +111,6 @@ public final class CS_Chat {
                 if (listener == null) continue;
 
                 if (!listener.IsInBlockList(CExcludingList.CHAT, sender.getId(), senderName)) {
-                    // Keep the original recipient-major FIFO order: first 12, then 3.
                     CSharedBroadcast.sendRecipientBestEffort(first, listener);
                     CSharedBroadcast.sendRecipientBestEffort(second, listener);
                 }

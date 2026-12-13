@@ -1,23 +1,14 @@
+// 업적 달성 조건별 진행도 목록을 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import java.util.ArrayList;
 import java.util.List;
 
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 
-/**
- * SC_ADD_CRITERIA_PROGRESS_BATCH — 도감 진행도 일괄 갱신 (페이지네이션)
- * wire: [1]=total_pages uint32, [2]=current_page uint32, [3]=criteria_progress repeated message
- * 서브메시지 CriteriaProgress: [1]=criteria_id uint32, [2]=quantity uint64
- */
 public final class SC_ADD_CRITERIA_PROGRESS_BATCH extends ProtoPacket {
 
-    /** 서브메시지 CriteriaProgress — required 계약: 두 값 모두 필수 (구 isInitialized 요소 검사 계승) */
     public static final class Progress {
         private final int _criteriaId;
         private final long _quantity;
@@ -38,8 +29,8 @@ public final class SC_ADD_CRITERIA_PROGRESS_BATCH extends ProtoPacket {
     private final List<Progress> _progresses = new ArrayList<>();
 
     public SC_ADD_CRITERIA_PROGRESS_BATCH(int totalPages, int currentPage) {
-        _totalPages = totalPages;      // required
-        _currentPage = currentPage;    // required
+        _totalPages = totalPages;
+        _currentPage = currentPage;
     }
 
     public SC_ADD_CRITERIA_PROGRESS_BATCH addProgress(int criteriaId, long quantity) {
@@ -55,15 +46,13 @@ public final class SC_ADD_CRITERIA_PROGRESS_BATCH extends ProtoPacket {
         writeFields(w, _totalPages, _currentPage, _progresses);
     }
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, int _totalPages, int _currentPage, List<Progress> _progresses) {
-        w.uint32(1, _totalPages);      // 구: writeUInt32(1, ...)
-        w.uint32(2, _currentPage);     // 구: writeUInt32(2, ...)
+        w.uint32(1, _totalPages);
+        w.uint32(2, _currentPage);
         for (Progress p : _progresses) {
-            w.msg(3);                  // 구: writeMessage(3, val) — tag + 길이 자리 예약
-            p.body(w);                 //      서브메시지 본문 기록
-            w.end();                   //      길이 백패치
+            w.msg(3);
+            p.body(w);
+            w.end();
         }
     }
 

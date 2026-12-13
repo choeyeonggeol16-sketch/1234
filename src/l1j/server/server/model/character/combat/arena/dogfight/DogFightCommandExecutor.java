@@ -1,3 +1,4 @@
+// 투견 경기 시작과 취소 등 운영 명령을 처리한다.
 package l1j.server.server.model.character.combat.arena.dogfight;
 
 import l1j.server.server.model.character.combat.arena.dogfight.game.DogFightGameInfo;
@@ -9,9 +10,9 @@ public class DogFightCommandExecutor implements Command{
 	public static void do_execute(CommandArgs args){
 		new DogFightCommandExecutor().execute(args);
 	}
-	
+
 	private DogFightCommandExecutor(){}
-	
+
 	@Override
 	public void execute(CommandArgs args) {
 		try{
@@ -32,7 +33,7 @@ public class DogFightCommandExecutor implements Command{
 			args.notify(".투견 [1.시작][2.취소][3.리로드]");
 		}
 	}
-	
+
 	private void do_start_command(CommandArgs args){
 		try{
 			int match_count = args.nextInt();
@@ -52,8 +53,7 @@ public class DogFightCommandExecutor implements Command{
 		args.notify("[주의]안전한 저장을 위해 이번 경기까지만 하고 취소가 됩니다.");
 		args.notify("[주의]다시 시작할때는 이번 경기가 끝나고 시작해주세요.");
 	}
-	
-	
+
 	private void do_reload_command(CommandArgs args){
 		try{
 			switch(args.nextInt()){

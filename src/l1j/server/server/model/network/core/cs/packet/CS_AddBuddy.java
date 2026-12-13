@@ -1,11 +1,12 @@
+// 친구 추가 요청을 처리한다.
 package l1j.server.server.model.network.core.cs.packet;
 
 import l1j.server.server.datatables.CFriendsDb;
-import l1j.server.server.storage.CUserDb;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.storage.CUserDb;
 import l1j.server.server.templates.CCharName;
 
 public final class CS_AddBuddy {
@@ -18,7 +19,6 @@ public final class CS_AddBuddy {
         final long epoch = pc.getCacheDSessionEpoch();
         final CCharName character = CUserDb.getInstance().GetCharName(charName);
         if (character == null) {
-            // Preserve the previous case-insensitive duplicate result.
             CFriendsDb.getInstance().MakeFriendList(pc, friends -> {
                 if (!current(client, pc, epoch)) return;
                 if (friends.HasFriend(charName)) SC_ServerMessage.send(pc, 1052, charName);

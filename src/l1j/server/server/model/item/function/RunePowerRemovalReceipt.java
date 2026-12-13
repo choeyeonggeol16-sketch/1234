@@ -1,16 +1,11 @@
+// 룬의 마력을 제거하고 해당 단계의 마력을 잃은 룬으로 교환한다.
 package l1j.server.server.model.item.function;
 
-import l1j.server.Config;
-import l1j.server.server.IdFactory;
-import l1j.server.server.model.inventory.CInventoryTransaction;
-import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-import l1j.server.server.templates.CItemConstInfo;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import static l1j.server.server.model.item.function.WeaponTransformationTables.*;
 
-/** Dedicated item action; original transaction and effect ordering preserved. */
 final class RunePowerRemovalReceipt {
     private RunePowerRemovalReceipt() {}
 

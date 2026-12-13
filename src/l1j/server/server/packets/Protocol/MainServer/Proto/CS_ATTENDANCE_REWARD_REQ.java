@@ -1,3 +1,4 @@
+// 출석 보상 수령 요청을 처리한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import l1j.server.server.model.Attendance.AttendanceRewardClaims;

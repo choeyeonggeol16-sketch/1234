@@ -1,15 +1,10 @@
+// 상위 순위 조회 요청을 처리한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.rank.business.RankBusiness;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoReader;
 
-/**
- * CS_TOP_RANKER_REQ (0x0087) — 최상위 랭커 목록 요청
- *  1 class_id  int32 [required]
- *  2 version   int64 [required]
- */
 public final class CS_TOP_RANKER_REQ {
     private CS_TOP_RANKER_REQ() {}
 
@@ -22,11 +17,11 @@ public final class CS_TOP_RANKER_REQ {
             while (!r.isAtEnd()) {
                 int tag = r.tag();
                 switch (tag) {
-                case 0x08:                       // field 1, varint
+                case 0x08:
                     classId = r.varint32();
                     hasClassId = true;
                     break;
-                case 0x10:                       // field 2, varint (int64)
+                case 0x10:
                     version = r.varint64();
                     hasVersion = true;
                     break;
@@ -40,7 +35,6 @@ public final class CS_TOP_RANKER_REQ {
             return;
         }
 
-        // required 2개 — 누락 시 드랍 
         if (!hasClassId || !hasVersion) return;
 
         User pc = client.getActiveChar();

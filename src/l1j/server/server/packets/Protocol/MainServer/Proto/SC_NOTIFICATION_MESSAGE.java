@@ -1,20 +1,18 @@
+// 화면에 표시할 알림 문구와 위치를 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
+
+import java.nio.charset.Charset;
 
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.shared.SimpleRgb;
 
-/**
- * SC_NOTIFICATION_MESSAGE (0x013C) — 화면 알림 메시지
- *  1 pos enum [required], 2 desc string [required], 3 messageRGB bytes [required],
- *  4 duration int32 [required], 5 serverno int32 [has]
- */
 public final class SC_NOTIFICATION_MESSAGE extends ProtoPacket {
 
     public static final int DISPLAY_POSITION_TOP = 1;
     public static final int DISPLAY_POSITION_MIDDLE = 2;
     public static final int DISPLAY_POSITION_BOTTOM = 3;
-    private static final java.nio.charset.Charset MS949 = java.nio.charset.Charset.forName("MS949");
+    private static final Charset MS949 = Charset.forName("MS949");
     public static boolean send(User pc, int position, String message,
                                SimpleRgb rgb, int durationSecond) {
         return send(pc, position, message, rgb == null ? null : rgb.get_bytes(), durationSecond);
@@ -23,7 +21,6 @@ public final class SC_NOTIFICATION_MESSAGE extends ProtoPacket {
     public static boolean send(User pc, int position, String message,
                                byte[] rgb, int durationSecond) {
         if (pc == null) return false;
-        // Preserve the legacy caller's 255 encoded-byte admission limit.
         if (message != null && message.getBytes(MS949).length > 255) return false;
         return sendFields(pc, position, message, rgb, durationSecond, 0, false);
     }
@@ -52,7 +49,6 @@ public final class SC_NOTIFICATION_MESSAGE extends ProtoPacket {
         _hasServerno = hasServerno;
     }
 
-    /** server newInstance(message, rgb, duration) — screen_top 고정, serverno 미사용 */
     public static SC_NOTIFICATION_MESSAGE of(String message, SimpleRgb rgb, int duration){
         return new SC_NOTIFICATION_MESSAGE(
                 DisplayPosition.SCREEN_TOP.toInt(), message, rgb.get_bytes(), duration, 0, false);
@@ -70,8 +66,6 @@ public final class SC_NOTIFICATION_MESSAGE extends ProtoPacket {
         writeFields(w, _pos, _desc, _messageRGB, _duration, _serverno, _hasServerno);
     }
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, int _pos, String _desc, byte[] _messageRGB, int _duration, int _serverno, boolean _hasServerno) {
         w.int32(1, _pos)
          .string(2, _desc)

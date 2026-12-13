@@ -1,22 +1,23 @@
+// 수신 명령 번호에 맞는 게임 처리기를 호출한다.
 package l1j.server.server.model.network.packet;
-
 
 import java.nio.charset.Charset;
 import java.util.Arrays;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.Config;
 import l1j.server.server.Opcodes;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Dungeon;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.skill.CSkillId;
-import l1j.server.server.model.character.skill.helper.SkillUseHelper;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
-import l1j.server.server.model.shop.PlayerPrivateStore;
+import l1j.server.server.model.character.skill.helper.SkillUseHelper;
 import l1j.server.server.model.network.buffer.Disassemble;
+import l1j.server.server.model.network.core.config.CIOConfig;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.cs.packet.CS_ActionUi;
 import l1j.server.server.model.network.core.cs.packet.CS_AddBuddy;
@@ -104,18 +105,10 @@ import l1j.server.server.model.network.core.cs.packet.CS_WhoParty;
 import l1j.server.server.model.network.core.cs.packet.CS_WhoPledge;
 import l1j.server.server.model.network.core.cs.packet.CS_Withdraw;
 import l1j.server.server.model.network.core.sc.packet.SC_GameTime;
-import l1j.server.server.model.network.core.config.CIOConfig;
+import l1j.server.server.model.shop.PlayerPrivateStore;
 import l1j.server.server.packets.Protocol.MainServer.Proto.CSProto;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Dispatch.CS_ExtendedProto;
 
-/**
- * Opcode-indexed packet decoders for CUserSocket READ completion.
- *
- * Static opcode-to-function table: no intermediate TYPE translation or switch.
- *
- * Decoder가 primitive payload를 추출하고 현재 READ 완료 스택에서
- * 기존 게임 핸들러를 직접 실행한다. 중간 명령 저장/게시 단계는 없다.
- */
 public final class UserPacketCallbackMap {
 
     @FunctionalInterface
@@ -123,14 +116,12 @@ public final class UserPacketCallbackMap {
         boolean execute(Disassemble buffer, CUserSocket client);
     }
 
-    // Static, per-process function pointers. No per-packet allocations.
     public static final PacketFunc DummyUserPacket = (buffer, client) -> true;
     public static final PacketFunc[] gPacketTableFromClient = new PacketFunc[256];
     private static final boolean[] DIRECT_OPCODE = new boolean[256];
 
     private static final Charset MS949 = Charset.forName("MS949");
     private static final Charset EUC_KR = Charset.forName("EUC-KR");
-    // Decoders finish copying into a String before invoking any packet handler.
     private static final ThreadLocal<byte[]> FIXED_STRING_SCRATCH = ThreadLocal.withInitial(() -> new byte[4096]);
 
     private static final ThreadLocal<byte[]> STRING_SCRATCH = ThreadLocal.withInitial(
@@ -397,10 +388,6 @@ public final class UserPacketCallbackMap {
         return opcode >= 0 && opcode < 256 && DIRECT_OPCODE[opcode];
     }
 
-    // ------------------------------------------------------------------
-    // 문 / 상자 열기 (OPEN)
-    // ------------------------------------------------------------------
-
     static boolean OpenPacket(Disassemble buffer, CUserSocket client) {
 
         if (buffer.remaining() < 8) {
@@ -421,10 +408,6 @@ public final class UserPacketCallbackMap {
         return true;
     }
 
-    // ------------------------------------------------------------------
-    // 이동 (MOVE)
-    // ------------------------------------------------------------------
-
     static boolean MoveToLocationPacket(Disassemble buffer, CUserSocket client) {
         if (buffer.remaining() < 5) {
             return true;
@@ -442,10 +425,6 @@ public final class UserPacketCallbackMap {
         }
         return true;
     }
-
-    // ------------------------------------------------------------------
-    // 공격 / 원거리 공격 (ATTACK / FAR ATTACK)
-    // ------------------------------------------------------------------
 
     static boolean AttackPacket(Disassemble buffer, CUserSocket client) {
         if (buffer.remaining() < 8) {
@@ -465,10 +444,6 @@ public final class UserPacketCallbackMap {
         return true;
     }
 
-    // ------------------------------------------------------------------
-    // 자동 공격 (AUTO ATTACK)
-    // ------------------------------------------------------------------
-
     static boolean AutoAttackPacket(Disassemble buffer, CUserSocket client) {
         if (buffer.remaining() < 4) {
             return true;
@@ -484,10 +459,6 @@ public final class UserPacketCallbackMap {
         }
         return true;
     }
-
-    // ------------------------------------------------------------------
-    // 스킬 사용 (USE SKILL)
-    // ------------------------------------------------------------------
 
     static boolean MagicSkillUsePacket(Disassemble buffer, CUserSocket client) {
         if (buffer.remaining() < 2) {
@@ -540,7 +511,7 @@ public final class UserPacketCallbackMap {
             targetX = buffer.readByte(3) & 0xFF;
             break;
 
-        default:           
+        default:
         	final int limit = 1 + buffer.remaining();
         	int cursor = 3;
 
@@ -570,10 +541,6 @@ public final class UserPacketCallbackMap {
         return true;
     }
 
-    // ------------------------------------------------------------------
-    // 아이템 줍기 (PICKUP)
-    // ------------------------------------------------------------------
-
     static boolean GetItemPacket(Disassemble buffer, CUserSocket client) {
         if (buffer.remaining() < 12) {
             return true;
@@ -587,10 +554,6 @@ public final class UserPacketCallbackMap {
         return true;
     }
 
-    // ------------------------------------------------------------------
-    // 방향 전환 (CHANGE HEADING)
-    // ------------------------------------------------------------------
-
     static boolean ChangeHeadingPacket(Disassemble buffer, CUserSocket client) {
         if (buffer.remaining() < 1) {
             return true;
@@ -600,10 +563,6 @@ public final class UserPacketCallbackMap {
         handleChangeHeading(client, heading);
         return true;
     }
-
-    // ------------------------------------------------------------------
-    // 채팅 (CHAT)
-    // ------------------------------------------------------------------
 
     static boolean SayPacket2(Disassemble buffer, CUserSocket client) {
         if (buffer.remaining() < 1) {
@@ -664,10 +623,6 @@ public final class UserPacketCallbackMap {
         }
         return -1;
     }
-
-    // ------------------------------------------------------------------
-    // 문자열 유틸리티 (String)
-    // ------------------------------------------------------------------
 
     private static String readCStringMs949(Disassemble buffer, int index, int available) {
         if (available <= 0) {
@@ -1006,10 +961,6 @@ public final class UserPacketCallbackMap {
         handleChannel(client, type, readD1, readD2, readH1, readH2, mid, s0, s1, o0);
         return true;
     }
-
-    // ============================================================
-    // CUserSocketPacket.java 내부 도우미(Helper) 클래스 및 메서드 
-    // ============================================================
 
     private static final class PasswordRead {
         final boolean valid;
@@ -1674,8 +1625,6 @@ public final class UserPacketCallbackMap {
         final int npcObjectId = buffer.readInt(1);
         final int resultType = buffer.readByte(5) & 0xFF;
         final int size = buffer.readByte(6) & 0xFF;
-        // The entry block starts at byte 8. Byte 7 is the legacy separator.
-        // A short list must be rejected before copying any entries or dispatching.
         final int entryOffset = 8;
         if (size > 0 && payloadSize < entryOffset + size * Long.BYTES) return true;
         final boolean gmSelection = size == 0 && resultType == 3
@@ -2084,7 +2033,6 @@ public final class UserPacketCallbackMap {
         return true;
     }
 
-
     private static int findMailCStringEnd(Disassemble buffer, int start, int limit) {
         for (int pos = start; pos < limit; pos++) {
             if (buffer.readByte(pos) == 0) {
@@ -2152,7 +2100,6 @@ public final class UserPacketCallbackMap {
         }
         return new String(temp, 0, index, MS949);
     }
-
 
     private static String readCStringEucKr(Disassemble buffer, int start, int end) {
         final int rawLength = end - start;
@@ -2341,7 +2288,7 @@ public final class UserPacketCallbackMap {
 
             final int skip = Math.min(129, limit - pos);
             pos += skip;
-            
+
             if (limit - pos >= 2) {
                 size = buffer.readShort(pos) & 0xFFFF;
                 pos += 2;
@@ -2374,7 +2321,6 @@ public final class UserPacketCallbackMap {
         return true;
     }
 
-    
     static boolean PledgeWatchPacket(Disassemble buffer, CUserSocket client) {
         final int payloadSize = buffer.remaining();
         int data = 0;
@@ -2398,7 +2344,7 @@ public final class UserPacketCallbackMap {
         handlePledgeWatch(client, data, targetClanName);
         return true;
     }
-    
+
     static boolean BoardReadPacket(Disassemble buffer, CUserSocket client) {
         final int payloadSize = buffer.remaining();
         int objId = 0;
@@ -2415,7 +2361,6 @@ public final class UserPacketCallbackMap {
         return true;
     }
 
-    
     static boolean GiveNicknamePacket(Disassemble buffer, CUserSocket client) {
         final int payloadSize = buffer.remaining();
         String charName = null;
@@ -2447,10 +2392,7 @@ public final class UserPacketCallbackMap {
         handleTitle(client, charName, title);
         return true;
     }
-    
-    
-    
-    
+
     static boolean ExchangeSpellPacket(Disassemble buffer, CUserSocket client) {
         int payloadSize = buffer.remaining();
         if (payloadSize < 2) return true;
@@ -2470,9 +2412,6 @@ public final class UserPacketCallbackMap {
         return true;
     }
 
-
-    
-    
     private static final int CRAFT_PACKET_CHAT = 0x02;
     private static final int CRAFT_PACKET_EXCLUDE = 0x1F;
     private static final int CRAFT_PACKET_NEW_STAT = 228;
@@ -2484,7 +2423,7 @@ public final class UserPacketCallbackMap {
     private static final int CRAFT_PACKET_CLAN_BUFF_CHOICE = 0xF8;
 
     private static final ThreadLocal<byte[]> CRAFT_STRING_BUFFER = ThreadLocal.withInitial(() -> new byte[256]);
-    
+
     private static boolean dispatchExtendedProto(Disassemble buffer, CUserSocket client, int payloadSize) {
         final byte[] frames = new byte[payloadSize + 1];
         frames[0] = (byte) (Opcodes.C_EXTENDED_PROTOBUF & 0xFF);
@@ -2496,7 +2435,7 @@ public final class UserPacketCallbackMap {
         handleExtendedProto(client, frames);
         return true;
     }
-    
+
     private static boolean isCraftType(int type) {
         switch (type) {
         case CRAFT_PACKET_CHAT:
@@ -2513,14 +2452,10 @@ public final class UserPacketCallbackMap {
             return false;
         }
     }
-    
+
     private static boolean CraftPacket(Disassemble buffer, CUserSocket client, int type, int payloadSize) {
         final int limit = 1 + payloadSize;
 
-        /*
-         * [0] opcode
-         * [1] C_Craft type
-         */
         int pos = 2;
         int p1 = 0, p2 = 0, p3 = 0;
         long l0 = 0L, l1 = 0L;
@@ -2652,7 +2587,7 @@ public final class UserPacketCallbackMap {
             if (pos < limit) pos++;
             if (pos < limit) pos++;
             if (limit - pos >= 2) pos += 2;
-            
+
             if (pos < limit) {
                 p1 = buffer.readByte(pos) & 0xFF;
                 pos++;
@@ -2800,11 +2735,7 @@ public final class UserPacketCallbackMap {
         handleCraft(client, type, p1, p2, p3, l0, l1, s0, s1);
         return true;
     }
-    
-    /*
-     * high 32bit = next position
-     * low  32bit = decoded value
-     */
+
     private static long readVarIntAt(Disassemble buffer, int pos, int limit) {
         if (pos >= limit) {
             return ((long) pos << 32);
@@ -2827,7 +2758,7 @@ public final class UserPacketCallbackMap {
 
         return ((long) current << 32) | (value & 0xFFFFFFFFL);
     }
-    
+
     static boolean ExtendedProtoPacket(Disassemble buffer, CUserSocket client) {
         final int payloadSize = buffer.remaining();
 
@@ -2853,7 +2784,7 @@ public final class UserPacketCallbackMap {
 
         return ActionUiPacket(buffer, client,  msgId, payloadSize);
     }
-    
+
     private static final int ACTION_CS_PING_ACK = 0x03E9;
     private static final int ACTION_ACCOUNT_TAM = 0x01CC;
     private static final int ACTION_ACCOUNT_TAM_CANCEL = 0x01E0;
@@ -2872,11 +2803,10 @@ public final class UserPacketCallbackMap {
 
     private static final byte[] EMPTY_BYTES = new byte[0];
     private static final char[] HEX = "0123456789ABCDEF".toCharArray();
-    
+
     private static boolean ActionUiPacket(Disassemble buffer, CUserSocket client, int type, int payloadSize) {
         final int limit = 1 + payloadSize;
 
- 
         int pos = 3;
         int p1 = 0, p2 = 0, p3 = 0;
         long l0 = 0L, l1 = 0L;
@@ -3012,14 +2942,14 @@ public final class UserPacketCallbackMap {
         case ACTION_CLAN_JOIN_SETTING: {
             if (pos < limit) pos++;
             if (limit - pos >= 2) pos += 2;
-            
+
             if (pos < limit) {
                 p1 = buffer.readByte(pos) & 0xFF;
                 pos++;
             }
-            
+
             if (pos < limit) pos++;
-            
+
             if (pos < limit) {
                 p2 = buffer.readByte(pos) & 0xFF;
                 pos++;
@@ -3063,10 +2993,6 @@ public final class UserPacketCallbackMap {
                 pos += actualNameLength;
             }
 
-            // The join-type byte was already consumed before the two-byte
-            // header and the clan name. The remaining password payload is
-            // readD(4), readC(1), length(1), then exactly length bytes.
-            // Do not interpret the first byte of readD as the join type.
             if (limit - pos >= 6) {
                 pos += 5;
                 final int size = buffer.readByte(pos) & 0xFF;
@@ -3075,7 +3001,7 @@ public final class UserPacketCallbackMap {
                     s0 = readActionHex(buffer, pos, size, limit);
                 }
             }
-            
+
             o0 = nameBytes;
             break;
         }
@@ -3102,7 +3028,7 @@ public final class UserPacketCallbackMap {
                 length = (buffer.readByte(pos) & 0xFF) - 1;
                 pos++;
             }
-            
+
             if (limit - pos >= 2) pos += 2;
 
             final StringBuilder sb = new StringBuilder(Math.max(0, length) << 1);
@@ -3152,7 +3078,7 @@ public final class UserPacketCallbackMap {
         handleActionUi(client, type, p1, p2, p3, l0, l1, s0, s1, o0);
         return true;
     }
-    
+
     private static String readActionHex(Disassemble buffer, int pos, int size, int limit) {
         if (size <= 0) {
             return "";
@@ -3190,14 +3116,13 @@ public final class UserPacketCallbackMap {
     private static final Logger HANDLER_LOG =
             Logger.getLogger(UserPacketCallbackMap.class.getName());
 
-
     private static void reportHandlerError(Throwable failure) {
         final Thread thread = Thread.currentThread();
         final Thread.UncaughtExceptionHandler handler = thread.getUncaughtExceptionHandler();
         if (handler != null) {
             handler.uncaughtException(thread, failure);
         } else {
-            HANDLER_LOG.log(java.util.logging.Level.SEVERE,
+            HANDLER_LOG.log(Level.SEVERE,
                     "Uncaught exception in CIOThread inbound dispatch", failure);
         }
     }
@@ -3207,9 +3132,9 @@ public final class UserPacketCallbackMap {
         try {
             CS_Door.handle(
             client,
-            p0, // locX
-            p1, // locY
-            p2  // objectId
+            p0,
+            p1,
+            p2
             );
         } catch (Throwable failure) {
             reportHandlerError(failure);
@@ -3550,9 +3475,9 @@ public final class UserPacketCallbackMap {
         try {
             CS_RankControl.handle(
                     client,
-                    p0, // type
-                    p1, // rank
-                    s0  // name
+                    p0,
+                    p1,
+                    s0
             );
         } catch (Throwable failure) {
             reportHandlerError(failure);
@@ -3564,9 +3489,9 @@ public final class UserPacketCallbackMap {
         try {
             CS_Amount.handle(
                     client,
-                    p0, // objectId
-                    p1, // amount
-                    s0  // action
+                    p0,
+                    p1,
+                    s0
             );
         } catch (Throwable failure) {
             reportHandlerError(failure);
@@ -3578,12 +3503,12 @@ public final class UserPacketCallbackMap {
         try {
             CS_Result.handle(
                     client,
-                    p0,         // npcObjectId
-                    p1,         // resultType
-                    p2,         // size
-                    p3,         // hasFirst
-                    l0,         // first raw 8-byte entry
-                    (byte[]) o0 // entry #1..N-1
+                    p0,
+                    p1,
+                    p2,
+                    p3,
+                    l0,
+                    (byte[]) o0
             );
         } catch (Throwable failure) {
             reportHandlerError(failure);
@@ -3595,9 +3520,9 @@ public final class UserPacketCallbackMap {
         try {
             CS_NpcItemControl.handle(
                     client,
-                    p0, // data
-                    p1, // petId
-                    p2  // listNo
+                    p0,
+                    p1,
+                    p2
             );
         } catch (Throwable failure) {
             reportHandlerError(failure);
@@ -3618,9 +3543,9 @@ public final class UserPacketCallbackMap {
         try {
             CS_InvitePartyTarget.handle(
                     client,
-                    p0, // type
-                    p1, // targetId
-                    s0  // targetName
+                    p0,
+                    p1,
+                    s0
             );
         } catch (Throwable failure) {
             reportHandlerError(failure);
@@ -3666,9 +3591,9 @@ public final class UserPacketCallbackMap {
         try {
             CS_WarehouseControl.handle(
                     client,
-                    p0, // type
-                    p1, // oldPass / chkPass
-                    p2  // newPass / objId
+                    p0,
+                    p1,
+                    p2
             );
         } catch (Throwable failure) {
             reportHandlerError(failure);
@@ -3691,8 +3616,8 @@ public final class UserPacketCallbackMap {
         try {
             CS_QueryPersonalShop.handle(
                     client,
-                    p0, // type
-                    p1  // objectId
+                    p0,
+                    p1
             );
         } catch (Throwable failure) {
             reportHandlerError(failure);
@@ -3704,8 +3629,8 @@ public final class UserPacketCallbackMap {
         try {
             CS_TradeAddItem.handle(
                     client,
-                    p0, // itemObjectId
-                    p1  // itemCount
+                    p0,
+                    p1
             );
         } catch (Throwable failure) {
             reportHandlerError(failure);
@@ -3717,8 +3642,8 @@ public final class UserPacketCallbackMap {
         try {
             CS_ChangeCastleSecurity.handle(
                     client,
-                    p0, // objId
-                    p1  // type
+                    p0,
+                    p1
             );
         } catch (Throwable failure) {
             reportHandlerError(failure);
@@ -3761,8 +3686,8 @@ public final class UserPacketCallbackMap {
         try {
             CS_BoardDelete.handle(
                     client,
-                    p0, // objId
-                    p1  // topicId
+                    p0,
+                    p1
             );
         } catch (Throwable failure) {
             reportHandlerError(failure);
@@ -3792,9 +3717,9 @@ public final class UserPacketCallbackMap {
         try {
             CS_BoardWrite.handle(
                     client,
-                    p0, // id
-                    s0, // title
-                    s1  // content
+                    p0,
+                    s0,
+                    s1
             );
         } catch (Throwable failure) {
             reportHandlerError(failure);
@@ -3815,7 +3740,7 @@ public final class UserPacketCallbackMap {
         try {
             CS_Tax.handle(
                     client,
-                    p0); // taxRate
+                    p0);
         } catch (Throwable failure) {
             reportHandlerError(failure);
         }
@@ -3826,8 +3751,8 @@ public final class UserPacketCallbackMap {
         try {
             CS_Deposit.handle(
                     client,
-                    p0, // targetId
-                    p1  // amount
+                    p0,
+                    p1
             );
         } catch (Throwable failure) {
             reportHandlerError(failure);
@@ -3839,8 +3764,8 @@ public final class UserPacketCallbackMap {
         try {
             CS_BoardList.handle(
                     client,
-                    p0, // objId
-                    p1  // topicNumber
+                    p0,
+                    p1
             );
         } catch (Throwable failure) {
             reportHandlerError(failure);
@@ -3852,12 +3777,12 @@ public final class UserPacketCallbackMap {
         try {
             CS_Mail.handle(
                     client,
-                    p0, // type
-                    p1, // paper / targetId / deleteCount
-                    p2, // single deleteId
-                    s0, // receiverName
-                    s1, // subject
-                    o0  // content String / int[] deleteIds
+                    p0,
+                    p1,
+                    p2,
+                    s0,
+                    s1,
+                    o0
             );
         } catch (Throwable failure) {
             reportHandlerError(failure);
@@ -3869,8 +3794,8 @@ public final class UserPacketCallbackMap {
         try {
             CS_PledgeContent.handle(
                     client,
-                    p0, // data
-                    s0  // content
+                    p0,
+                    s0
             );
         } catch (Throwable failure) {
             reportHandlerError(failure);
@@ -3951,7 +3876,7 @@ public final class UserPacketCallbackMap {
         try {
             CS_Withdraw.handle(
                     client,
-                    p0); // drawAmount
+                    p0);
         } catch (Throwable failure) {
             reportHandlerError(failure);
         }
@@ -4004,8 +3929,8 @@ public final class UserPacketCallbackMap {
         try {
             CS_Fix.handle(
                     client,
-                    p0, // itemObjectId
-                    p1  // npcObjectId
+                    p0,
+                    p1
             );
         } catch (Throwable failure) {
             reportHandlerError(failure);
@@ -4017,11 +3942,11 @@ public final class UserPacketCallbackMap {
         try {
             CS_AdenShop.handle(
                     client,
-                    p0, // type
-                    p1, // size
-                    p2, // firstId
-                    p3, // firstCount
-                    o0  // remaining raw entries
+                    p0,
+                    p1,
+                    p2,
+                    p3,
+                    o0
             );
         } catch (Throwable failure) {
             reportHandlerError(failure);
@@ -4175,17 +4100,10 @@ public final class UserPacketCallbackMap {
         }
     }
 
-    // A disconnected/old CUserSocket may still retain its previous activeChar
-    // while the new login owns that PC. Never enqueue old-session input into
-    // the existing 32-slot controller or mutate world state with that actor.
     private static boolean ownsCurrentSession(CUserSocket client, User pc) {
         return client != null && client.isConnected()
                 && pc != null && pc.getNetConnection() == client;
     }
-
-	// ------------------------------------------------------------------
-	// 이동 (MOVE)
-	// ------------------------------------------------------------------
 
 	private static void move(CUserSocket client, int x, int y, int h) {
 		final User pc = client.getActiveChar();
@@ -4195,10 +4113,6 @@ public final class UserPacketCallbackMap {
 		}
 		pc.getCreatureController().Move(x, y, h);
 	}
-
-	// ------------------------------------------------------------------
-	// 공격 / 원거리 공격 (ATTACK / FAR ATTACK)
-	// ------------------------------------------------------------------
 
 	private static void attack(CUserSocket client, int targetId, int x, int y) {
 
@@ -4215,10 +4129,6 @@ public final class UserPacketCallbackMap {
 		pc.getCreatureController().Attack(targetId, x, y, false);
 	}
 
-	// ------------------------------------------------------------------
-	// 자동 공격 (AUTO ATTACK)
-	// ------------------------------------------------------------------
-
 	private static void autoAttack(CUserSocket client, int targetId) {
 
 		final User pc = client.getActiveChar();
@@ -4232,10 +4142,6 @@ public final class UserPacketCallbackMap {
 		}
 		pc.getCreatureController().Attack(targetId, 0, 0, true);
 	}
-
-	// ------------------------------------------------------------------
-	// 스킬 사용 (USE SKILL)
-	// ------------------------------------------------------------------
 
 	private static void useSkill(CUserSocket client, int skillId, int targetId, int targetX, int targetY, String message) {
 
@@ -4254,10 +4160,6 @@ public final class UserPacketCallbackMap {
 		}
 		pc.getCreatureController().Skill(skillId, targetId, targetX, targetY, message);
 	}
-
-	// ------------------------------------------------------------------
-	// 아이템 줍기 (PICKUP)
-	// ------------------------------------------------------------------
 
 	private static void pickup(CUserSocket client, int x, int y, int objId, long amount) {
 		if (client == null) {
@@ -4278,7 +4180,6 @@ public final class UserPacketCallbackMap {
 		pc.getCreatureController().GetItem(x, y, objId, amount);
 	}
 
-
 	private static void changeHeading(CUserSocket client, int heading) {
 
 		final User pc = client.getActiveChar();
@@ -4286,8 +4187,6 @@ public final class UserPacketCallbackMap {
 			return;
 		}
 
-        // Keep heading changes ordered with MOVE/ATTACK callbacks in the
-        // existing per-character 32-slot executor, not beside it on a shard.
         if (heading >= 0 && heading <= 7 && pc.getCreatureController() != null) {
             pc.getCreatureController().ChangeHeading(heading);
         }
@@ -4300,7 +4199,7 @@ public final class UserPacketCallbackMap {
 		}
 		Dungeon.getInstance().dg(locx, locy, pc.getMap().getId(), pc);
 	}
-	
+
 	private static void createCustomCharacter(CUserSocket client, String name, int type, int sex, int baseStr, int baseDex, long packedStats) {
 
 	    final int baseCon = (int) (packedStats       & 0xFFL);

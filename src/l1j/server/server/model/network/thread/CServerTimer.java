@@ -1,3 +1,4 @@
+// 서버 예약 작업을 실행할 시각과 담당 스레드를 지정한다.
 package l1j.server.server.model.network.thread;
 
 import java.util.Objects;
@@ -7,7 +8,6 @@ import java.util.concurrent.atomic.AtomicReferenceFieldUpdater;
 
 import l1j.server.server.task.COwnedWork;
 
-/** A server deadline on the existing CIO wheel. */
 public final class CServerTimer implements CIOThreadCallback.WheelTask {
     private static final long RETRY_MS = 50L;
     private static final Semaphore OWNER_SIGNALS = new Semaphore(65_536);
@@ -25,7 +25,6 @@ public final class CServerTimer implements CIOThreadCallback.WheelTask {
     private final boolean fixedRate;
     private long deadlineMs;
 
-    // Accessed only under the server wheel monitor.
     int distantIndex = -1;
 
     private CServerTimer(COwnedWork service, int shard, Runnable action, long delayMs, long intervalMs,
@@ -49,7 +48,6 @@ public final class CServerTimer implements CIOThreadCallback.WheelTask {
         return register(Objects.requireNonNull(service), Math.max(0, shard), action, delayMs, 0L, false, onDiscard);
     }
 
-    /** Runs a bounded, nonblocking signal on an existing CIO owner. */
     public static CServerTimer onceSignal(Runnable signal, long delayMs, Runnable onDiscard) {
         return onceSignalOnShard(Math.max(0, CIOThreadCallback.currentShardIndex()), signal, delayMs, onDiscard);
     }
@@ -62,7 +60,6 @@ public final class CServerTimer implements CIOThreadCallback.WheelTask {
         ownerSignalsClosed = true;
     }
 
-    /** Other signals on the owner wheel observe the same shutdown fence. */
     public static boolean ownerSignalsOpen() {
         return !ownerSignalsClosed;
     }
@@ -81,7 +78,6 @@ public final class CServerTimer implements CIOThreadCallback.WheelTask {
         return register(Objects.requireNonNull(service), shard, action, delayMs, intervalMs, false, null);
     }
 
-    /** Only for bounded, nonblocking work publication. The signal must not run SQL or world callbacks. */
     public static CServerTimer fixedRateSignal(Runnable signal, long delayMs, long intervalMs) {
         return fixedRateSignalOnShard(0, signal, delayMs, intervalMs);
     }
@@ -91,7 +87,6 @@ public final class CServerTimer implements CIOThreadCallback.WheelTask {
         return register(null, shard, signal, delayMs, intervalMs, true, null);
     }
 
-    /** Only for bounded, nonblocking work publication. */
     public static CServerTimer fixedDelaySignal(Runnable signal, long delayMs, long intervalMs) {
         return register(null, 0, signal, delayMs, intervalMs, false, null);
     }

@@ -1,13 +1,14 @@
+// 로그인 요청의 처리 결과를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
-import java.util.Map;
-import java.util.HashMap;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
+
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.network.buffer.Assemble;
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
-import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 
 public final class SC_LoginResult {
     private SC_LoginResult() {}
@@ -37,7 +38,6 @@ public static final int BANNED_REASON_HACK = 95;
 	public static final int REASON_MAX_USER = 217;
 	public static final int REASON_SUCCESS = 104;
 
-	
     public static boolean send(CUserSocket client, int reason) {
 
         if (client == null || !client.isConnected()) return false;

@@ -1,11 +1,11 @@
+// 아이템 사용에 연결된 행동 규칙을 불러오고 실행한다.
 package l1j.server.server.model.character.action.listener;
-
-import l1j.server.server.model.item.CDefinitionScript;
 
 import java.util.HashMap;
 
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.item.CDefinitionScript;
 
 public class ActionListenerLinkageLoader{
 	private static ActionListenerLinkageLoader _instance;
@@ -28,7 +28,7 @@ public class ActionListenerLinkageLoader{
 	private ActionListenerLinkageLoader(){
 		_linkages = load();
 	}
-	
+
 	private HashMap<Integer, ActionListenerLinkage> load(){
 		HashMap<Integer, ActionListenerLinkage> linkages = new HashMap<Integer, ActionListenerLinkage>(8);
 		try (var rs = CDefinitionScript.open("act_listener_linkage_item")) {
@@ -46,7 +46,7 @@ public class ActionListenerLinkageLoader{
 		ActionListenerLinkage linkage = _linkages.get(item.getItemId());
 		if(linkage == null)
 			return false;
-		
+
 		linkage.use_item(pc, item);
 		return true;
 	}

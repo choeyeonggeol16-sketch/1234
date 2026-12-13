@@ -1,11 +1,15 @@
+// 이미 배운 스킬인지 확인하고 아이템별 습득 규칙을 적용한다.
 package l1j.server.server.model.item.function;
+
+import static l1j.server.server.model.item.function.ItemLearningRule.Gate;
+import static l1j.server.server.model.item.function.ItemLearningRule.exchange;
+import static l1j.server.server.model.item.function.ItemLearningRule.playLearnSound;
+
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.item.function.ItemLearningRule.Gate;
-import static l1j.server.server.model.item.function.ItemLearningRule.*;
+import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
-/** Item rules are immutable; callbacks retain only the player until the existing commit completes. */
 final class SkillLearningItems {
     private SkillLearningItems() {}
 

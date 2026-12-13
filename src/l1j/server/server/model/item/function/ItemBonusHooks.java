@@ -1,10 +1,10 @@
+// 장비 교체와 인형 소환에 따른 회복 및 경험치 보너스를 갱신한다.
 package l1j.server.server.model.item.function;
-import l1j.server.server.model.Instance.CMagicDoll;
-import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.item.Exp.ExpBonusState;
 
-/** Legacy entrypoints retained for existing game callers. */
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CMagicDoll;
+import l1j.server.server.model.Instance.User;
+
 public final class ItemBonusHooks {
     private ItemBonusHooks() {}
     public static int calcMpTick(CMagicDoll doll) { return DollTickBonuses.calcMpTick(doll); }

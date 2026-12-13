@@ -1,4 +1,4 @@
-
+// 전투 경기별 설정을 불러와 조회한다.
 package l1j.server.server.model.character.combat.arena.loader;
 
 import java.util.ArrayList;
@@ -33,7 +33,7 @@ public class CombatInformationLoader{
 	private CombatInformationLoader(){
 		_combats = load();
 	}
-	
+
 	private HashMap<Integer, ArrayList<CombatInformation>> load(){
 		HashMap<Integer, ArrayList<CombatInformation>> combats = new HashMap<Integer, ArrayList<CombatInformation>>(CombatEGameType.values().length);
 		try (var rs = CDefinitionScript.open("combat_informations")) {
@@ -61,15 +61,15 @@ public class CombatInformationLoader{
 		} catch (Exception failure) {
 			throw new IllegalStateException("Cannot load CombatInformationLoader definitions", failure);
 		}
-		
+
 		return combats;
 	}
-	
+
 	public CombatInformation select(CombatEGameType g_type){
 		ArrayList<CombatInformation> list = _combats.get(g_type.to_int());
 		return list.get(GameRandom.next(list.size()));
 	}
-	
+
 	public void dispose(){
 		if(_combats != null){
 			for(ArrayList<CombatInformation> list : _combats.values())

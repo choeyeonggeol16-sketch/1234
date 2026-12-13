@@ -1,13 +1,16 @@
+// 보물 상자의 외형과 열림 및 닫힘 상태를 관리한다.
 package l1j.server.server.model.item.treasure;
 
-import l1j.server.server.model.world.CWorldWork;
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_RemoveObject;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
+import l1j.server.server.model.world.CWorldWork;
 import l1j.server.server.shared.CObjectType;
 import l1j.server.server.utils.BytesOutputStream;
 
@@ -21,7 +24,6 @@ public class CTreasureChest extends CWorldObject {
 	public static final int		CHEST_GRADE_MIDDLE	= 2;
 	public static final int		CHEST_GRADE_HIGH	= 3;
 	public static final int		CHEST_GRADE_HIGHEST	= 4;
-
 
 	private String						_name;
 	private int 						_gfx;
@@ -158,7 +160,7 @@ public class CTreasureChest extends CWorldObject {
 	}
 
 	private void remove() {
-        try(var shared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
+        try(var shared=new CAsyncSendConstBuffer(
                 SC_RemoveObject.nativeWriter(getId()),Integer.MIN_VALUE,Integer.MAX_VALUE);
             var viewers = CWorld.getInstance().GetNeighborUsers(this, -1)) {
             for (int i = 0; i < viewers.size(); i++) {
@@ -175,7 +177,7 @@ public class CTreasureChest extends CWorldObject {
         }
     }
 	private void showOpen(){
-        l1j.server.server.model.network.core.broadcast.CSharedBroadcast
+        CSharedBroadcast
                 .BroadcastToNeighbor(this, -1,
                         SC_DoActionGFX.nativeWriter(getId(), CHEST_OPEN));
     }
@@ -189,7 +191,7 @@ public class CTreasureChest extends CWorldObject {
 	}
 
 	private void showCloud(int i){
-        l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendWrittenNestedVisibleBestEffort(
+        CSharedBroadcast.sendWrittenNestedVisibleBestEffort(
                 this,SC_SkillSound.nativeWriter(getId(),i));
     }
 
@@ -197,23 +199,23 @@ public class CTreasureChest extends CWorldObject {
 		BytesOutputStream s = new BytesOutputStream(256);
 		byte[] 				b = null;
 		try{
-			s.write(0x08);				// point
+			s.write(0x08);
 			s.writePoint(getX(), getY());
-			s.write(0x10);				// objectnumber
+			s.write(0x10);
 			s.writeBit(getId());
-			s.write(0x18); 				// objectsprite
+			s.write(0x18);
 			s.writeBit(_gfx);
-			s.write(0x20); 				// action
+			s.write(0x20);
 			s.writeBit(_act);
-			s.write(0x28); 				// direction
+			s.write(0x28);
 			s.writeBit(_heading);
-			s.write(0x30); 				// lightRadius
+			s.write(0x30);
 			s.writeBit(15);
-			s.write(0x38); 				// objectcount
+			s.write(0x38);
 			s.write(1);
-			s.write(0x40); 				// alignment(lawful)
+			s.write(0x40);
 			s.writeBit(0);
-			s.write(0x4A);				// desc
+			s.write(0x4A);
 			s.writeS2(_name);
 			writeStaticWorldObjectTail(s);
 			b = s.toArray();

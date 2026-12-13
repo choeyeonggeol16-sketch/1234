@@ -1,3 +1,4 @@
+// 얼음 동굴에서 방마다 몬스터를 배치하고 보스전과 종료 절차를 진행한다.
 package l1j.server.server.model.world.instance.dungeon.ice;
 
 import java.util.ArrayList;
@@ -13,12 +14,11 @@ import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.world.door.CDoor;
-import l1j.server.server.model.world.instance.CInstantZoneEvents;
 import l1j.server.server.model.world.instance.CInstantZone;
+import l1j.server.server.model.world.instance.CInstantZoneEvents;
 import l1j.server.server.model.world.instance.CInstantZoneManager;
 import l1j.server.server.shared.GameRandom;
 
-/** Shared room sequence for the ice demon and ice queen encounters. */
 public final class CIceCaveDungeon {
     public enum Type {
         DEMON(-1, 2152, 2200, 6, 81201, "Ice demon",
@@ -145,18 +145,15 @@ public final class CIceCaveDungeon {
     }
 
     private void spawnMonsters() {
-        // NPC스폰
-        spawn(32734, 32802, 4, 5086, 1, 0); // 상아탑 첩보원
-        spawn(32860, 32920, 6, 5087, 1, 0); // 스빈
+        spawn(32734, 32802, 4, 5086, 1, 0);
+        spawn(32860, 32920, 6, 5087, 1, 0);
 
-        // 문짝 스폰
         spawn(32784, 32818, 0, 5147, 1, 0);
         spawn(32852, 32806, 0, 5148, 1, 0);
         spawn(32822, 32855, 0, 5149, 1, 0);
         spawn(32762, 32916, 0, 5150, 1, 0);
         spawn(32852, 32920, 0, 5151, 1, 0);
 
-        // 1번방 뿌리기
         for (int i = 0; i < 15; i++) {
             spawn(32765, 32818, type.monsterHeading, randomMonster(), 12, 1);
         }
@@ -165,7 +162,6 @@ public final class CIceCaveDungeon {
         spawn(32766, 32833, type.monsterHeading, randomMonster(), 0, 1);
         spawn(32772, 32802, type.monsterHeading, randomMonster(), 0, 1);
 
-        // 2번 방 뿌리기
         spawn(32813, 32805, type.monsterHeading, randomMonster(), 0, 2);
         spawn(32819, 32807, type.monsterHeading, randomMonster(), 0, 2);
         spawn(32819, 32805, type.monsterHeading, randomMonster(), 0, 2);
@@ -173,7 +169,6 @@ public final class CIceCaveDungeon {
             spawn(32833, 32806, type.monsterHeading, randomMonster(), 13, 2);
         }
 
-        // 3번 방 뿌리기
         spawn(32859, 32832, type.monsterHeading, randomMonster(), 0, 3);
         spawn(32857, 32831, type.monsterHeading, randomMonster(), 0, 3);
         spawn(32855, 32834, type.monsterHeading, randomMonster(), 0, 3);
@@ -181,12 +176,10 @@ public final class CIceCaveDungeon {
             spawn(32850, 32853, type.monsterHeading, randomMonster(), 10, 3);
         }
 
-        // 4번 방 뿌리기
         for (int i = 0; i < 15; i++) {
             spawn(32767, 32892, type.monsterHeading, randomMonster(), 12, 4);
         }
 
-        // 5번 방 뿌리기 ( 보스 몬스터 추가 : 아이스 데몬 )
         for (int i = 0; i < 15; i++) {
             spawn(32767, 32892, 6, randomMonster(), 12, 5);
         }

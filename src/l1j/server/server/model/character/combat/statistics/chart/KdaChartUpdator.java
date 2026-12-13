@@ -1,3 +1,4 @@
+// 정해진 시각에 전투 기록을 비교해 순위표를 갱신한다.
 package l1j.server.server.model.character.combat.statistics.chart;
 
 import java.util.ArrayList;
@@ -8,14 +9,16 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.server.model.world.CWorldWork;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.combat.statistics.CUserKillDeathDB;
 import l1j.server.server.model.character.combat.statistics.CUserKillDeathInfo;
 import l1j.server.server.model.character.combat.statistics.KdaLoadManager;
 import l1j.server.server.model.gametime.CGameTime;
+import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_ChartRank;
+import l1j.server.server.model.world.CWorldWork;
 
 public class KdaChartUpdator {
 	private static final Logger LOG = Logger.getLogger(KdaChartUpdator.class.getName());
@@ -28,13 +31,9 @@ public class KdaChartUpdator {
 		_sorter = new ChartSorter();
 		updateCal();
 	}
-	
+
 	public synchronized void dispose(){
 		_disposed = true;
-//		if(_pck != null){
-//			_pck.clear();
-//			_pck = null;
-//		}
 		if(_updateCal != null){
 			_updateCal.clear();
 			_updateCal = null;
@@ -42,7 +41,7 @@ public class KdaChartUpdator {
 		_sorter 	= null;
 		_isUpdate 	= true;
 	}
-	
+
 	public void updateCal(){
 		Calendar cal = CGameTime.getRealTimeCalendar();
 		if(_updateCal != null){
@@ -52,14 +51,14 @@ public class KdaChartUpdator {
 		_updateCal = (Calendar)cal.clone();
 		_updateCal.add(Calendar.SECOND, KdaLoadManager.KDA_CHART_DELAY_SEC);
 	}
-	
+
 	public boolean isBefore(Calendar cal){
 		if(_updateCal == null)
 			return false;
-		
+
 		return _updateCal.before(cal);
 	}
-	
+
 	public void update(){
 		synchronized (this) {
 			if (_disposed || _isUpdate) return;
@@ -72,12 +71,12 @@ public class KdaChartUpdator {
 			LOG.log(Level.WARNING, "KDA chart refresh admission rejected", rejected);
 		}
 	}
-	
+
 	public void onLoginUser(User pc){
 		if(_pck != null)
 			SC_ChartRank.send(pc, _pck);
 	}
-	
+
 	class UpdateChart implements Runnable{
 		@Override
 		public void run() {
@@ -93,22 +92,18 @@ public class KdaChartUpdator {
 			}catch(Exception e){
 				e.printStackTrace();
 			}finally{
-//				if(pck != null){
-//					pck.clear();
-//					pck = null;
-//				}
-				
+
 				if(_pck != null){
                     Collection<User> cols=CWorld.getInstance().getAllPlayers();
-                    final l1j.server.server.model.network.core.broadcast.CSharedBroadcast.NativeWireWriter wire=SC_ChartRank.nativeWriter(_pck);
+                    final CSharedBroadcast.NativeWireWriter wire=SC_ChartRank.nativeWriter(_pck);
                     if(wire!=null){
-                        try(var shared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
+                        try(var shared=new CAsyncSendConstBuffer(
                                 wire,Integer.MIN_VALUE,Integer.MAX_VALUE)){
                             for(User pc:cols){
                                 if (pc == null) continue;
                                 final var info = pc.getKillDeathInfo();
                                 if (info == null || !info.isChartView()) continue;
-                                l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(shared,pc);
+                                CSharedBroadcast.sendRecipient(shared,pc);
                             }
                         }
                     }
@@ -120,7 +115,7 @@ public class KdaChartUpdator {
 			}
 		}
 	}
-	
+
 	class ChartSorter implements Comparator<CUserKillDeathInfo>{
 		@Override
 		public int compare(CUserKillDeathInfo o1, CUserKillDeathInfo o2) {

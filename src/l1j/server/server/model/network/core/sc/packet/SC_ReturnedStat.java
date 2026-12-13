@@ -1,8 +1,9 @@
+// 재분배할 능력치와 캐릭터 정보를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CCreature;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -15,21 +16,21 @@ public final class SC_ReturnedStat {
 	public static final int END = 3;
 	public static final int LOGIN = 4;
 	public static final int PET_PARTY = 12;
-	public static final int Unknown_LOGIN2 = 0x44; // 문제
+	public static final int Unknown_LOGIN2 = 0x44;
 	public static final int RING_RUNE_SLOT = 0x43;
 	public static final int UI4 = 68;
 	public static final int UI5 = 65;
 	public static final int 파워북검색 = 25;
-	public static final int CharNameChange = 29; // 29,31,52,
+	public static final int CharNameChange = 29;
 
 	public static final int SUBTYPE_RING = 1;
 	public static final int SUBTYPE_RUNE = 2;
 
-	public static final int OPEN_SLOT_LRING	= 0x04;	// 왼쪽 반지.
-	public static final int OPEN_SLOT_RRING	= 0x08;	// 오른쪽 반지
-	public static final int OPEN_SLOT_EARRING = 0x10;	// 오른쪽 귀걸이/반지류
-	public static final int OPEN_SLOT_SHOULD = 0x40;	// 견갑
-	public static final int OPEN_SLOT_BADGE	= 0x80;	// 휘장
+	public static final int OPEN_SLOT_LRING	= 0x04;
+	public static final int OPEN_SLOT_RRING	= 0x08;
+	public static final int OPEN_SLOT_EARRING = 0x10;
+	public static final int OPEN_SLOT_SHOULD = 0x40;
+	public static final int OPEN_SLOT_BADGE	= 0x80;
 	public static final int OPEN_SLOT_ALL = OPEN_SLOT_LRING | OPEN_SLOT_RRING | OPEN_SLOT_EARRING | OPEN_SLOT_SHOULD | OPEN_SLOT_BADGE;
 
     private SC_ReturnedStat() {}
@@ -38,7 +39,6 @@ public final class SC_ReturnedStat {
         return sendPc(pc, type, false);
     }
 
-    /** END with zero remaining points dismisses the completed reset window. */
     public static boolean sendResetComplete(User pc) {
         return sendPc(pc, END, true);
     }
@@ -183,13 +183,13 @@ short initHp = 0;
             final Assemble buffer = frame.buffer();
             buffer.writeC(Opcodes.S_VOICE_CHAT);
             buffer.writeC(type);
-            if (mode == 1) { // pet party
+            if (mode == 1) {
                 buffer.writeC(a);
                 buffer.writeC(0);
                 if (flag) buffer.writeD(0);
                 else { buffer.writeC(1); buffer.writeC(0); buffer.writeC(0); buffer.writeC(0); }
                 buffer.writeD(b);
-            } else if (mode == 2) { // ring/rune slot
+            } else if (mode == 2) {
                 if (type == RING_RUNE_SLOT) {
                     buffer.writeD(a);
                     if (a == SUBTYPE_RING) buffer.writeC(b == 2 ? 15 : b == 1 ? 7 : 3);
@@ -199,7 +199,7 @@ short initHp = 0;
                 } else if (type == Unknown_LOGIN2) {
                     buffer.writeD(1); buffer.writeC(OPEN_SLOT_ALL); buffer.writeH(0);
                 }
-            } else if (mode == 3) { // clan emblem
+            } else if (mode == 3) {
                 buffer.writeD(a); buffer.writeD(b);
             }
             committed = connection.commitDirectFrame(frame);

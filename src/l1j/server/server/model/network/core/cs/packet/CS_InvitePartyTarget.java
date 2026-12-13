@@ -1,10 +1,11 @@
+// 일반 파티와 채팅 파티 초대를 처리한다.
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.CReplyChecker;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.CReplyChecker;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
@@ -57,9 +58,6 @@ public final class CS_InvitePartyTarget {
 
 		CWorldObject targetObject;
 
-		/*
-		 * 4/5 = 이름 기반 초대
-		 */
 		if (type == 4 || type == 5) {
 			if (targetName == null || targetName.isEmpty()) {
 				SC_ServerMessage.send(pc, 109);
@@ -76,9 +74,6 @@ public final class CS_InvitePartyTarget {
 			targetObject = target;
 
 		} else {
-			/*
-			 * 0/1 = objectId 기반 초대
-			 */
 			targetObject = CWorld.getInstance().findObject(targetId);
 		}
 
@@ -97,9 +92,6 @@ public final class CS_InvitePartyTarget {
 			return;
 		}
 
-		/*
-		 * 이미 파티에 속해 있음.
-		 */
         final var party = pc.getParty();
         if (party != null && !party.isLeader(pc)) {
             SC_ServerMessage.send(pc, 416);

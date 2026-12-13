@@ -1,3 +1,4 @@
+// 항목이 적은 정수 키 목록을 배열에 저장하고 조회한다.
 package l1j.server.server.model;
 
 import java.util.AbstractCollection;
@@ -12,17 +13,6 @@ import java.util.NoSuchElementException;
 import java.util.Set;
 import java.util.function.BiConsumer;
 
-/**
- * Very small int-key map.
- *
- * Intended for per-character collections whose normal cardinality is 0~a few.
- * No hash table, no per-entry Node, and no stored Integer key objects.
- *
- * Iterators see the members present when iteration starts. Callbacks can
- * remove their own actor without skipping the entry swapped into its slot.
- * Share the value array across reads and detach on the next write. Never
- * hold the collection lock across actor callbacks.
- */
 public final class CSmallIntMap<V> extends AbstractMap<Integer, V> {
 
     private static final int[] EMPTY_KEYS = new int[0];
@@ -183,10 +173,6 @@ public final class CSmallIntMap<V> extends AbstractMap<Integer, V> {
         size = 0;
     }
 
-    /**
-     * Visit a snapshot in values() order, outside the lock. Passing the argument
-     * explicitly lets callers reuse a non-capturing action on every traversal.
-     */
     public <T> void forEachValue(T argument, BiConsumer<? super V, ? super T> action) {
         if (action == null) throw new NullPointerException("action");
         final Object[] snapshot;

@@ -1,8 +1,10 @@
+// 계정별 용 레이드 재입장 제한 시각을 갱신하고 저장한다.
 package l1j.server.server.model.world.instance.raid.loader;
 
 import java.sql.Timestamp;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+
 import l1j.server.server.Account;
 import l1j.server.server.storage.CacheD;
 

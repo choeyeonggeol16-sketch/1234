@@ -1,3 +1,4 @@
+// 펫의 현재 상태와 능력치를 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Companion.Proto;
 
 import l1j.server.server.model.Instance.CPet;
@@ -10,30 +11,6 @@ import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
 
-/**
- * SC_COMPANION_STATUS_NOTI (0x07D0) — 컴패니언 상태 통지 (부분 갱신 지원)
- *
- * 와이어 스키마 (구 generated에서 추출):
- *  [1] obj_id uint32 (required)
- *  [2] name bytes
- *  [3] class_id uint32
- *  [4] level uint32
- *  [5] exp int32
- *  [6] base_max_hp uint32, [7] temp_max_hp uint32, [8] hp uint32
- *  [9] base_str, [10] base_con, [11] base_int (uint32)
- *  [12] bonus_str, [13] bonus_con, [14] bonus_int (uint32)
- *  [15] elixir_use_count uint32, [16] remain_stats uint32
- *  [17] temp_str, [18] temp_con, [19] temp_int (uint32)
- *  [20] friend_ship_guage int32, [21] friend_ship_marble int32
- *  [22] minus_exp_penalty bool
- *  (field 23~29 미사용 — 구 스키마 그대로)
- *  [30] ac int32, [31] mr int32
- *  [32] movedelay_reduce double(fixed64), [33] attackdelay_reduce double(fixed64)
- *  [34] pvp_dmg_ratio uint32, [35] is_combo_time bool
- *
- * 부분 갱신 계약: update_flag에 해당하는 필드만 세팅 → 해당 필드만 와이어로 나감.
- *   has_* 플래그가 곧 protobuf 필드 존재 여부라서, 세팅 안 된 필드는 절대 나가면 안 됨.
- */
 public final class SC_COMPANION_STATUS_NOTI extends ProtoPacket {
 
     private int _objId;
@@ -65,7 +42,7 @@ public final class SC_COMPANION_STATUS_NOTI extends ProtoPacket {
     private int _pvpDmgRatio;
     private boolean _isComboTime;
 
-    private long _bit;   // has_* 플래그 — 구 generated 비트 레이아웃과 1:1 동일
+    private long _bit;
 
     private SC_COMPANION_STATUS_NOTI() {}
 
@@ -73,10 +50,6 @@ public final class SC_COMPANION_STATUS_NOTI extends ProtoPacket {
         return new SC_COMPANION_STATUS_NOTI();
     }
 
-    /**
-     * 구 시그니처 동일 — update_flag 기반 부분 갱신.
-     * 컴패니언 라인 전체가 이 메서드를 통해 상태를 통지한다.
-     */
     public static void send(User master, CPet companionInstance, int updateFlag) {
         if (master == null || companionInstance == null) return;
 
@@ -109,7 +82,6 @@ public final class SC_COMPANION_STATUS_NOTI extends ProtoPacket {
         int notiWire_pvpDmgRatio = 0;
         boolean notiWire_isComboTime = false;
         long notiWire_bit = 0;
-
 
         CompanionClassInfo cInfo = companionInstance.get_class_info();
         { notiWire_bit |= 1L; notiWire_objId = (companionInstance.getId()); }
@@ -175,7 +147,6 @@ public final class SC_COMPANION_STATUS_NOTI extends ProtoPacket {
                  notiWire_pvpDmgRatio, notiWire_isComboTime, notiWire_bit);
     }
 
-    // ── has_* 비트는 구 generated 레이아웃 그대로 계승 (와이어 존재 여부가 곧 비트) ──
     public int get_obj_id()                     { return _objId; }
     public void set_obj_id(int val)             { _bit |= 0x1L; _objId = val; }
     public boolean has_obj_id()                 { return (_bit & 0x1L) == 0x1L; }
@@ -288,7 +259,6 @@ public final class SC_COMPANION_STATUS_NOTI extends ProtoPacket {
         if (has_friend_ship_guage())     w.int32(20, _friendShipGuage);
         if (has_friend_ship_marble())    w.int32(21, _friendShipMarble);
         if (has_minus_exp_penalty())     w.bool(22, _minusExpPenalty);
-        // field 23~29 미사용 — 구 스키마 그대로
         if (has_ac())                    w.int32(30, _ac);
         if (has_mr())                    w.int32(31, _mr);
         if (has_movedelay_reduce())      w.doubleV(32, _movedelayReduce);
@@ -297,8 +267,6 @@ public final class SC_COMPANION_STATUS_NOTI extends ProtoPacket {
         if (has_is_combo_time())         w.bool(35, _isComboTime);
     }
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(
             ProtoWriter w, int _objId, byte[] _name, int _classId, int _level, int _exp, int _baseMaxHp, int _tempMaxHp,
             int _hp, int _baseStr, int _baseCon, int _baseInt, int _bonusStr, int _bonusCon, int _bonusInt,
@@ -413,7 +381,6 @@ public final class SC_COMPANION_STATUS_NOTI extends ProtoPacket {
         int proto25_pvpDmgRatio = 0;
         boolean proto25_isComboTime = false;
         long proto25_bit = 0;
-
 
         return sendFields(
                 protoRecipient, proto25_objId, proto25_name, proto25_classId, proto25_level, proto25_exp, proto25_baseMaxHp,

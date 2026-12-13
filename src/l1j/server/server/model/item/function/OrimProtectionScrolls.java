@@ -1,7 +1,8 @@
+// 오림의 주문서로 강화할 수 있는 한도를 확인하고 강화한다.
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.item.enchant.CEnchantOptionDB;
 import l1j.server.server.model.inventory.EquipmentTraits;
+import l1j.server.server.model.item.enchant.CEnchantOptionDB;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 

@@ -1,10 +1,11 @@
+// 마법인형 합성 요청을 처리한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.datatables.CObjectDB;
 import java.util.LinkedList;
 
 import l1j.server.Config;
 import l1j.server.server.datatables.AlchemyProbability;
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.inventory.CInventory;
@@ -18,15 +19,9 @@ import l1j.server.server.shared.GameRandom;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.templates.CItemConstInfo;
 
-/**
- * CS_ALCHEMY_MAKE_REQ (0x007C) — 인형합성 실행
- *  1 alchemy_id int32 [required]
- *  2 inputs     repeated Input { 1 slot_no, 2 item_name_id, 3 item_id }
- */
 public final class CS_ALCHEMY_MAKE_REQ {
     private CS_ALCHEMY_MAKE_REQ() {}
 
-    /** 합성 요청 슬롯 정보 */
     public static final class Input {
         private CItem _temporaryRemovedItems;
         private int _slotNo;
@@ -54,7 +49,6 @@ public final class CS_ALCHEMY_MAKE_REQ {
         }
     }
 
-    /** 합성 판정 결과 — 인스턴스 단위 반환 */
     private static final class MakeResult {
         final CItemConstInfo template;
         final SC_ALCHEMY_MAKE_ACK.ResultCode resultCode;
@@ -68,7 +62,6 @@ public final class CS_ALCHEMY_MAKE_REQ {
     }
 
     public static void handleRequest(CUserSocket client, ProtoReader r) {
-        // ── 파싱 (readBytes + 서브 리더 — 정석 서브메시지 파싱) ──
         int alchemyId = 0;
         boolean hasAlchemyId = false;
         LinkedList<Input> inputs = new LinkedList<>();
@@ -83,7 +76,7 @@ public final class CS_ALCHEMY_MAKE_REQ {
                     hasAlchemyId = true;
                     break;
                 case 0x12: {
-                    byte[] sub = r.readBytes();          // Input 본문 통째로
+                    byte[] sub = r.readBytes();
                     Input input = parseInput(sub);
                     if (input != null) {
                         filledSlots.add(input._slotNo);
@@ -162,18 +155,14 @@ public final class CS_ALCHEMY_MAKE_REQ {
             e.printStackTrace();
         }
     }
-    
-	public static final int CRAFT_ITEM_SUCCESS_MILLIONS = 1000000;
 
-    // ── 판정 —──
+	public static final int CRAFT_ITEM_SUCCESS_MILLIONS = 1000000;
 
     private static MakeResult selectResult(SC_ALCHEMY_DESIGN_ACK.Alchemy alchemy, User pc,
             int alchemyId, LinkedList<Input> inputs, LinkedList<Integer> filledSlots) {
-        // 실패 기본값: 재료 반환
         CItemConstInfo failTemplate = inputs.get(GameRandom.next(inputs.size())).getTemporaryRemovedItems().getItem();
         MakeResult fail = new MakeResult(failTemplate, SC_ALCHEMY_MAKE_ACK.ResultCode.RC_FAIL, alchemyId);
 
-        // DB 확률 체크
         if (alchemyId < 6 && !AlchemyProbability.getInstance().is_winning(alchemyId, inputs.size()))
             return fail;
 
@@ -188,7 +177,6 @@ public final class CS_ALCHEMY_MAKE_REQ {
         LinkedList<SC_ALCHEMY_DESIGN_ACK.Alchemy.Output> hyperOutputs = output.get_hyper_outputs();
         SC_ALCHEMY_MAKE_ACK.ResultCode resultCode = SC_ALCHEMY_MAKE_ACK.ResultCode.RC_SUCCESS;
 
-        // 대성공 판정 — 특수합성(5) 교체 제외 
         if (alchemyId < 6 && alchemyId != 5) {
             if (hyperOutputs != null && hyperOutputs.size() > 0
                     && GameRandom.isWinning(CRAFT_ITEM_SUCCESS_MILLIONS,
@@ -209,17 +197,12 @@ public final class CS_ALCHEMY_MAKE_REQ {
         if (selectItem == null)
             return fail;
 
-        // 특수합성 금지인형 최종 검증
         if (alchemyId == 5 && is특수합성금지인형(selectItem.getItemId()))
             return fail;
 
         return new MakeResult(selectItem, resultCode, output.get_output_list_id());
     }
 
-    // [특수합성 안전장치] 절대 금지: 일반5단계 인형 / 드래곤슬레이어
-    // [2026-07-29] 축복5단계(950013~950019) 차단 해제
-    // [2026-07-30] 용인형(4100007~4100010) 차단 해제 - 운영자 지시(1% 출현)
-    //              드래곤슬레이어(4200060)는 계속 절대금지
     private static boolean is특수합성금지인형(int itemId) {
         switch (itemId) {
         case 745: case 746: case 755: case 756: case 757:
@@ -238,8 +221,6 @@ public final class CS_ALCHEMY_MAKE_REQ {
         }
         return count;
     }
-
-    // ── 오류 알림 — server 그대로 ──
 
     private static void toInvalidAlchemyId(User pc, int alchemyId) {
         SC_ALCHEMY_MAKE_ACK.ResultCode.RC_ERROR_BLOCKED_ALCHEMY_ID.sendCachedMessage(pc);
@@ -269,8 +250,6 @@ public final class CS_ALCHEMY_MAKE_REQ {
     }
 
     private static void makeTransaction(User pc, LinkedList<Input> inputs, MakeResult result) {
-        // The selected outcome is immutable for the entire receipt. No item is
-        // visible in the world and no success is sent before durable replay.
         try (CInventoryTransaction tx = CInventoryTransaction.begin(pc,
                 CacheD.accountOrderKey("alchemy:" + pc.getId()))) {
             for (Input input : inputs) {
@@ -285,7 +264,6 @@ public final class CS_ALCHEMY_MAKE_REQ {
         }
     }
 
-    // Called only after the input/result receipt and CIO inventory replay.
     private static void doMake(User pc, final CItem resultItemInstance, final MakeResult result) {
         final int resultAlchemyId = result.resultAlchemyId;
         final SC_ALCHEMY_MAKE_ACK.ResultCode resultCode = result.resultCode;
@@ -298,7 +276,6 @@ public final class CS_ALCHEMY_MAKE_REQ {
         SC_ALCHEMY_MAKE_ACK.sendSuccess(pc, resultCode, resultItemInstance);
     }
 
-    // ── 파싱: Input 본문 → 서브 리더 (정석 서브메시지 파싱) ──
     private static Input parseInput(byte[] sub) {
         ProtoReader subR = new ProtoReader(sub, 0, sub.length);
         Input input = new Input();
@@ -324,7 +301,7 @@ public final class CS_ALCHEMY_MAKE_REQ {
             }
         }
         if (!hasSlot || !hasName || !hasId)
-            return null;   // 필수 필드 누락 슬롯은 버림
+            return null;
         return input;
     }
 }

@@ -1,3 +1,4 @@
+// 레이드 보스의 공격 대상에게 설정된 피해를 적용한다.
 package l1j.server.server.model.world.instance.raid.boss.skill;
 
 import java.util.ArrayList;

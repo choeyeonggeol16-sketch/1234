@@ -1,11 +1,12 @@
+// 창고에서 물건을 찾을 때 수수료와 수령 조건을 확인하고 출고를 요청한다.
 package l1j.server.server.model.inventory.warehouse;
 
+import l1j.server.server.model.CPledge;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CPledge;
 import l1j.server.server.model.inventory.CInventory;
-import l1j.server.server.model.item.ItemTime;
 import l1j.server.server.model.item.CItemId;
+import l1j.server.server.model.item.ItemTime;
 import l1j.server.server.model.network.core.sc.packet.SC_ClanWareHouseHistory;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
@@ -14,7 +15,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.packets.Protocol.MainServer.Inventory.Proto.SC_WAREHOUSE_ITEM_LIST_NOTI;
 
-/** Game-server withdrawal and list policy; no new per-request state or queue. */
 public final class CWareHouseWithdraw {
     private CWareHouseWithdraw() {}
 
@@ -81,7 +81,7 @@ public final class CWareHouseWithdraw {
 				else
 					SC_SystemMessage.send(pc, "혈맹 가입후 이용해 주세요.");
 			} else if (s.equalsIgnoreCase("retrieve")) {
-				
+
 				if (pc.getLevel() >= 5) {
 					SC_WAREHOUSE_ITEM_LIST_NOTI.send_user_warehouse_items(pc, objid);
 				}
@@ -98,7 +98,7 @@ public final class CWareHouseWithdraw {
 			} else if (s.equalsIgnoreCase("retrieve-aib")) {
 				if (SC_RetrieveList.sendPackage(pc, objid))
                     htmlid = "noitemret";
-			} else if (s.equalsIgnoreCase("retrieve-char")) { // 특수창고
+			} else if (s.equalsIgnoreCase("retrieve-char")) {
 				if (pc.getInventory().getSize() > 180){
 					pc.sendPackets("\\f2인벤토리에 아이템이 180개 이하일때만 이용가능 합니다.   현재:(\\aG"+pc.getInventory().getSize()+"/\\aA180)\\f2 소지중입니다.");
 					SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, "인벤토리에 아이템이 180개 이하일때만 이용가능 합니다. 현재:(\\aG"+pc.getInventory().getSize()+"/\\aA180)\\f2 소지중입니다.");

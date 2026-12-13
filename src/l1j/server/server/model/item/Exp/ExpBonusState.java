@@ -1,10 +1,10 @@
+// 캐릭터의 장비와 버프별 경험치 보너스를 집계한다.
 package l1j.server.server.model.item.Exp;
 
 import l1j.server.server.model.character.skill.CSkillId;
 
 public final class ExpBonusState {
 
-    // Bits 0–2 in SkillEffectContainer belong to CCreatureTrigger.
     static final int DRAGON_SET = 1 << 3;
     static final int HUNTER_BLESS = 1 << 4;
     static final int HUNTER_BLESS3 = 1 << 5;
@@ -34,7 +34,6 @@ public final class ExpBonusState {
     static final int DRAGON_PUPLE = 1 << 29;
     static final int DRAGON_TOPAZ = 1 << 30;
 
-    /** Map a lifetime change to an experience flag without allocating bonus state. */
     public static int activeSkillBit(int skillId) {
         return switch (skillId) {
             case CSkillId.DRAGON_SET -> DRAGON_SET;
@@ -69,28 +68,22 @@ public final class ExpBonusState {
         };
     }
 
-    // 인형(+%) 합산 : 1.0 + dollAdd
     private double dollAdd = 0.0;
 
-    // 아르카(+%) 합산 : 1.0 + arkaAdd
     private double arkaAdd = 0.0;
 
-    // 문장류(곱셈) : 기본 1.0
-    private double ins1 = 1.0; // 900020 (성장)
-    private double ins2 = 1.0; // 900093 (완력)
-    private double ins3 = 1.0; // 900094 (민첩)
-    private double ins4 = 1.0; // 900095 (지식)
-    private double ins5 = 1.0; // 900099 (회복)
-    
-    // ---- Doll ----
+    private double ins1 = 1.0;
+    private double ins2 = 1.0;
+    private double ins3 = 1.0;
+    private double ins4 = 1.0;
+    private double ins5 = 1.0;
+
     public double getDollMul() { return 1.0 + dollAdd; }
     public void addDollDelta(double delta) { dollAdd += delta; }
 
-    // ---- Arka / Equip ----
     public double getArkaMul() { return 1.0 + arkaAdd; }
     public void addArkaDelta(double delta) { arkaAdd += delta; }
 
-    // ---- Insignia ----
     public double getInsigniaMul() { return ins1 * ins2 * ins3 * ins4 * ins5; }
 
     public void setIns1(double v) { ins1 = v; }
@@ -98,5 +91,5 @@ public final class ExpBonusState {
     public void setIns3(double v) { ins3 = v; }
     public void setIns4(double v) { ins4 = v; }
     public void setIns5(double v) { ins5 = v; }
-    
+
 }

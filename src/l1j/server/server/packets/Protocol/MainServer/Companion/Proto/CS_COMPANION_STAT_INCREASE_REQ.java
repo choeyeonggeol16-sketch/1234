@@ -1,3 +1,4 @@
+// 펫 능력치 증가 요청을 처리한다.
 package l1j.server.server.packets.Protocol.MainServer.Companion.Proto;
 
 import l1j.server.server.model.Instance.CPet;
@@ -7,10 +8,6 @@ import l1j.server.server.model.character.companion.instance.CompanionUpdateFlag;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoReader;
 
-/**
- * CS_COMPANION_STAT_INCREASE_REQ (0x07D3) — 컴패니언 스탯 분배 요청
- * wire: [1]=str uint32, [2]=int uint32, [3]=con uint32 (모두 optional, 기본 0)
- */
 public final class CS_COMPANION_STAT_INCREASE_REQ {
 
     private CS_COMPANION_STAT_INCREASE_REQ() {}
@@ -32,7 +29,6 @@ public final class CS_COMPANION_STAT_INCREASE_REQ {
             return;
         }
 
-        // ── 처리 (구 readFrom 로직 이식) ──
         try {
             User pc = client.getActiveChar();
             if (pc == null) return;

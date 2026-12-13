@@ -1,3 +1,4 @@
+// 정산 가능한 투견 경기표 목록을 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import java.util.ArrayList;

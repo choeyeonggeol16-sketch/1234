@@ -1,3 +1,4 @@
+// 무기 종류와 강화 단계에 따른 강화 성공 확률을 계산한다.
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.Instance.User;

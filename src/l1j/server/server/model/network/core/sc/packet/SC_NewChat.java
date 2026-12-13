@@ -1,3 +1,4 @@
+// 발신자 정보와 위치를 포함한 채팅 내용을 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import java.nio.ByteBuffer;
@@ -5,8 +6,8 @@ import java.nio.ByteOrder;
 
 import l1j.server.Config;
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CPledge;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast.NativeWireWriter;
@@ -60,7 +61,6 @@ public final class SC_NewChat {
         }
     }
 
-    // One data snapshot per broadcast, not one packet per recipient.
     public static ChatData prepare(User sender, int type, int chatType,
                                    String text, String target) {
         return new ChatData(sender, type, chatType, text, target);
@@ -76,11 +76,6 @@ public final class SC_NewChat {
 
 		if (pc.isGm() && chatType == 3) {
 			nameStr = "******";
-//		} else if (pc.is_shift_battle()) {
-//			String serverDescription = pc.get_server_description();
-//			} else {
-//				nameStr = cInfo.to_name_pair();
-//			}
 		} else if (pc.getAge() != 0 && chatType == 4) {
 			nameStr = pc.getName() + "(" + pc.getAge() + ")";
 		} else if (pc.isGm()) {
@@ -202,9 +197,6 @@ public final class SC_NewChat {
 		}
 	}
 
-    /** Preserves the historical writeK(int) (not generic protobuf varint).
-     * In particular it uses signed int division and Java's 5-byte path.
-     */
     private static int kSize(int value) {
         final int quotient = value / 128;
         if (quotient == 0) return 1;
@@ -231,8 +223,6 @@ public final class SC_NewChat {
         if (d == null || d.frameLength == 0) return null;
         return b -> writeNativeChat(b,d);
     }
-
-
 
     private static void writeNativeChat(ByteBuffer b,ChatData d) {
         b.order(ByteOrder.LITTLE_ENDIAN);

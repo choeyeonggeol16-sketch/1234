@@ -1,3 +1,4 @@
+// 아이템 설명창에 표시할 옵션과 만료 시간을 구성한다.
 package l1j.server.server.model.item.assembly;
 
 import java.util.Date;

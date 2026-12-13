@@ -1,3 +1,4 @@
+// 서버 송신 패킷의 공통 작성 방식을 정의한다.
 package l1j.server.server.model.network.packet;
 
 import l1j.server.server.model.network.buffer.Assemble;

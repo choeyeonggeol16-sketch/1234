@@ -1,10 +1,11 @@
+// 치명타 발생 효과를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import java.util.concurrent.atomic.AtomicInteger;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CCreature;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.config.CIOConfig;
@@ -24,11 +25,6 @@ public final class SC_AttackCritical {
 
 	private SC_AttackCritical() {
 	}
-
-	// ----------------------------------------------------------------
-	// mode 1
-	// S_AttackCritical(User pc, int objid, int type, boolean doubleWeapon)
-	// ----------------------------------------------------------------
 
 	public static boolean send(
 			CUserSocket client,
@@ -126,12 +122,6 @@ public final class SC_AttackCritical {
 
 		return selfSent;
 	}
-
-	// ----------------------------------------------------------------
-	// mode 2
-	// S_AttackCritical(CCreature cha, int targetobj, int x, int y,
-	//                  int type, boolean isHit)
-	// ----------------------------------------------------------------
 
 	public static boolean send(
 			CUserSocket client,
@@ -295,7 +285,6 @@ public final class SC_AttackCritical {
 		return selfSent;
 	}
 
-    /** Keep the chosen critical graphics separate from the target's damage animation. */
     public static void sendAndBroadcastSwing(User pc, int targetId, int type, boolean doubleWeapon) {
         final int attackerId = pc.getId(), heading = pc.getHeading();
         final int gfx = resolveMode1Gfx(type, doubleWeapon);
@@ -356,7 +345,6 @@ private static boolean sendMode1(
 				|| !connection.isClientConnected()) {
 			return false;
 		}
-
 
 		final CIOFrame frame =
 				connection.beginDirectFrame(
@@ -422,7 +410,6 @@ private static boolean sendMode2(
 				|| !connection.isClientConnected()) {
 			return false;
 		}
-
 
 		final CIOFrame frame =
 				connection.beginDirectFrame(

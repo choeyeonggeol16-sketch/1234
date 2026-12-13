@@ -1,20 +1,24 @@
+// 한 좌표에 놓인 아이템의 생성과 표시, 회수를 관리한다.
 package l1j.server.server.model.inventory;
 
+import java.util.concurrent.RejectedExecutionException;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
+import l1j.server.server.model.CLocation;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.CWorld;
-import l1j.server.server.model.CLocation;
-import l1j.server.server.templates.CItemConstInfo;
+import l1j.server.server.model.inventory.warehouse.Warehouse;
+import l1j.server.server.model.item.pride.PrideLoadManager;
 import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.map.CWorldMap;
-import l1j.server.server.model.inventory.warehouse.Warehouse;
 import l1j.server.server.model.network.core.sc.packet.SC_DropItem;
 import l1j.server.server.model.network.core.sc.packet.SC_RemoveObject;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.storage.CacheD;
+import l1j.server.server.templates.CItemConstInfo;
 
 public class CGroundInventory extends CInventory {
 
@@ -30,7 +34,6 @@ public class CGroundInventory extends CInventory {
         CWorld.getInstance().addVisibleObject(this);
     }
 
-    /** CWorld performs the first publication under the map tile's stable key lock. */
     public CGroundInventory(int objectId, int x, int y, CMap terrain) {
         setId(objectId);
         SetPos(x, y, terrain);
@@ -40,7 +43,6 @@ public class CGroundInventory extends CInventory {
         return spawn(location, template, count, enchant, false);
     }
 
-    /** Raid drops use the trade path's original charge and lifetime properties. */
     public static CItem dropRaidReward(CLocation location, CItemConstInfo template, int count) {
         return spawn(location, template, count, 0, true);
     }
@@ -56,7 +58,6 @@ public class CGroundInventory extends CInventory {
         final CGroundInventory tile = world.getInventory(location);
         if (tile == null) return null;
         synchronized (tile) {
-            // A pickup or an instance close can retire a tile between lookup and insertion.
             if (tile.getMap() != terrain || world.findGroundInventory(x, y, (short) terrain.getId()) != tile)
                 return null;
             try {
@@ -67,7 +68,6 @@ public class CGroundInventory extends CInventory {
         }
     }
 
-    /** A ground item's visible identity is the item, not this tile bucket. */
     public static boolean isVisibleGroundItem(User viewer, CItem item) {
         if (viewer == null || item == null || item.getClusterMapId() < 0
                 || !viewer.canSeeObject(item)) return false;
@@ -81,7 +81,6 @@ public class CGroundInventory extends CInventory {
                 && viewer.groundSightEpoch() == epoch;
     }
 
-    /** CItem::SendItemSpawn equivalent; record KnownObject after SEND admission. */
     private static void showItem(User viewer, CItem item,
             boolean changed, int epoch) {
         if (!ready(viewer, epoch) || (!changed && viewer.knownsObject(item))) return;
@@ -94,7 +93,6 @@ public class CGroundInventory extends CInventory {
         }
     }
 
-    /** User::OutOfSight equivalent, with stale object-ID replacement protection. */
     public static void forgetItem(User viewer, CItem item) {
         final int epoch = viewer.groundSightEpoch();
         if (!ready(viewer, epoch) || !viewer.knownsObject(item)) return;
@@ -125,10 +123,6 @@ public class CGroundInventory extends CInventory {
         publishGroundItem(item, false);
     }
 
-    /** An already-owned ground item must survive a failed pickup even when
-     * the wheel has stopped. A new drop must instead fail admission.
-     * Called under this tile monitor before any empty-tile retirement.
-     */
     void restoreAfterFailedTransfer(CItem item) {
         assert Thread.holdsLock(this);
         _items.Push(item);
@@ -143,14 +137,13 @@ public class CGroundInventory extends CInventory {
     private void publishGroundItem(CItem item, boolean restoring) {
         if (item == null) return;
         if (DEBUG_GROUND_ITEM_TIMER) debug("SPAWN", item, "before OnSpawned");
-        // Timer admission is part of insertion and shares its cleanup.
         try {
             try {
                 if (restoring) item.OnSpawned(true);
                 else item.OnSpawned();
-            } catch (java.util.concurrent.RejectedExecutionException unavailable) {
+            } catch (RejectedExecutionException unavailable) {
                 if (!restoring) throw unavailable;
-                _log.log(java.util.logging.Level.SEVERE,
+                _log.log(Level.SEVERE,
                         "Ground item restored without delete timer: " + item.getId(), unavailable);
             }
             CWorld.getInstance().addVisibleObject(item);
@@ -166,8 +159,6 @@ public class CGroundInventory extends CInventory {
     @Override
     public void updateItem(CItem item) {
         if (item == null) return;
-        // Serialize the state snapshot against world leave on the same item
-        // monitor already used by CWorld. This is not a controller event.
         synchronized (item) {
             if (item.getClusterMapId() < 0 || !_items.Have(item)) return;
             SC_DropItem.broadcast(item, true);
@@ -180,8 +171,6 @@ public class CGroundInventory extends CInventory {
         if (unlinkGroundItem(item)) finishGroundTransfer(item);
     }
 
-    // A failed pickup must be able to restore the last item into the same tile.
-    // Caller already holds the ground monitor for the entire transfer.
     boolean popForTransfer(CItem item) {
         assert Thread.holdsLock(this);
         return unlinkGroundItem(item);
@@ -189,11 +178,9 @@ public class CGroundInventory extends CInventory {
 
     private boolean unlinkGroundItem(CItem item) {
         if (item == null) return false;
-        // Ground lock must precede item lock (pickup holds ground before transfer).
         synchronized (item) {
             if (!_items.Pop(item)) return false;
             item.CancelTimer(CItem.TIMER_GROUND_DELETE);
-            // World leave publishes the item itself to User::OutOfSight.
             CWorld.getInstance().removeVisibleObject(item);
             return true;
         }
@@ -210,22 +197,16 @@ public class CGroundInventory extends CInventory {
         }
     }
 
-    /** Destination cleanup after an accepted or rejected transfer.
-     * The existing ordered inventory monitors are still held.
-     * Cleanup must not replace the original transfer exception.
-     */
     void retireEmptyTileAfterTransfer() {
         assert Thread.holdsLock(this);
         if (!_items.isEmpty()) return;
         try {
             finishGroundTransfer(null);
         } catch (RuntimeException failure) {
-            _log.log(java.util.logging.Level.SEVERE, "Empty ground tile retirement failed: " + getId(), failure);
+            _log.log(Level.SEVERE, "Empty ground tile retirement failed: " + getId(), failure);
         }
     }
 
-    /** Ordinary stackable direct pickups use the same durable owner receipt as
-     * other economy operations. Preserve special charge/entity and party paths. */
     public static boolean supportsReceiptPickup(CItem item) {
         if (item == null || item.getItem() == null || !item.isStackable()) return false;
         final int id = item.getItemId();
@@ -234,7 +215,6 @@ public class CGroundInventory extends CInventory {
                 && id != 700024 && item.get_bless_level() == 0;
     }
 
-    /** OFF RequestPickItem -> DB reply: reserve, prepare, commit, then publish. */
     public synchronized boolean RequestPickItem(User owner, CItem item,
             int amount, Runnable afterCommitted) {
         if (owner == null || !supportsReceiptPickup(item) || amount <= 0
@@ -248,7 +228,7 @@ public class CGroundInventory extends CInventory {
         try {
             receipt = CInventoryTransaction.begin(owner,
                     CacheD.accountOrderKey("ground-pick:", owner.getId()));
-        } catch (IllegalStateException | java.util.concurrent.RejectedExecutionException busy) {
+        } catch (IllegalStateException | RejectedExecutionException busy) {
             return false;
         }
         boolean submitted = false;
@@ -259,27 +239,20 @@ public class CGroundInventory extends CInventory {
                     : Warehouse.allocateDetachedTransfer(item, amount);
             if (receipt.grantCopy(owner, image, amount) == null) return false;
 
-            // Confirmed SQL rollback clears only the exact reservation. No
-            // world work, blocking or new persistence command on a DB worker.
             receipt.onConfirmedRollback(() -> item.releaseGroundPickup(receipt));
             receipt.beforeInventoryReplay(() -> PickItem(item, receipt, before, amount));
             receipt.onTerminalFailure(() -> {
-                // A lost session cannot resurrect an already committed ground
-                // item. Complete its world removal on the existing CIO owner.
-                // An unresolved COMMIT keeps the token fenced, not pickable.
                 if (receipt.isDurablyCommitted() && item.hasGroundPickupReservation(receipt)) {
                     CIOThreadCallback.getInstance().completeWorldMutation(world,
                             () -> PickItem(item, receipt, before, amount),
                             failure -> {
                                 if (failure != null) {
                                     item.freezeGroundPickup(receipt);
-                                    _log.log(java.util.logging.Level.SEVERE,
+                                    _log.log(Level.SEVERE,
                                             "Committed ground pickup replay failed: " + item.getId(), failure);
                                 }
                             });
                 } else if (receipt.isUncertainFailure()) {
-                    // Keep the item unavailable without retaining the entire
-                    // receipt, character, and session through its world object.
                     item.freezeGroundPickup(receipt);
                 }
             });
@@ -291,15 +264,12 @@ public class CGroundInventory extends CInventory {
         }
     }
 
-    /** Commit reply, idempotent for the exact reservation even after owner logout. */
     private synchronized void PickItem(CItem item, CInventoryTransaction receipt,
             int before, int amount) {
         if (!item.hasGroundPickupReservation(receipt)) return;
         if (!receipt.isDurablyCommitted()) throw new IllegalStateException("Uncommitted pickup reply");
         final CWorld world = CWorld.getInstance();
         if (amount == before) {
-            // Retire the original ground identity before the full-count
-            // inventory image with that same ID is installed by the receipt.
             if (_items.Have(item)) popForTransfer(item);
             else {
                 item.CancelTimer(CItem.TIMER_GROUND_DELETE);
@@ -314,7 +284,7 @@ public class CGroundInventory extends CInventory {
             item.setCount(remaining);
             try { updateItem(item); }
             catch (RuntimeException notice) {
-                _log.log(java.util.logging.Level.WARNING, "Committed ground remainder notice failed", notice);
+                _log.log(Level.WARNING, "Committed ground remainder notice failed", notice);
             }
         }
         item.setGiveItem(false);
@@ -323,13 +293,11 @@ public class CGroundInventory extends CInventory {
 
     @Override
     public synchronized void clearItems() {
-        // A cleanup sweep cannot destroy a source reserved by a DB receipt.
-        // Keep its tile published until the exact committed/rollback reply.
         for (CItem item : getItems()) {
             if (item == null || item.isGroundPickupPending() || item.isGroundDropUnsettled()) continue;
             if (unlinkGroundItem(item)) {
                 CWorld.getInstance().removeObject(item);
-                l1j.server.server.model.item.pride.PrideLoadManager.retireDestroyedDrop(item);
+                PrideLoadManager.retireDestroyedDrop(item);
             }
         }
         finishGroundTransfer(null);

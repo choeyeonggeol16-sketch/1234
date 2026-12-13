@@ -1,4 +1,10 @@
+// 카드 수집과 합성 화면의 메뉴 명령을 처리한다.
 package l1j.server.server.model.item.Card.command;
+
+import static l1j.server.server.model.item.Card.CCardFusion.Filter;
+import static l1j.server.server.model.item.Card.CCardFusion.HERO;
+import static l1j.server.server.model.item.Card.CCardFusion.LEGEND;
+import static l1j.server.server.model.item.Card.CCardFusion.MYTH;
 
 import l1j.server.Config;
 import l1j.server.server.model.Instance.User;
@@ -9,9 +15,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 
-import static l1j.server.server.model.item.Card.CCardFusion.*;
-
-/** The local menu consumes a matching command even when the action itself is declined. */
 public final class CCardCollectSystem {
     private CCardCollectSystem() {}
 
@@ -53,7 +56,6 @@ public final class CCardCollectSystem {
         }
     }
 
-    // Match only the exact zero-padded ASCII suffixes present in the client menus.
     private static int number(String command, String prefix, int digits) {
         if (command.length() != prefix.length() + digits || !command.startsWith(prefix)) return -1;
         int value = 0;
@@ -80,7 +82,6 @@ public final class CCardCollectSystem {
     }
 
     private static void card(User pc, String command) {
-        // A pending receipt owns the selected slots. Read-only and morph commands stay available.
         boolean busy = pc.isItemTransferBusy();
         switch (command) {
             case "rnlpolyshm00" -> SC_NPCTalkReturn.send(pc, pc.getId(), "2008bonus1");

@@ -1,8 +1,9 @@
+// 캐시 상점 NPC의 표시와 대화, 상점 상태를 관리한다.
 package l1j.server.server.model.Instance;
 
 import l1j.server.server.ActionCodes;
-import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionShop;
+import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
 import l1j.server.server.templates.CNPCClassConst;
 
 public class CNPCCashShop extends CNPC {
@@ -11,9 +12,6 @@ public class CNPCCashShop extends CNPC {
 	private int _state = 0;
 	private String _shopName;
 
-	/**
-	 * @param template
-	 */
 	public CNPCCashShop(CNPCClassConst template) {
 		super(template);
 	}
@@ -21,10 +19,7 @@ public class CNPCCashShop extends CNPC {
 	@Override
 	public void onPerceive(User perceivedFrom) {
 		if (perceivedFrom == null) return;
-		
-//		if(perceivedFrom.getAI() != null)
-//			return;
-//		
+
 		if (!SC_WorldPutObject.get(perceivedFrom.getNetConnection(), this)) return;
 		perceivedFrom.addKnownObject(this);
 

@@ -1,16 +1,9 @@
+// 파티 관리 요청의 처리 결과를 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 
-/**
- * SC_PARTY_OPERATION_RESULT_NOTI (0x021B) — 초대 수락/거절 결과
- *  1 type: 1=reject, 2=accept  2 actor_name
- */
 public final class SC_PARTY_OPERATION_RESULT_NOTI extends ProtoPacket {
 
     public enum Type {
@@ -37,8 +30,6 @@ public final class SC_PARTY_OPERATION_RESULT_NOTI extends ProtoPacket {
          .string(2, _actorName);
     }
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, Type _type, String _actorName) {
         w.int32(1, _type.toInt()).string(2, _actorName);
     }

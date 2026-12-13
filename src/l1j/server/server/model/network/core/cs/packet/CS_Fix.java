@@ -1,11 +1,12 @@
+// 선택한 장비를 수리한다.
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
@@ -43,8 +44,6 @@ public final class CS_Fix {
             return;
         }
 
- 
-        // Old pet retrieval is retired; normal equipment repair remains above.
     }
 
     private static void repairItem(

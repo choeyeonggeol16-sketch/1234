@@ -1,3 +1,4 @@
+// 명령 인수의 범위를 벗어난 접근을 알린다.
 package l1j.server.server.shared.exception;
 
 public class CommandArgsIndexException extends Exception{

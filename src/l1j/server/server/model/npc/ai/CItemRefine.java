@@ -1,13 +1,13 @@
+// NPC가 보유한 재료를 조합법에 따라 다른 아이템으로 정제한다.
 package l1j.server.server.model.npc.ai;
 
-import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.inventory.CInventory;
 
 public final class CItemRefine {
     private CItemRefine() {}
 
-    // Each row: result ID, result count, digest flag, material count, (ID, count)...
     private static final int[] RECIPE_45032 = {
         20, 1, 0, 3, 40508, 150, 40521, 3, 40045, 3,
         19, 1, 0, 2, 40494, 150, 40521, 3,

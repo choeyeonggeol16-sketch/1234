@@ -1,4 +1,6 @@
+// 전투 통계와 순위표를 초기화하고 관리 명령을 처리한다.
 package l1j.server.server.model.character.combat.statistics;
+
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
@@ -9,8 +11,8 @@ import java.util.ArrayDeque;
 import java.util.Properties;
 
 import l1j.server.DatabaseFactory;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.combat.statistics.chart.KdaChartScheduler;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.utils.GameUtils;
@@ -23,13 +25,13 @@ public class KdaLoadManager {
 			_instance = new KdaLoadManager();
 		return _instance;
 	}
-	
+
 	public static void commands(User gm, String param){
 		try{
 			ArrayDeque<Integer> argsQ = GameUtils.parseToIntQ(param);
 			if(argsQ == null || argsQ.isEmpty())
 				throw new Exception("");
-			
+
 			switch(argsQ.poll()){
 			case 1:
 				chartCommands(gm, argsQ);
@@ -47,19 +49,19 @@ public class KdaLoadManager {
 				SC_SystemMessage.send(gm, "[Kda System Store requested.]");
 				break;
 			default:
-				throw new Exception("");	
+				throw new Exception("");
 			}
-			
+
 		}catch(Exception e){
 			SC_SystemMessage.send(gm, "[1.킬차트 켬/끔][2. 리로드][3. 유저 초기화][4. 강제저장]");
 		}
 	}
-	
+
 	private static void initCommands(User gm, String s){
 		try{
 			if(s == null || s.equalsIgnoreCase(""))
 				throw new Exception("");
-			
+
 			User pc = CWorld.getInstance().getPlayer(s);
 			if(pc == null){
 				SC_SystemMessage.send(gm, String.format("%s(을)를 찾을 수 없습니다.", s));
@@ -71,12 +73,12 @@ public class KdaLoadManager {
 			SC_SystemMessage.send(gm, "사용방법 .킬데스 3 [캐릭터 이름]");
 		}
 	}
-	
+
 	private static void chartCommands(User gm, ArrayDeque<Integer> argsQ){
 		try{
 			if(argsQ.isEmpty())
 				throw new Exception("");
-			
+
 			switch(argsQ.poll()){
 			case 0:
 				KDA_CHART_RUN = false;
@@ -86,7 +88,7 @@ public class KdaLoadManager {
 			case 1:
 				if(KdaChartScheduler.isLoaded())
 					SC_SystemMessage.send(gm, "이미 가동 중입니다.");
-				else{	
+				else{
 					KDA_CHART_RUN = true;
 					KdaChartScheduler.getInstance().run();
 					SC_SystemMessage.send(gm, "킬데스 차트 시스템이 시작되었습니다.");
@@ -95,23 +97,23 @@ public class KdaLoadManager {
 			default:
 				throw new Exception("");
 			}
-			
+
 		}catch(Exception e){
 			SC_SystemMessage.send(gm, "사용방법 .킬데스 1 0(끔) or 1(켬)");
 		}
 	}
-	
+
 	public void reload(){
 		loadConfig();
 	}
-	
+
 	public void release(){
 		KdaChartScheduler.release();
 	}
-	
+
 	private KdaLoadManager(){
 	}
-	
+
 	public void load(){
 		loadConfig();
 		loadTotalPvp();
@@ -125,7 +127,7 @@ public class KdaLoadManager {
 	public static boolean 	KDA_CHART_RUN;
 	public static long 		KDA_DEATH_DELAY_MS;
 	public static long 		KDA_KILL_DUPL_DELAY_MS;
-	
+
 	private void loadTotalPvp(){
 		Connection 			con		= null;
 		PreparedStatement 	pstm 	= null;
@@ -133,7 +135,7 @@ public class KdaLoadManager {
 		try{
 			con		= DatabaseFactory.getInstance().getConnection();
 			pstm	= con.prepareStatement("SELECT sum(killing) as totalpvp from kda");
-			rs		= pstm.executeQuery();			
+			rs		= pstm.executeQuery();
 			if(rs.next())
 				KDA_TOTAL_PVP = rs.getInt("totalpvp");
 		}catch(Exception e){
@@ -142,7 +144,7 @@ public class KdaLoadManager {
 			SQLUtil.close(rs, pstm, con);
 		}
 	}
-	
+
 	private void loadConfig(){
 		String column = null;
 		try{
@@ -150,7 +152,7 @@ public class KdaLoadManager {
 			InputStream is 			= new FileInputStream(new File("./config/mjkda.properties"));
 			settings.load(is);
 			is.close();
-			
+
 			column					= "ChartUpdateDelaySecond";
 			KDA_CHART_DELAY_SEC		= Integer.parseInt(settings.getProperty(column, "60"));
 
@@ -159,10 +161,10 @@ public class KdaLoadManager {
 
 			column					= "DeathDelaySecond";
 			KDA_DEATH_DELAY_MS		= Integer.parseInt(settings.getProperty(column, "60")) * 1000;
-			
+
 			column					= "KillDuplicationDelaySecond";
 			KDA_KILL_DUPL_DELAY_MS	= Integer.parseInt(settings.getProperty(column, "90")) * 1000;
-			
+
 		}catch(Exception e){
 			e.printStackTrace();
 		}

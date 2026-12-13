@@ -1,3 +1,4 @@
+// 공지 파일을 읽어 접속 시 안내하거나 전체 이용자에게 방송한다.
 package l1j.server.server.model.world.announcement;
 
 import java.io.File;
@@ -10,15 +11,15 @@ import java.util.List;
 import java.util.StringTokenizer;
 import java.util.logging.Logger;
 
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.utils.StreamUtil;
 
 public class Announcements {
-	
+
 	public static final int SLEEP_TIME = 600000;
-	
+
 	private static Announcements _instance;
 	private final List<String> _announcements = new ArrayList<String>();
 	private static Logger _log = Logger.getLogger(Announcements.class.getName());

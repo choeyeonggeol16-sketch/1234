@@ -1,8 +1,10 @@
+// 속성 강화 결과와 주문서 소모 내역을 저장한다.
 package l1j.server.server.model.item.function;
 
 import static l1j.server.server.model.item.function.EquipmentItemActions.is_legend_weapon;
 import static l1j.server.server.model.item.function.SpecialEnchantScrolls.isOwnedScrollTarget;
 
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.model.Instance.CItem;
@@ -11,7 +13,7 @@ import l1j.server.server.model.item.enchant.CEnchantOptionDB;
 import l1j.server.server.model.network.core.cs.packet.CDB;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-/** AttributeEnchantScrollEffects: original item effect implementation, without changing use order. */
+
 final class AttributeEnchantScrollEffects {
     private AttributeEnchantScrollEffects() {}
     private static final Logger ITEM_USE2_LOG = CreatureItemActions.ITEM_USE2_LOG;
@@ -23,10 +25,10 @@ final class AttributeEnchantScrollEffects {
 		final int scrollId = scroll.getItemId();
 		final int base;
 		switch (scrollId) {
-		case 210067: base = 0; break;  // fire
-		case 210066: base = 5; break;  // water
-		case 210064: base = 10; break; // wind
-		case 210065: base = 15; break; // earth
+		case 210067: base = 0; break;
+		case 210066: base = 5; break;
+		case 210064: base = 10; break;
+		case 210065: base = 15; break;
 		default: return;
 		}
 		final int attr = weapon.getAttrEnchantLevel();
@@ -62,12 +64,12 @@ final class AttributeEnchantScrollEffects {
                 ItemActionCompletion.finishCommittedConsumable(pc, scroll);
                 try { SC_ServerMessage.send(pc, success ? 1410 : 1411, weaponName); }
                 catch (RuntimeException noticeFailure) {
-                    ITEM_USE2_LOG.log(java.util.logging.Level.WARNING,
+                    ITEM_USE2_LOG.log(Level.WARNING,
                             "Committed attribute-enchant result notice failed", noticeFailure);
                 }
 			});
 		} catch (RuntimeException failure) {
-			ITEM_USE2_LOG.log(java.util.logging.Level.WARNING,
+			ITEM_USE2_LOG.log(Level.WARNING,
 					"Attribute enchant prepare failed: " + pc.getId() + " / " + scrollId, failure);
 			SC_SystemMessage.send(pc, "속성 강화 주문서를 처리하지 못했습니다.");
 		}

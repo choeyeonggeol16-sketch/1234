@@ -1,17 +1,13 @@
-
+// 마을별 귀환 지점과 재시작 위치, 상인의 소속 마을과 세율을 찾는다.
 package l1j.server.server.model;
 
-import l1j.server.server.shared.CObjectHash;
-
-import l1j.server.server.shared.GameRandom;
-
-
 import l1j.server.server.datatables.TownTable;
+import l1j.server.server.shared.CObjectHash;
+import l1j.server.server.shared.GameRandom;
 import l1j.server.server.templates.CTown;
 import l1j.server.server.types.Point;
 
 public class CTownLocation {
-	// town_id
 	public static final int TOWNID_TALKING_ISLAND = 1;
 	public static final int TOWNID_SILVER_KNIGHT_TOWN = 2;
 	public static final int TOWNID_GLUDIO = 3;
@@ -77,7 +73,6 @@ public class CTownLocation {
 			new Point(33432, 32824),
 	};
 
-	// 클라우디아
 	private static final short TOWNID_MAP_claudia = 7783;
 	private static final Point[] GETBACK_LOC_claudia = {
 			new Point(32640, 32872), new Point(32638, 32869), new Point(32639, 32857),
@@ -155,7 +150,6 @@ public class CTownLocation {
 			new Point(32673, 32871), new Point(32670, 32857),
 	};
 
-	// ===== getGetBackLoc 최적화 테이블 =====
 	private static final int MAX_TOWN_ID = TOWNID_claudia;
 
 	private static final short[] GETBACK_MAP_BY_TOWN = new short[MAX_TOWN_ID + 1];
@@ -216,19 +210,16 @@ public class CTownLocation {
 		GETBACK_MAP_BY_TOWN[TOWNID_HIDDEN_VALLEY] = GETBACK_MAP_HIDDEN_VALLEY;
 		GETBACK_LOCS_BY_TOWN[TOWNID_HIDDEN_VALLEY] = GETBACK_LOC_HIDDEN_VALLEY;
 
-		// 클라우디아는 별도 맵
 		GETBACK_MAP_BY_TOWN[TOWNID_claudia] = TOWNID_MAP_claudia;
 		GETBACK_LOCS_BY_TOWN[TOWNID_claudia] = GETBACK_LOC_claudia;
 	}
 
-	// ===== npcId -> townId 초고속 고정 해시 =====
-	private static final int NPC_HASH_SIZE = 256; // power of two, load factor 여유있게
+	private static final int NPC_HASH_SIZE = 256;
 	private static final int NPC_HASH_MASK = NPC_HASH_SIZE - 1;
 	private static final int[] NPC_KEYS = new int[NPC_HASH_SIZE];
 	private static final byte[] NPC_TOWN = new byte[NPC_HASH_SIZE];
 
 	static {
-		// TALKING_ISLAND
 		putNpcTown(70528, TOWNID_TALKING_ISLAND);
 		putNpcTown(50015, TOWNID_TALKING_ISLAND);
 		putNpcTown(70011, TOWNID_TALKING_ISLAND);
@@ -237,32 +228,27 @@ public class CTownLocation {
 		putNpcTown(70532, TOWNID_TALKING_ISLAND);
 		putNpcTown(70536, TOWNID_TALKING_ISLAND);
 
-		// SILVER_KNIGHT_TOWN
 		putNpcTown(70799, TOWNID_SILVER_KNIGHT_TOWN);
 		putNpcTown(50056, TOWNID_SILVER_KNIGHT_TOWN);
 		putNpcTown(70073, TOWNID_SILVER_KNIGHT_TOWN);
 		putNpcTown(70074, TOWNID_SILVER_KNIGHT_TOWN);
 		putNpcTown(70075, TOWNID_SILVER_KNIGHT_TOWN);
 
-		// KENT
 		putNpcTown(70546, TOWNID_KENT);
 		putNpcTown(50020, TOWNID_KENT);
 		putNpcTown(70016, TOWNID_KENT);
 		putNpcTown(70544, TOWNID_KENT);
 		putNpcTown(70018, TOWNID_KENT);
 
-		// GLUDIO
 		putNpcTown(70567, TOWNID_GLUDIO);
 		putNpcTown(50024, TOWNID_GLUDIO);
 		putNpcTown(70019, TOWNID_GLUDIO);
 		putNpcTown(70022, TOWNID_GLUDIO);
 
-		// ORCISH_FOREST
 		putNpcTown(70815, TOWNID_ORCISH_FOREST);
 		putNpcTown(70079, TOWNID_ORCISH_FOREST);
 		putNpcTown(70836, TOWNID_ORCISH_FOREST);
 
-		// WINDAWOOD
 		putNpcTown(70774, TOWNID_WINDAWOOD);
 		putNpcTown(50054, TOWNID_WINDAWOOD);
 		putNpcTown(70070, TOWNID_WINDAWOOD);
@@ -270,7 +256,6 @@ public class CTownLocation {
 		putNpcTown(70072, TOWNID_WINDAWOOD);
 		putNpcTown(70773, TOWNID_WINDAWOOD);
 
-		// GIRAN
 		putNpcTown(224, TOWNID_GIRAN);
 		putNpcTown(533, TOWNID_GIRAN);
 		putNpcTown(70594, TOWNID_GIRAN);
@@ -295,10 +280,8 @@ public class CTownLocation {
 		putNpcTown(900173, TOWNID_GIRAN);
 		putNpcTown(900172, TOWNID_GIRAN);
 
-		// claudia
 		putNpcTown(708601, TOWNID_claudia);
 
-		// HEINE
 		putNpcTown(70860, TOWNID_HEINE);
 		putNpcTown(50066, TOWNID_HEINE);
 		putNpcTown(70082, TOWNID_HEINE);
@@ -306,14 +289,12 @@ public class CTownLocation {
 		putNpcTown(70084, TOWNID_HEINE);
 		putNpcTown(70873, TOWNID_HEINE);
 
-		// WERLDAN
 		putNpcTown(70654, TOWNID_WERLDAN);
 		putNpcTown(50039, TOWNID_WERLDAN);
 		putNpcTown(70044, TOWNID_WERLDAN);
 		putNpcTown(70664, TOWNID_WERLDAN);
 		putNpcTown(70045, TOWNID_WERLDAN);
 
-		// OREN
 		putNpcTown(70748, TOWNID_OREN);
 		putNpcTown(50051, TOWNID_OREN);
 		putNpcTown(70059, TOWNID_OREN);
@@ -327,7 +308,6 @@ public class CTownLocation {
 		putNpcTown(70068, TOWNID_OREN);
 		putNpcTown(70749, TOWNID_OREN);
 
-		// ADEN
 		putNpcTown(50044, TOWNID_ADEN);
 		putNpcTown(70057, TOWNID_ADEN);
 		putNpcTown(70048, TOWNID_ADEN);
@@ -341,7 +321,6 @@ public class CTownLocation {
 		putNpcTown(70055, TOWNID_ADEN);
 		putNpcTown(70056, TOWNID_ADEN);
 
-		// OUM_DUNGEON
 		putNpcTown(70092, TOWNID_OUM_DUNGEON);
 		putNpcTown(70093, TOWNID_OUM_DUNGEON);
 	}
@@ -379,13 +358,12 @@ public class CTownLocation {
 		int idx = CObjectHash.mix32(npcid) & NPC_HASH_MASK;
 		for (;;) {
 			final int k = NPC_KEYS[idx];
-			if (k == 0) return 0;          // not found
+			if (k == 0) return 0;
 			if (k == npcid) return NPC_TOWN[idx] & 0xFF;
 			idx = (idx + 1) & NPC_HASH_MASK;
 		}
 	}
 
-	// ===== 내부: 해시 삽입/믹서 =====
 	private static void putNpcTown(int npcid, int townId) {
 		int idx = CObjectHash.mix32(npcid) & NPC_HASH_MASK;
 		for (;;) {
@@ -399,5 +377,4 @@ public class CTownLocation {
 		}
 	}
 
-	// 빠른 32-bit mixing 
 }

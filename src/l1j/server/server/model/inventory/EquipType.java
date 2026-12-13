@@ -1,10 +1,10 @@
+// 장비의 종류를 구분하고 장비 창의 해당 슬롯 번호를 찾는다.
 package l1j.server.server.model.inventory;
 
 import l1j.server.server.model.network.core.sc.packet.SC_EquipmentWindow;
 
 public enum EquipType {
-	
-	// --- 단일 슬롯 장비들 ---
+
 	HELM(1, SC_EquipmentWindow.EQUIPMENT_INDEX_HEML),
 	ARMOR(2, SC_EquipmentWindow.EQUIPMENT_INDEX_ARMOR),
 	T_SHIRT(3, SC_EquipmentWindow.EQUIPMENT_INDEX_T),
@@ -15,12 +15,11 @@ public enum EquipType {
 	NECKLACE(8, SC_EquipmentWindow.EQUIPMENT_INDEX_NECKLACE),
 	BELT(10, SC_EquipmentWindow.EQUIPMENT_INDEX_BELT),
 	GARDER(13, SC_EquipmentWindow.EQUIPMENT_INDEX_SHIELD),
-	PAIR(15, SC_EquipmentWindow.EQUIPMENT_INDEX_PAIR),       // 각반
-	RUN2(28, SC_EquipmentWindow.EQUIPMENT_run2),             // 문장
-	SHOULD(29, SC_EquipmentWindow.EQUIPMENT_INDEX_SHOULD),   // 견갑
-	BADGE(30, SC_EquipmentWindow.EQUIPMENT_INDEX_BADGE),     // 휘장
+	PAIR(15, SC_EquipmentWindow.EQUIPMENT_INDEX_PAIR),
+	RUN2(28, SC_EquipmentWindow.EQUIPMENT_run2),
+	SHOULD(29, SC_EquipmentWindow.EQUIPMENT_INDEX_SHOULD),
+	BADGE(30, SC_EquipmentWindow.EQUIPMENT_INDEX_BADGE),
 
-	// --- 다중 슬롯 장비들 ---
 	RING1(9,  SC_EquipmentWindow.EQUIPMENT_INDEX_RING1),
 	RING2(11, SC_EquipmentWindow.EQUIPMENT_INDEX_RING1),
 	EARRING(12, SC_EquipmentWindow.EQUIPMENT_INDEX_EARRING),
@@ -44,7 +43,7 @@ public enum EquipType {
 	public static EquipType get(int typeId) {
 		return typeId > 0 && typeId < BY_TYPE.length ? BY_TYPE[typeId] : null;
 	}
-	
+
 	public int windowIndex() {
 		return windowIndex;
 	}

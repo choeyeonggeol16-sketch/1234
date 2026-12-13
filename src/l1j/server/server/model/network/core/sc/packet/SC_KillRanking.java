@@ -1,17 +1,15 @@
+// 캐릭터별 처치 순위를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
-
 
 import l1j.server.Config;
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.character.combat.statistics.CUserKillDeathDB;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.combat.statistics.CUserKillDeathDB;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 
-
 public final class SC_KillRanking {
-
 
 	private static final String[] BOARD_TITLES = {
 		"   KILL [1위 ~ 10위]",
@@ -101,7 +99,7 @@ public Data(User pc, int number) {
 	}
 
         private void writeImpl(Assemble buffer) {
-		if (_mode == 1) { // 게시판 목록 출력
+		if (_mode == 1) {
 			buffer.writeC(Opcodes.S_BOARD_LIST);
 			buffer.writeC(0x00);
 			buffer.writeD(_boardObjId);
@@ -117,7 +115,7 @@ public Data(User pc, int number) {
 				buffer.writeS("");
 				buffer.writeS(BOARD_TITLES[i]);
 			}
-		} else if (_mode == 2) { // 게시글 읽기 출력
+		} else if (_mode == 2) {
 			buffer.writeC(Opcodes.S_BOARD_READ);
 			buffer.writeD(_number);
 			buffer.writeS("운영자");
@@ -131,7 +129,7 @@ public Data(User pc, int number) {
             if (_mode == 1) {
                 int length = 2 + 1 + 1 + 4 + 4 + 2 + 2;
                 for (String title : BOARD_TITLES) {
-                    length += 4 + 2 + Assemble.GetStringSize(title); // two empty strings
+                    length += 4 + 2 + Assemble.GetStringSize(title);
                 }
                 return length;
             }

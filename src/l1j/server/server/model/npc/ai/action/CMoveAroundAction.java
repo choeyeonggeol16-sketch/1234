@@ -1,31 +1,17 @@
+// NPC가 주변에서 임의의 목적지를 정하고 배회하도록 한다.
 package l1j.server.server.model.npc.ai.action;
 
 import java.util.Random;
-
 
 import l1j.server.server.model.CCreature;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.ai.core.PathFinder;
-import l1j.server.server.model.ai.core.PathNodeWorld;
 import l1j.server.server.model.ai.core.WorldCollisionHash;
 import l1j.server.server.model.npc.ai.AstarProvider;
 import l1j.server.server.model.npc.ai.CDesirePQ;
 import l1j.server.server.shared.GameRandom;
 
-/**
- * Retail-observation MOVE_AROUND adapter.
- *
- * Current behavior target:
- * - first MOVE_AROUND entry starts moving immediately.
- * - one wander segment is 3..6 tiles.
- * - after a segment finishes, wait 6000ms.
- * - then start the next 3..6 tile wander segment.
- * - when a stored wander path becomes dynamically blocked, do not wait 6s;
- *   immediately choose another wander direction.
- *
- * Static/dynamic physical movement is still delegated to SetMoving.
- */
 public final class CMoveAroundAction {
 
     private static final long REST_DELAY_MS = 6_000L;
@@ -60,8 +46,6 @@ public final class CMoveAroundAction {
         if (creature == null
                 || CNpcController.currentAction(creature)
                         == CNpcController.ACTION_MOVE_AROUND_NATIVE) {
-            // Re-selecting an already owned random walk must not erase its
-            // destination, remaining steps or 6-second rest deadline.
             return;
         }
 
@@ -87,10 +71,6 @@ public final class CMoveAroundAction {
             final CMonster monster =
                     (CMonster) creature;
 
-            /*
-             * First entry is immediate.
-             * The 6-second rest begins only after one wander segment ends.
-             */
             monster._desireMoveAroundDecisionAtMs = 0L;
             monster._desireMoveAroundWaitKind = WAIT_NONE;
             monster._desireMoveAroundCounter = 0;
@@ -110,17 +90,11 @@ public final class CMoveAroundAction {
         final long now =
                 System.currentTimeMillis();
 
-        // No extra timer: pickup-capable monsters discover ground items on
-        // the existing wander action cadence, even after a segment/rest.
         if (CNpcGetItemAction.prepareMonsterItem(monster, now)) {
             clearRuntime(monster);
             return CNpcController.RESULT_DONE;
         }
 
-        // The normal desire arbiter already switches to an ATTACKED/SEE
-        // candidate when its value wins. Do not short-circuit MOVE_AROUND
-        // merely because some lower-priority attack desire exists; that
-        // would restart this action every 300ms without changing the winner.
         if (!CDesirePQ.isActive(monster)
                 || !CDesirePQ.isMoveAroundTop(
                         monster,
@@ -130,11 +104,6 @@ public final class CMoveAroundAction {
             return CNpcController.RESULT_DONE;
         }
 
-        /*
-         * Check an opened blocked lane even during the 6-second wander rest.
-         * Melee recovery claims a particular slot atomically. It does not
-         * grant priority across all NPCs merely by their wakeup order.
-         */
         if (CDesirePQ.hasBlockedAttack(monster)) {
             final int generation = monster.npcActionGeneration();
             final byte recovery = tryResumeBlockedAttack(monster);
@@ -154,12 +123,6 @@ public final class CMoveAroundAction {
         if (decisionAt > now) {
             long sleep = decisionAt - now;
 
-            /*
-             * Keep the full 6-second rest semantics, but do not sleep through
-             * a newly opened choke. The action wakes every 300ms only to test
-             * the opening; it still starts the next random walk only when the
-             * original 6-second deadline expires.
-             */
             if (monster._desireMoveAroundWaitKind == WAIT_REST
                     && CDesirePQ.hasBlockedAttack(monster)
                     && sleep > BLOCKED_RETRY_MS) {
@@ -177,26 +140,14 @@ public final class CMoveAroundAction {
         monster._desireMoveAroundDecisionAtMs = 0L;
         monster._desireMoveAroundWaitKind = WAIT_NONE;
 
-        /*
-         * WAIT_REST expiry means exactly one thing: the normal 6-second pause
-         * completed. If this NPC did not win an opened choke above, continue
-         * the next 3..6 tile MOVE_AROUND cycle. ATTACK stays suppressed.
-         * WAIT_RETRY likewise just re-rolls a wander vector.
-         */
         return startRandomMove(
                 monster,
                 now);
     }
 
-    /**
-     * Pick a usable destination and consume the first movement tick
-     * immediately. If a candidate is already hard-blocked, try another one in
-     * the same action tick instead of entering the 6-second rest.
-     */
     private static byte startRandomMove(
             final CMonster monster,
             final long now) {
-
 
         final int generation = monster.npcActionGeneration();
         final var terrain = monster.getMap();
@@ -241,18 +192,10 @@ public final class CMoveAroundAction {
                         now);
             }
 
-            /*
-             * DYNAMIC_BLOCKED / PATH_FAILED / INVALID:
-             * discard this random vector and try another immediately.
-             */
             clearDestination(monster);
             SetMoving.clear(monster);
         }
 
-        /*
-         * Every immediate candidate was unusable. This is not the normal
-         * 6-second idle phase; retry shortly because the crowd can change.
-         */
         scheduleDecision(
                 monster,
                 now,
@@ -271,8 +214,6 @@ public final class CMoveAroundAction {
                         MIN_MOVE_DISTANCE,
                         MAX_MOVE_DISTANCE + 1);
 
-        // A blocked ATTACK must not bias the entire random walk away from the
-        // target: current ATTACK viability is rechecked before every step.
         final double angle = rnd.nextDouble(TWO_PI);
 
         final double vx =
@@ -342,7 +283,6 @@ public final class CMoveAroundAction {
         final int destX = monster.getX() + dx;
         final int destY = monster.getY() + dy;
 
-        // Do not choose a goal that triggers L1's post-step home teleport.
         final int homeRadius = monster.getMovementDistance();
         if (homeRadius > 0) {
             final int homeX = monster.getHomeX();
@@ -360,14 +300,9 @@ public final class CMoveAroundAction {
         monster._desireMoveAroundTargetX = destX;
         monster._desireMoveAroundTargetY = destY;
 
-        /* Keep the accepted random intent until it finishes or becomes
-         * invalid. A collision slide never becomes a permanent new heading. */
         monster._randomMoveDirection = heading;
         monster._randomMoveDistance = distance;
 
-        /*
-         * New vector => fresh physical collision state.
-         */
         SetMoving.clear(monster);
 
         return true;
@@ -424,10 +359,6 @@ public final class CMoveAroundAction {
                     now);
         }
 
-        /*
-         * Random-walk path became unusable before arrival.
-         * Do not enter the 6-second rest. Re-roll immediately.
-         */
         clearDestination(monster);
         SetMoving.clear(monster);
         monster._desireMoveAroundDecisionAtMs = 0L;
@@ -437,12 +368,6 @@ public final class CMoveAroundAction {
                 now);
     }
 
-
-    /**
-     * The native random move chooses a new vector on its next decision.
-     * Never turn an incidental physical collision slide into a persistent
-     * clockwise/counterclockwise wander direction.
-     */
     private static byte afterRunningStep(
             final CMonster monster,
             final int beforeX,
@@ -452,10 +377,6 @@ public final class CMoveAroundAction {
         final int afterX = monster.getX();
         final int afterY = monster.getY();
         if (afterX == beforeX && afterY == beforeY) {
-            // RUNNING may mean a path/commit wait, not a physical step.
-            // Do not pin this vector indefinitely, or count a failed step.
-            // Preserve a longer animation/special-action delay; do not execute
-            // a second move in this tick when no-progress has an unknown cause.
             clearDestination(monster);
             SetMoving.clear(monster);
             scheduleDecision(monster, now,
@@ -463,7 +384,6 @@ public final class CMoveAroundAction {
             return CNpcController.RESULT_RUNNING;
         }
 
-        // A teleport during the step invalidates the previous wander goal.
         if (Math.abs(afterX - beforeX) > 1
                 || Math.abs(afterY - beforeY) > 1) {
             clearDestination(monster);
@@ -480,11 +400,6 @@ public final class CMoveAroundAction {
             return restAfterMove(monster, now);
         }
 
-        // A valid physical step is part of this 3..6-tile wander even when
-        // collision avoidance changed its actual heading. Do NOT clear the
-        // destination or change the 6s rest to a 300ms retry here.
-        // SetMoving handles a genuinely blocked next step; only that failure
-        // returns to startRandomMove() for a new vector.
         return CNpcController.RESULT_RUNNING;
     }
 
@@ -556,11 +471,6 @@ public final class CMoveAroundAction {
         monster._desireMoveAroundWaitKind = WAIT_NONE;
     }
 
-    /**
-     * Desire is evaluated against the CURRENT target/position, never just the
-     * first tile where the chase got blocked. The L1 8-tile melee geometry is
-     * the 2D adapter for native current-position move/action selection.
-     */
     private static byte tryResumeBlockedAttack(final CMonster monster) {
         final CCreature target = CDesirePQ.blockedAttackTarget(monster);
         if (!validDirectionTarget(monster, target)) {
@@ -574,8 +484,6 @@ public final class CMoveAroundAction {
             return CNpcController.RESULT_DONE;
         }
 
-        // Preserve the ordinary ranged-LOS recovery policy. The melee
-        // reservation hand-off below requires an actual committed first step.
         if (ranged > 1 && CDesirePQ.blockedAttackMode(monster)
                     == CDesirePQ.BLOCKED_ATTACK_LANE
                 && isBlockedAttackLaneOpen(monster)) {
@@ -596,8 +504,6 @@ public final class CMoveAroundAction {
         final byte move = SetMoving.tickToReservedAttackSlot(monster, target, tx, ty, x, y, generation);
         final boolean moved = monster.getX() != sx || monster.getY() != sy || monster.getMap() != terrain;
 
-        // A special movement, death or newer Action owns the state now.
-        // Never overwrite its heading, gate, reservation or timer.
         if (monster.npcActionGeneration() != generation || monster.isDead()
                 || monster.isDestroyed()
                 || CNpcController.currentAction(monster) != CNpcController.ACTION_MOVE_AROUND_NATIVE)
@@ -616,17 +522,12 @@ public final class CMoveAroundAction {
                         && Math.max(Math.abs(monster.getX() - sx), Math.abs(monster.getY() - sy)) == 1)
                     || (move == SetMoving.AT_DISTANCE && monster.isAttackPosition(target, ranged)))) {
             CDesirePQ.releaseBlockedAttackGateOnly(monster, target);
-            // A real first step consumed this walk interval. THINK must
-            // wait for the existing action deadline, not immediately take
-            // a second step via rethinkNow()/onEnd().
             CNpcController.think(monster);
             return CNpcController.RESULT_RUNNING;
         }
 
         if (ownsClaim) CNpcMoveToTargetAction.clearReservedAttackSlot(monster);
         if (moved) {
-            // A failed hand-off may have consumed a real movement interval.
-            // Never reuse the pre-step wander segment or move again this tick.
             if (monster.getMap() != terrain || chebyshev(sx, sy, monster.getX(), monster.getY()) != 1) {
                 clearRuntime(monster);
             } else {
@@ -634,8 +535,6 @@ public final class CMoveAroundAction {
             }
             return CNpcController.RESULT_RUNNING;
         }
-        // Failed reserve/commit can change heading before moving. Retain the
-        // current wander segment/rest and its original facing on failure.
         if (monster.getTarget() == target && monster.getMap() == terrain)
             monster.setHeading(oldHeading);
         return CNpcController.RESULT_BLOCKED;
@@ -652,7 +551,6 @@ public final class CMoveAroundAction {
                 Math.abs(y1 - y0));
     }
 
-    /** Test a fresh route from the current position, not a historical choke. */
     private static boolean isBlockedAttackLaneOpen(
             final CMonster monster) {
 
@@ -776,8 +674,6 @@ public final class CMoveAroundAction {
         if (creature == null
                 || CNpcController.currentAction(creature)
                         != CNpcController.ACTION_MOVE_AROUND_NATIVE) {
-            // An old MOVE_AROUND completion cannot clear successor Action
-            // movement state after an attack/skill takeover.
             return;
         }
 
@@ -792,9 +688,6 @@ public final class CMoveAroundAction {
         if (result
                 == CNpcController.RESULT_DONE) {
 
-            // The completed wander no longer owns a walk/rest deadline.
-            // Invalidate its queued timer and wake desire selection now; merely
-            // setting THINK makes the CIO owner re-arm the old sleep value.
             CNpcController.rethinkNow(creature);
         }
     }

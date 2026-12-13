@@ -1,18 +1,15 @@
+// 소지품 거래를 요청한 소유자와 접속 상태가 유효한지 확인한다.
 package l1j.server.server.model.inventory;
 
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicIntegerFieldUpdater;
 
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 
-/** The owners of a durable receipt, captured once at admission.
- * Fixed fields keep the ordinary one/two-owner path allocation-light.
- * Gate release is idempotent, including a callback which starts a new receipt.
- * No per-player buffer, thread, queue or JDBC connection is retained here.
- */
 final class InventoryTransactionOwners {
     private static final AtomicIntegerFieldUpdater<InventoryTransactionOwners> RESERVED =
             AtomicIntegerFieldUpdater.newUpdater(InventoryTransactionOwners.class, "reserved");
@@ -22,7 +19,6 @@ final class InventoryTransactionOwners {
     private final CUserSocket firstSession, secondSession;
     private final int firstStamp, secondStamp;
     private final int firstToken, secondToken;
-    // Only party transactions allocate these arrays. One/two-owner hot paths remain flat.
     private final User[] additional;
     private final CUserSocket[] additionalSessions;
     private final int[] additionalStamps, additionalTokens;
@@ -62,9 +58,8 @@ final class InventoryTransactionOwners {
         reserved = 1;
     }
 
-    /** Sorted admission gates for an atomic multi-player dungeon debit. */
     InventoryTransactionOwners(User primary, User[] players) {
-        this.primary = java.util.Objects.requireNonNull(primary);
+        this.primary = Objects.requireNonNull(primary);
         if (players == null || players.length < 3)
             throw new IllegalArgumentException("Party transaction needs at least three owners");
         User[] sorted = players.clone();
@@ -180,7 +175,6 @@ final class InventoryTransactionOwners {
         return isDetachedMerchant(pc, session);
     }
 
-    /** Replay is allowed to finish while transport drains the admitted session. */
     boolean currentForReplay(User pc) {
         if (pc.isLogoutStarted() || CWorld.getInstance().findObject(pc.getId()) != pc) return false;
         final CUserSocket session = session(pc);
@@ -191,8 +185,6 @@ final class InventoryTransactionOwners {
     }
 
     private boolean isDetachedMerchant(User pc, CUserSocket session) {
-        // A disconnected merchant still owns the reserved world inventory.
-        // The customer remains bound to its original online session.
         final CUserSocket current = pc.getNetConnection();
         return pc != primary && pc.isPrivateShop()
                 && (session == null || !session.isConnected())
@@ -249,7 +241,6 @@ final class InventoryTransactionOwners {
     }
 
     void quarantine() {
-        // Never kick a socket that has since changed its active character.
         quarantine(first, firstSession, firstStamp);
         if (second != null) quarantine(second, secondSession, secondStamp);
         if (additional != null) for (int i = 0; i < additional.length; i++)

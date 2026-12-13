@@ -1,3 +1,4 @@
+// 경과 시간을 확인해 주간 도감 갱신 시점을 관리한다.
 package l1j.server.server.model.monsterbook;
 
 import java.util.Calendar;
@@ -5,11 +6,10 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.server.model.world.CWorldWork;
-import l1j.server.server.model.monsterbook.MonsterBookManager;
 import l1j.server.server.model.gametime.CDateTime;
 import l1j.server.server.model.gametime.CGameTime;
 import l1j.server.server.model.gametime.CTimeListener;
+import l1j.server.server.model.world.CWorldWork;
 
 public class WeeklyMonsterBookTimer implements CTimeListener{
 	private static WeeklyMonsterBookTimer _instance;
@@ -18,7 +18,7 @@ public class WeeklyMonsterBookTimer implements CTimeListener{
 			_instance = new WeeklyMonsterBookTimer();
 		return _instance;
 	}
-	
+
 	private static final Logger LOG = Logger.getLogger(WeeklyMonsterBookTimer.class.getName());
 	private boolean _pendingUpdate;
 	private boolean _updateQueued;
@@ -28,16 +28,16 @@ public class WeeklyMonsterBookTimer implements CTimeListener{
 	private int							_update_times;
 	private WeeklyMonsterBookTimer(){
 	}
-	
+
 	public void run(){
 		_isrun = true;
 		update_listener();
 	}
-	
+
 	public void update_listener(){
 		if(_current_listener_type > 0)
 			CGameTime.removeRealListener(this, _current_listener_type);
-			
+
 		_current_listener_type = MonsterBookManager.BQS_UPDATE_TYPE;
 		Calendar cal = CGameTime.getRealTimeCalendar();
 		switch(MonsterBookManager.BQS_UPDATE_TYPE){
@@ -45,12 +45,12 @@ public class WeeklyMonsterBookTimer implements CTimeListener{
 			_accumulate_clock = accumulate_minute(cal);
 			_update_times = MonsterBookManager.BQS_UPDATE_HOURS * 60;
 			break;
-			
+
 		case Calendar.SECOND:
 			_accumulate_clock = accumulate_second(cal);
 			_update_times = MonsterBookManager.BQS_UPDATE_HOURS * 3600;
 			break;
-			
+
 		default:
 			_accumulate_clock = accumulate_hour(cal);
 			_update_times = MonsterBookManager.BQS_UPDATE_HOURS;
@@ -61,7 +61,7 @@ public class WeeklyMonsterBookTimer implements CTimeListener{
         }
 		CGameTime.addRealListener(this, _current_listener_type);
 	}
-	
+
     public int accumulate_hour(Calendar cal) {
         return elapsedBuckets(cal, 3_600_000L);
     }
@@ -130,14 +130,11 @@ public class WeeklyMonsterBookTimer implements CTimeListener{
 				try {
 					MonsterBookManager.updateBqsUpdateCalendar();
 				} catch (Exception failure) {
-					// Keep the pending event for a subsequent clock retry.
 					synchronized (WeeklyMonsterBookTimer.this) { _pendingUpdate = true; }
 					LOG.log(Level.WARNING, "Book quest update failed", failure);
 				}
 			} finally {
 				synchronized (WeeklyMonsterBookTimer.this) { _updateQueued = false; }
-				// Pending work is retried on the next clock tick; do not
-				// busy-loop if the database remains unavailable.
 			}
 		}
 	}

@@ -1,12 +1,14 @@
+// 스킬의 즉시 효과와 지속 중 능력치 변경 및 종료 절차를 정의한다.
 package l1j.server.server.model.character.skill;
+
+import static l1j.server.server.model.character.effect.poison.DamagePoison.doInfection;
 
 import java.util.Iterator;
 
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CCreature;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.effect.paralysis.CurseParalysis;
 
-/** Shared execution contract for the separate cast, lifetime and stat stages. */
 interface CSkillEffect {
     default CSkillEffectActivation.HandlerResult instant(CSkillUse cast, CCreature target,
             int undeadType, Iterator<?> targets) {
@@ -144,7 +146,6 @@ interface CSkillEffect {
         @Override public boolean checkPumpCondition(CCreature target) { return target instanceof User; }
     }
 
-    /** Signed, independent resistance penalty. Captures the kind and delta at boot. */
     record SpecialPenalty(int kindIndex, int amount) implements CSkillEffect {
         @Override public boolean checkPumpCondition(CCreature target) {
             return target instanceof User;
@@ -182,7 +183,7 @@ interface CSkillEffect {
     record DamagePoison(int interval, int damage, boolean activeEffect, int duration) implements CSkillEffectActivation.SkillHandler {
         @Override public CSkillEffectActivation.HandlerResult handle(CSkillUse cast, CCreature target,
                 int undeadType, Iterator<?> targets) {
-            if (target != null) l1j.server.server.model.character.effect.poison.DamagePoison.doInfection(cast.hdUser(), target, interval, damage, activeEffect, duration);
+            if (target != null) doInfection(cast.hdUser(), target, interval, damage, activeEffect, duration);
             return CSkillEffectActivation.HandlerResult.HANDLED;
         }
     }

@@ -1,10 +1,10 @@
+// 스킬 습득용 아이템과 즉시 발동 아이템을 구분해 처리한다.
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
 
-/** Routes learning and active items without changing item eligibility. */
 final class AdvancedAbilityItems {
     private AdvancedAbilityItems() {}
 

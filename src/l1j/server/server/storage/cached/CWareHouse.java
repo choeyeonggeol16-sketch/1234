@@ -1,5 +1,11 @@
+// 창고에 보관한 아이템을 조회하고 저장한다.
 package l1j.server.server.storage.cached;
 
+import it.unimi.dsi.fastutil.Hash;
+import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.ints.IntIterator;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -11,21 +17,12 @@ import java.util.logging.Logger;
 
 import l1j.server.DatabaseFactory;
 import l1j.server.server.datatables.KeyTable;
+import l1j.server.server.model.CPendingCredit;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.CItemFactory;
-import l1j.server.server.model.CPendingCredit;
+import l1j.server.server.model.character.companion.instance.CPetDB;
 import l1j.server.server.storage.CacheD;
-import it.unimi.dsi.fastutil.Hash;
-import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
-import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
-import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
-import it.unimi.dsi.fastutil.ints.IntIterator;
 
-/**
- * Item ownership/dirty indexes for the existing L1J inventories and warehouses.
- * These are CacheD persistence indexes, not replicated item or world objects.
- * All access is serialized by CacheD's existing lock.
- */
 public final class CWareHouse {
     public final Int2IntOpenHashMap itemOwners = new Int2IntOpenHashMap();
     public final Int2ObjectOpenHashMap<IntOpenHashSet> pendingItemIds = new Int2ObjectOpenHashMap<>();
@@ -43,7 +40,6 @@ public final class CWareHouse {
     }
 
     public void addPendingId(int ownerId, int itemId) {
-        // A single dirty row creates a short-lived barrier, not a whole inventory.
         addId(pendingItemIds, ownerId, itemId, 1);
     }
 
@@ -81,9 +77,6 @@ public final class CWareHouse {
 
     public void trackPendingItem(CCachedItem item, int ownerId) {
         if (item.ownerId == ownerId) return;
-        // Do not drop the OLD owner from pendingItemIds here: an older
-        // snapshot may still be in flight, and a logout/SELECT for that owner
-        // must not pass the durability barrier before the final SQL update.
         if (item.pendingOwners == null) {
             item.pendingOwners = new IntOpenHashSet(2);
             item.pendingOwners.add(item.ownerId);
@@ -93,7 +86,6 @@ public final class CWareHouse {
         addPendingId(ownerId, item.id);
     }
 
-    /** Only retire historical owner barriers after the last dirty version is persisted. */
     public void completePendingItem(CCachedItem item) {
         IntOpenHashSet history = item.pendingOwners;
         if (history != null) {
@@ -114,13 +106,12 @@ public final class CWareHouse {
         return items;
     }
 
-    /** Read the persistent inventory for a login that has yet to publish its session. */
     public static ArrayList<CItem> loadItemSnapshot(int objId) throws Exception {
         if (!CacheD.getInstance().flushItemsByCharacter(objId, 30000L)) {
             throw new SQLException("CacheD item flush timeout before loadItems: " + objId);
         }
         CPendingCredit.recoverBeforeLoad(objId);
-        final String sql = l1j.server.server.model.character.companion.instance.CPetDB.itemCardSelect("character_items", "char_id");
+        final String sql = CPetDB.itemCardSelect("character_items", "char_id");
         ArrayList<CItem> items = new ArrayList<>();
         try (Connection con = DatabaseFactory.getInstance().getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {

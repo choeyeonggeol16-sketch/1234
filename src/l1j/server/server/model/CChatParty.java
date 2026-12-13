@@ -1,3 +1,4 @@
+// 채팅 파티의 구성원과 파티장, 남은 자리를 관리한다.
 package l1j.server.server.model;
 
 import java.util.Arrays;
@@ -10,8 +11,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 
 public class CChatParty {
     private static final User[] EMPTY = new User[0];
-    // Invite replies for different parties can reach the same player from
-    // different shards. Membership changes share one short admission lock.
     private static final Object MEMBERSHIP = new Object();
     private volatile User[] members = EMPTY;
 
@@ -30,8 +29,6 @@ public class CChatParty {
             added = Arrays.copyOf(current, current.length + 1);
             added[current.length] = pc;
             pc.setChatParty(this);
-            // Logout may already have looked for a party before this write.
-            // Do not publish the stale member or send a join notification.
             if (pc.isLogoutStarted()) {
                 pc.setChatParty(null);
                 return;
@@ -69,7 +66,6 @@ public class CChatParty {
             if (leaderLeft || recipients.length == 2) clearMembers(recipients);
             else removeMember(recipients, index);
         }
-        // A failed notification cannot prevent the remaining members from leaving.
         final var writer = leaderLeft ? SC_ServerMessage.nativeWriter(418)
                 : SC_ServerMessage.nativeWriter(420, pc.getName());
         CSharedBroadcast.sendWrittenArrayBestEffort(recipients, writer);

@@ -1,3 +1,4 @@
+// 캐릭터의 제작 가능 상태와 제작 대상까지의 거리를 확인한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import l1j.server.server.model.CWorld;

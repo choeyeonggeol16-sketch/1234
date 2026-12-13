@@ -1,3 +1,4 @@
+// 보스의 출현 요일과 시각을 확인해 다음 출현 일정을 계산한다.
 package l1j.server.server.model.npc.spawn.boss;
 
 import java.nio.charset.StandardCharsets;
@@ -12,7 +13,6 @@ import java.util.Objects;
 
 import l1j.server.server.shared.GameRandom;
 
-/** Resolve a boss's configured HH:mm bases independently of jitter, timers and persistence. */
 public final class CBossSpawnCalendar {
     private static final long MINUTE_MS = 60_000L;
     private static final long RECOVERY_GRACE_MS = 60L * MINUTE_MS;
@@ -20,7 +20,6 @@ public final class CBossSpawnCalendar {
 
     private CBossSpawnCalendar() {}
 
-    /** Canonical schedule identity; the definition's database key is tracked separately. */
     public static String fingerprint(CNpcSpawnDefine definition, ZoneId zone) {
         final Schedule schedule = Schedule.of(definition);
         final String encoded = "boss-calendar-v1|" + Objects.requireNonNull(zone).normalized().getId()
@@ -34,7 +33,6 @@ public final class CBossSpawnCalendar {
         }
     }
 
-    /** Return the earliest configured base strictly after the given time, or -1. */
     public static long nextSlot(CNpcSpawnDefine definition, long after, ZoneId zone) {
         return nextSlot(Schedule.of(definition), after, Objects.requireNonNull(zone));
     }
@@ -45,7 +43,6 @@ public final class CBossSpawnCalendar {
         final Instant threshold = Instant.ofEpochMilli(after);
         LocalDate date = threshold.atZone(zone).toLocalDate();
         for (int examined = 0; examined < 8; date = date.plusDays(1)) {
-            // A civil date may be skipped entirely when a zone crosses the date line.
             if (!date.atStartOfDay(zone).toLocalDate().equals(date)) continue;
             examined++;
             if (!schedule.includes(date)) continue;
@@ -64,7 +61,6 @@ public final class CBossSpawnCalendar {
         return -1L;
     }
 
-    /** Roll once for a new slot. Persistence owns the rolled timestamp thereafter. */
     public static long due(CNpcSpawnDefine definition, long slot) {
         if (definition == null || slot == -1L) return -1L;
         final long max = jitterMax(definition);
@@ -73,7 +69,6 @@ public final class CBossSpawnCalendar {
         return slot + GameRandom.nextLong(1L, max + 1L);
     }
 
-    /** Recover a future roll, or an overdue roll before the next base after its due time and within one hour. */
     public static boolean isRecoverable(CNpcSpawnDefine definition, long slot, long due, long now, ZoneId zone) {
         if (slot == -1L || due < slot) return false;
         final Schedule schedule = Schedule.of(definition);
@@ -90,8 +85,6 @@ public final class CBossSpawnCalendar {
     private static boolean isConfiguredSlot(Schedule schedule, Instant base, ZoneId zone) {
         final LocalDate date = base.atZone(zone).toLocalDate();
         if (matches(schedule, base, date, zone)) return true;
-        // A forward shift near midnight can resolve a previous day's wall
-        // time on the following civil date without changing its weekday rule.
         return matches(schedule, base, date.minusDays(1), zone);
     }
 
@@ -105,7 +98,6 @@ public final class CBossSpawnCalendar {
     }
 
     private static Instant atSlot(LocalDate date, int minute, ZoneId zone) {
-        // Match Calendar's later offset on overlap and shift through gaps.
         return date.atTime(minute / 60, minute % 60).atZone(zone).withLaterOffsetAtOverlap().toInstant();
     }
 

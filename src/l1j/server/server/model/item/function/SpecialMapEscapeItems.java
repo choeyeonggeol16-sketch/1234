@@ -1,27 +1,15 @@
+// 특수 맵과 현재 위치가 귀환 가능한지 확인하고 이동한다.
 package l1j.server.server.model.item.function;
 
+import static l1j.server.server.model.item.function.CreatureItemActions.cancelAbsoluteBarrier;
+
 import l1j.server.server.model.AreaBasedRule;
-import l1j.server.server.model.character.combat.arena.stadium.StadiumManager;
-import l1j.server.server.ActionCodes;
-import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.Instance.CControlTower;
-import l1j.server.server.model.CCastleLocation;
-import l1j.server.server.model.CCreature;
-import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.inventory.CUserInventory;
-import l1j.server.server.model.CWorld;
-import l1j.server.server.model.network.core.sc.packet.SC_AttackStatus;
-import l1j.server.server.model.network.core.sc.packet.SC_MessageYN;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.shared.GameRandom;
-import static l1j.server.server.model.item.function.CreatureItemActions.cancelAbsoluteBarrier;
-import static l1j.server.server.model.item.function.TransformationItems.polyAction;
 
-/** Item-specific action effects dispatched by item ID. */
 final class SpecialMapEscapeItems {
     private SpecialMapEscapeItems() {}
 

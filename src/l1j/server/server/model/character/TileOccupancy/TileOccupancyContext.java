@@ -1,24 +1,21 @@
+// 한 맵의 타일별 점유자와 이동 예약을 관리한다.
 package l1j.server.server.model.character.TileOccupancy;
 
 import java.util.concurrent.locks.StampedLock;
-import org.agrona.collections.Long2LongHashMap;
 
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.map.CMap;
+import org.agrona.collections.Long2LongHashMap;
 
-/** One independent set of occupied and reserved tiles for one map generation. */
 abstract class TileOccupancyContext {
     final CMap terrain;
     final Long2LongHashMap cells;
     final StampedLock lock = new StampedLock();
     private final Long2LongHashMap reserves;
 
-    // Keep full starting tables for maps of 512 x 512 tiles or larger.
-    // Smaller maps start at a fraction of that capacity. This is a sizing
-    // hint only: both primitive tables grow independently as occupancy rises.
     TileOccupancyContext(CMap terrain, int tilesPerSlot, int maxInitialCapacity) {
         this.terrain = terrain;
         final long area = (long) terrain.getWidth() * terrain.getHeight();
@@ -45,12 +42,10 @@ abstract class TileOccupancyContext {
         final int owner = getOccupier(key);
         if (owner == 0 || !isGhostOccupier(owner)) return owner;
 
-        // The world lookup is outside the lock. Only drop the owner just observed.
         release(key, owner);
         return 0;
     }
 
-    // Called under the write lock after an unlocked world lookup.
     abstract boolean canClaimAfterGhostCheck(long current, int previous, int actorId);
 
     int reservationOwner(long key) {
@@ -62,7 +57,6 @@ abstract class TileOccupancyContext {
         return owner == 0 || owner == actorId;
     }
 
-    // The caller holds both coordinate gates and has checked the other layer.
     final boolean teleportGuarded(TileOccupancyContext source, int oldX, int oldY,
                                   int newX, int newY, int actorId) {
         final long key = getKey(newX, newY);
@@ -127,7 +121,7 @@ abstract class TileOccupancyContext {
                     && !reservedForOther(dstKey, objectId)) {
                 cells.put(dstKey, objectId);
                 long curSrc = cells.get(srcKey);
-                if (curSrc == objectId && srcKey != dstKey) {  // ← 내 것만 제거
+                if (curSrc == objectId && srcKey != dstKey) {
                     cells.remove(srcKey);
                 }
                 return true;
@@ -144,7 +138,7 @@ abstract class TileOccupancyContext {
                         && !reservedForOther(dstKey, objectId)) {
                     cells.put(dstKey, objectId);
                     long curSrc = cells.get(srcKey);
-                    if (curSrc == objectId && srcKey != dstKey) {  // ← 내 것만 제거
+                    if (curSrc == objectId && srcKey != dstKey) {
                         cells.remove(srcKey);
                     }
                     return true;
@@ -182,7 +176,6 @@ abstract class TileOccupancyContext {
         return false;
     }
 
-    // Caller holds the write lock. Signed subtraction handles wrap of the low 32 bits.
     private boolean reserveInternal(long key, int objectId, long ttlMs, long nowMs) {
         long resVal = reserves.get(key);
         if (resVal != 0) {

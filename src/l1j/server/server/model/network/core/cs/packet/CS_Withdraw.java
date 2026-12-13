@@ -1,8 +1,13 @@
+// 성 금고에서 세금을 인출한다.
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.server.model.Instance.User;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
 import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
@@ -25,9 +30,6 @@ public final class CS_Withdraw {
 
         try {
 
-            /*
-             * 원본도 player 조회보다 금액 검증이 먼저.
-             */
             if (drawAmount <= 0) {
                 return;
             }
@@ -63,20 +65,14 @@ public final class CS_Withdraw {
                     CCastleSiegeManager
                             .getInstance();
 
-            /*
-             * 공성 중 인출 불가.
-             */
             if (business.isNowWar(castleId)) {
 
-                SC_SystemMessage.send(pc, 
+                SC_SystemMessage.send(pc,
                                 "공성 중에는 세금을 찾으실 수 없습니다.");
 
                 return;
             }
 
-            /*
-             * 군주 권한 검증.
-             */
             if (pc.getClanRank()
                         != CPledge.군주
                     || !pc.isCrown()
@@ -102,8 +98,8 @@ public final class CS_Withdraw {
                 return;
             }
 
-            try (l1j.server.server.model.inventory.CInventoryTransaction tx =
-                    l1j.server.server.model.inventory.CInventoryTransaction.begin(pc, CCastleSiegeManager.TREASURY_ORDER_KEY)) {
+            try (CInventoryTransaction tx =
+                    CInventoryTransaction.begin(pc, CCastleSiegeManager.TREASURY_ORDER_KEY)) {
                 if (tx.grant(CItemId.ADENA, drawAmount) == null) return;
                 final Runnable treasury = business.stageTreasury(tx, castleId, -drawAmount);
                 tx.commit(() -> {
@@ -113,8 +109,8 @@ public final class CS_Withdraw {
             }
 
         } catch (Exception e) {
-            java.util.logging.Logger.getLogger(CS_Withdraw.class.getName())
-                    .log(java.util.logging.Level.WARNING, "Castle withdrawal failed", e);
+            Logger.getLogger(CS_Withdraw.class.getName())
+                    .log(Level.WARNING, "Castle withdrawal failed", e);
         }
     }
 }

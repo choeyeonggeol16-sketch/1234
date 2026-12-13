@@ -1,3 +1,4 @@
+// 펫 이름 변경 요청을 처리한다.
 package l1j.server.server.packets.Protocol.MainServer.Companion.Proto;
 
 import java.util.HashMap;
@@ -11,15 +12,10 @@ import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.packets.Protocol.MainServer.Companion.Proto.SC_COMPANION_NAME_CHANGE_ACK.eResult;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoReader;
 
-/**
- * CS_COMPANION_NAME_CHANGE_REQ (0x07D1) — 컴패니언(펫) 이름 변경 요청
- * wire: [1]=desired_name bytes (LEN, MS949 문자열)
- */
 public final class CS_COMPANION_NAME_CHANGE_REQ {
 
     private CS_COMPANION_NAME_CHANGE_REQ() {}
 
-    /** 구 generated의 한글 자모/금칙어 필터 — 값 컬렉션은 구와 1:1 동일 (Byte.MIN_VALUE는 더미값) */
     private static final HashMap<Character, Byte> INVALID_KO_CHARACTERS = new HashMap<>();
     static {
         final String invalid = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ"
@@ -37,15 +33,14 @@ public final class CS_COMPANION_NAME_CHANGE_REQ {
     }
 
     public static void handleRequest(CUserSocket client, ProtoReader r) {
-        // ── 파싱 ──
         byte[] desiredName = null;
         boolean hasName = false;
         try {
-          
+
             while (!r.isAtEnd()) {
                 int tag = r.tag();
                 switch (tag) {
-                case (1 << 3) | 2:                      // field 1, bytes
+                case (1 << 3) | 2:
                     desiredName = r.readBytes();
                     hasName = true;
                     break;
@@ -58,10 +53,8 @@ public final class CS_COMPANION_NAME_CHANGE_REQ {
             return;
         }
 
-        // required 계약 (구 isInitialized 대응)
         if (!hasName) return;
 
-        // ── 처리 (구 readFrom(GameClient, byte[]) 로직 이식) ──
         try {
             User pc = client.getActiveChar();
             if (pc == null) return;

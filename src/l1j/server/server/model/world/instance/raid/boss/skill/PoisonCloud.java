@@ -1,11 +1,12 @@
+// 레이드 보스의 기술로 전투 구역에 독구름을 생성한다.
 package l1j.server.server.model.world.instance.raid.boss.skill;
 
 import java.util.ArrayList;
 
-import l1j.server.server.model.world.instance.raid.RaidSpace;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
+import l1j.server.server.model.world.instance.raid.RaidSpace;
 import l1j.server.server.model.world.instance.raid.loader.RaidLoadManager;
 import l1j.server.server.model.world.instance.raid.util.PoisonCludeSpawn;
 import l1j.server.server.shared.GameRandom;

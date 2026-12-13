@@ -1,10 +1,10 @@
+// 한국 시각을 기준으로 월드 이벤트의 진행 시간대를 판별한다.
 package l1j.server.server.model.world.event;
 
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
-/** The next open/close boundary for the union of a world's operating windows. */
 public abstract class CEvent_World extends CEvent {
     private static final ZoneOffset KST = ZoneOffset.ofHours(9);
     private static final long WEEK_MS = TimeUnit.DAYS.toMillis(7L);
@@ -39,8 +39,6 @@ public abstract class CEvent_World extends CEvent {
         return new State(next, openUntil, lastOpening, active);
     }
 
-    /** Walk only when a callback arrived past its last confirmed close. A
-     * whole continuous KST week repeats for the remainder of the interval. */
     protected final boolean IsContinuous(long fromClose, long now) {
         final long limit = Math.min(now, fromClose + WEEK_MS);
         while (fromClose <= limit) {

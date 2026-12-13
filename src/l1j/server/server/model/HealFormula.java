@@ -1,17 +1,16 @@
+// 회복 마법별 수식과 시전자 능력치로 회복량을 계산한다.
 package l1j.server.server.model;
 
+import gnu.trove.map.hash.TIntObjectHashMap;
 import java.io.BufferedReader;
 import java.io.IOException;
 
-import gnu.trove.map.hash.TIntObjectHashMap;
 import l1j.server.server.model.character.skill.CSkillDB;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.item.ItemScript;
 import l1j.server.server.shared.GameRandom;
 
-/** Heals based on the caster's level, magic bonus, and alignment. */
 public final class HealFormula {
-    /** The existing Water Life and Death Heal modifiers can each double the result. */
     public static final int MAX_HEAL = Integer.MAX_VALUE / 4;
     private static final int MOB_EXTRA_HEAL = 20032;
     private static final int ALIGNMENT_DENOMINATOR = 65_536;
@@ -74,7 +73,6 @@ public final class HealFormula {
     private static Catalog readCatalog(String source, BufferedReader reader) throws IOException {
         final var definitions = new TIntObjectHashMap<Parameters>();
         ItemScript.readRows(source, reader, fields -> {
-            // Rows are skill ID = X,Y,Z,magic level cap, with an optional trailing comment.
             final String raw = String.join(" ", fields);
             final int comment = raw.indexOf('#');
             final String row = comment < 0 ? raw : raw.substring(0, comment);

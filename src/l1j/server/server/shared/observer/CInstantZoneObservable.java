@@ -1,3 +1,4 @@
+// 인스턴스 지역의 상태 변화를 관찰자에게 알린다.
 package l1j.server.server.shared.observer;
 
 import java.util.Collection;

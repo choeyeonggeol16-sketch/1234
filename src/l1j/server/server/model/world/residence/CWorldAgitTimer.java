@@ -1,19 +1,19 @@
+// 아지트와 경매의 마감 일정을 추적하고 변경된 시각에 맞춰 다시 예약한다.
 package l1j.server.server.model.world.residence;
 
+import gnu.trove.map.hash.TIntObjectHashMap;
 import java.util.Calendar;
 import java.util.Comparator;
 import java.util.TreeSet;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import gnu.trove.map.hash.TIntObjectHashMap;
 import l1j.server.server.model.gametime.CDateTime;
 import l1j.server.server.model.gametime.CGameTime;
 import l1j.server.server.model.gametime.CTimeListener;
 import l1j.server.server.model.network.thread.CServerTimer;
 import l1j.server.server.model.world.CWorldWork;
 
-/** One reservation per committed residence deadline, with one world timer for the nearest. */
 public final class CWorldAgitTimer {
     private static final Logger LOG = Logger.getLogger(CWorldAgitTimer.class.getName());
     private static final long MINUTE_MS = 60_000L;
@@ -22,7 +22,6 @@ public final class CWorldAgitTimer {
 
     private enum Kind { AUCTION, TAX }
 
-    // Identity of the entry is its generation, including when an ID is re-used.
     private record Deadline(Kind kind, int id, Object row, long savedDeadline, long readyAt) {}
 
     private final TIntObjectHashMap<Deadline> auctions = new TIntObjectHashMap<>();
@@ -166,7 +165,6 @@ public final class CWorldAgitTimer {
         if (now < fallbackAt) return;
         synchronized (this) {
             if (!running || dispatching || now < fallbackAt) return;
-            // Recover rejected registration and wall-clock jumps on the existing clock.
             final long token = generation + 1;
             if (CWorldWork.tryExecute(() -> wake(token))) cancelWake();
         }
@@ -192,8 +190,6 @@ public final class CWorldAgitTimer {
             synchronized (this) {
                 final TIntObjectHashMap<Deadline> index = entries(entry.kind());
                 if (running && index.get(entry.id()) == entry) {
-                    // Until a receipt publishes a new deadline or retirement, retry on the
-                    // following minute. CacheD fences owners awaiting or uncertain of COMMIT.
                     final long now = System.currentTimeMillis();
                     final Deadline retry = new Deadline(entry.kind(), entry.id(), entry.row(),
                             entry.savedDeadline(), nextMinuteAfter(Math.max(now, entry.savedDeadline())));

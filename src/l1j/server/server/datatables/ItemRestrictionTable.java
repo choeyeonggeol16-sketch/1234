@@ -1,16 +1,15 @@
+// 아이템 사용 제한 조건을 조회한다.
 package l1j.server.server.datatables;
 
-import l1j.server.server.model.item.CDefinitionScript;
-
+import gnu.trove.set.TIntSet;
+import gnu.trove.set.hash.TIntHashSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import gnu.trove.set.TIntSet;
-import gnu.trove.set.hash.TIntHashSet;
+import l1j.server.server.model.item.CDefinitionScript;
 
-/** The persisted item-ID list for one inventory policy. */
 final class ItemRestrictionTable {
     private final TIntSet itemIds = new TIntHashSet();
     private final Logger logger;

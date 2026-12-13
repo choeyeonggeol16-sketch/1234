@@ -1,8 +1,8 @@
+// 입장 조건이나 PC방 이용권이 부족하면 사유를 안내한다.
 package l1j.server.server.model.character.action.listener.npc;
 
 import l1j.server.server.model.Instance.User;
 
-/** Entry actions report unmet conditions before returning the configured NPC response. */
 abstract class EntryActionListener extends NpcActionListener {
 	@Override
 	public String result_no_buff(User pc){

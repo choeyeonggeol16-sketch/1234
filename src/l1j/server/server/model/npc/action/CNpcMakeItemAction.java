@@ -1,25 +1,5 @@
-/*
- * This program is free software; you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation; either version 2, or (at your option)
- * any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA
- * 02111-1307, USA.
- *
- * http://www.gnu.org/copyleft/gpl.html
- */
+// 제작 재료와 수량을 확인한 뒤 재료를 소모하고 결과물을 지급한다. (GPL 2 이상, 무보증. src/NOTICE.txt 참조)
 package l1j.server.server.model.npc.action;
-
-import l1j.server.server.datatables.CObjectDB;
-import l1j.server.server.model.network.core.sc.packet.SC_HowManyMake;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -29,24 +9,25 @@ import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import org.w3c.dom.Element;
-import org.w3c.dom.NodeList;
-
 import l1j.server.server.IdFactory;
-import l1j.server.server.model.inventory.CInventoryTransaction;
-import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.inventory.CInventory;
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.CObjectAmount;
-import l1j.server.server.model.inventory.CUserInventory;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.npc.dialog.CNpcHtml;
+import l1j.server.server.model.inventory.CInventory;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.inventory.CUserInventory;
+import l1j.server.server.model.network.core.sc.packet.SC_HowManyMake;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.npc.dialog.CNpcHtml;
 import l1j.server.server.model.quest.CQuestSystem;
 import l1j.server.server.templates.CItemConstInfo;
 import l1j.server.server.utils.IterableElementList;
+import org.w3c.dom.Element;
+import org.w3c.dom.NodeList;
 
 public class CNpcMakeItemAction extends CNpcXmlAction {
 	private static final Logger LOG = Logger.getLogger(CNpcMakeItemAction.class.getName());
@@ -104,7 +85,6 @@ public class CNpcMakeItemAction extends CNpcXmlAction {
 		_actionOnFail = elem == null ? null : new CNpcListedAction(elem);
 	}
 
-    /** Prepare exact unequipped material rows and detached reward images. */
     private CNpcHtml submit(User pc, CNPC npc, int amount,
             String name, Consumer<CNpcHtml> completion, Runnable failure) {
         if (amount <= 0 || amount >= 1000 || (!_isAmountInputable && amount != 1)) return null;
@@ -134,8 +114,6 @@ public class CNpcMakeItemAction extends CNpcXmlAction {
                 }
                 if (!tx.DebitRecipeMaterial(id, enchant, (int) required)) return null;
             }
-            // Preserve the existing conservative preflight; the receipt also
-            // validates projected stack quantities, capacity and weight.
             long slots = 0, weight = 0;
             for (CObjectAmount<Integer> row : _items) {
                 if (!validExpandedAmount(row.getAmount(), amount)) return null;
@@ -155,8 +133,6 @@ public class CNpcMakeItemAction extends CNpcXmlAction {
                 CObjectAmount<Integer> row = _items.get(i);
                 int count = row.getAmount() * amount;
                 CItemConstInfo definition = templates.getTemplate(row.getObject());
-                // Enchant BEFORE staging: a stack must never be merged first
-                // and then have the enchant of the existing stack overwritten.
                 CItem image = new CItem(definition, count);
                 image.setId(IdFactory.getInstance().nextId());
                 image.setBless(definition.getBless());
@@ -219,8 +195,6 @@ public class CNpcMakeItemAction extends CNpcXmlAction {
         return unit > 0 && amount > 0 && (long) unit * amount <= CInventory.MAX_AMOUNT;
     }
 
-    /** Bound the quantity prompt and direct packet requests using the same exact
-     * enchant/unequipped requirements, including repeated material entries. */
     private int countNumOfMaterials(CUserInventory inv) {
         int count = 999;
         for (Material material : _materials) {

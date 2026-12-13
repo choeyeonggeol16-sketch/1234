@@ -1,16 +1,9 @@
+// 동료 NPC가 공격받을 때 지원할 수 있는 NPC의 관계를 등록하고 조회한다.
 package l1j.server.server.model.npc.ai;
 
 import java.util.concurrent.atomic.AtomicLongArray;
 
-/**
- * L1 uses one-based family IDs and a helper flag. A single bit per family
- * answers whether any template can help. Keep the bits across reloads:
- * live monsters can still refer to older templates. A stale positive only
- * costs a search, whose actual candidates are always checked again.
- */
 public final class CClanHelpTable {
-    // 256 dense family IDs cover the stock definitions. Unindexed IDs use
-    // the normal query so an arbitrary dynamic ID cannot grow this table.
     private static final AtomicLongArray HELPERS = new AtomicLongArray(4);
     private static volatile int catalogLimit;
 

@@ -1,10 +1,10 @@
+// 레이드별 보상 설정을 불러오고 지급 방식을 조회한다.
 package l1j.server.server.model.world.instance.raid.loader;
-
-import l1j.server.server.model.item.CDefinitionScript;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.model.world.instance.raid.compensator.CompensatorElement;
 import l1j.server.server.model.world.instance.raid.compensator.ExpCompensator;
 import l1j.server.server.model.world.instance.raid.compensator.GiveItemCompensator;
@@ -46,16 +46,16 @@ public class RaidCompensatorLoader {
 			while(rs.next()){
 				column	= "raidId";
 				rid		= rs.getInt(column);
-				
+
 				column	= "type";
 				type	= rs.getString(column);
-	
+
 				column	= "col1";
 				col1	= rs.getInt(column);
-				
+
 				column	= "col2";
 				col2	= rs.getInt(column);
-				
+
 				column	= "col3";
 				col3	= rs.getInt(column);
 				if(type.equalsIgnoreCase("exp"))
@@ -66,7 +66,7 @@ public class RaidCompensatorLoader {
 					element = new GiveItemCompensator(col1, col2);
 				else
 					continue;
-				
+
 				list = _compensators.get(rid);
 				if(list == null){
 					list = new ArrayList<CompensatorElement>();
@@ -74,15 +74,14 @@ public class RaidCompensatorLoader {
 				}
 				list.add(element);
 			}
-			
+
 		} catch (Exception e) {
             throw new IllegalStateException("Cannot load raid compensator definitions", e);
         }
 	}
-	
+
 	public ArrayList<CompensatorElement> get(int i){
 		return _compensators.get(i);
 	}
-	
 
 }

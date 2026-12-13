@@ -1,3 +1,4 @@
+// 전체 채팅과 귓속말 수신 여부를 설정한다.
 package l1j.server.server.model.network.core.cs.packet;
 
 import l1j.server.server.model.Instance.User;
@@ -26,9 +27,6 @@ public final class CS_OnOff {
 
 		switch (type) {
 
-		/*
-		 * 월드채팅 + 귓말 조합값.
-		 */
 		case 255:
 
 			switch (button) {
@@ -61,9 +59,6 @@ public final class CS_OnOff {
 				return;
 			}
 
-			/*
-			 * 월드채팅
-			 */
 		case 0:
 
 			if (button == 0) {
@@ -77,9 +72,6 @@ public final class CS_OnOff {
 
 			return;
 
-			/*
-			 * 귓말
-			 */
 		case 2:
 
 			if (button == 0) {
@@ -93,9 +85,6 @@ public final class CS_OnOff {
 
 			return;
 
-			/*
-			 * 거래채팅
-			 */
 		case 6:
 
 			if (button == 0) {

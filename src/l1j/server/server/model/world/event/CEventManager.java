@@ -1,3 +1,4 @@
+// 월드 이벤트를 등록하고 실행 시각과 활성화 상태를 관리한다.
 package l1j.server.server.model.world.event;
 
 import java.util.Collection;
@@ -14,7 +15,6 @@ import java.util.logging.Logger;
 import l1j.server.server.model.network.thread.CServerTimer;
 import l1j.server.server.model.world.CWorldWork;
 
-/** Registry and deadline dispatch using the existing CIO wheel and world work admission. */
 public final class CEventManager {
     private static final Logger LOG = Logger.getLogger(CEventManager.class.getName());
     private static final long RETRY_MS = 1_000L;
@@ -63,10 +63,6 @@ public final class CEventManager {
         return ReloadAll(event.GetEventId(), List.of(event), () -> {});
     }
 
-    /**
-     * Replace one source's complete validated definition set. The loader publishes
-     * its corresponding immutable NPC/config view before any replacement timer runs.
-     */
     public synchronized boolean ReloadAll(String source, Collection<? extends CEvent> definitions,
             Runnable publish) {
         if (stopped) return false;
@@ -81,8 +77,6 @@ public final class CEventManager {
             if (next.putIfAbsent(id, new Registration(source, definition)) != null)
                 throw new IllegalArgumentException("Duplicate event id " + id);
         }
-        // Quiesce the old generation before taking its state. If staging or
-        // publication fails, restore its existing deadlines without reinitializing it.
         final Map<String, Registration> staged = Collections.unmodifiableMap(next);
         boolean published = false;
         try {
@@ -119,7 +113,6 @@ public final class CEventManager {
         refused.clear();
     }
 
-    /** Called by the existing wall clock only on a real clock adjustment. */
     public void OnWallClockAdjusted() {
         if (!running) return;
         for (Registration registration : events.values()) {
@@ -127,7 +120,6 @@ public final class CEventManager {
         }
     }
 
-    /** The existing clock retries rejected wheel admission only while a slot needs it. */
     public void RetryTimers() {
         if (!running) return;
         for (Registration registration : refused) registration.retry();
@@ -236,8 +228,6 @@ public final class CEventManager {
             final long token = ++generation;
             final long delay = Math.max(1L, target - event.now());
             timer = CWorldWork.schedule(() -> TimerExpired(token), delay, () -> {
-                // The wheel can discard a previously admitted timer when a
-                // worker retry cannot get back onto the wheel.
                 if (running && generation == token) refused.add(this);
             });
             if (timer == null) refused.add(this);

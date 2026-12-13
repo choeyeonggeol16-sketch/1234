@@ -1,9 +1,9 @@
+// 아이템 시각 정보를 밀리초와 데이터베이스 시각 형식 사이에서 변환한다.
 package l1j.server.server.model.item;
 
 import java.io.Serializable;
 import java.sql.Timestamp;
 
-/** An immutable item time, shared by live, detached and persisted images. */
 public record ItemTime(long epochMillis, int nanoOfSecond) implements Serializable {
     private static final long serialVersionUID = 1L;
     private static final long WRAPPED_FIRST_SECOND = Math.floorDiv(Long.MIN_VALUE, 1_000L) * 1_000L;
@@ -30,8 +30,6 @@ public record ItemTime(long epochMillis, int nanoOfSecond) implements Serializab
 
     public Timestamp toTimestamp() {
         final long secondMillis = epochMillis - nanoOfSecond / 1_000_000;
-        // Timestamp rounds its internal Date down to the second. At Long.MIN_VALUE
-        // that second wraps, so reconstruct it with the same constructor input.
         final Timestamp time = new Timestamp(secondMillis == WRAPPED_FIRST_SECOND ? Long.MIN_VALUE : secondMillis);
         time.setNanos(nanoOfSecond);
         return time;
@@ -41,7 +39,6 @@ public record ItemTime(long epochMillis, int nanoOfSecond) implements Serializab
         return time != null && epochMillis == time.getTime() && nanoOfSecond == time.getNanos();
     }
 
-    /** Keep previously serialized inventory lists readable in either version. */
     private Object writeReplace() {
         return toTimestamp();
     }

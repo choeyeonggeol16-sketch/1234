@@ -1,16 +1,16 @@
+// 몬스터 도감의 카드 정의를 읽어 몬스터별로 조회할 수 있게 한다.
 package l1j.server.server.model.monsterbook;
 
-import l1j.server.server.model.item.CDefinitionScript;
-
+import gnu.trove.map.hash.TIntObjectHashMap;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
-import gnu.trove.map.hash.TIntObjectHashMap;
+
 import l1j.server.DatabaseFactory;
 import l1j.server.server.datatables.CObjectDB;
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.shared.GameRandom;
 
-/** MonsterBook::Script adapted to L1's one-to-many NPC/criteria mapping. */
 public final class MonsterBookScript {
     private static volatile MonsterBookScript instance;
 
@@ -38,8 +38,6 @@ public final class MonsterBookScript {
     private MonsterBookScript() {
         final TIntObjectHashMap<ArrayList<MonsterBookCard>> npcRows = new TIntObjectHashMap<>();
         final TIntObjectHashMap<ArrayList<MonsterBookCard>> weekRows = new TIntObjectHashMap<>(3);
-        // The TSV repeats thresholds on every row. Share equal tables only within
-        // this load so replacing definitions cannot retain obsolete combinations.
         final var tables = new HashMap<TrophyTable, TrophyTable>();
         try (var rs = CDefinitionScript.open("mbook_information")) {
             final TrophyTable.Columns columns = rs::getInt;

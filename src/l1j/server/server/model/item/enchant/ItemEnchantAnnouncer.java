@@ -1,3 +1,4 @@
+// 아이템 강화나 변환 성공 결과를 공지한다.
 package l1j.server.server.model.item.enchant;
 
 import java.util.function.BiConsumer;
@@ -8,13 +9,11 @@ import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
-/** Announcement rules for committed enchantments. Neither path decides the outcome. */
 public final class ItemEnchantAnnouncer {
     private static final String PREFIX = "어느 아덴 용사 님께서 ";
 
     private ItemEnchantAnnouncer() {}
 
-    /** The threshold uses the new level, but the displayed name uses the old level. */
     public static void levelChange(CItem item, int previous, int current,
             BiConsumer<String, RuntimeException> onFailure) {
         if (!Config.MASTERENCHANTMESS || current < 10) return;
@@ -25,7 +24,6 @@ public final class ItemEnchantAnnouncer {
         catch (RuntimeException failure) { onFailure.accept("green broadcast", failure); }
     }
 
-    /** Conversions use the recipe flag alone and send green first, then chat, then personal text. */
     static void conversion(User pc, ItemEnchantee recipe, String format, String targetName) {
         if (format == null) return;
         final String message = String.format(format, targetName);

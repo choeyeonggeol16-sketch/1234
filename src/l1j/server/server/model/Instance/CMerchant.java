@@ -1,3 +1,4 @@
+// 상인 NPC의 상점 이름과 영업 상태, 대화 및 표시를 관리한다.
 package l1j.server.server.model.Instance;
 
 import java.util.ArrayList;

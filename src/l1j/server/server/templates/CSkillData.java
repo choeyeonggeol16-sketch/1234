@@ -1,11 +1,11 @@
+// 스킬의 소모량과 효과 등 기본 정보를 담는다.
 package l1j.server.server.templates;
-
-import l1j.server.server.model.item.CDefinitionScript;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
 import l1j.server.server.model.character.skill.MagicSkillNumbers;
+import l1j.server.server.model.item.CDefinitionScript;
 
 public final class CSkillData {
 
@@ -30,7 +30,7 @@ public final class CSkillData {
 	public static final int TARGET_TO_PARTY = 8;
 	public static final int TARGET_TO_PET = 16;
 	public static final int TARGET_TO_PLACE = 32;
-	
+
 	private final String _name;
 	private final String _target;
 	private final String _nameId;
@@ -64,8 +64,7 @@ public final class CSkillData {
 	private final int _itmeConsumeCount;
 	private final int _reuseDelay;
 	private final int _buffDuration;
-	private final int _targetTo; // 대상 0:자신 1:PC 2:NPC 4:혈맹 8:파티 16:펫 32:장소
-
+	private final int _targetTo;
 
 	public CSkillData(ResultSet row, MagicSkillNumbers numbers) throws SQLException {
 	    this(CDefinitionScript.Row.jdbc(row), numbers);
@@ -151,7 +150,6 @@ public final class CSkillData {
 	public int getBuffDuration() {
 		return _buffDuration;
 	}
-
 
 	public String getTarget() {
 		return _target;

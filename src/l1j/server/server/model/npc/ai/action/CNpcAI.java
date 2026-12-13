@@ -1,38 +1,29 @@
+// NPC의 현재 상태를 평가하고 다음에 실행할 행동을 결정한다.
 package l1j.server.server.model.npc.ai.action;
 
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.ActionCodes;
-import l1j.server.server.model.Instance.CPet;
+import l1j.server.server.model.CCreature;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.CGuardian;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.CNPC;
-import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CSummon;
-import l1j.server.server.model.CCreature;
-import l1j.server.server.model.npc.spawn.group.CMobGroupInfo;
-import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
-import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
-import l1j.server.server.model.npc.ai.CDesirePQ;
+import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.npc.ai.CDesireFactory;
+import l1j.server.server.model.npc.ai.CDesirePQ;
 import l1j.server.server.model.npc.ai.CNPCEvent;
-import l1j.server.server.model.npc.ai.NpcEventFactory;
 import l1j.server.server.model.npc.ai.CNPCServer;
+import l1j.server.server.model.npc.ai.NpcEventFactory;
+import l1j.server.server.model.npc.spawn.group.CMobGroupInfo;
 
-/**
- * NPC AI decision/event runtime.
- *
- * reference design split:
- * - this class owns event/hate drain and next-action selection only.
- * - CCreatureController/Action execution is submitted to the NPC's fixed CIO owner.
- * - active action cadence is no longer driven by AiEngine polling.
- *
- * Existing L1 target/action priority is intentionally preserved.
- */
 public final class CNpcAI {
 
     private static final Logger LOG =
@@ -48,7 +39,6 @@ public final class CNpcAI {
     private CNpcAI() {
     }
 
-    /** Base NPC keeps virtual hooks; decision and group policy live here. */
     public static boolean noTarget(final CNPC npc) {
         final CCreature master = npc.getMaster();
         if (master != null && master.getMapId() == npc.getMapId()
@@ -69,18 +59,11 @@ public final class CNpcAI {
     }
 
     private static boolean idleGroupFollower(final CMonster monster) {
-        // Preserve the L1 blocked-combat random-walk fallback.
         return monster.getTarget() == null
                 && monster._desireBlockedAttackTargetId == 0
                 && CMobGroupInfo.isFollower(monster);
     }
 
-    /**
-     * AiEngine owner entry.
-     *
-     * return > 0 : explicit AI-side deadline (condition/cast/freeze defer)
-     * return <= 0: no AI polling; action side or external event will wake us.
-     */
     public static long tick(
             final CNPC npc,
             final long nowMs) {
@@ -98,17 +81,10 @@ public final class CNpcAI {
                 return -1L;
             }
 
-            /*
-             * Active action cadence is owned by CIO. External hate/sight wakeups
-             * are still drained above, but must never punch through the current
-             * movement/attack/skill cooldown. The CIO action deadline will either
-             * continue the action or wake AI for a new decision when due.
-             */
             if (npc.npcActionOwnsCadence()) {
                 return -1L;
             }
 
-            // Preserve the original CNpcAI deadline gate (including startAI).
             if (nowMs < npc._nextAllowedTickMs) {
                 return npc._nextAllowedTickMs;
             }
@@ -160,13 +136,6 @@ public final class CNpcAI {
         }
     }
 
-    /**
-     * CIO action timer preflight.
-     *
-     * The old CNpcAI ran these checks before every action tick. They remain
-     * in the same order, but execute on the action owner so the original
-     * semantics are not lost when action cadence leaves AiEngine.
-     */
     public static byte beforeActionTick(
             final CNPC npc,
             final long nowMs) {
@@ -194,14 +163,9 @@ public final class CNpcAI {
             return PRE_WAIT;
         }
 
-        // Absolute return owns the current positional action until completion.
         if (dMoveTo.isReturningHome(npc)) return PRE_EXECUTE;
 
         if (npc.checkCondition()) {
-            /*
-             * Legacy process() returned without executing the controller and
-             * waited getSleepTime() before the next THINK. Keep that delay.
-             */
             CNpcController.think(npc);
             return PRE_WAIT;
         }
@@ -222,7 +186,6 @@ public final class CNpcAI {
             }
         }
 
-        // Legacy per-AI-tick default. Individual actions overwrite this.
         npc.setSleepTime(300L);
         if (npc instanceof CMonster monster && CDesirePQ.refreshCloakFocus(monster)) {
             CNpcController.think(npc);
@@ -232,14 +195,10 @@ public final class CNpcAI {
 
         final byte runningAction = CNpcController.currentAction(npc);
         if (npc.mobTeleport()) {
-            // ReturnStartPoint submits on this owner and advances generation.
-            // PRE_WAIT cannot execute or rearm the retired action.
             return PRE_WAIT;
         }
         npc.onItemUse();
 
-        // A hot reload may have enabled a patrol while a long-lived native
-        // wander or guard stand owns cadence. Re-enter normal PQ arbitration.
         if ((runningAction == CNpcController.ACTION_MOVE_AROUND_NATIVE
                 || runningAction == CNpcController.ACTION_STAND)
                 && CDesireFactory.MakeMoveSuperPoint(npc) == CDesirePQ.PS_MOVE_SUPER_PT
@@ -271,14 +230,6 @@ public final class CNpcAI {
             }
         }
 
-        /*
-         * Idle movement must die immediately when the NPC is not allowed to
-         * roam or when no player is recognizing this monster anymore.
-         *
-         * This check belongs on the CIO action preflight, not only in
-         * selectAction(): MOVE_AROUND owns its own cadence and otherwise never
-         * returns to THINK after the last player leaves the map.
-         */
         if (npc instanceof CMonster) {
             final byte currentAction =
                     CNpcController.currentAction(npc);
@@ -387,21 +338,9 @@ public final class CNpcAI {
         return PRE_EXECUTE;
     }
 
-    /**
-     * Existing CCreatureController.selectAction() policy moved here verbatim in
-     * priority/order. Only the mutation point changes: CNpcAI submits a
-     * primitive action id to the fixed CIO owner instead of executing it here.
-     */
     private static void selectAction(final CNPC creature) {
         CCreature target = creature.getTarget();
 
-        /*
-         * Retail warrior desire dispatch.
-         *
-         * A target may deliberately stay selected and on the hate list while
-         * MOVE_AROUND is the highest desire. Therefore target presence alone
-         * must not force MOVE_TO_TARGET.
-         */
         if (creature instanceof CMonster) {
             final CMonster monster =
                     (CMonster) creature;
@@ -409,17 +348,6 @@ public final class CNpcAI {
             final long nowMs =
                     System.currentTimeMillis();
 
-            /*
-             * Retail warrior NO_DESIRE -> MOVE_AROUND is only runnable for an
-             * NPC that is physically allowed to roam and is currently observed.
-             *
-             * The old order created PS_MOVE_AROUND before the generic
-             * isMovable()/isRest()/recognize checks, so stationary objects such
-             * as the map-103 orbs could enter MOVE_AROUND_NATIVE.
-             *
-             * Do not destroy the desire PQ here: a stationary monster can still
-             * own a valid ATTACK desire and attack from its fixed position.
-             */
             final boolean moveAroundRunnable =
                     canMoveAround(monster)
                     && !idleGroupFollower(monster)
@@ -435,17 +363,8 @@ public final class CNpcAI {
             final CDesirePQ queue = monster._desirePQ;
             final int life = monster.npcEventEpoch();
             byte desire = queue == null ? CDesirePQ.PS_IDLE : CDesirePQ.topState(monster, nowMs);
-            // Only a direct attack can use this decision. Skill rejection and item
-            // handling below may change the queue and must arbitrate again.
             final boolean directAttack = desire == CDesirePQ.PS_ATTACK;
 
-            /*
-             * A skill desire may expire or lose its target after selection.
-             * Re-evaluate the heap after removing that exact key. The old
-             * dispatch kept the stale PS_USE_SKILL value, then fell through
-             * to the cached _target and could chase while MOVE_AROUND was
-             * actually the next desire. No spell is executed in this loop.
-             */
             int rejectedSkills = 0;
             while (desire == CDesirePQ.PS_USE_SKILL
                     && rejectedSkills < 64) {
@@ -465,8 +384,6 @@ public final class CNpcAI {
                 desire = CDesirePQ.topState(monster, nowMs);
             }
             if (desire == CDesirePQ.PS_USE_SKILL) {
-                // Never execute an unrelated old target because a desire is
-                // temporarily invalid. Let the existing owner re-evaluate.
                 CNpcController.submit(
                         creature, CNpcController.ACTION_THINK);
                 return;
@@ -494,9 +411,6 @@ public final class CNpcAI {
                     return;
                 }
 
-                // An immobile / resting NPC must never enter random walk.
-                // A stationary target can still be attacked through the
-                // existing L1 action checks below.
                 stopMoveAroundRuntime(monster);
             }
 
@@ -506,7 +420,6 @@ public final class CNpcAI {
                         : CDesirePQ.topAttackTarget(monster, nowMs);
 
                 if (target == null) {
-                    // L1 _target captured by the previous action.
                     if (moveAroundRunnable
                             && CDesirePQ.isMoveAroundTop(monster, nowMs)) {
                         CNpcController.submit(
@@ -526,8 +439,6 @@ public final class CNpcAI {
         }
 
         if (target != null) {
-            // AMT_STAND for a physically fixed guard. Preserve the existing
-            // L1 target and attack rules; do not submit an impossible chase.
             if (CStandAction.isGuard(creature) && !creature.isMovable()
                     && !creature.isAttackPosition(target, creature.getAttackRange())) {
                 CNpcController.submit(creature, CNpcController.ACTION_STAND);
@@ -559,7 +470,6 @@ public final class CNpcAI {
             return;
         }
 
-        // Monster candidates were already arbitrated against MOVE_AROUND.
         if (!(creature instanceof CMonster)) {
             creature.tickItemSearchCooldown();
             creature.checkTargetItem();
@@ -578,7 +488,6 @@ public final class CNpcAI {
             }
         }
 
-        // guard_stand remains the default unless a mobile post explicitly opts in.
         if (CStandAction.isGuard(creature)) {
             if (AddMoveSuperPointDesire(creature)) return;
             if (creature.isMovable() && !CStandAction.atHome(creature)) {
@@ -645,12 +554,6 @@ public final class CNpcAI {
                 CNpcController.ACTION_STAND);
     }
 
-    /**
-     * True only when this NPC is allowed to perform idle roaming.
-     *
-     * isMovable=false covers fixed/non-moving NPCs.
-     * isRest=true covers NPCs configured to stay in place while idle.
-     */
     private static boolean canMoveAround(
             final CNPC npc) {
 
@@ -659,10 +562,6 @@ public final class CNpcAI {
                 && !npc.isRest();
     }
 
-    /**
-     * Clears only MOVE_AROUND physical/runtime state.
-     * ATTACK desires and hate are intentionally preserved.
-     */
     private static void stopMoveAroundRuntime(
             final CMonster monster) {
 
@@ -685,10 +584,7 @@ public final class CNpcAI {
     private static void stop(final CNPC npc) {
         CSkillAction2.resetAllSkillUseCount(npc);
 
-        // Clear CIO-owner movement/action state before objectId can be reused.
         CIOThreadCallback.getInstance().cancelNpcAction(npc);
-        // A living hidden NPC suspends its AI, never enters death polling.
-        // Clear on its owner before publishing the stopped state.
         if (npc.getHiddenStatus() != CNPC.HIDDEN_STATUS_NONE
                 && !npc.isDead() && !npc.isDestroyed() && npc.getCurrentHp() > 0
                 && !npc.isDeathProcessing()) {
@@ -700,9 +596,6 @@ public final class CNpcAI {
             }
             return;
         }
-        // HP may reach zero before onDeath claims settlement. Leave the
-        // contribution lists intact: setDead and the explicit settlement
-        // completion own their retirement, even if no AI tick runs again.
         npc.setAiRunning(false);
         CNPCServer.getInstance().unregister(npc);
     }
@@ -743,8 +636,6 @@ public final class CNpcAI {
             return false;
         }
 
-        // Retire the previous action and disarm its wheel deadline before
-        // allTargetClear resets its action ID.
         CIOThreadCallback.getInstance().cancelNpcAction(npc);
         npc.allTargetClear();
         npc.npcChaseRetargetConsume();
@@ -761,9 +652,6 @@ public final class CNpcAI {
         npc.startChat(CNPC.CHAT_TIMING_HIDE);
     }
 
-    /** Only accepted damage/hate, not new desires, survives the death boundary.
-     * Run on the NPC owner before any XP or drop snapshot is taken.
-     */
     public static void DrainDeathContribution(final CNPC npc) {
         CNPCEvent pending = npc.TakeDeathEvents();
         while (pending != null) {
@@ -781,8 +669,6 @@ public final class CNpcAI {
         }
     }
 
-    // A final inbox can also contain awareness, movement and companion
-    // orders. Only actual combat inputs participate in XP and loot.
     private static void ApplyDeathContribution(CNPC npc, CNPCEvent event) {
         switch (event.GetEventID()) {
             case CNPCEvent.HATE -> AddContribution(npc, event.cha, event.value, false);
@@ -817,11 +703,6 @@ public final class CNpcAI {
                 npc instanceof CMonster monster && CDesirePQ.refreshCloakFocus(monster);
         boolean airFoodScanned = false;
 
-        /*
-         * Native CNewAction owns its target for the lifetime of the action.
-         * New desire/hate events may change the PQ while an action is running,
-         * but they do not silently replace that action's target mid-tick.
-         */
         final boolean guardStanding = CStandAction.isGuard(npc)
                 && CNpcController.currentAction(npc) == CNpcController.ACTION_STAND;
         final boolean actionOwnsTarget =
@@ -829,8 +710,6 @@ public final class CNpcAI {
                 && CNpcController.isCombatAction(
                         CNpcController.currentAction(npc));
 
-        // The retail seven-second lifetime gate belongs to CLAN_ATTACKED,
-        // not to SEE_CREATURE. Never retain a one-shot sight event for 7s.
         CNPCEvent pending = null;
         while (pending != null || (pending = npc.TakeNpcEvents()) != null) {
             final CNPCEvent event = pending;
@@ -845,15 +724,11 @@ public final class CNpcAI {
                 }
 
                 final byte eventId = event.GetEventID();
-                // A batch detached just before death still owns its damage
-                // records, but must not start a new action or change targets.
                 if (npc.isDead()) {
                     if (npc.isDeathProcessing()) ApplyDeathContribution(npc, event);
                     continue;
                 }
 
-                // Keep attack and recall in the same FIFO, including a batch detached
-                // before recall. A later order can select a new target in this batch.
                 if (eventId == CNPCEvent.PET_COMMAND && npc instanceof CPet companion) {
                     if (companion.OnPetCommand(event.value, cha)) {
                         changed = true;
@@ -875,7 +750,6 @@ public final class CNpcAI {
                 }
 
                 if (eventId == CNPCEvent.AIR_FOOD) {
-                    // Coalesce repeated approaches within the existing owner drain.
                     if (!airFoodScanned) {
                         airFoodScanned = true;
                         CNpcGetItemAction.searchItemFromAir(npc);
@@ -915,7 +789,6 @@ public final class CNpcAI {
                     continue;
                 }
 
-                // Discard combat/sight events queued before a hide transition.
                 if (npc.getHiddenStatus() != CNPC.HIDDEN_STATUS_NONE) continue;
 
                 if (eventId == CNPCEvent.SEE_CREATURE) {
@@ -959,7 +832,6 @@ public final class CNpcAI {
                 }
 
                 if (eventId == CNPCEvent.GROUP_LINK) {
-                    // Awareness is owner-only and never accumulates damage hate.
                     if (!npc.GetHateInfoListOrEmpty().IsEmpty() || cha == npc || cha.isDead()
                             || cha.getCurrentHp() <= 0 || cha.getMapId() != npc.getMapId()
                             || (cha instanceof CNPC helper && helper.isDestroyed())
@@ -974,8 +846,6 @@ public final class CNpcAI {
                         attackDesireChanged = true;
                         sightDesireChanged = true;
                     } else if (npc instanceof CGuardian) {
-                        // Former Guardian.setLink wrote hate/checkTarget off-owner.
-                        // Preserve its idle-only, non-drop-hate behavior.
                         npc.GetHateInfoList().AddHateInfo(cha, 0);
                         changed = true;
                     }
@@ -1008,8 +878,6 @@ public final class CNpcAI {
                         continue;
                     }
 
-                    // Do not manufacture +200 hate for the nearest visible
-                    // player or override the recorded desire priorities.
                     CDesirePQ.removeAttack(monster, cha);
                     npc.GetHateInfoListOrEmpty().RemoveByCreature(cha);
 
@@ -1029,10 +897,6 @@ public final class CNpcAI {
 
                     if (npc instanceof CMonster) {
 
-                        /*
-                         * warrior::ATTACKED
-                         * damage/max_hp/0.05*100 (including damage=0)
-                         */
                         CDesirePQ.addAttacked(
                                 (CMonster) npc,
                                 cha,
@@ -1102,10 +966,6 @@ public final class CNpcAI {
 
         if (npc.isDead() || npc.isDestroyed()) return changed;
 
-        // A successful SEE is a new desire. If MOVE_AROUND owns the CIO
-        // deadline (including its six-second rest), ask that owner to arbitrate
-        // immediately. acceptFromAi() retains the wander action when its
-        // desire is still top, so lower-priority sight never resets a rest.
         if (interruptMoveAround || invisibilityRetarget
                 || (sightDesireChanged
                         && CNpcController.currentAction(npc)
@@ -1156,17 +1016,12 @@ public final class CNpcAI {
             npc.checkTarget();
         }
 
-        // Interrupt only an actual patrol pause. Do not shorten a walking
-        // deadline and do not disturb casts, return-home, or a replacement action.
         if (changed && npc.getTarget() != null
                 && CNpcController.currentAction(npc) == CNpcController.ACTION_MOVE_SUPER_POINT
                 && dMoveSuperPoint.waiting(npc)) {
             CNpcController.rethinkNow(npc);
         }
 
-        // A new admitted enemy must not wait for the guard's 40-second idle
-        // timer. Reuse the owner generation/wake path, leaving active combat
-        // and movement cadence unchanged.
         if (changed && guardStanding
                 && (CNpcController.currentAction(npc) != CNpcController.ACTION_STAND
                     || CStandAction.canInterruptGuardStand(npc))) {
@@ -1175,18 +1030,12 @@ public final class CNpcAI {
         return changed;
     }
 
-    /** A running ATTACK needs the same desire-winner handoff as a chase.
-     * Queue on the AI owner; consume at the next due CIO preflight so a hit
-     * never grants an extra attack or replaces a captured target mid-action.
-     * Casting and escape actions keep their existing targeting contract.
-     */
     private static boolean acceptsCombatRetarget(final byte action) {
         return action == CNpcController.ACTION_ATTACK
                 || action == CNpcController.ACTION_MOVE_TO_TARGET
                 || action == CNpcController.ACTION_MOVE_TO_TARGET_RELATIVE
                 || action == CNpcController.ACTION_MOVE_TO_TARGET_WAIT;
     }
-
 
     private static boolean interruptMoveAroundOnHit(
             final CNPC npc,

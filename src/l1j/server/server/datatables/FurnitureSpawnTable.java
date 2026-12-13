@@ -1,3 +1,4 @@
+// 가구의 배치 정보를 저장하고 불러온다.
 package l1j.server.server.datatables;
 
 import java.sql.Connection;
@@ -34,7 +35,7 @@ public class FurnitureSpawnTable {
 		try (Connection con = DatabaseFactory.getInstance().getConnection();
 			 PreparedStatement pstm = con.prepareStatement(sql);
 			 ResultSet rs = pstm.executeQuery()) {
-			
+
 			while (rs.next()) {
 				int npcId = rs.getInt(2);
 				CNPCClassConst npcTemplate = CObjectDB.GetNPC(npcId);
@@ -66,7 +67,7 @@ public class FurnitureSpawnTable {
 		String sql = "INSERT INTO spawnlist_furniture SET item_obj_id=?, npcid=?, locx=?, locy=?, mapid=?";
 		try (Connection con = DatabaseFactory.getInstance().getConnection();
 			 PreparedStatement pstm = con.prepareStatement(sql)) {
-			
+
 			pstm.setInt(1, furniture.getItemObjId());
 			pstm.setInt(2, furniture.getNpcTemplate().get_npcId());
 			pstm.setInt(3, furniture.getX());
@@ -82,7 +83,7 @@ public class FurnitureSpawnTable {
 		String sql = "DELETE FROM spawnlist_furniture WHERE item_obj_id=?";
 		try (Connection con = DatabaseFactory.getInstance().getConnection();
 			 PreparedStatement pstm = con.prepareStatement(sql)) {
-			
+
 			pstm.setInt(1, furniture.getItemObjId());
 			pstm.execute();
 		} catch (SQLException e) {

@@ -1,11 +1,13 @@
+// 자동 입력 방지 문제와 응답을 처리한다.
 package l1j.server.server.auth.captcha;
 
-import l1j.server.server.model.world.CWorldWork;
 import l1j.server.server.auth.captcha.loader.CaptchaDataLoader;
 import l1j.server.server.auth.captcha.loader.CaptchaLoadManager;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.world.CWorldWork;
+import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 
 public class Captcha {
     private static final int MESSAGE_IDX_SUCCESS = 0;
@@ -152,7 +154,7 @@ public class Captcha {
         set_c_data(c_data);
         set_is_answer(false);
         set_relay_count(0);
-        l1j.server.server.packets.Protocol.MainServer.Proto.Proto.sendRaw(pc, c_data.get_bytes());
+        Proto.sendRaw(pc, c_data.get_bytes());
         CWorldWork.scheduleRequired(new Runnable(){
             @Override
             public void run(){

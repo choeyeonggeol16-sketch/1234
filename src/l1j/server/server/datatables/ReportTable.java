@@ -1,3 +1,4 @@
+// 사용자 신고 내역을 저장하고 조회한다.
 package l1j.server.server.datatables;
 
 import java.sql.Connection;
@@ -57,7 +58,6 @@ public class ReportTable {
             return true;
         } catch (SQLException failure) {
             if (failure.getErrorCode() != 1062) throw failure;
-            // The database primary key is the authority, including collation aliases.
             reportList.putIfAbsent(objectName, reporter);
             return false;
         }

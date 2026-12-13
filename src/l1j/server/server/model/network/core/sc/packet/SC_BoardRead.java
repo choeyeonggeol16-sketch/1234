@@ -1,3 +1,4 @@
+// 선택한 게시글의 작성자와 본문을 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import java.nio.charset.Charset;
@@ -7,7 +8,6 @@ import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.config.CIOConfig;
 import l1j.server.server.model.world.community.CCommunity.Article;
 
-/** Encodes an already-loaded L1 article and its original body padding. */
 public final class SC_BoardRead {
     private static final int CONTENT_MIN_LENGTH = 100;
     private static final int FIXED_BYTES = CIOConfig.HEADER_SIZE + 1 + 4 + 3 + 3;

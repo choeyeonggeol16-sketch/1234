@@ -1,42 +1,39 @@
+// 상점 주인과의 대화와 초보 캐릭터 지원 효과를 처리한다.
 package l1j.server.server.model.Instance;
 
-import l1j.server.server.model.character.transform.TransformType;
-import l1j.server.server.model.quest.CQuestSystem;
-
-import l1j.server.server.model.character.action.CAttackAction;
-import l1j.server.server.model.network.core.sc.packet.SC_Ability;
-
 import static l1j.server.server.model.character.skill.CSkillId.FULL_HEAL;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import static l1j.server.server.model.character.skill.CSkillId.HASTE;
 
-
 import l1j.server.Config;
-import l1j.server.server.model.world.event.bugrace.CBugRace;
 import l1j.server.server.datatables.ExpTable;
-import l1j.server.server.model.npc.dialog.NPCTalkDataTable;
 import l1j.server.server.datatables.TownTable;
 import l1j.server.server.model.CCastleLocation;
 import l1j.server.server.model.CPledge;
-import l1j.server.server.model.npc.dialog.CNpcTalkData;
 import l1j.server.server.model.CTownLocation;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.character.action.CAttackAction;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.CSkillUse;
+import l1j.server.server.model.character.transform.TransformType;
 import l1j.server.server.model.gametime.CGameTime;
-import l1j.server.server.model.network.core.sc.packet.SC_RemoveObject;
+import l1j.server.server.model.network.core.cs.packet.NpcQuestTransactions;
+import l1j.server.server.model.network.core.sc.packet.SC_Ability;
+import l1j.server.server.model.network.core.sc.packet.SC_ChangeHeading;
 import l1j.server.server.model.network.core.sc.packet.SC_Invis;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
-import l1j.server.server.model.network.core.cs.packet.NpcQuestTransactions;
 import l1j.server.server.model.network.core.sc.packet.SC_NpcChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
+import l1j.server.server.model.network.core.sc.packet.SC_RemoveObject;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-
+import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.npc.dialog.CNpcTalkData;
+import l1j.server.server.model.npc.dialog.NPCTalkDataTable;
+import l1j.server.server.model.quest.CQuestSystem;
+import l1j.server.server.model.world.event.bugrace.CBugRace;
 import l1j.server.server.templates.CNPCClassConst;
-
-import l1j.server.server.model.network.core.sc.packet.SC_ChangeHeading;
 import l1j.server.server.utils.GameUtils;
+
 public class CShopKeeper extends CNPC {
 
 	private static final long serialVersionUID = 1L;
@@ -58,7 +55,7 @@ public class CShopKeeper extends CNPC {
 		clanid = i;
 	}
 
-	public String getClanname() { // 크란명
+	public String getClanname() {
 		return clanname;
 	}
 
@@ -84,9 +81,6 @@ public class CShopKeeper extends CNPC {
 		if (isAiRunning()) {
 			return;
 		}
-		// Static service NPCs have no idle movement desire. Dialog and shop
-		// requests are dispatched independently of the NPC action timer.
-		// Do not suppress special, explicitly targeted or item/owner AI.
 		if (!isMovable() && !HasSpecialAction() && !isPickupItem()
 				&& getMaster() == null && getTarget() == null
 				&& !hasPendingHate()) {
@@ -130,10 +124,9 @@ public class CShopKeeper extends CNPC {
 			pauseForDialog();
 		}
 
-
 		if (talking != null) {
 			switch (npcid) {
-			case 7310085:// 마법의문 액션값 체크
+			case 7310085:
 				if (player.getLevel() > 30 && player.getLevel() < 70) {
 					htmlid = "talkinggate1";
 				} else {
@@ -143,49 +136,31 @@ public class CShopKeeper extends CNPC {
 			case 5162:
 				if (player.getInventory().HaveItemByClassId(3000400)) {
 					htmlid = "slots";
-				} else if (player.getInventory().HaveItemByClassId(3000401)) 
+				} else if (player.getInventory().HaveItemByClassId(3000401))
 					htmlid = "slotr";
 				else if (player.getInventory().HaveItemByClassId(3000402))
 					htmlid = "slotb";
 				break;
-			case 70005:// 파고
+			case 70005:
 				htmlid = "pago";
 				break;
-			/*case 81210:
-				if (!player.PC방_버프) {
-					SC_SystemMessage.send(player, "PC방 코인 상품을 사용 중인 유저만 입장 가능합니다.");
-					return;
-				}
-				break;*/
-			case 7320101: 
+			case 7320101:
 				SC_SystemMessage.send(player, "\\fY항상 좋은 서버를 위해 최선을 다하겠습니다.");
 				player.TeleportToLocation(33439, 32812, 4, player.getHeading(), 169, true, false);
-		//		player.setGmInvis(false);
-		//		SC_Invis.send(player, player.getId(), 0);
-		//		Broadcaster.broadcastPacket(player, new S_OtherCharPacks(player));
-//				player.killSkillEffectTimer(CSkillId.INVISIBILITY);
-//				player.sendPackets(new SC_SystemMessage("투명상태를 해제했습니다. "));
 				break;
 			case 75854:
 				SC_SystemMessage.send(player, "\\fY기란성은 그리 쉽사리 함락하기 힘들다네.");
 				player.TeleportToLocation(33614, 32763, 4, player.getHeading(), 169, true, false);
 				break;
 			case 82700:
-				if(player.getInventory().HaveItemByClassId(131300)) { 
+				if(player.getInventory().HaveItemByClassId(131300)) {
 					int count = player.getInventory().GetUnequippedItemAmount(131300);
 					SC_PacketBox.send(player, SC_PacketBox.GREEN_MESSAGE, "\\fY현재 보유중인 마일리지는 \\aG"+count+"개"+" \\fY입니다.");
-				} else { 
+				} else {
 					SC_PacketBox.send(player, SC_PacketBox.GREEN_MESSAGE, "\\fY현재 보유중인 마일리지는 \\aG0개 \\fY입니다.");
 				}
 				break;
 			case 9320101:
-//				if(Config.무기고급인첸트 == Config.맥스인첸1차) {
-//					player.TeleportToLocation(Config.맵1번x좌표, Config.맵1번y좌표, Config.맵1번map좌표, player.getHeading(), 169, true, false);
-//				} else if(Config.무기고급인첸트 == Config.맥스인첸2차) {
-//					player.TeleportToLocation(Config.맵2번x좌표, Config.맵2번y좌표, Config.맵2번map좌표, player.getHeading(), 169, true, false);
-//				} else if(Config.무기고급인첸트 == Config.맥스인첸3차) {
-//					player.TeleportToLocation(Config.맵3번x좌표, Config.맵3번y좌표, Config.맵3번map좌표, player.getHeading(), 169, true, false);
-//				}
 				player.TeleportToLocation(32738, 32872, 2236, player.getHeading(), 169, true, false);
 				SC_SystemMessage.send(player, "\\fY후원샵으로 이동 합니다.");
 				player.setGmInvis(true);
@@ -202,19 +177,19 @@ public class CShopKeeper extends CNPC {
 				SC_SystemMessage.send(player, "\\fY기란마을로 이동하였습니다.");
 				player.TeleportToLocation(33437, 32806, 4, player.getHeading(), 169, true, false);
 				break;
-			case 778877: // 기란 비밀던전
+			case 778877:
 
 				SC_SystemMessage.send(player, "\\fY기란감옥 비밀던전으로 입장합니다.");
 				player.TeleportToLocation(32735, 32842, 481, player.getHeading(), 169, true, false);
 
 				break;
-			case 778888: // 기란 비밀던전
+			case 778888:
 
 				SC_SystemMessage.send(player, "\\fY지배결계 비밀던전으로 입장합니다.");
 				player.TeleportToLocation(32544, 32873, 12257, player.getHeading(), 169, true, false);
 
 				break;
-			case 778899: // 기란 비밀던전
+			case 778899:
 
 				SC_SystemMessage.send(player, "\\fY지배정상 비밀던전으로 입장합니다.");
 				player.TeleportToLocation(32736, 32799, 41, player.getHeading(), 169, true, false);
@@ -230,7 +205,7 @@ public class CShopKeeper extends CNPC {
 					}
 				}
 				break;
-			case 202057://라라
+			case 202057:
 				if (player.getLevel() >= 56) {
 					htmlid = "tel_lala2";
 				} else if (player.getLevel() >= 54 && player.getLevel() <= 55) {
@@ -248,7 +223,7 @@ public class CShopKeeper extends CNPC {
 					htmlid = "luudiel1";
 				}
 				break;
-			case 70522: // 군터
+			case 70522:
 				if (player.isCrown()) {
 					if (player.getLevel() >= 15) {
 						int lv15_step = quest.get_step(CQuestSystem.QUEST_LEVEL15);
@@ -279,7 +254,7 @@ public class CShopKeeper extends CNPC {
 					htmlid = "gunterde1";
 				}
 				break;
-			case 70653: // 마샤
+			case 70653:
 				if (player.isCrown()) {
 					if (player.getLevel() >= 45) {
 						if (quest.isEnd(CQuestSystem.QUEST_LEVEL30)) {
@@ -346,7 +321,7 @@ public class CShopKeeper extends CNPC {
 					}
 				}
 				break;
-			case 70554: // 제로
+			case 70554:
 				if (player.isCrown()) {
 					if (player.getLevel() >= 15) {
 						int lv15_step = quest.get_step(CQuestSystem.QUEST_LEVEL15);
@@ -384,7 +359,7 @@ public class CShopKeeper extends CNPC {
 					player.sendPackets("아데나가 부족 합니다.");
 				}
 				break;
-			case 70783: // 아리아
+			case 70783:
 				if (player.isCrown()) {
 					if (player.getLevel() >= 30) {
 						if (quest.isEnd(CQuestSystem.QUEST_LEVEL15)) {
@@ -400,7 +375,7 @@ public class CShopKeeper extends CNPC {
 					}
 				}
 				break;
-			case 70000: // 마빈
+			case 70000:
 				if (player.getLevel() < 52) {
 					htmlid = "marbinquestA";
 				} else {
@@ -411,7 +386,7 @@ public class CShopKeeper extends CNPC {
 					}
 				}
 				break;
-			case 70782: // 수색개미
+			case 70782:
 				if (player.getCurrentSpriteId() == 1037) {
 					if (player.isCrown()) {
 						if (quest.get_step(CQuestSystem.QUEST_LEVEL30) == 1) {
@@ -424,7 +399,7 @@ public class CShopKeeper extends CNPC {
 					}
 				}
 				break;
-			case 70545: // 리차드
+			case 70545:
 				if (player.isCrown()) {
 					int lv45_step = quest.get_step(CQuestSystem.QUEST_LEVEL45);
 					if (lv45_step >= 1 && lv45_step != CQuestSystem.QUEST_END) {
@@ -436,7 +411,7 @@ public class CShopKeeper extends CNPC {
 					}
 				}
 				break;
-			case 70776: // 맥
+			case 70776:
 				if (player.isCrown()) {
 					int lv45_step = quest.get_step(CQuestSystem.QUEST_LEVEL45);
 					if (lv45_step == 1) {
@@ -448,7 +423,7 @@ public class CShopKeeper extends CNPC {
 					}
 				}
 				break;
-			case 71200: // 백마법사피에타
+			case 71200:
 				if (player.isCrown()) {
 					int lv45_step = quest.get_step(CQuestSystem.QUEST_LEVEL45);
 					if (lv45_step == 2 && player.getInventory().HaveItemByClassId(41422)) {
@@ -457,7 +432,7 @@ public class CShopKeeper extends CNPC {
 					}
 				}
 				break;
-			case 70802:// 아논
+			case 70802:
 				if (player.isKnight()) {
 					if (player.getLevel() >= 15) {
 						int lv15_step = quest.get_step(CQuestSystem.QUEST_LEVEL15);
@@ -469,7 +444,7 @@ public class CShopKeeper extends CNPC {
 					}
 				}
 				break;
-			case 70775:// 마크
+			case 70775:
 				if (player.isKnight()) {
 					if (player.getLevel() >= 30) {
 						if (quest.isEnd(CQuestSystem.QUEST_LEVEL15)) {
@@ -483,7 +458,7 @@ public class CShopKeeper extends CNPC {
 					}
 				}
 				break;
-			case 70794: // 게라드
+			case 70794:
 				if (player.isCrown()) {
 					htmlid = "gerardp1";
 				} else if (player.isKnight()) {
@@ -519,7 +494,7 @@ public class CShopKeeper extends CNPC {
 					htmlid = "clgunter4no";
 				}
 				break;
-				
+
 			case 50000040:
 				if (player.getLevel() >= 70) {
 					htmlid = "clgunter4no";
@@ -647,7 +622,7 @@ public class CShopKeeper extends CNPC {
 					}
 				}
 				break;
-			case 70739: // 디가르뎅
+			case 70739:
 				if (player.getLevel() >= 50) {
 					int lv50_step = quest.get_step(CQuestSystem.QUEST_LEVEL50);
 					if (lv50_step == CQuestSystem.QUEST_END) {
@@ -801,7 +776,7 @@ public class CShopKeeper extends CNPC {
 					}
 				}
 				break;
-			case 3000003: // 장로 프로켈
+			case 3000003:
 				if (player.isDragonknight()) {
 					if (player.getLevel() >= 15) {
 						int lv15_step = quest.get_step(CQuestSystem.QUEST_LEVEL15);
@@ -813,11 +788,11 @@ public class CShopKeeper extends CNPC {
 							htmlid = "prokel2";
 						}
 					} else {
-						htmlid = "prokel1"; // 레벨 15이하
+						htmlid = "prokel1";
 					}
 				}
 				break;
-			case 3100004: // 장로 실레인
+			case 3100004:
 				if (player.isBlackwizard()) {
 					if (player.getLevel() >= 15) {
 						int lv15_step = quest.get_step(CQuestSystem.QUEST_LEVEL15);
@@ -829,7 +804,7 @@ public class CShopKeeper extends CNPC {
 							htmlid = "silrein2";
 						}
 					} else {
-						htmlid = "prokel1"; // 레벨 15이하
+						htmlid = "prokel1";
 					}
 				}
 				break;
@@ -854,13 +829,13 @@ public class CShopKeeper extends CNPC {
 				break;
 			case 70011:
 				int time = CGameTime.getSecondOfDay();
-				if (time < 60 * 60 * 6 || time > 60 * 60 * 20) { // 20:00?6:00
+				if (time < 60 * 60 * 6 || time > 60 * 60 * 20) {
 					htmlid = "shipEvI6";
 				}
 				break;
-			case 70553:// 이스마엘(시종장) 켄트성 리뉴얼
+			case 70553:
 				boolean hascastle = checkHasCastle(player, CCastleLocation.KENT_CASTLE_ID);
-				if (hascastle) {					
+				if (hascastle) {
 					if (checkClanLeader(player)) {
 						htmlid = "ishmael1";
 					} else if (player.getClanRank() == CPledge.수호) {
@@ -899,7 +874,7 @@ public class CShopKeeper extends CNPC {
 					htmlid = "othmond7";
 				}
 				break;
-			case 70623:// 오빌(시종장) 기란성 리뉴얼
+			case 70623:
 				boolean hascastle3 = checkHasCastle(player, CCastleLocation.GIRAN_CASTLE_ID);
 				if (hascastle3) {
 					if (checkClanLeader(player)) {
@@ -1445,21 +1420,6 @@ public class CShopKeeper extends CNPC {
 					}
 				}
 				break;
-			/*case 70512:
-				if (player.getLevel() >= 90) {
-					htmlid = "jpe0102";
-					break;
-				}
-			case 70514:
-				if (player.getLevel() >= 90) {
-					htmlid = "jpe0092";
-					break;
-				}
-			 /* case 70035: case 70041: // 버경 상인 case 70042:
-			 * if(CBugRace.getInstance().getBugState() == 1){ htmlid =
-			 * "maeno3"; }else if(CBugRace.getInstance().getBugState()
-			 * == 2){ htmlid = "maeno5"; }else{ htmlid = "pandora"; } break;
-			 */
 			case 70035:
 			case 70041:
 			case 70042:
@@ -1742,8 +1702,7 @@ public class CShopKeeper extends CNPC {
 				break;
 			case 71074:
 				if (player.getQuest().get_step(CQuestSystem.QUEST_LIZARD) == CQuestSystem.QUEST_END) {
-					// htmlid = "lelder0";
-					htmlid = "lelder1"; // 퀘스트 무한 재생
+					htmlid = "lelder1";
 				} else if (player.getQuest().get_step(CQuestSystem.QUEST_LIZARD) == 3
 						&& player.getInventory().HaveItemByClassId(40634)) {
 					htmlid = "lelder12";
@@ -1766,9 +1725,8 @@ public class CShopKeeper extends CNPC {
 				} else {
 				}
 				break;
-			case 70840: // 달의장궁 로빈후드
+			case 70840:
 				if (player.isCrown() && player.isWizard() && player.isKnight()) {
-					// int MOONBOW_step = quest.get_step(CQuestSystem.QUEST_MOONBOW);
 				} else if (player.getQuest().get_step(CQuestSystem.QUEST_MOONBOW) == 0) {
 					htmlid = "robinhood1";
 				} else if (player.getQuest().get_step(CQuestSystem.QUEST_MOONBOW) == 1) {
@@ -1783,7 +1741,7 @@ public class CShopKeeper extends CNPC {
 					htmlid = "robinhood3";
 				}
 				break;
-			case 600005: // 달의장궁 지브릴
+			case 600005:
 				if (player.getQuest().get_step(CQuestSystem.QUEST_MOONBOW) == 2) {
 					htmlid = "zybril1";
 				} else if (player.getQuest().get_step(CQuestSystem.QUEST_MOONBOW) == 3) {
@@ -1796,23 +1754,19 @@ public class CShopKeeper extends CNPC {
 					htmlid = "zybril16";
 				}
 				break;
-			case 71168: // 진명황 단테스
+			case 71168:
 				if (player.getInventory().HaveItemByClassId(41028)) {
 					htmlid = "dantes1";
 				}
 				break;
-			case 71180: // 제이프
+			case 71180:
 				if (player.get_sex() == 0) {
-					htmlid = "jp1";// 남자
+					htmlid = "jp1";
 				} else {
 					htmlid = "jp3";
 				}
 				break;
 			case 80079:
-				/*if (player.getQuest().get_step(CQuestSystem.QUEST_KEPLISHA) == CQuestSystem.QUEST_END
-						&& !player.getInventory().checkItem(41312)) {
-					htmlid = "keplisha6";
-				} else {*/
 					if (player.getInventory().HaveItemByClassId(41314)) {
 						htmlid = "keplisha3";
 					} else if (player.getInventory().HaveItemByClassId(41313)) {
@@ -1820,7 +1774,6 @@ public class CShopKeeper extends CNPC {
 					} else if (player.getInventory().HaveItemByClassId(41312)) {
 						htmlid = "keplisha4";
 					}
-//				}
 				break;
 			case 71167:
 				if (player.getCurrentSpriteId() == 3887) {
@@ -1864,14 +1817,13 @@ public class CShopKeeper extends CNPC {
 					htmlid = "jeron7";
 				}
 				break;
-			case 6000015:// 마야의 그림자
+			case 6000015:
 				if (player.getInventory().HaveItemByClassId(41158)) {
 					htmlid = "adenshadow1";
 				} else {
 					htmlid = "adenshadow2";
 				}
 				break;
-			// 에킨스
 			case 7200000:
 				if (player.getLevel() >= 56) {
 					if (player.getInventory().HaveItemByClassId(3000215, 1) || player.getInventory().HaveItemByClassId(1000004, 1)) {
@@ -1888,90 +1840,46 @@ public class CShopKeeper extends CNPC {
 					htmlid = "c_belt";
 				}
 				break;
-			case 900135:// 유리에
+			case 900135:
 				if (player.getInventory().HaveItemByClassId(410096, 1) || player.getInventory().HaveItemByClassId(410096, 1)) {
 					htmlid = "j_html00";
 				} else {
 					htmlid = "j_html01";
 				}
 				break;
-			case 80076: // 넘어진 항해사
-				if (player.getInventory().HaveItemByClassId(41058)) { // 완성한 항해 일지
+			case 80076:
+				if (player.getInventory().HaveItemByClassId(41058)) {
 					htmlid = "voyager8";
-				} else if (player.getInventory().HaveItemByClassId(49082) // 미완성의 항해 일지
+				} else if (player.getInventory().HaveItemByClassId(49082)
 						|| player.getInventory().HaveItemByClassId(49083)) {
-					// 페이지를 추가하고 있지 않는 상태
-					if (player.getInventory().HaveItemByClassId(41038) // 항해 일지 1 페이지
-							|| player.getInventory().HaveItemByClassId(41039) // 항해 일지 2
-																		// 페이지
-							|| player.getInventory().HaveItemByClassId(41039) // 항해 일지 3
-																		// 페이지
-							|| player.getInventory().HaveItemByClassId(41039) // 항해 일지 4
-																		// 페이지
-							|| player.getInventory().HaveItemByClassId(41039) // 항해 일지 5
-																		// 페이지
-							|| player.getInventory().HaveItemByClassId(41039) // 항해 일지 6
-																		// 페이지
-							|| player.getInventory().HaveItemByClassId(41039) // 항해 일지 7
-																		// 페이지
-							|| player.getInventory().HaveItemByClassId(41039) // 항해 일지 8
-																		// 페이지
-							|| player.getInventory().HaveItemByClassId(41039) // 항해 일지 9
-																		// 페이지
-							|| player.getInventory().HaveItemByClassId(41039)) { // 항해
-																			// 일지
-																			// 10
-																			// 페이지
+					if (player.getInventory().HaveItemByClassId(41038)
+							|| player.getInventory().HaveItemByClassId(41039)
+							|| player.getInventory().HaveItemByClassId(41039)
+							|| player.getInventory().HaveItemByClassId(41039)
+							|| player.getInventory().HaveItemByClassId(41039)
+							|| player.getInventory().HaveItemByClassId(41039)
+							|| player.getInventory().HaveItemByClassId(41039)
+							|| player.getInventory().HaveItemByClassId(41039)
+							|| player.getInventory().HaveItemByClassId(41039)
+							|| player.getInventory().HaveItemByClassId(41039)) {
 						htmlid = "voyager9";
 					} else {
 						htmlid = "voyager7";
 					}
-				} else if (player.getInventory().HaveItemByClassId(49082) // 미완성의 항해 일지
+				} else if (player.getInventory().HaveItemByClassId(49082)
 						|| player.getInventory().HaveItemByClassId(49083) || player.getInventory().HaveItemByClassId(49084)
 						|| player.getInventory().HaveItemByClassId(49085) || player.getInventory().HaveItemByClassId(49086)
 						|| player.getInventory().HaveItemByClassId(49087) || player.getInventory().HaveItemByClassId(49088)
 						|| player.getInventory().HaveItemByClassId(49089) || player.getInventory().HaveItemByClassId(49090)
 						|| player.getInventory().HaveItemByClassId(49091)) {
-					// 페이지를 추가한 상태
 					htmlid = "voyager7";
 				}
 				break;
-			case 205: // 테베 오시리스의 제단 문지기
-				/** 보스 공략 시간이 아니라면 */
-//				if (CrockController.getInstance().isKillBoss()) {
-//					htmlid = "thebegate5";
-//				} else if (!CrockController.getInstance().isBoss()) {
-//					htmlid = "tebegate2";
-//					/** 보스 공략 시간이라면 */
-//				} else {
-//					/** 열쇠가 없다면 */
-//					if (!player.getInventory().checkItem(100036, 1))
-//						htmlid = "tebegate3";
-//					/** 선착순 인원이 다 찼다면 */
-//					else if (CrockController.getInstance().size() >= 20)
-//						htmlid = "tebegate4";
-//					/** 만족 */
-//					else
-//						htmlid = "tebegate1";
-//				}
+			case 205:
 				break;
-			case 500063: // 티칼 쿠쿨칸
-//				if (CrockController.getInstance().isKillBoss()) {
-//					htmlid = "tikalgate5";
-//				} else if (!CrockController.getInstance().isBoss()) {
-//					htmlid = "tikalgate2";
-//				} else if (CrockController.getInstance().isBoss()) {
-//
-//					if (!player.getInventory().checkItem(500210, 1)) {
-//						htmlid = "tikalgate3";
-//					} else if (CrockController.getInstance().size() >= 20) {
-//						htmlid = "tikalgate4";
-//					} else {
-//						htmlid = "tikalgate1";
-//					}
-//				}
+			case 500063:
 				break;
-			case 50112: // 세리안
+			case 50112:
 				if (player.isCrown() || player.isWizard() || player.isDragonknight()) {
 					int talk_step = quest.get_step(CQuestSystem.QUEST_FIRSTQUEST);
 					if (talk_step == 1) {
@@ -1987,7 +1895,7 @@ public class CShopKeeper extends CNPC {
 					htmlid = "orenb12";
 				}
 				break;
-			case 50113: // 레크만
+			case 50113:
 				if (player.isKnight() || player.isElf() || player.isDarkelf() || player.isBlackwizard()) {
 					int talk_step = quest.get_step(CQuestSystem.QUEST_FIRSTQUEST);
 					if (talk_step == 1) {
@@ -2003,31 +1911,27 @@ public class CShopKeeper extends CNPC {
 					htmlid = "orena12";
 				}
 				break;
-			case 80067: // 첩보원(욕망의 동굴)
+			case 80067:
 				if (player.getQuest().get_step(CQuestSystem.QUEST_DESIRE) == CQuestSystem.QUEST_END) {
 					htmlid = "minicod10";
 				} else if (player.GetKarmaLevel() >= 1) {
 					htmlid = "minicod07";
-				} else if (player.getQuest().get_step(CQuestSystem.QUEST_DESIRE) == 1 && player.getCurrentSpriteId() == 6034) { // 코라프프리스트
-																														// 변신
+				} else if (player.getQuest().get_step(CQuestSystem.QUEST_DESIRE) == 1 && player.getCurrentSpriteId() == 6034) {
 					htmlid = "minicod03";
 				} else if (player.getQuest().get_step(CQuestSystem.QUEST_DESIRE) == 1 && player.getCurrentSpriteId() != 6034) {
 					htmlid = "minicod05";
-				} else if (player.getQuest().get_step(CQuestSystem.QUEST_SHADOWS) == CQuestSystem.QUEST_END // 그림자의
-																									// 신전측
-																									// 퀘스트
-																									// 종료
-						|| player.getInventory().HaveItemByClassId(41121) // 카헬의 지령서
-						|| player.getInventory().HaveItemByClassId(41122)) { // 카헬의 명령서
+				} else if (player.getQuest().get_step(CQuestSystem.QUEST_SHADOWS) == CQuestSystem.QUEST_END
+						|| player.getInventory().HaveItemByClassId(41121)
+						|| player.getInventory().HaveItemByClassId(41122)) {
 					htmlid = "minicod01";
-				} else if (player.getInventory().HaveItemByClassId(41130) // 핏자국의 지령서
-						&& player.getInventory().HaveItemByClassId(41131)) { // 핏자국의 명령서
+				} else if (player.getInventory().HaveItemByClassId(41130)
+						&& player.getInventory().HaveItemByClassId(41131)) {
 					htmlid = "minicod06";
-				} else if (player.getInventory().HaveItemByClassId(41130)) { // 핏자국의 명령서
+				} else if (player.getInventory().HaveItemByClassId(41130)) {
 					htmlid = "minicod02";
 				}
 				break;
-			case 4201000: // 환술사 아샤
+			case 4201000:
 				if (player.isBlackwizard())
 					htmlid = "asha1";
 				else
@@ -2041,7 +1945,6 @@ public class CShopKeeper extends CNPC {
 				break;
 			case 3200021:
 				if (!player.isElf()) {
-					// int MOONBOW_step = quest.get_step(CQuestSystem.QUEST_MOONBOW);
 				} else if (player.getQuest().get_step(CQuestSystem.QUEST_MOONBOW) == 0) {
 					htmlid = "robinhood1";
 				} else if (player.getQuest().get_step(CQuestSystem.QUEST_MOONBOW) == 1) {
@@ -2070,45 +1973,36 @@ public class CShopKeeper extends CNPC {
 					htmlid = "zybril16";
 				}
 				break;
-			case 81202: // 첩보원(그림자의 신전)
+			case 81202:
 				if (player.getQuest().get_step(CQuestSystem.QUEST_SHADOWS) == CQuestSystem.QUEST_END) {
 					htmlid = "minitos10";
 				} else if (player.GetKarmaLevel() <= -1) {
 					htmlid = "minitos07";
-				} else if (player.getQuest().get_step(CQuestSystem.QUEST_SHADOWS) == 1 && player.getCurrentSpriteId() == 6035) { // 렛서데이몬
-																														// 변신
+				} else if (player.getQuest().get_step(CQuestSystem.QUEST_SHADOWS) == 1 && player.getCurrentSpriteId() == 6035) {
 					htmlid = "minitos03";
 				} else if (player.getQuest().get_step(CQuestSystem.QUEST_SHADOWS) == 1 && player.getCurrentSpriteId() != 6035) {
 					htmlid = "minitos05";
-				} else if (player.getQuest().get_step(CQuestSystem.QUEST_DESIRE) == CQuestSystem.QUEST_END // 욕망의
-																									// 동굴측
-																									// 퀘스트
-																									// 종료
-						|| player.getInventory().HaveItemByClassId(41130) // 핏자국의 지령서
-						|| player.getInventory().HaveItemByClassId(41131)) { // 핏자국의 명령서
+				} else if (player.getQuest().get_step(CQuestSystem.QUEST_DESIRE) == CQuestSystem.QUEST_END
+						|| player.getInventory().HaveItemByClassId(41130)
+						|| player.getInventory().HaveItemByClassId(41131)) {
 					htmlid = "minitos01";
-				} else if (player.getInventory().HaveItemByClassId(41121) // 카헬의 지령서
-						&& player.getInventory().HaveItemByClassId(41122)) { // 카헬의 명령서
+				} else if (player.getInventory().HaveItemByClassId(41121)
+						&& player.getInventory().HaveItemByClassId(41122)) {
 					htmlid = "minitos06";
-				} else if (player.getInventory().HaveItemByClassId(41121)) { // 카헬의 명령서
+				} else if (player.getInventory().HaveItemByClassId(41121)) {
 					htmlid = "minitos02";
 				}
 				break;
-			case 81208: // 더러워진 브롭브
-				if (player.getInventory().HaveItemByClassId(41129) // 핏자국의 정수
-						|| player.getInventory().HaveItemByClassId(41138)) { // 카헬의 정수
+			case 81208:
+				if (player.getInventory().HaveItemByClassId(41129)
+						|| player.getInventory().HaveItemByClassId(41138)) {
 					htmlid = "minibrob04";
-				} else if (player.getInventory().HaveItemByClassId(41126) // 핏자국의 타락 한
-																	// 정수
-						&& player.getInventory().HaveItemByClassId(41127) // 핏자국의 무력한 정수
-						&& player.getInventory().HaveItemByClassId(41128) // 핏자국의 아집인 정수
-						|| player.getInventory().HaveItemByClassId(41135) // 카헬의 타락 한 정수
-								&& player.getInventory().HaveItemByClassId(41136) // 카헬의
-																			// 아집인
-																			// 정수
-								&& player.getInventory().HaveItemByClassId(41137)) { // 카헬의
-																				// 아집인
-																				// 정수
+				} else if (player.getInventory().HaveItemByClassId(41126)
+						&& player.getInventory().HaveItemByClassId(41127)
+						&& player.getInventory().HaveItemByClassId(41128)
+						|| player.getInventory().HaveItemByClassId(41135)
+								&& player.getInventory().HaveItemByClassId(41136)
+								&& player.getInventory().HaveItemByClassId(41137)) {
 					htmlid = "minibrob02";
 				}
 				break;
@@ -2116,20 +2010,20 @@ public class CShopKeeper extends CNPC {
 			case 5000006:
 				멘트(player);
 				break;
-			case 4200018:// 경험치지급
+			case 4200018:
 				경험치멘트(player);
 				break;
-			case 777849: // 킬톤 (호랑이 사육)
+			case 777849:
 				if (player.getInventory().HaveItemByClassId(87050)) {
 					htmlid = "killton2";
 				}
 				break;
-			case 777848: // 메린 (진돗개 사육)
+			case 777848:
 				if (player.getInventory().HaveItemByClassId(87051)) {
 					htmlid = "merin2";
 				}
 				break;
-			case 900015: // 숨겨진 용들의 땅 입구(노랑포탈)
+			case 900015:
 				if (player.getLevel() >= 30 && player.getLevel() <= 51) {
 					htmlid = "dsecret2";
 				} else if (player.getLevel() > 51) {
@@ -2138,8 +2032,7 @@ public class CShopKeeper extends CNPC {
 					htmlid = "dsecret3";
 				}
 				break;
-			// 숨겨진 계곡 리뉴얼
-			case 9274: // 초보자 도우미
+			case 9274:
 				if (player.getLevel() < 2) {
 					player.setExp(ExpTable.getExpByLevel(2));
 				} else if (player.getLevel() >= 5 && player.getLevel() <= 9) {
@@ -2151,7 +2044,7 @@ public class CShopKeeper extends CNPC {
 				}
 				applyBeginnerSupport(player);
 				break;
-			case 9275: // 수련장 관리인
+			case 9275:
 				if (player.getLevel() < 2) {
 					htmlid = "adminrw3";
 				} else if (player.getLevel() == 2) {
@@ -2167,7 +2060,7 @@ public class CShopKeeper extends CNPC {
 					}
 				}
 				break;
-			case 9273: // 페이하스
+			case 9273:
 				if (player.isElf()) {
 					if (player.getLevel() > 7) {
 						htmlid = "siriss";
@@ -2209,7 +2102,7 @@ public class CShopKeeper extends CNPC {
 					}
 				}
 				break;
-			case 5088: // 보석세공사 데이빗(얼녀귀걸이)
+			case 5088:
 				if (player.getInventory().HaveItemByClassId(49031)) {
 					if (player.getInventory().HaveItemByClassId(21081)) {
 						htmlid = "gemout1";
@@ -2227,26 +2120,26 @@ public class CShopKeeper extends CNPC {
 						htmlid = "gemout7";
 					} else if (player.getQuest().get_step(CQuestSystem.QUEST_ICEQUEENRING) == 7) {
 						htmlid = "gemout8";
-					} else { // 보석만 가지고있다.
+					} else {
 						htmlid = "gemout17";
 					}
 				}
 				break;
-			case 5092: // 엘핀 [ 요정의 숲 잡화상 ]
+			case 5092:
 				if (player.isElf()) {
 					htmlid = "elfin";
 				} else {
 					htmlid = "elfin2";
 				}
 				break;
-			case 5093: // 엘리 [ 요정의 숲 수정 상인 ]
+			case 5093:
 				if (player.isElf()) {
 					htmlid = "elli";
 				} else {
 					htmlid = "elli2";
 				}
 				break;
-			case 70842: // 마르바
+			case 70842:
 				if (player.getLawful() <= -501) {
 					htmlid = "marba1";
 				} else if (!player.isElf()) {
@@ -2266,7 +2159,7 @@ public class CShopKeeper extends CNPC {
 					htmlid = "marba3";
 				}
 				break;
-			case 70854: // 후린달렌
+			case 70854:
 				if (player.isCrown() || player.isKnight() || player.isWizard() || player.isWarrior()) {
 					htmlid = "hurinM1";
 				} else if (player.isDarkelf()) {
@@ -2277,7 +2170,7 @@ public class CShopKeeper extends CNPC {
 					htmlid = "hurinE5";
 				}
 				break;
-			case 70839: // 도에트
+			case 70839:
 				if (player.isCrown() || player.isKnight() || player.isWizard() || player.isWarrior()) {
 					htmlid = "doettM1";
 				} else if (player.isDarkelf()) {
@@ -2288,7 +2181,7 @@ public class CShopKeeper extends CNPC {
 					htmlid = "doettM4";
 				}
 				break;
-			case 70843: // 모리엔
+			case 70843:
 				if (player.isCrown() || player.isKnight() || player.isWizard() || player.isWarrior()) {
 					htmlid = "morienM1";
 				} else if (player.isDarkelf()) {
@@ -2299,7 +2192,7 @@ public class CShopKeeper extends CNPC {
 					htmlid = "morienM4";
 				}
 				break;
-			case 70849: // 테오도르
+			case 70849:
 				if (player.isCrown() || player.isKnight() || player.isWizard() || player.isWarrior()) {
 					htmlid = "theodorM1";
 				} else if (player.isDarkelf()) {
@@ -2310,21 +2203,21 @@ public class CShopKeeper extends CNPC {
 					htmlid = "theodorM4";
 				}
 				break;
-			case 5131: // 다크엘프 생존자
+			case 5131:
 				if (!player.isGhost()) {
 					htmlid = "exitkir1";
 				} else {
 					htmlid = "exitkir";
 				}
 				break;
-			case 5133: // 감시자의 눈
+			case 5133:
 				if (!player.isGhost()) {
 					htmlid = "exitghostel1";
 				} else {
 					htmlid = "exitghostel";
 				}
 				break;
-			case 71126: // 이리스
+			case 71126:
 				if (player.getLevel() < Config.라던입장레벨) {
 					htmlid = "eris21";
 				} else {
@@ -2334,15 +2227,14 @@ public class CShopKeeper extends CNPC {
 			default:
 				break;
 			}
-			// html 표시 패킷 송신
-			if (htmlid != null) { // htmlid가 지정되고 있는 경우
-				if (htmldata != null) { // html 지정이 있는 경우는 표시
+			if (htmlid != null) {
+				if (htmldata != null) {
 					SC_NPCTalkReturn.send(player, objid, htmlid, htmldata);
 				} else {
 					SC_NPCTalkReturn.send(player, objid, htmlid);
 				}
 			} else {
-				if (player.getLawful() < -1000) { // 플레이어가 카오틱
+				if (player.getLawful() < -1000) {
 					SC_NPCTalkReturn.send(player, talking, objid, 2);
 				} else {
 					SC_NPCTalkReturn.send(player, talking, objid, 1);
@@ -2350,7 +2242,6 @@ public class CShopKeeper extends CNPC {
 			}
 		}
 	}
-
 
 	private static void applyBeginnerSupport(User player) {
 		final int targetId = player.getId();
@@ -2378,7 +2269,6 @@ public class CShopKeeper extends CNPC {
 		player.setCurrentHp(player.getMaxHp());
 		player.setCurrentMp(player.getMaxMp());
 	}
-
 
 	private static String talkToTownadviser(User pc, int town_id) {
 		String htmlid;
@@ -2466,13 +2356,11 @@ public class CShopKeeper extends CNPC {
 	}
 
 	private void 경험치멘트(User pc) {
-		
+
 		  SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, "\\f<[ Lv: "+ Config.경험치지급단 +" ]\\f:까지 경험치를 지급해드립니다.");
-//		  pc.sendPackets(new SC_SystemMessage("\\aA시스템: 경험치 지급은 \\aG[" +
-//		  Config.경험치지급단 + "]\\aA 까지 가능합니다"));
-		 
+
 	}
-	
+
 	private void 혈맹포인트(User pc) {
 		SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, "\\f=현재 혈맹의 군주만 [혈맹포인트]로 구매가능한 상점입니다");
 
@@ -2503,7 +2391,6 @@ public class CShopKeeper extends CNPC {
 	private void 혈맹포인트3(User pc) {
 		SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, "\\f=혈맹의 군주만 [혈맹포인트]로 구매가능한 상점입니다");
 	}
-
 
 	private void createRuler(User pc, int attr, int sealCount) {
 		final int rulerId;

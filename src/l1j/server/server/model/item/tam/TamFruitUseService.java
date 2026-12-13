@@ -1,33 +1,34 @@
+// 탐 열매 사용 시 활성 캐릭터 수를 확인하고 이용 시간을 연장한다.
 package l1j.server.server.model.item.tam;
 
 import java.sql.Connection;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.TimeUnit;
-import l1j.server.server.model.inventory.CInventoryTransaction;
-import l1j.server.server.model.CWorld;
-import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.network.thread.CIOThreadCallback;
-import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.cs.packet.CDB;
-import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
-import l1j.server.server.storage.CacheD;
+import java.util.concurrent.atomic.AtomicInteger;
+
 import l1j.server.DatabaseFactory;
 import l1j.server.server.Account;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
-import l1j.server.server.packets.Protocol.MainServer.Proto.SC_TAM_WINDOW;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.model.network.core.cs.packet.CDB;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import l1j.server.server.model.network.core.sc.packet.SC_NewCreateItem;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-
+import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.network.thread.CIOThreadCallback;
+import l1j.server.server.packets.Protocol.MainServer.Proto.SC_TAM_WINDOW;
+import l1j.server.server.storage.CacheD;
 
 public final class TamFruitUseService {
 
@@ -60,7 +61,6 @@ public final class TamFruitUseService {
     private static final int[] ICON1 = { 0, 8265, 8266, 8267, 8268, 8269 };
     private static final int[] ICON2 = { 0, 4181, 4182, 4183, 5046, 5047 };
 
-    // 3/4/5단: 데미지감소 2
     private static final int[] DR_BY_STAGE = { 0, 0, 0, 2, 2, 2 };
 
     public static final int[] hextable = {
@@ -74,10 +74,6 @@ public final class TamFruitUseService {
             0xf0,0xf1,0xf2,0xf3,0xf4,0xf5,0xf6,0xf7,0xf8,0xf9,0xfa,0xfb,0xfc,0xfd,0xfe,0xff
     };
 
-    /**
-     * - "탐 5캐릭 제한"은 "새로 켜는 캐릭"만 막는다.
-     * - 이미 탐이 켜져있는 캐릭(=ALREADY_ACTIVE)에 먹이면 "예약"은 5캐릭 꽉 차도 가능해야 한다.
-     */
     public static void useFruit(final User caller, final int rawObjId,
             final CItem item, final int day, final Runnable completion) {
         if (caller == null || item == null || caller.getId() == 0 || day <= 0) return;
@@ -97,7 +93,6 @@ public final class TamFruitUseService {
                 else SC_SystemMessage.send(caller, result.failureMessage);
             });
             CDB.RequestUseItem(caller, tx, () -> {
-                // No SQL or fruit consumption in the owner callback.
                 if (result.callerEnd != null) caller.setTamTime(result.callerEnd);
                 invalidateTamCacheForPc(caller);
                 if (result.reserved) {
@@ -126,8 +121,6 @@ public final class TamFruitUseService {
         int stage, remainSec;
     }
 
-    // Runs on the existing receipt DB worker. All writes, including refresh of
-    // expired reservations, roll back with the fruit debit on any failure.
     private static void applyFruit(Connection con, String account, int callerId,
             int targetId, int day, long now, FruitResult result) throws SQLException {
         result.failureMessage = "탐 열매 사용을 저장하지 못했습니다.";
@@ -159,8 +152,6 @@ public final class TamFruitUseService {
                 while (rs.next()) {
                     int id = rs.getInt("objid");
                     Timestamp end = rs.getTimestamp("TamEndTime");
-                    // The previous refresh popped a reservation only for an
-                    // expired, non-null end date. Preserve that condition.
                     if (end != null && !isActive(end, now)) {
                         Timestamp extended = extendReservation(con, account, id, now);
                         if (extended != null) {
@@ -184,7 +175,6 @@ public final class TamFruitUseService {
             result.limitReached = true;
             throw new SQLException("Tam active character limit");
         }
-        // Preserve the original update cutoff (now - 2 seconds) and duration.
         if (current != null && current.getTime() >= now - 2000L) {
             Long last = RESERVE_THROTTLE.get(targetId);
             if (last != null && now - last < RESERVE_THROTTLE_MS) {
@@ -262,7 +252,6 @@ public final class TamFruitUseService {
         final var client = target.getNetConnection();
         if (client == null || client.getActiveChar() != target) return;
         CIOThreadCallback.getInstance().completeSession(client, () -> {
-            // No foreign owner mutation from the caller's CIO shard.
             if (client.getActiveChar() != target || !account.equalsIgnoreCase(target.getAccountName())) return;
             target.setTamTime(result.targetEnd);
             invalidateTamCacheForPc(target);
@@ -305,8 +294,6 @@ public final class TamFruitUseService {
     private record Reservation(long id, int targetId, int day) {}
 
     private static Reservation readCancellation(String encoded) {
-        // Preserve the first reservation's order. SQL verification below
-        // rejects a consumed/replaced row instead of refunding another one.
         try (Connection con = DatabaseFactory.getInstance().getConnection();
              PreparedStatement ps = con.prepareStatement(
                  "SELECT id, objid, day FROM tam WHERE encobjid=? ORDER BY id ASC LIMIT 1")) {
@@ -323,8 +310,6 @@ public final class TamFruitUseService {
             String encoded, Reservation reservation) {
         final int itemId = switch (reservation.day) { case 3 -> 600226; case 7 -> 3000235; case 30 -> 600227; default -> 0; };
         if (itemId == 0 || reservation.targetId <= 0) return;
-        // The account read can still be retiring on CacheD when the CIO completion runs.
-        // Reserve the inventory here and queue the refund behind the account read.
         try (CInventoryTransaction tx = CInventoryTransaction.beginOrderedResource(pc, accountLane)) {
             final CItem fruit = tx.grant(itemId, 1);
             if (fruit == null) return;
@@ -393,7 +378,7 @@ public final class TamFruitUseService {
             try {
                 if (pc.hasSkillEffect(skill)) {
                     pc.killSkillEffectTimer(skill);
-                    
+
                     try {
                         SC_NewCreateItem.sendBuffOrder(pc, SC_NewCreateItem.버프창, 0, ICON1[s], ICON2[s]);
                     } catch (Throwable ignore) {}
@@ -412,18 +397,14 @@ public final class TamFruitUseService {
     private static void applyStage(User pc, int stage, int remainSec) {
         if (remainSec < 0) remainSec = 0;
 
-        // 아이콘/버프창
         try {
             SC_NewCreateItem.sendBuffOrder(pc, SC_NewCreateItem.버프창, remainSec, ICON1[stage], ICON2[stage]);
         } catch (Throwable ignore) {}
 
-        // 스킬 타이머(ms)
         try { pc.setSkillEffect(TAM_SKILLS[stage], timerMillis(remainSec)); } catch (Throwable ignore) {}
 
-        // AC 적용
         try { pc.addAc(-stage); } catch (Throwable ignore) {}
 
-        // DR 적용(3~5단)
         try {
             int dr = DR_BY_STAGE[stage];
             if (dr != 0) pc.addDamageReductionByArmor(dr);
@@ -431,14 +412,10 @@ public final class TamFruitUseService {
     }
 
     private static int timerMillis(int remainSec) {
-        // The existing skill API accepts signed int milliseconds. A 30-day
-        // fruit exceeds that range; refresh normally at the clamped expiry.
         return (int) Math.min(Integer.MAX_VALUE, Math.max(0L, (long) remainSec * 1000L));
     }
 
     public static void onTamSkillStopped(User pc, int skillId) {
-        // The skill container removes the expired ID before invoking its stop
-        // handler. clearAllTamEffects cannot see that ID to undo its stats.
         for (int stage = 1; stage <= MAX_STAGE; stage++) {
             if (TAM_SKILLS[stage] != skillId) continue;
             pc.addAc(stage);
@@ -475,9 +452,6 @@ public final class TamFruitUseService {
         TamSnapshot(int stage, int remainSec) { this.stage = stage; this.remainSec = remainSec; }
     }
 
-    /**
-     * 진짜 갱신용 스냅샷 - DB에서 바로 stage/remain 계산 
-     */
     private static TamSnapshot snapshotTamFromDb(String accountName) {
         if (accountName == null || accountName.isEmpty()) return new TamSnapshot(0, 0);
 
@@ -495,7 +469,6 @@ public final class TamFruitUseService {
                     if (end == null) continue;
 
                     long endMs = end.getTime();
-                    // 동일하게 "2초 여유" 기준으로 활성 판단
                     if ((now / 1000L) + 2 <= (endMs / 1000L)) {
                         stage++;
                         long remain = endMs - now;
@@ -544,10 +517,6 @@ public final class TamFruitUseService {
         applyLoginBuffWithSnapshot(pc, (int) (packed >>> 32), (int) packed);
     }
 
-    /**
-     * 로그인/리프레시용 강제 동기화
-     * - pc 로그인 직후, 또는 TamEndTime 변경 직후 호출하면 됨.
-     */
     public static void syncForPc(User pc) {
         if (pc == null) return;
         if(pc.getNetConnection() == null) {
@@ -556,7 +525,7 @@ public final class TamFruitUseService {
         TamSnapshot fresh = snapshotTamFromDb(pc.getAccountName());
         applyLoginBuffWithSnapshot(pc, fresh.stage, fresh.remainSec);
     }
-    
+
     private static void applyLoginBuffWithSnapshot(User pc, int stage, int remainSec) {
         if (pc == null) return;
 

@@ -1,6 +1,6 @@
+// 성 관리 대화에서 선택한 명령을 실행한다.
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.server.datatables.CObjectDB;
 import java.util.Calendar;
 import java.util.List;
 import java.util.TimeZone;
@@ -8,21 +8,17 @@ import java.util.TimeZone;
 import l1j.server.Config;
 import l1j.server.server.ActionCodes;
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.world.door.CDoorDB;
-import l1j.server.server.model.world.residence.HouseTable;
-import l1j.server.server.model.Instance.CCata;
-import l1j.server.server.model.world.door.CDoor;
-import l1j.server.server.model.Instance.CEffect;
-import l1j.server.server.model.Instance.CNPC;
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.Instance.CSummon;
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.CCastleLocation;
 import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CPledge;
-import l1j.server.server.model.world.effect.CEffectSpawn;
-import l1j.server.server.model.world.residence.CHouseLocation;
-import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.Instance.CCata;
+import l1j.server.server.model.Instance.CEffect;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.CSummon;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import l1j.server.server.model.network.core.connection.CUserSocket;
@@ -33,9 +29,15 @@ import l1j.server.server.model.network.core.sc.packet.SC_EffectLocation;
 import l1j.server.server.model.network.core.sc.packet.SC_SellHouse;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.world.door.CDoor;
+import l1j.server.server.model.world.door.CDoorDB;
+import l1j.server.server.model.world.effect.CEffectSpawn;
+import l1j.server.server.model.world.residence.CAuctionTransaction;
+import l1j.server.server.model.world.residence.CHouse;
+import l1j.server.server.model.world.residence.CHouseLocation;
+import l1j.server.server.model.world.residence.HouseTable;
 import l1j.server.server.model.world.siege.CCastleSiegeManager;
 import l1j.server.server.model.world.siege.War;
-import l1j.server.server.model.world.residence.CHouse;
 import l1j.server.server.templates.CNPCClassConst;
 
 final class NpcCastleActions {
@@ -124,7 +126,7 @@ final class NpcCastleActions {
 				pcCastleId = clan.getCastleId();
 			}
 		}
-		if (pcCastleId == 0) { // KKK 혈맹이 없거나, 성혈이 아닌경우
+		if (pcCastleId == 0) {
 			return;
 		}
 		if (keeperId == 70656 || keeperId == 70549 || keeperId == 70985) {
@@ -134,7 +136,7 @@ final class NpcCastleActions {
 				}
 			}
 			isNowWar = CCastleSiegeManager.getInstance().isNowWar(CCastleLocation.KENT_CASTLE_ID);
-		} else if (keeperId == 70600) { // OT
+		} else if (keeperId == 70600) {
 			if (isExistDefenseClan(CCastleLocation.OT_CASTLE_ID)) {
 				if (pcCastleId != CCastleLocation.OT_CASTLE_ID) {
 					return;
@@ -277,7 +279,7 @@ final class NpcCastleActions {
 			SC_SystemMessage.send(pc, "더 이상 납부할 세금이 없습니다.");
 			return;
 		}
-		l1j.server.server.model.world.residence.CAuctionTransaction.payTax(pc, house);
+		CAuctionTransaction.payTax(pc, house);
 	}
 
 	static String[] makeHouseTaxStrings(User pc, CNPC npc) {
@@ -296,7 +298,7 @@ final class NpcCastleActions {
 		return new String[] { name, "2000", "1", "1", "00" };
 	}
 
-	static String[] makeWarTimeStrings(int castleId) {		
+	static String[] makeWarTimeStrings(int castleId) {
 		Calendar warTime = CCastleSiegeManager.getInstance().get(castleId).getNextStartCalendar();
 		int year = warTime.get(Calendar.YEAR);
 		int month = warTime.get(Calendar.MONTH) + 1;
@@ -314,9 +316,7 @@ final class NpcCastleActions {
 		return result;
 	}
 
-    /** Tax replies do not terminate subsequent legacy dispatch. */
     static void sendTaxScreens(User pc, CWorldObject obj, String s) {
-            // Castle tax NPC screens: serialize the hypertext reply directly.
             if (s.equalsIgnoreCase("andyn3")) {
                 sendTaxScreen(pc, obj.getId(), "andyn3", 1);
             } else if (s.equalsIgnoreCase("vola3")) {
@@ -337,88 +337,86 @@ final class NpcCastleActions {
 
     }
 
-
     static String catapult(User pc, CWorldObject obj, String s, String htmlid) {
-				if (s.equalsIgnoreCase("0-5") // 외성문 방향으로 발사!
-						|| s.equalsIgnoreCase("0-6") // 내성문 방향으로 발사!
-						|| s.equalsIgnoreCase("0-7") // 수호탑 방향으로 발사!
-						|| s.equalsIgnoreCase("1-16") // 외성문 방향으로 침묵포탄 발사!
-						|| s.equalsIgnoreCase("1-17") // 내성문 앞쪽으로 침묵포탄 발사!
-						|| s.equalsIgnoreCase("1-18") // 내성문 좌측으로 침묵포탄 발사!
-						|| s.equalsIgnoreCase("1-19") // 내성문 우측으로 침묵포탄 발사!
-						|| s.equalsIgnoreCase("1-20") // 수호탑 방향으로 침묵포탄 발사!
-						// 수성
-						|| s.equalsIgnoreCase("0-9") // 외성문 방향으로 발사!
+				if (s.equalsIgnoreCase("0-5")
+						|| s.equalsIgnoreCase("0-6")
+						|| s.equalsIgnoreCase("0-7")
+						|| s.equalsIgnoreCase("1-16")
+						|| s.equalsIgnoreCase("1-17")
+						|| s.equalsIgnoreCase("1-18")
+						|| s.equalsIgnoreCase("1-19")
+						|| s.equalsIgnoreCase("1-20")
+						|| s.equalsIgnoreCase("0-9")
 				) {
 					int locx = 0;
 					int locy = 0;
 					int gfxid = 0;
 					int castleid = 0;
 					int npcId = ((CNPC) obj).getNpcTemplate().get_npcId();
-					if (s.equalsIgnoreCase("0-5")) { // 외성문 방향으로 발사!
+					if (s.equalsIgnoreCase("0-5")) {
 						switch (npcId) {
-						case 7000086: // 5시 방향 공성 오크요새 공성측
+						case 7000086:
 							locx = 32795;
 							locy = 32315;
-							gfxid = 12197; // 우측
+							gfxid = 12197;
 							castleid = 2;
 							break;
-						case 7000082: // 5시 방향 공성 기란성 공성측
+						case 7000082:
 							locx = 33632;
 							locy = 32731;
-							gfxid = 12197; // 우측
+							gfxid = 12197;
 							castleid = 4;
 							break;
-						case 7000084: // 7시 방향 공성 켄트성 공성측
+						case 7000084:
 							locx = 33114;
 							locy = 32771;
-							gfxid = 12193; // 좌측
+							gfxid = 12193;
 							castleid = 1;
 							break;
 						}
-					} else if (s.equalsIgnoreCase("0-6")) { // 내성문 방향으로 발사!
+					} else if (s.equalsIgnoreCase("0-6")) {
 						switch (npcId) {
-						case 7000086: // 11시 방향 공성 오크요새 공성측
+						case 7000086:
 							locx = 32798;
 							locy = 32268;
-							gfxid = 12197; // 우측
+							gfxid = 12197;
 							castleid = 2;
 							break;
-						case 7000082: // 11시 방향 공성 기란성 공성측
+						case 7000082:
 							locx = 33632;
 							locy = 32664;
-							gfxid = 12197; // 우측
+							gfxid = 12197;
 							castleid = 4;
 							break;
-						case 7000084: // 2시 방향 공성 켄트성 공성측
+						case 7000084:
 							locx = 33171;
 							locy = 32763;
-							gfxid = 12197; // 좌측
+							gfxid = 12197;
 							castleid = 1;
 							break;
 						}
-					} else if (s.equalsIgnoreCase("0-7")) { // 수호탑 방향으로 발사!
+					} else if (s.equalsIgnoreCase("0-7")) {
 						switch (npcId) {
-						case 7000086: // 11시 방향 공성 오크요새 공성측
+						case 7000086:
 							locx = 32798;
 							locy = 32285;
-							gfxid = 12197; // 우측
+							gfxid = 12197;
 							castleid = 2;
 							break;
-						case 7000082: // 11시 방향 공성 기란성 공성측
+						case 7000082:
 							locx = 33631;
 							locy = 32678;
-							gfxid = 12197; // 우측
+							gfxid = 12197;
 							castleid = 4;
 							break;
-						case 7000084: // 2시 방향 공성 켄트성 공성측
+						case 7000084:
 							locx = 33168;
 							locy = 32779;
-							gfxid = 12197; // 좌측
+							gfxid = 12197;
 							castleid = 1;
 							break;
 						}
-					} else if (s.equalsIgnoreCase("0-9")) { // 외성문 방향으로 발사!
+					} else if (s.equalsIgnoreCase("0-9")) {
 						int pcCastleId = 0;
 						if (pc.getClanid() != 0) {
 							CPledge clan = CWorld.getInstance().getClan(pc.getClanid());
@@ -427,53 +425,43 @@ final class NpcCastleActions {
 							}
 						}
 						switch (npcId) {
-						case 7000087: // 11시 방향 공성 오크요새 수성측
+						case 7000087:
 							if (isExistDefenseClan(CCastleLocation.OT_CASTLE_ID)) {
 								if (pcCastleId != CCastleLocation.OT_CASTLE_ID) {
 									SC_ServerMessage.send(pc, 3682);
-									// 투석기 사용: 실패(성을 수호하는 성혈 군주만 사용 가능)
 									return htmlid;
 								}
 							}
 							locx = 32794;
 							locy = 32320;
-							gfxid = 12193; // 우측
+							gfxid = 12193;
 							castleid = 2;
 							break;
-						case 7000083: // 11시 방향 공성 기란성 수성측
+						case 7000083:
 							if (isExistDefenseClan(CCastleLocation.GIRAN_CASTLE_ID)) {
 								if (pcCastleId != CCastleLocation.GIRAN_CASTLE_ID) {
 									SC_ServerMessage.send(pc, 3682);
-									// 투석기 사용: 실패(성을 수호하는 성혈 군주만 사용 가능)
 									return htmlid;
 								}
 							}
 							locx = 33631;
 							locy = 32738;
-							gfxid = 12193; // 우측
+							gfxid = 12193;
 							castleid = 4;
 							break;
-						case 7000085: // 2시 방향 공성 켄트성 수성측
+						case 7000085:
 							if (isExistDefenseClan(CCastleLocation.KENT_CASTLE_ID)) {
 								if (pcCastleId != CCastleLocation.KENT_CASTLE_ID) {
 									SC_ServerMessage.send(pc, 3682);
-									// 투석기 사용: 실패(성을 수호하는 성혈 군주만 사용 가능)
 									return htmlid;
 								}
 							}
 							locx = 33107;
 							locy = 32770;
-							gfxid = 12197; // 우측
+							gfxid = 12197;
 							castleid = 1;
 							break;
 						}
-
-						/*
-						 * <a action="1-16">외성문 방향으로 침묵포탄 발사!</a><br> <a action="1-17">내성문 앞쪽으로 침묵포탄
-						 * 발사!</a><br> <a action="1-18">내성문 좌측으로 침묵포탄 발사!</a><br> <a action="1-19">내성문
-						 * 우측으로 침묵포탄 발사!</a><br> <a action="1-20">수호탑 방향으로 침묵포탄 발사!</a><br><br> } else
-						 * if (s.equalsIgnoreCase("0-9")) { //외성문 방향으로 침묵포탄 발사!
-						 */
 
 					} else {
 						SC_SystemMessage.send(pc, "침묵포탄은 사용 불가능 합니다.");
@@ -483,19 +471,15 @@ final class NpcCastleActions {
 					boolean isNowWar = castleid != 0 && CCastleSiegeManager.getInstance().isNowWar(castleid);
 					if (!isNowWar) {
 						SC_ServerMessage.send(pc, 3683);
-						// 투석기 사용: 실패(공성 시간에만 사용 가능)
 						return htmlid;
 					}
-					//
 					boolean inWar = War.isNowWar(pc.getClan());
 					if (!(pc.isCrown() && inWar && isNowWar)) {
 						SC_ServerMessage.send(pc, 3681);
-						// 투석기 사용: 실패(전쟁을 선포한 군주만 사용 가능)
 						return htmlid;
 					}
 					if (pc.getlastShellUseTime() + 10000L > System.currentTimeMillis()) {
 						SC_ServerMessage.send(pc, 3680);
-						// 투석기 사용: 실패(재장전 시간 필요)
 						return htmlid;
 					}
 
@@ -510,7 +494,6 @@ final class NpcCastleActions {
 								SC_EffectLocation.sendPacked(pc, packet);
 								SC_EffectLocation.broadcastWidePacked(pc, packet);
 								getShellDmg(locx, locy);
-								// 침묵포탄(locx, locy); // 침묵포탄 테스트
 								pc.updatelastShellUseTime();
 							} else {
 								SC_ServerMessage.send(pc, 337, "$16785");
@@ -558,32 +541,11 @@ final class NpcCastleActions {
 	}
 
 	static String redKnight(User pc, String s, String htmlid) {
-				if (s.equalsIgnoreCase("j")) {// 가입
-					SC_ServerMessage.send(pc, 3854); // 52레벨 이상만 붉은
-																// 기사단에 가입이
-																// 가능합니다.
+				if (s.equalsIgnoreCase("j")) {
+					SC_ServerMessage.send(pc, 3854);
 
-					/*
-					 * if (pc.getLevel() < 52) { SC_ServerMessage.send(pc, 3854); // 52레벨
-					 * 이상만 붉은 기사단에 가입이 가능합니다. return htmlid; }
-					 * 
-					 * if (pc.getRedKnightClanId() == 0) { CCastleSiegeManager business =
-					 * CCastleSiegeManager.getInstance(); int castleId =
-					 * business.isNowReady(CCastleLocation.GIRAN_CASTLE_ID) ?
-					 * CCastleLocation.GIRAN_CASTLE_ID :
-					 * business.isNowReady(CCastleLocation.OT_CASTLE_ID) ?
-					 * CCastleLocation.OT_CASTLE_ID :
-					 * business.isNowReady(CCastleLocation.KENT_CASTLE_ID) ?
-					 * CCastleLocation.KENT_CASTLE_ID : 0; if(castleId == 0){ pc.sendPackets(new
-					 * SC_SystemMessage("공성: 가입 실패 (가입 시간 지남)" )); return htmlid; }
-					 * 
-					 * pc.setRedKnightClanId(castleId); pc.TeleportToLocation(pc.getX(), pc.getY(),
-					 * pc.getMapId(), pc.getHeading(), 169, false, false); pc.sendPackets(new
-					 * SC_ServerMessage(3764)); // 공성: 붉은 기사단 가입 성공 } else pc.sendPackets(new
-					 * SC_ServerMessage(3765)); // 공성: 가입 실패 (가입 상태)
-					 */
 					return htmlid;
-				} else if (s.equalsIgnoreCase("d")) {// 탈퇴
+				} else if (s.equalsIgnoreCase("d")) {
 					if (pc.getRedKnightClanId() == 0) {
 						SC_SystemMessage.send(pc, "가입되어 있지 않습니다.");
 						return htmlid;
@@ -595,12 +557,9 @@ final class NpcCastleActions {
 					return htmlid;
 				}
 
-				/** 카이저 */
 		return htmlid;
 	}
 
-
-    /** Validate admission and template before collecting the mercenary fee. */
     static boolean hireMercenary(User pc, CNPC npc, boolean kent) {
         final int rank = pc.getClanRank();
         if (rank != CPledge.군주 && rank != CPledge.수호 && rank != CPledge.부군주

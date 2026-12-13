@@ -1,3 +1,4 @@
+// NPC의 행동 일정과 이벤트 대기열을 관리하고 실행할 작업을 배정한다.
 package l1j.server.server.model.npc.ai;
 
 import java.lang.invoke.MethodHandles;
@@ -8,24 +9,22 @@ import java.util.concurrent.locks.LockSupport;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import org.jctools.queues.MpmcArrayQueue;
-import org.jctools.queues.MpscUnboundedArrayQueue;
-import org.jctools.queues.MpscArrayQueue;
-
 import l1j.server.diagnostics.CProfile;
-import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.CNpcMaker;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.character.combat.attack.CWeaponProcSpecial;
 import l1j.server.server.model.item.proc.CWeaponEnchantMagic.Definition;
 import l1j.server.server.model.map.CMap;
-import l1j.server.server.model.CNpcMaker;
-import l1j.server.server.model.CWorld;
-import l1j.server.server.model.npc.ai.action.CNpcController;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
-
+import l1j.server.server.model.npc.ai.action.CNpcController;
+import org.jctools.queues.MpmcArrayQueue;
+import org.jctools.queues.MpscArrayQueue;
+import org.jctools.queues.MpscUnboundedArrayQueue;
 
 public final class CNPCServer {
 
@@ -42,23 +41,11 @@ public final class CNPCServer {
     private static final long WHEEL_WALL_CHECK_TICKS = 1_000L / TIMER_RESOLUTION_MS;
 
     private static final int COMMAND_CHUNK = 1024;
-    // Bound each pass on the existing NPC owner. Backlogged commands remain
-    // queued and are drained in subsequent passes without a new worker/queue.
     private static final int COMMAND_DRAIN_BUDGET = 256;
-    // Timer catch-up must yield to queued cancel/register/wake work.
-    // Resume from _cursorTick next pass: no timer bucket is skipped.
     private static final int WHEEL_CATCHUP_BUDGET = 64;
-    // A single expiry bucket may hold thousands of NPCs. Yield between
-    // batches so an unregister/cancel can overtake the remaining expiries.
     private static final int WHEEL_NPC_BUDGET = 128;
     private static final int CORPSE_POOL_CAPACITY = 4096;
-    // Fixed reserve for skill mutations when retryable timer events exhaust
-    // the common pool. Never grow an owner queue in the submission path.
     private static final int SKILL_RESERVE_CAPACITY = 512;
-    // Every queued NPC event owns exactly one preallocated lease, including
-    // the skill reserve. A single shard can therefore never hold more than
-    // 4096 + 512 events. The next power of two keeps the MPSC ring fixed
-    // without allocations as the owner catches up.
     private static final int EVENT_QUEUE_CAPACITY = 8192;
     private static final int CORPSE_DRAIN_BUDGET = 64;
 
@@ -82,7 +69,6 @@ public final class CNPCServer {
     }
     private static final CNPCServer INSTANCE = new CNPCServer();
 
-    /** Approximate number of NPCs waiting on the AI wheels. No traversal of NPC references. */
     public static int GetScheduledCount() {
         int total = 0;
         for (Shard shard : INSTANCE._shards) total += (int) SCHEDULED_COUNT.getOpaque(shard);
@@ -109,8 +95,6 @@ public final class CNPCServer {
         byte pendingAction;
         long delayMs;
 
-        // Successful weapon status admission snapshot. The existing npc and
-        // smartId fields carry the target and target smart ID.
         User statusAttacker;
         CItem statusWeapon;
         Definition statusDefinition;
@@ -157,9 +141,6 @@ public final class CNPCServer {
     private final Shard[] _shards = new Shard[WORKERS];
     private boolean started;
     private volatile boolean _running = true;
-    // A producer that was admitted before shutdown must finish publishing
-    // before an owner drains/clears its queues. The counter avoids a monitor,
-    // lock or allocation on the hot producer path.
     private Shard beginPost() {
         if (!_running) return null;
         final Shard producer = _shards[(int) Thread.currentThread().threadId() & (WORKERS - 1)];
@@ -171,12 +152,10 @@ public final class CNPCServer {
 
     private void endPost(Shard producer) { producer._activePosts.decrementAndGet(); }
 
-    /** Only shutdown scans stripes; all owners must await every admitted producer. */
     private boolean hasActivePosts() {
         for (Shard shard : _shards) if (shard._activePosts.get() != 0) return true;
         return false;
     }
-
 
     private CNPCServer() {
         for (int i = 0; i < CORPSE_POOL_CAPACITY + SKILL_RESERVE_CAPACITY; i++) {
@@ -193,7 +172,6 @@ public final class CNPCServer {
         }
     }
 
-    /** Initial spawn registrations can queue before the world is ready to run AI. */
     public synchronized void start() {
         if (!_running) throw new IllegalStateException("NPC server is stopped");
         if (started) return;
@@ -210,7 +188,6 @@ public final class CNPCServer {
         return (npc.getId() & 0x7fffffff) & (WORKERS - 1);
     }
 
-    /** AI가 시작될 때 최초 deadline을 owner timer에 등록한다. */
     public void register(CNPC npc) {
         final Shard producer = beginPost();
         if (producer == null) return;
@@ -226,13 +203,12 @@ public final class CNPCServer {
         final Shard shard = _shards[shardIndex(npc)];
         shard._register.offer(npc);
         shard.signalWork();
-    
+
         } finally {
             endPost(producer);
         }
     }
 
-    /** AI가 sleep/종료/삭제될 때 wheel에서 제거한다. */
     public void unregister(CNPC npc) {
         final Shard producer = beginPost();
         if (producer == null) return;
@@ -241,13 +217,12 @@ public final class CNPCServer {
             return;
         }
         postUnregister(npc);
-    
+
         } finally {
             endPost(producer);
         }
     }
 
-    /** Already admitted producer; share the existing high-priority removal ticket. */
     private void postUnregister(CNPC npc) {
         if (!npc.aiEngineTryQueueUnregister()) return;
         final Shard shard = _shards[shardIndex(npc)];
@@ -255,13 +230,6 @@ public final class CNPCServer {
         shard.signalWork();
     }
 
-    /**
-     * damage/hate/perceive/cast-complete 같은 외부 사건으로 owner를 즉시 깨운다.
-     * 동일 NPC에 wake가 폭주해도 CAS 하나로 한 번만 queue에 들어간다.
-     */
-    /** Accept a lease and publish through the existing coalesced wake.
-     * Never execute arbitrary AI callbacks on an external producer.
-     */
     public void HandleEvent(CNPC npc, CNPCEvent event) {
         final Shard producer = beginPost();
         if (producer == null) {
@@ -295,7 +263,7 @@ public final class CNPCServer {
         final Shard shard = _shards[shardIndex(npc)];
         shard._wake.offer(npc);
         shard.signalWork();
-    
+
         } finally {
             endPost(producer);
         }
@@ -313,7 +281,7 @@ public final class CNPCServer {
         final Shard shard = _shards[shardIndex(npc)];
         shard._register.offer(npc);
         shard.signalWork();
-    
+
         } finally {
             endPost(producer);
         }
@@ -340,25 +308,21 @@ public final class CNPCServer {
         }
         shard.signalWork();
         return true;
-    
+
         } finally {
             endPost(producer);
         }
     }
 
-    /** Work admission remains open while loaders queue initial registrations. */
     public boolean isRunning() { return _running; }
 
     public boolean isOwnerThread(CNPC npc) {
         return npc != null && Thread.currentThread() == _shards[shardIndex(npc)]._thread;
     }
 
-    /** CNpcAI normally calls this inline on its existing NPC owner. */
     public void submitAction(CNPC npc, byte action, byte pending) {
         final Shard producer = beginPost();
         if (producer == null) {
-            // CCreatureController.submit claimed cadence before reaching here.
-            // Shutdown must not leave that NPC action permanently claimed.
             if (npc != null) npc.npcActionReleaseCadence();
             return;
         }
@@ -371,12 +335,9 @@ public final class CNPCServer {
             if (action == CNpcController.ACTION_NONE) CNpcController.cancelFromAi(npc);
             else CNpcController.acceptFromAi(npc, action, pending);
         } else {
-            // Preserve exact action and pending intent across the owner boundary.
             final int admissionEpoch = npc.npcActionAdmissionEpoch();
             final CorpseEvent e = obtainEvent();
             if (e == null) {
-                // No command was admitted. Release the AI's claimed cadence
-                // and ask the existing coalesced wake path to re-evaluate.
                 npc.npcActionReleaseCadence();
                 signalDeferred(npc);
                 return;
@@ -388,7 +349,7 @@ public final class CNPCServer {
             e.pendingAction = pending;
             publish(npc.getId(), e);
         }
-    
+
         } finally {
             endPost(producer);
         }
@@ -410,8 +371,6 @@ public final class CNPCServer {
                     CNpcController.cancelFromAi(npc);
                     npc.npcControllerDisarm();
                 }
-                // Disarming from outside the expiry bucket must remove the
-                // old wheel deadline, not leave a canceled timer linked.
                 _shards[shardIndex(npc)].scheduleNext(npc);
                 return;
             }
@@ -420,10 +379,6 @@ public final class CNPCServer {
                 npc.npcActionReleaseCadence();
                 return;
             }
-            // Cancel must invalidate the old tick BEFORE it can run again,
-            // even if thousands of pooled commands are ahead of it. Use the
-            // existing per-NPC coalesced wake as the owner handoff: no pool
-            // lease is needed, and the owner processes cancel before timers.
             synchronized (npc) {
                 npc.npcActionRequestDeferredCancel();
                 npc.npcActionInvalidateGeneration();
@@ -444,8 +399,6 @@ public final class CNPCServer {
         if (!isOwnerThread(npc)) {
             final CorpseEvent e = obtainEvent();
             if (e == null) {
-                // A deadline is replaceable by a newer generation. Preserve
-                // its latest exact due-time in the NPC itself, not a heap event.
                 npc.npcActionDeferArm(generation, System.currentTimeMillis() + delayMs);
                 signalDeferred(npc);
                 return;
@@ -453,23 +406,18 @@ public final class CNPCServer {
             e.kind = EVENT_ARM_ACTION;
             e.npc = npc;
             e.generation = generation;
-            // Capture the due time at admission, not when the NPC owner
-            // eventually drains a backlogged event queue.
             e.delayMs = System.currentTimeMillis() + delayMs;
             publish(npc.getId(), e);
             return;
         }
         npc.npcControllerArm(System.currentTimeMillis() + delayMs, generation);
-        // The caller's processBucket() will scheduleNext() after the action.
-        // If called by an AI wake outside processBucket, also register it now.
         _shards[shardIndex(npc)].scheduleNext(npc);
-    
+
         } finally {
             endPost(producer);
         }
     }
 
-    /** Keep the owner cadence after either action setup or a due callback fails. */
     public void recoverActionFailure(CNPC npc, int generation, int admissionEpoch, Throwable failure) {
         final Shard shard = _shards[shardIndex(npc)];
         if (Thread.currentThread() != shard._thread) {
@@ -478,8 +426,6 @@ public final class CNPCServer {
         }
 
         try {
-            // Cancellation and death already use the NPC monitor. A fault in the
-            // previous action must never replace a new deadline or cadence claim.
             synchronized (npc) {
                 if (!_running || generation != npc.npcActionGeneration()
                         || admissionEpoch != npc.npcActionAdmissionEpoch() || npc.npcActionHasDeferredCancel()) return;
@@ -505,14 +451,11 @@ public final class CNPCServer {
         }
     }
 
-    /** Reuse the existing NPC owner completion transport for wheel expirations. */
     public boolean postNpcTimer(CNPC npc, long smartId, int timerId, int generation) {
         final Shard producer = beginPost();
         if (producer == null) return false;
         try {
         if (npc == null || !_running || smartId == 0L) return false;
-        // A wheel owner retries the SAME timer node if this fixed pool is
-        // exhausted. Do not allocate one new event per expired timer.
         final CorpseEvent e = _corpseFree.poll();
         if (e == null) return false;
         e.kind = EVENT_TIMER;
@@ -522,7 +465,7 @@ public final class CNPCServer {
         e.generation = generation;
         publish(npc.getId(), e);
         return true;
-    
+
         } finally {
             endPost(producer);
         }
@@ -542,16 +485,12 @@ public final class CNPCServer {
         final int id = maker.getId() > 0 ? maker.getId() : maker.getNpcId();
         publish(id, e);
         return true;
-    
+
         } finally {
             endPost(producer);
         }
     }
 
-    /** Retired-NPC teardown is never rejected by the bounded skill-event pool.
-     * The existing per-NPC wake ticket serializes the clear on its NPC shard,
-     * even when deletion originates in an event/controller thread.
-     */
     public void clearDestroyedNpcSkills(CNPC npc) {
         if (npc == null || !npc.isDestroyed()) return;
         final Shard producer = beginPost();
@@ -579,9 +518,6 @@ public final class CNPCServer {
             CIOThreadCallback.getInstance().applyNpcCharacterSkill(npc, op, skillId, duration);
             return true;
         }
-        // ARM is idempotent and the actual mutation already runs on the
-        // NPC owner. Coalesce this heartbeat request through the existing
-        // per-NPC wake ticket rather than consuming a scarce skill lease.
         if (op == 5) {
             npc.npcSkillHeartbeatRequestDeferredArm();
             signalDeferred(npc);
@@ -599,7 +535,7 @@ public final class CNPCServer {
         e.skillDuration = duration;
         publish(npc.getId(), e);
         return true;
-    
+
         } finally {
             endPost(producer);
         }
@@ -610,12 +546,7 @@ public final class CNPCServer {
         if (producer == null) return false;
         try {
             if (npc == null || !_running || generation == 0) return false;
-            // The CIO timer owns only the deadline; the NPC owner owns the
-            // effect mutation. A stale wheel callback is consumed normally.
             if (!npc.skillEffectHeartbeatValid(generation)) return true;
-            // At most one live expiration is outstanding per NPC. The
-            // per-NPC wake ticket is already bounded by the NPC population;
-            // unrelated timer traffic cannot starve this expiration.
             npc.npcSkillHeartbeatRequestDeferredTick(generation);
             signalDeferred(npc);
             return true;
@@ -624,10 +555,6 @@ public final class CNPCServer {
         }
     }
 
-    /** A successful weapon status roll crosses to the NPC owner in one existing lease.
-     * The caller captures and validates the snapshot before admission.
-     * Preserve the old WheelTask common-pool rejection policy (no skill reserve).
-     */
     public boolean postNpcWeaponStatus(CMonster npc, User attacker,
             CItem weapon, Definition definition, int enchant, long attackerId, long targetId,
             long attackerLife, long targetLife, int session, int attackerTerrain, int targetTerrain,
@@ -660,7 +587,6 @@ public final class CNPCServer {
         }
     }
 
-    /** Existing pooled NPC completion transport also delivers rare effect ticks. */
     public boolean postNpcWheelTask(CNPC npc, CIOThreadCallback.WheelTask task) {
         final Shard producer = beginPost();
         if (producer == null) return false;
@@ -680,13 +606,12 @@ public final class CNPCServer {
         e.wheelTask = task;
         publish(npc.getId(), e);
         return true;
-    
+
         } finally {
             endPost(producer);
         }
     }
 
-    /** Death settlement uses the existing coalesced wake, even with AI stopped. */
     public boolean postNpcDeath(CNPC npc, Runnable task) {
         final Shard producer = beginPost();
         if (producer == null) return false;
@@ -699,8 +624,6 @@ public final class CNPCServer {
         }
     }
 
-    // Used only after a producer has been admitted by beginPost(). Unlike
-    // ordinary AI wake, cancellation must reach the owner even if AI stopped.
     private void signalDeferred(CNPC npc) {
         if (!npc.aiEngineTryQueueWake()) return;
         final Shard shard = _shards[shardIndex(npc)];
@@ -710,27 +633,20 @@ public final class CNPCServer {
 
     private CorpseEvent obtainEvent() {
         final CorpseEvent event = _corpseFree.poll();
-        // All successful posts own one of the preallocated 4,096 leases.
-        // No allocation is permitted under owner/backpressure saturation.
         return event;
     }
 
-    // Only queued grants belong to the life in which they were accepted.
-    // Cleanup and ward receipts must finish. CPet also consumes an already
-    // paid buff handoff in skillEffectSetFromOwner, including after revival.
     private static boolean currentSkill(CorpseEvent event) {
         final CNPC npc = event.npc;
         if (npc == null || npc.isDestroyed()) return false;
         if (event.generation == npc.npcEventEpoch()) return true;
         return switch (event.skillOp) {
-            case 1 -> npc instanceof CPet;  // SET
-            case 6, 9, 10 -> false;         // REPLACE, ELEMENTAL_FALL_DOWN, NPC_BERSERKERS
+            case 1 -> npc instanceof CPet;
+            case 6, 9, 10 -> false;
             default -> true;
         };
     }
 
-    // A broken task's release must not consume a transport lease permanently
-    // or interrupt the remaining shutdown drain. Detach before calling out.
     private void recycleEvent(CorpseEvent event) {
         final CIOThreadCallback.WheelTask task = event.wheelTask;
         event.wheelTask = null;
@@ -762,9 +678,6 @@ public final class CNPCServer {
         final int index = objectId & (WORKERS - 1);
         final Shard shard = _shards[index];
         if (!shard._corpse.offer(e)) {
-            // Cannot happen for correctly leased events: across ALL shards
-            // at most 4,608 leases exist. Do not silently drop an accepted
-            // operation if the invariant is violated by a future producer.
             recycleEvent(e);
             throw new IllegalStateException("NPC event queue exceeded preallocated leases");
         }
@@ -774,9 +687,6 @@ public final class CNPCServer {
     public synchronized void shutdown() {
         if (!_running) return;
         _running = false;
-        // The only wait is on the shutdown thread, not a CIO/NPC producer.
-        // A post admitted just before close must finish before the owner
-        // clears its final pending queue, otherwise NPC refs can be retained.
         while (hasActivePosts()) {
             LockSupport.parkNanos(this, 100_000L);
         }
@@ -812,27 +722,20 @@ public final class CNPCServer {
         private final int _id;
         private final AtomicInteger _activePosts = new AtomicInteger();
 
-        /** 다중 producer -> 단일 NPC owner. queue item은 NPC reference뿐이며 command object를 만들지 않는다. */
         private final MpscUnboundedArrayQueue<CNPC> _register = new MpscUnboundedArrayQueue<>(COMMAND_CHUNK);
         private final MpscUnboundedArrayQueue<CNPC> _unregister = new MpscUnboundedArrayQueue<>(COMMAND_CHUNK);
         private final MpscUnboundedArrayQueue<CNPC> _wake = new MpscUnboundedArrayQueue<>(COMMAND_CHUNK);
         private final MpscArrayQueue<CorpseEvent> _corpse = new MpscArrayQueue<>(EVENT_QUEUE_CAPACITY);
 
         private final CNPC[] _wheelHeads = new CNPC[WHEEL_SIZE];
-        // Conservative lower bound per existing bucket. Far-future daily work
-        // can share the wheel without being visited on every revolution.
         private final long[] _wheelEarliestTick = new long[WHEEL_SIZE];
 
         private volatile Thread _thread;
-        // 0: running, 1: work posted, 2: parked or about to park.
-        // Queue publication always happens before signalWork().
         private volatile int _wakeGate;
         private long _cursorTick;
         private int _scheduledCount;
         private long _lastActionFailureLogNanos;
         private int _suppressedActionFailures;
-        // Owner-only detached expiry chain. The bucket index remains on each
-        // waiting NPC so unregister/scheduleNext can unlink it in O(1).
         private CNPC _pendingBucketHead;
         private int _pendingBucketIndex = -1;
 
@@ -877,20 +780,16 @@ public final class CNPCServer {
 
         private boolean preparePark() {
             if (SHARD_WAKE_GATE.compareAndSet(this, 0, 2)) return true;
-            // A producer posted work while the owner was processing commands.
             SHARD_WAKE_GATE.compareAndSet(this, 1, 0);
             return false;
         }
 
         private void finishPark() {
-            // Leave 2->1 intact: a producer may have woken us during park.
             SHARD_WAKE_GATE.compareAndSet(this, 2, 0);
         }
 
         @Override
         public void run() {
-            // Shutdown may race with a producer already past its running
-            // check. Keep the owner alive until all admitted posts finish.
             while (_running || hasActivePosts()) {
                 try {
                     if (_pendingBucketIndex < 0) {
@@ -898,15 +797,11 @@ public final class CNPCServer {
                         if (_scheduledCount == 0 || _cursorTick > currentTick + 1) {
                             _cursorTick = currentTick;
                         } else if (currentTick - _cursorTick >= WHEEL_SIZE) {
-                            // Each bucket is still examined once after a long wall-clock jump.
                             _cursorTick = currentTick - WHEEL_SIZE + 1;
                         }
                     }
 
                     drainCommands();
-                    // Commands may have removed every NPC left in a detached
-                    // expiry batch. Advance that completed tick before parking
-                    // or inspecting a newly scheduled future wheel entry.
                     if (_pendingBucketIndex >= 0 && _pendingBucketHead == null) {
                         _pendingBucketIndex = -1;
                         _cursorTick++;
@@ -933,21 +828,16 @@ public final class CNPCServer {
                     while ((_pendingBucketIndex >= 0 || _cursorTick <= targetTick)
                             && processedBuckets < WHEEL_CATCHUP_BUDGET) {
                         if (!processBucket((int) (_cursorTick & WHEEL_MASK), nowMs)) {
-                            // An expiry bucket still contains NPCs. Process
-                            // commands before resuming the SAME tick.
                             break;
                         }
                         _cursorTick++;
                         processedBuckets++;
                     }
 
-                    // command가 처리 중 들어왔을 수 있으므로 owner-local state를 다시 확인한다.
                     drainCommands();
 
                     if (_scheduledCount == 0 || hasQueuedCommands() || _cursorTick <= targetTick
                             || _cursorTick > targetTick + 1) {
-                        // Do not park while catching up. Drain commands first
-                        // on the next pass even under a very large timer backlog.
                         continue;
                     }
 
@@ -975,8 +865,6 @@ public final class CNPCServer {
         }
 
         private long nextWheelWakeTick() {
-            // Posts wake parked owners immediately. The cap also observes clock
-            // adjustments when the next absolute deadline is hours away.
             final long wallCheck = _cursorTick + WHEEL_WALL_CHECK_TICKS;
             for (long tick = _cursorTick; tick < wallCheck; tick++) {
                 final int bucket = (int) (tick & WHEEL_MASK);
@@ -1001,25 +889,17 @@ public final class CNPCServer {
             CNPC npc;
             int count;
 
-            // stop/cancel을 가장 먼저 반영한다.
             count = 0;
             while (count++ < COMMAND_DRAIN_BUDGET
                     && (npc = _unregister.poll()) != null) {
                 npc.aiEngineClearQueuedUnregister();
                 synchronized (npc) {
                     if (npc.aiEngineIsRunning()) {
-                        // An unregister from a prior life/stop must not disarm
-                        // a restarted NPC or overwrite its new AI deadline.
                         scheduleNext(npc);
                         continue;
                     }
                     unlink(npc);
                     npc.npcControllerDisarm();
-                // The wake ticket is still in _wake. Releasing its CAS here
-                // allows another producer to enqueue the same NPC again
-                // before the owner drains the first wake, defeating bounded
-                // per-NPC coalescing under repeated stop/start races.
-                // Only the _wake consumer releases its own queued ticket.
                     npc.aiEngineDeadlineMs(0L);
                     scheduleNext(npc);
                 }
@@ -1060,8 +940,6 @@ public final class CNPCServer {
                         CIOThreadCallback.getInstance().runNpcSkillHeartbeatFromOwner(npc,
                                 skillExpiryGeneration);
                     } catch (Throwable failure) {
-                        // A broken effect callback must not strand later
-                        // cancels, registrations or other NPC owner commands.
                         _log.log(Level.SEVERE, "[NPC-SKILL] expiry failure shard=" + _id,
                                 failure);
                     }
@@ -1069,7 +947,6 @@ public final class CNPCServer {
                 try {
                     if (npc.npcActionHasDeferredCancel()) {
                         synchronized (npc) {
-                            // Resurrection may have retired the pending request.
                             if (npc.npcActionConsumeDeferredCancel()) {
                                 CNpcController.cancelFromAi(npc);
                                 npc.npcControllerDisarm();
@@ -1078,8 +955,6 @@ public final class CNPCServer {
                     }
                     npc.npcActionApplyDeferredArm();
                 } catch (RuntimeException | LinkageError failure) {
-                    // An action cleanup failure must not consume the only
-                    // wake carrying a mandatory death settlement.
                     _log.log(Level.SEVERE, "[NPC-ACTION] deferred command failure shard=" + _id, failure);
                 }
                 try {
@@ -1152,8 +1027,6 @@ public final class CNPCServer {
                         if (event.npc != null && event.npc.aiEngineIsRunning()
                                 && event.generation != 0 && event.delayMs > 0L
                                 && event.generation == event.npc.npcActionGeneration()) {
-                            // A canceled/replaced action cannot resurrect its
-                            // old timer. Preserve the original admission deadline.
                             event.npc.npcControllerArm(event.delayMs, event.generation);
                             scheduleNext(event.npc);
                         }
@@ -1226,7 +1099,6 @@ public final class CNPCServer {
                     }
                 }
 
-                // Dialogue is independent of combat AI, including corpses.
                 final long chatDue = npc.npcChatDeadlineMs();
                 if (chatDue > 0L && chatDue <= nowMs) {
                     try {
@@ -1369,8 +1241,6 @@ public final class CNPCServer {
         }
 
         private void clearOwnerState() {
-            // CNPCServer is a static singleton. Stop paths must not retain NPCs
-            // and timer payloads in its queues after the owner exits.
             CNPC queued;
             while ((queued = _unregister.poll()) != null) {
                 queued.aiEngineClearQueuedUnregister();
@@ -1426,8 +1296,6 @@ public final class CNPCServer {
     private static long DispatchAITick(CNPC npc, long nowMs, long deadlineMs) {
         final long profile = CProfile.Begin(CProfile.AI);
         if (profile == 0L) return npc.aiEngineStep(nowMs);
-        // The owner reuses nowMs for a whole batch. Take a fresh clock reading
-        // only for sampled dispatches, never changing the game clock of a tick.
         final long delay = Math.max(0L, System.currentTimeMillis() - deadlineMs);
         final int templateId = safeNpcId(npc);
         try {

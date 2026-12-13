@@ -1,3 +1,4 @@
+// 보스를 배치할 지도와 좌표, 몬스터 종류 등 출현 조건을 담는다.
 package l1j.server.server.model.npc.spawn.boss;
 
 public class CNpcSpawnDefine {

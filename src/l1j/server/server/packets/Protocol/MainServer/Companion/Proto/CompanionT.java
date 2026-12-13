@@ -1,32 +1,10 @@
+// 펫의 기본 정보와 기술 목록을 패킷용 데이터로 구성한다.
 package l1j.server.server.packets.Protocol.MainServer.Companion.Proto;
 
 import java.util.ArrayList;
 
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
 
-/**
- * CompanionT — 컴패니언 시스템 스키마 트리 (구 generated 완전 대체).
- * 독립 msgId 없음 — 상위 패킷의 서브메시지로만 사용 (saveBody 호출).
- *
- * 와이어 스키마 (구 generated에서 추출 — 필드번호/타입 계약 그대로):
- *  StatT            { repeated BaseStatBonusT BaseStatBonus=1; }
- *  BaseStatBonusT   { int32 id=1; enum statType=2; int32 value=3; int32 meleeDmg=4; int32 meleeHit=5;
- *                     int32 regenHP=6; int32 AC=7; int32 spellDmg=8; int32 spellHit=9; }
- *  SkillEnchantTierT{ uint32 tier=1; EnchantCostT EnchantCost=2; OpenCostT OpenCost=3; }
- *  EnchantCostT     { repeated uint32 friendship=1; uint32 catalystItem=2; }
- *  OpenCostT        { uint32 level=1; uint32 minEnchant=2; uint32 friendship=3; uint32 adena=4; }
- *  WildSkillT       { repeated SkillT Skill=1; }
- *  SkillT(Wild)     { int32 id=1; int32 descNum=2; repeated EnchantBonusT EnchantBonus=3; }
- *  EnchantBonusT    { int32 value=1; int32 meleeDmg=2; int32 meleeHit=3; double meleeCriHit=4; int32 ignoreReduction=5;
- *                     double bloodSuckHit=6; int32 bloodSuckHeal=7; int32 regenHP=8; int32 AC=9; int32 MR=10;
- *                     int32 potionHP=11; int32 dmgReduction=12; int32 maxHP=13; int32 spellDmgMulti=14;
- *                     int32 spellHit=15; double moveDelayReduce=16; double attackDelayReduce=17;
- *                     int32 fireElementalDmg=18; int32 waterElementalDmg=19; int32 airElementalDmg=20;
- *                     int32 earthElementalDmg=21; int32 lightElementalDmg=22; int32 comboDmgMulti=23; int32 spellDmgAdd=24; }
- *  ClassInfoT       { repeated ClassT Class=1; }
- *  ClassT           { string class=1; uint32 classId=2; enum category=3; enum element=5; repeated SkillT Skill=6; }  // field 4 없음
- *  SkillT(Class)    { uint32 tier=1; repeated uint32 skillId=2; }
- */
 public final class CompanionT {
 
     public static CompanionT newInstance(){
@@ -34,9 +12,6 @@ public final class CompanionT {
     }
     private CompanionT(){}
 
-    // ═══════════════════════════════════════════════════════════
-    // StatT
-    // ═══════════════════════════════════════════════════════════
     public static final class StatT {
         public static StatT newInstance(){
             return new StatT();
@@ -75,7 +50,6 @@ public final class CompanionT {
             }
         }
 
-        // ── BaseStatBonusT ──
         public static final class BaseStatBonusT {
             public static BaseStatBonusT newInstance(){
                 return new BaseStatBonusT();
@@ -147,9 +121,6 @@ public final class CompanionT {
         }
     }
 
-    // ═══════════════════════════════════════════════════════════
-    // SkillEnchantTierT
-    // ═══════════════════════════════════════════════════════════
     public static final class SkillEnchantTierT {
         public static SkillEnchantTierT newInstance(){
             return new SkillEnchantTierT();
@@ -197,7 +168,6 @@ public final class CompanionT {
             _bit = 0;
         }
 
-        // ── EnchantCostT ──
         public static final class EnchantCostT {
             public static EnchantCostT newInstance(){
                 return new EnchantCostT();
@@ -237,7 +207,6 @@ public final class CompanionT {
             }
         }
 
-        // ── OpenCostT ──
         public static final class OpenCostT {
             public static OpenCostT newInstance(){
                 return new OpenCostT();
@@ -279,9 +248,6 @@ public final class CompanionT {
         }
     }
 
-    // ═══════════════════════════════════════════════════════════
-    // WildSkillT
-    // ═══════════════════════════════════════════════════════════
     public static final class WildSkillT {
         public static WildSkillT newInstance(){
             return new WildSkillT();
@@ -316,7 +282,6 @@ public final class CompanionT {
             }
         }
 
-        // ── SkillT (Wild) ──
         public static final class SkillT {
             public static SkillT newInstance(){
                 return new SkillT();
@@ -365,7 +330,6 @@ public final class CompanionT {
                 _bit = 0;
             }
 
-            // ── EnchantBonusT ──
             public static final class EnchantBonusT {
                 public static EnchantBonusT newInstance(){
                     return new EnchantBonusT();
@@ -528,9 +492,6 @@ public final class CompanionT {
         }
     }
 
-    // ═══════════════════════════════════════════════════════════
-    // ClassInfoT
-    // ═══════════════════════════════════════════════════════════
     public static final class ClassInfoT {
         public static ClassInfoT newInstance(){
             return new ClassInfoT();
@@ -565,7 +526,6 @@ public final class CompanionT {
             }
         }
 
-        // ── ClassT ──
         public static final class ClassT {
             public static ClassT newInstance(){
                 return new ClassT();
@@ -574,7 +534,7 @@ public final class CompanionT {
             private int _classId;
             private eCategory _category;
             private eElement _element;
-            private ArrayList<ClassT.SkillT> _Skill; 
+            private ArrayList<ClassT.SkillT> _Skill;
             private int _bit;
             private ClassT(){}
 
@@ -626,7 +586,6 @@ public final class CompanionT {
                 _bit = 0;
             }
 
-            // ── SkillT (Class) — field [1] tier, repeated [2] skillId ──
             public static final class SkillT {
                 public static SkillT newInstance(){
                     return new SkillT();
@@ -668,11 +627,6 @@ public final class CompanionT {
         }
     }
 
-    // ═══════════════════════════════════════════════════════════
-    // enums — 구와 1:1 (와이어 계약)
-    // eCommand는 시스템 전반에서 Lineage_CommonDataTypes.CompanionT.eCommand를 쓰고 있으므로
-    // 이 파일의 enum은 그쪽과 겹칠 경우 삭제하고 CommonDataTypes 쪽으로 통일할 것
-    // ═══════════════════════════════════════════════════════════
     public enum eStatType{
         STR(0),
         CON(1),

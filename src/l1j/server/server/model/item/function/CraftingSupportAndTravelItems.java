@@ -1,18 +1,12 @@
+// 제작 보조 아이템과 이동 부적의 사용 요청을 처리한다.
 package l1j.server.server.model.item.function;
-import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus2;
-import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
-import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
-import l1j.server.server.model.network.core.sc.packet.SC_MpUpdate;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
+
 import l1j.server.server.model.CSetting;
 import l1j.server.server.model.CTownLocation;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.rank.business.RankBusiness;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
-import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
@@ -21,11 +15,10 @@ final class CraftingSupportAndTravelItems {
     static void use(CUserSocket client, User pc, CItem itemInstance, int itemId, CItem otherItemInstance) {
         switch (itemId) {
 		case 820018:
-			SC_NPCTalkReturn.send(pc, pc.getId(), "pureelixir");// 액션창
+			SC_NPCTalkReturn.send(pc, pc.getId(), "pureelixir");
 			break;
-			/** 오만의탑 혼돈부적,변이된 부적 **/
 
-		case 30106: {// 숨겨진 계곡 마을 귀환 부적
+		case 30106: {
 			final CSetting settings = CSetting.getInstance();
 			final long point = CTownLocation.getTownRestartPoint(CTownLocation.TOWNID_HIDDEN_VALLEY);
 			pc.TeleportToLocation(settings.GetRestartX(point), settings.GetRestartY(point),
@@ -36,11 +29,11 @@ final class CraftingSupportAndTravelItems {
 		case 3000356:
 		case 3000363:
 		case 3000364:
-		case 3000365:// 장비교환권
+		case 3000365:
 			SC_SystemMessage.send(pc, "메티스 에게 전달하세요.");
 			break;
 
-		case 410094: { // 마력의 숨결: consume scroll + selected sealed rune atomically
+		case 410094: {
 			if (otherItemInstance == null || otherItemInstance == itemInstance
 					|| pc.getInventory().GetByServerID(otherItemInstance.getId()) != otherItemInstance)
 				return;
@@ -75,7 +68,7 @@ final class CraftingSupportAndTravelItems {
 			break;
 		}
 
-		case 210082: { // 균열의 핵: selected material and core must both commit
+		case 210082: {
 			if (otherItemInstance == null || otherItemInstance == itemInstance
 					|| pc.getInventory().GetByServerID(otherItemInstance.getId()) != otherItemInstance) {
 				SC_ServerMessage.send(pc, 79);

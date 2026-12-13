@@ -1,11 +1,11 @@
+// 던전 시간 충전 물약의 설정을 읽고 사용 요청을 처리한다.
 package l1j.server.server.model.world.instance.dungeon.time.loader;
-
-import l1j.server.server.model.item.CDefinitionScript;
 
 import java.util.HashMap;
 
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.model.world.instance.dungeon.time.DungeonTimePotion;
 
 public class DungeonTimePotionLoader{
@@ -31,7 +31,7 @@ public class DungeonTimePotionLoader{
 	private DungeonTimePotionLoader(){
 		_potions = load();
 	}
-	
+
 	private HashMap<Integer, DungeonTimePotion> load(){
 		HashMap<Integer, DungeonTimePotion> potions = new HashMap<Integer, DungeonTimePotion>(16);
 		try (var rs = CDefinitionScript.open("dungeon_time_potion")) {
@@ -44,7 +44,7 @@ public class DungeonTimePotionLoader{
 		} catch (Exception failure) {
 			throw new IllegalStateException("Cannot load DungeonTimePotionLoader definition", failure);
 		}
-		
+
 		return potions;
 	}
 
@@ -56,7 +56,7 @@ public class DungeonTimePotionLoader{
 		}
 		return false;
 	}
-	
+
 	public void dispose(){
 		if(_potions != null){
 			_potions.clear();

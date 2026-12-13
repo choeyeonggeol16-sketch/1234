@@ -1,15 +1,13 @@
+// 레벨마다 증가한 체력과 마나를 기록하고 조회한다.
 package l1j.server.server.model;
 
 import java.util.Arrays;
 
-/** Per-character earned deltas. Save together with level/HP/MP in one characters row.
- * The legacy floor is historical data we do not possess, never a guessed reroll. */
 public final class HpMpGrowthHistory {
     public static final int MAX_LEVEL = 127;
     private static final int MAX_DELTA = 32767;
     private static final int[] EMPTY = {};
     private final int floorLevel;
-    // Both deltas fit in 15 bits. Zero is unrecorded, including unused capacity.
     private int[] gains = EMPTY;
     private String encoded;
 

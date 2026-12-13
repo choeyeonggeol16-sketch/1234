@@ -1,9 +1,9 @@
+// 공격용 아이템별로 지정한 대상에게 전투 스킬을 발동한다.
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
 
-/** Compatibility API; implementations live in focused combat modules. */
 public final class CombatAbilityItems {
     private CombatAbilityItems() {}
 

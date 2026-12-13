@@ -1,40 +1,39 @@
+// 버그베어 경주의 출발 준비와 티켓 판매, 경기 진행과 정산을 관리한다.
 package l1j.server.server.model.world.event.bugrace;
 
 import static l1j.server.server.model.character.combat.arena.dogfight.history.DogFightTicketIdManager.START_TICKET_ITEM_ID;
 
-import l1j.server.DatabaseFactory;
-import l1j.server.server.datatables.CObjectDB;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
-import java.util.Locale;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-
+import l1j.server.DatabaseFactory;
 import l1j.server.server.ActionCodes;
 import l1j.server.server.IdFactory;
-import l1j.server.server.model.world.instance.CInstantZoneWork;
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.datatables.RaceTable;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.CMessenger;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.network.core.sc.packet.SC_AttackPacket;
+import l1j.server.server.model.network.core.sc.packet.SC_NpcChatPacket;
+import l1j.server.server.model.network.thread.CServerTimer;
+import l1j.server.server.model.shop.CBuySell;
 import l1j.server.server.model.shop.ShopTable;
 import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.world.door.CDoorDB;
-import l1j.server.server.model.Instance.CNPC;
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.Instance.CMessenger;
-import l1j.server.server.model.CWorld;
-import l1j.server.server.model.network.core.sc.packet.SC_AttackPacket;
 import l1j.server.server.model.world.event.CEvent;
-import l1j.server.server.model.network.thread.CServerTimer;
-import l1j.server.server.model.network.core.sc.packet.SC_NpcChatPacket;
-import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.model.shop.CBuySell;
+import l1j.server.server.model.world.instance.CInstantZoneWork;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.templates.CNPCClassConst;
 import l1j.server.server.templates.CRaceTicket;
@@ -164,38 +163,22 @@ public final class CBugRace extends CEvent {
 
 	int Lucky = 0;
 
-	/** 버경 추가 **/
-
-	/*
-	 * 동적 버경 티켓 ID는 _race.size()로 만들면 안 된다.
-	 * 임시 패키지 티켓을 정리한 뒤 size가 줄어들면 ID가 재사용될 수 있기 때문.
-	 * 별도 증가 시퀀스로만 발급한다.
-	 */
 	private static final int TICKET_ID_BASE = 8000000;
 	private int _nextTicketId = TICKET_ID_BASE + 1;
 
-	/*
-	 * packCount > 1 티켓은 상점 표시/구매 변환용 임시 SKU다.
-	 * 실제 지급은 converter_itemid(기본 티켓) 기준이므로
-	 * 경기 종료 후 템플릿을 제거해도 과거 기본 티켓 환전에는 영향이 없다.
-	 */
 	private final ArrayList<Integer> _temporaryTicketIds = new ArrayList<Integer>(16);
 
     private final List<CMonRaceData> runnerOrder = new ArrayList<>(CMonRaceDB.RUNNERS);
 
 	private final int[] _time = new int[LANES];
 
-
 	public int[] _ticket = new int[LANES];
 
 	private final ConcurrentHashMap<Integer, BugTicketInfo> m_tickets = new ConcurrentHashMap<Integer, BugTicketInfo>(32);
 
-	// 승률 초기화
 	private final double[] _winRate = new double[LANES];
 	private final double[] _winViewRate = new double[LANES];
-	// 상태 초기화
 	private final String[] _bugCondition = { "매우좋음", "좋음", "나쁨", "매우나쁨", "보통" };
-	// 배율 초기화
 	public double _ration[] = new double[LANES];
 
 	private final boolean[] _is_downs = new boolean[LANES];
@@ -312,7 +295,6 @@ public final class CBugRace extends CEvent {
         notifyRace(() -> broadcastNpc("소지중인 레이스표를 판매하시길 바랍니다."));
     }
 
-    /** Reserve quantities already expanded by the shop order, before the receipt writes. */
     public synchronized Sale ReserveSale(int[] sku, int[] quantities) {
         if (!clockRegistered || _bugRaceState != 0 || System.currentTimeMillis() >= saleClosesAt
                 || sku.length == 0 || sku.length != quantities.length)
@@ -365,12 +347,7 @@ public final class CBugRace extends CEvent {
 		SettingRate();
 	}
 
-	// 생성된 Npc객체를 이니셜라이즈 한다.
 	private void initNpc() {
-		/*
-		 * 기존에는 map 4의 모든 visible object를 훑었다.
-		 * CWorld에 이미 npcId -> CNPC 인덱스가 있으므로 바로 조회한다.
-		 */
 		_npc[0] = CWorld.getInstance().findNpc(70041);
 		_npc[1] = CWorld.getInstance().findNpc(70035);
 		_npc[2] = CWorld.getInstance().findNpc(70042);
@@ -419,7 +396,6 @@ public final class CBugRace extends CEvent {
 		}
 	}
 
-	// 승률처리
 	private void initWinRate() {
 		double presentation_rate = GameRandom.next_double(20, 30);
 		for (int i = 0; i < LANES; i++) {
@@ -518,7 +494,6 @@ public final class CBugRace extends CEvent {
 		}
 	}
 
-
 	private void doorAction(boolean open) {
 		final CWorld world = CWorld.getInstance();
 		for (CDoor door : CDoorDB.getInstance().GetSpriteDoors(1487)) {
@@ -537,7 +512,6 @@ public final class CBugRace extends CEvent {
 
 	private void startSellTicket() {
 		LoadNpcShopList();
-		// 토탈 판매 장수 초기화
 		initTicketCount();
 		notifyRace(() -> broadcastNpc("레이스표 판매가 시작되었습니다."));
 		this.setBugState(0);
@@ -556,18 +530,17 @@ public final class CBugRace extends CEvent {
 		} else if (_ticketSellRemainTime == 2 * 60) {
 			_ticketSellRemainTime -= 60;
 			broadcastNpc("버경 시작 2분전!!");
-			//broadcastBox("\\aY판매 마감 : 2 분 전");
 			broadcastBox("판매 마감 : 2 분 전");
 			return Math.min(remaining, 60_000L);
 		} else if (_ticketSellRemainTime == 1 * 60) {
 			_ticketSellRemainTime -= 60;
 			broadcastNpc("버경 시작 1분전!!");
-			broadcastBox("판매 마감 : 1 분 전");//색상이 표기가 안됨
+			broadcastBox("판매 마감 : 1 분 전");
 			countdown = 30;
             countdownAt = System.currentTimeMillis() + 35_000L;
 
 			return Math.min(remaining, 60_000L);
-		} else if (_ticketSellRemainTime == 1 * 30) {//밑으로 읽질않음
+		} else if (_ticketSellRemainTime == 1 * 30) {
 			_ticketSellRemainTime = 0;
 			return 30 * 1000;
 		}
@@ -717,21 +690,19 @@ public final class CBugRace extends CEvent {
     }
 
 	private void SetWinRaceTicketPrice(int id, double rate) {
-		CShopItem newItem = new CShopItem(id, (int) (500 * rate), 1);// 승리표 판매 리스트 레이스표 매입
+		CShopItem newItem = new CShopItem(id, (int) (500 * rate), 1);
 		_purchasingList.add(newItem);
         notifyRace(this::initShopNpc);
 	}
 
 	private void SetLoseRaceTicketPrice(int id, double rate) {
-		CShopItem newItem = new CShopItem(id, 0, 1);// 승리표 판매 리스트 // 레이스표 매입
+		CShopItem newItem = new CShopItem(id, 0, 1);
 		_purchasingList.add(newItem);
         notifyRace(this::initShopNpc);
 	}
 
     private static final int[] PACK_AMOUNTS = {20_000, 50_000, 100_000};
 
-    // Reserve space for a complete shop before starting a race. A permanent
-    // shortage must not leave the preparation timer retrying every second.
     private boolean HasTicketIds() {
         int needed = LANES * (1 + PACK_AMOUNTS.length);
         for (int id = _nextTicketId; id < START_TICKET_ITEM_ID; ++id) {
@@ -762,10 +733,6 @@ public final class CBugRace extends CEvent {
 							_littleBugBear[racer_id].getName(),
 							pack_count));
 
-			/*
-			 * 패키지 티켓은 실제 지급용 기본 티켓이 아니라
-			 * 구매 시 수량 변환을 위한 임시 상점 SKU.
-			 */
 			_temporaryTicketIds.add(tInfo.itemId);
 
 		} else {
@@ -856,7 +823,7 @@ public final class CBugRace extends CEvent {
 		etcItem.setMaterial(5);
 		etcItem.setWeight(0);
 		etcItem.set_price(1000);
-		etcItem.setGfxId(143);//143
+		etcItem.setGfxId(143);
 		etcItem.setGroundGfxId(151);
 		etcItem.setMinLevel(0);
 		etcItem.setMaxLevel(0);
@@ -869,8 +836,6 @@ public final class CBugRace extends CEvent {
 	}
 
     private boolean needsBuyback(int lane) {
-        // The initial count only seeds the odds. The sale barrier settles all
-        // receipts before racing, including uncertain commits as issued tickets.
         return pendingSales != 0 || _ticketCount[lane] != ODDS_SEED_PER_LANE;
     }
 
@@ -912,8 +877,6 @@ public final class CBugRace extends CEvent {
 		for (int i = 0; i < runners.length; ++i) {
             runners[i] = new RunBug(i);
 		}
-        // Publish before first scheduling: even an initial rejection now has
-        // an existing clock callback which will retry the same runner.
         activeRunners = runners;
         for (int i = 0; i < runners.length; i++) {
             runners[i].scheduleNext(100L);

@@ -1,14 +1,13 @@
+// 혈맹 군주의 주문서 사용을 확인하고 혈맹 버프를 부여한다.
 package l1j.server.server.model.item.function;
-import l1j.server.server.model.CPledge;
-import l1j.server.server.model.character.effect.PcClanBuffEffects;
 
 import l1j.server.Config;
-import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.CPledge;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.effect.PcClanBuffEffects;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-
-
 
 final class ClanBuffScrollTransactions {
     private ClanBuffScrollTransactions() {}
@@ -31,8 +30,6 @@ final class ClanBuffScrollTransactions {
             if (!tx.debit(item, 1)) return;
             tx.onFailure(() -> SC_SystemMessage.send(pc, "혈맹 버프 아이템 소모가 확정되지 않았습니다."));
             tx.commitAfterInventoryRelease(() -> {
-                // Never apply the original clan's buff to a player who has
-                // changed leader/clan during the asynchronous commit.
                 if (pc.getClan() != clan || pc.getClanid() != clanId
                         || clan.getLeaderId() != pc.getId()) {
                     SC_SystemMessage.send(pc, "혈맹 정보가 변경되어 버프를 적용하지 못했습니다.");

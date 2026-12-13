@@ -1,3 +1,4 @@
+// 얼음 계열 몬스터가 냉기 마법에 이어 아이스 랜스를 사용하도록 제어한다.
 package l1j.server.server.model.npc;
 
 import java.util.concurrent.TimeUnit;
@@ -55,7 +56,6 @@ public final class CIceMan extends CMonster {
         super.allTargetClear();
     }
 
-    /** Called with the old and new tile of an accepted player walk. */
     public void onPlayerWalk(User player, CMap terrain, int oldX, int oldY, int x, int y,
             long steppedAtNanos) {
         final IceLanceFollowUp cast = followUp;
@@ -71,7 +71,6 @@ public final class CIceMan extends CMonster {
         if (onAttackLineTile(dx, dy, oldX - originX, oldY - originY)) return false;
         if (onAttackLineTile(dx, dy, x - originX, y - originY)) return true;
 
-        // A diagonal walk can cut the ray without landing on a line tile.
         final int oldSide = dx * (oldY - originY) - dy * (oldX - originX);
         final int newSide = dx * (y - originY) - dy * (x - originX);
         if (oldSide == 0 || newSide == 0 || Integer.signum(oldSide) == Integer.signum(newSide)) {
@@ -79,7 +78,6 @@ public final class CIceMan extends CMonster {
         }
         final int rayLength = newSide - oldSide;
         final int intersection = (oldX - originX) * (y - oldY) - (oldY - originY) * (x - oldX);
-        // Strict endpoints exclude the monster's tile and the primary target's tile.
         return rayLength > 0 ? intersection > 0 && intersection < rayLength
                 : intersection < 0 && intersection > rayLength;
     }
@@ -102,8 +100,6 @@ public final class CIceMan extends CMonster {
         private final int originY;
         private final int aimX;
         private final int aimY;
-        // Registration and life can change independently. Same-map steps
-        // preserve both, so a moving player can still receive the follow-up.
         private final long casterId = CWorld.getInstance().smartIdOf(CIceMan.this);
         private final long casterLife = User.focusWaveLifeOf(CIceMan.this);
         private final long primaryId;

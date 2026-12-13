@@ -1,9 +1,9 @@
+// 캐릭터별 우편 목록과 발송 대기 시간을 관리한다.
 package l1j.server.server.model.character.post;
 
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
-/** Header-only state for one session. The mailbox DB lane stages pages for the CIO owner. */
 public final class CPostInfoForUser {
     private static final long MAX_AGE_NS = TimeUnit.SECONDS.toNanos(30L);
     private volatile long revision;
@@ -23,8 +23,6 @@ public final class CPostInfoForUser {
 
     long Revision() { return revision; }
 
-    /** Retire all three folders together. A load started before this write must
-     * not put a retired page back after the clear. No I/O runs under this lock. */
     public void Invalidate() {
         synchronized (this) {
             revision++;
@@ -41,7 +39,6 @@ public final class CPostInfoForUser {
         return page != null && page.revision() == expected && now - page.loadedAt() < MAX_AGE_NS ? page : null;
     }
 
-    /** Ordered on the recipient lane so requests share a load before the owner sends its first reply. */
     synchronized void Stage(int type, Page page) {
         if (Revision() != page.revision()) return;
         switch (type) {

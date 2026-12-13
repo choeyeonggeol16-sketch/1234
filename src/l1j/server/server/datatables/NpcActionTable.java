@@ -1,21 +1,4 @@
-/*
- * This program is free software; you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation; either version 2, or (at your option)
- * any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA
- * 02111-1307, USA.
- *
- * http://www.gnu.org/copyleft/gpl.html
- */
+// NPC와 상호작용할 때 실행할 동작을 조회한다. (GPL 2 이상, 무보증. src/NOTICE.txt 참조)
 package l1j.server.server.datatables;
 
 import java.io.File;
@@ -27,16 +10,14 @@ import java.util.logging.Logger;
 
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
-
-import org.w3c.dom.Element;
-import org.xml.sax.SAXException;
-
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.npc.action.CNpcAction;
 import l1j.server.server.model.npc.action.CNpcXmlParser;
 import l1j.server.server.model.npc.action.NpcActionIndex;
 import l1j.server.server.utils.FileUtil;
+import org.w3c.dom.Element;
+import org.xml.sax.SAXException;
 
 public class NpcActionTable {
 	private static final Logger LOG = Logger.getLogger(NpcActionTable.class.getName());

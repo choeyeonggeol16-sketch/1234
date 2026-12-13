@@ -1,0 +1,311 @@
+소스 파일별 이용 허락 및 보증 부인 고지
+
+아래 고지는 각 목록에 있는 파일의 기존 고지 원문입니다. 경로는 저장소 루트 기준입니다.
+
+[1] 적용 파일 74개
+
+src/l1j/server/ErrorFilter.java
+src/l1j/server/ErrorLogHandler.java
+src/l1j/server/FileLogFormatter.java
+src/l1j/server/MapReader.java
+src/l1j/server/server/BadNamesList.java
+src/l1j/server/server/BuilderCmdConfig.java
+src/l1j/server/server/Shutdown.java
+src/l1j/server/server/authd/AccountAlreadyLoginException.java
+src/l1j/server/server/authd/GameServerFullException.java
+src/l1j/server/server/datatables/AdenShopTable.java
+src/l1j/server/server/datatables/IpTable.java
+src/l1j/server/server/datatables/NoShopAndWare.java
+src/l1j/server/server/datatables/NpcActionTable.java
+src/l1j/server/server/datatables/UBSpawnTable.java
+src/l1j/server/server/datatables/UBTable.java
+src/l1j/server/server/model/CLocation.java
+src/l1j/server/server/model/CObjectAmount.java
+src/l1j/server/server/model/CParalysis.java
+src/l1j/server/server/model/CUltimateBattle.java
+src/l1j/server/server/model/CUltimateBattlePattern.java
+src/l1j/server/server/model/CUltimateBattleSpawn.java
+src/l1j/server/server/model/DungeonRandom.java
+src/l1j/server/server/model/Instance/CAuctionBoard.java
+src/l1j/server/server/model/Instance/CBoard.java
+src/l1j/server/server/model/Instance/CCata.java
+src/l1j/server/server/model/Instance/CControlTower.java
+src/l1j/server/server/model/Instance/CDwarf.java
+src/l1j/server/server/model/Instance/CFurniture.java
+src/l1j/server/server/model/Instance/CHousekeeper.java
+src/l1j/server/server/model/Instance/CQuest.java
+src/l1j/server/server/model/Instance/CRequest.java
+src/l1j/server/server/model/Instance/CSignBoard.java
+src/l1j/server/server/model/character/effect/paralysis/CurseParalysis.java
+src/l1j/server/server/model/inventory/CEquipmentTimer.java
+src/l1j/server/server/model/inventory/warehouse/ClanWarehouse.java
+src/l1j/server/server/model/npc/action/CNpcAction.java
+src/l1j/server/server/model/npc/action/CNpcActionFactory.java
+src/l1j/server/server/model/npc/action/CNpcListedAction.java
+src/l1j/server/server/model/npc/action/CNpcMakeItemAction.java
+src/l1j/server/server/model/npc/action/CNpcShowHtmlAction.java
+src/l1j/server/server/model/npc/action/CNpcTeleportAction.java
+src/l1j/server/server/model/npc/action/CNpcXmlAction.java
+src/l1j/server/server/model/npc/action/CNpcXmlParser.java
+src/l1j/server/server/model/npc/chat/CNpcChat.java
+src/l1j/server/server/model/npc/dialog/CNpcHtml.java
+src/l1j/server/server/model/npc/dialog/CNpcTalkData.java
+src/l1j/server/server/model/npc/spawn/group/CMobGroup.java
+src/l1j/server/server/model/npc/spawn/group/CMobGroupInfo.java
+src/l1j/server/server/model/npc/spawn/group/MobGroupTable.java
+src/l1j/server/server/model/shop/CAssessedItem.java
+src/l1j/server/server/model/world/residence/CAuctionBoardData.java
+src/l1j/server/server/model/world/residence/CHouse.java
+src/l1j/server/server/model/world/trap/CDamageTrap.java
+src/l1j/server/server/model/world/trap/CHealingTrap.java
+src/l1j/server/server/model/world/trap/CMonsterTrap.java
+src/l1j/server/server/model/world/trap/CTeleportTrap.java
+src/l1j/server/server/model/world/trap/CTrap.java
+src/l1j/server/server/model/world/trap/CWorldTrap.java
+src/l1j/server/server/templates/CAdenShopItem.java
+src/l1j/server/server/templates/CArmor.java
+src/l1j/server/server/templates/CCharName.java
+src/l1j/server/server/templates/CDrop.java
+src/l1j/server/server/templates/CEtcItem.java
+src/l1j/server/server/templates/CTown.java
+src/l1j/server/server/templates/CWeapon.java
+src/l1j/server/server/types/Rectangle.java
+src/l1j/server/server/utils/BinaryOutputStream.java
+src/l1j/server/server/utils/Dice.java
+src/l1j/server/server/utils/FileUtil.java
+src/l1j/server/server/utils/IterableElementList.java
+src/l1j/server/server/utils/IterableNodeList.java
+src/l1j/server/server/utils/NumberUtil.java
+src/l1j/server/server/utils/StreamUtil.java
+src/l1j/server/server/utils/SystemUtil.java
+
+/*
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 2, or (at your option)
+ * any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program; if not, write to the Free Software
+ * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA
+ * 02111-1307, USA.
+ *
+ * http://www.gnu.org/copyleft/gpl.html
+ */
+
+[2] 적용 파일 1개
+
+src/l1j/server/ConsoleLogFormatter.java
+
+/*
+ * $Header: /cvsroot/l2j/L2_Gameserver/java/net/sf/l2j/Server.java,v 1.2 2004/06/27 08:12:59 jeichhorn Exp $
+ *
+ * $Author: jeichhorn $
+ * $Date: 2004/06/27 08:12:59 $
+ * $Revision: 1.2 $
+ * $Log: Server.java,v $
+ * Revision 1.2  2004/06/27 08:12:59  jeichhorn
+ * Added copyright notice
+ *
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 2, or (at your option)
+ * any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program; if not, write to the Free Software
+ * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA
+ * 02111-1307, USA.
+ *
+ * http://www.gnu.org/copyleft/gpl.html
+ */
+
+[3] 적용 파일 1개
+
+src/l1j/server/server/model/item/function/CHealingPotion.java
+
+/*
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+[4] 적용 파일 1개
+
+src/l1j/server/server/model/network/core/cs/packet/CS_CommonClick.java
+
+/*
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 2, or (at your option)
+ * any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program; if not, write to the Free Software
+ * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA
+ * 02111-1307, USA.
+ *
+ * http://www.gnu.org/copyleft/gpl.html
+ */
+
+[5] 적용 파일 1개
+
+src/l1j/server/server/model/npc/spawn/group/CMobGroupSpawn.java
+
+/*
+ * This program is free software; you can redistribute it and/or modify it under
+ * the terms of the GNU General Public License as published by the Free Software
+ * Foundation; either version 2, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT
+ * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the GNU General Public License for more
+ * details.
+ *
+ * You should have received a copy of the GNU General Public License along with
+ * this program; if not, write to the Free Software Foundation, Inc., 59 Temple
+ * Place - Suite 330, Boston, MA 02111-1307, USA.
+ *
+ * http://www.gnu.org/copyleft/gpl.html
+ */
+
+[6] 적용 파일 1개
+
+src/l1j/server/server/model/world/announcement/CAnnounceTimer.java
+
+/*
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 2, or (at your option)
+ * any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program; if not, write to the Free Software
+ * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA
+ * 02111-1307, USA.
+ *
+ * http://www.gnu.org/copyleft/gpl.html
+ *
+ */
+
+[7] 적용 파일 1개
+
+src/l1j/server/server/model/world/trap/CSkillTrap.java
+
+/* This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 2, or (at your option)
+ * any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program; if not, write to the Free Software
+ * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA
+ * 02111-1307, USA.
+ *
+ * http://www.gnu.org/copyleft/gpl.html
+ */
+
+[8] 적용 파일 1개
+
+src/l1j/server/server/templates/CItemSetEntry.java
+
+/*
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 2, or (at your option)
+ * any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.   See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program; if not, write to the Free Software
+ * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA
+ * 02111-1307, USA.
+ *
+ * http://www.gnu.org/copyleft/gpl.html
+ */
+
+[9] 적용 파일 1개
+
+src/l1j/server/server/templates/CRaceTicket.java
+
+/*
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 2, or (at your option)
+ * any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program; if not, write to the Free Software
+ * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA
+ * 02111-1307, USA.
+ *
+ * http://www.gnu.org/copyleft/gpl.html
+ */
+
+[10] 적용 파일 1개
+
+src/l1j/server/server/utils/SQLUtil.java
+
+/*
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 2, or (at your option)
+ * any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program; if not, write to the Free Software
+ * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA
+ * 02111-1307, USA.
+ *
+ * http://www.gnu.org/copyleft/gpl.html
+ * Author: ChrisLiu.2007.07.20
+ */

@@ -1,9 +1,10 @@
+// 시전 후 다음 스킬까지 필요한 대기 시간을 적용한다.
 package l1j.server.server.model.character.skill.core;
 
 import l1j.server.Config;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.character.animation.EActionCodes;
 import l1j.server.server.model.character.animation.CSpriteTiming;
+import l1j.server.server.model.character.animation.EActionCodes;
 import l1j.server.server.model.character.animation.loader.CSpriteTimingTable;
 import l1j.server.server.model.character.skill.CSkillUse;
 import l1j.server.server.templates.CSkillData;

@@ -1,6 +1,6 @@
+// 앱센터 정적 파일의 4번째 묶음을 보관한다.
 package l1j.server.server.appcenter;
 
-/** Static packed inventory icon atlas, split to stay within Java class/method bytecode limits. */
 final class AppCenterPackedAssets03 {
     private AppCenterPackedAssets03(){}
     private static void append0_0(StringBuilder b){

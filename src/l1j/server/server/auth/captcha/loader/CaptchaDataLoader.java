@@ -1,3 +1,4 @@
+// 자동 입력 방지 문제를 읽어 객체로 만든다.
 package l1j.server.server.auth.captcha.loader;
 
 import java.util.ArrayList;

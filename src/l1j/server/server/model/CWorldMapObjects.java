@@ -1,3 +1,4 @@
+// 지도에 속한 월드 객체를 종류별로 등록하고 조회한다.
 package l1j.server.server.model;
 
 import java.util.ArrayList;
@@ -6,6 +7,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicIntegerArray;
 import java.util.concurrent.atomic.AtomicReferenceArray;
+
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.CNPC;
@@ -14,14 +16,11 @@ import l1j.server.server.model.inventory.CGroundInventory;
 import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.map.CWorldMap;
 
-/** Map-wide membership. The cell index independently serves bounded spatial queries. */
 final class CWorldMapObjects {
     private static final int PAGE_BITS = 8;
     private static final int PAGE_SIZE = 1 << PAGE_BITS;
     private final AtomicReferenceArray<AtomicReferenceArray<MapMembers>> pages =
             new AtomicReferenceArray<>((CWorld.MAX_MAP_ID >>> PAGE_BITS) + 1);
-    // Some traps and items enter before receiving a factory registration; their IDs
-    // must still retire across maps on replacement. Tile inventories are local to a map.
     private final CIntRegistry<CWorldObject> mapOnly = new CIntRegistry<>();
     private final BitSet configured = new BitSet();
     private final CObjectFactory identities;
@@ -33,8 +32,6 @@ final class CWorldMapObjects {
         volatile CIntRegistry<User> players;
         final AtomicIntegerArray counts = new AtomicIntegerArray(4);
 
-        // A single counter per relevant map membership transition. Movement on
-        // the same map and all spatial queries bypass this accounting.
         void Record(CWorldObject actor, int delta) {
             if (actor instanceof CItem) counts.getAndAdd(ITEMS, delta);
             else if (actor instanceof CMonster) counts.getAndAdd(MONSTERS, delta);
@@ -42,8 +39,6 @@ final class CWorldMapObjects {
             else if (actor instanceof CGroundInventory) counts.getAndAdd(TILES, delta);
         }
 
-        // The actor's factory ID stripe serializes changes to this identity across both
-        // registries. Never nest their shared radix write stripes.
         void addPlayer(User pc) {
             var roster = players;
             if (roster == null) {
@@ -61,8 +56,6 @@ final class CWorldMapObjects {
         }
     }
 
-    // Only the highest ten values per dimension are retained during a report.
-    // Equal scores keep the lower ID because pages are read in ascending order.
     private static final class TopMaps {
         private static final int LIMIT = 10, STRIDE = 7;
         private final int[] rows = new int[LIMIT * STRIDE];
@@ -97,7 +90,6 @@ final class CWorldMapObjects {
         }
     }
 
-    /** Never walk a registry, acquire an actor lock, or create a cold map. */
     void ReportDistribution(StringBuilder out) {
         final TopMaps npcTop = new TopMaps(), itemTop = new TopMaps(), monsterTop = new TopMaps();
         int active = 0;
@@ -137,7 +129,6 @@ final class CWorldMapObjects {
 
     private boolean containsPlayer(MapMembers members, User pc, CMap terrain) {
         int id = pc.getId();
-        // The factory installs a replacement before it can lock and retire the old actor.
         return LocalWorldMap.publishedTerrain(pc) == terrain && members.objects.get(id) == pc
                 && identities.find(id) == pc;
     }
@@ -224,7 +215,6 @@ final class CWorldMapObjects {
         return mapOnly.get(id);
     }
 
-    /** All map-only owner changes are made under the same factory page as registration. */
     void rememberMapOnly(CWorldObject object) {
         mapOnly.put(object.getId(), object);
     }
@@ -233,7 +223,6 @@ final class CWorldMapObjects {
         if (mapOnly.get(object.getId()) == object) mapOnly.remove(object.getId(), object);
     }
 
-    /** Caller holds the actor monitor; identity-registered actors also hold their factory page. */
     boolean enter(CWorldObject object, boolean canonical) {
         int mapId = object.getMapId();
         if (!LocalWorldMap.isSanePosition(mapId, object.getX(), object.getY())) return false;
@@ -265,7 +254,6 @@ final class CWorldMapObjects {
         return true;
     }
 
-    /** Source membership follows the last published position, even after the actor location has changed. */
     boolean move(CWorldObject object, int mapId, int x, int y) {
         int previousMap = object.getClusterMapId();
         return valid(mapId) && LocalWorldMap.isSanePosition(mapId, x, y)

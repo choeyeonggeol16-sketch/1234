@@ -1,14 +1,18 @@
+// 경기장 한 곳의 대기와 경기 종료 절차를 실행한다.
 package l1j.server.server.model.character.combat.arena.stadium;
 
-import l1j.server.server.model.world.instance.CInstantZoneEvents;
 import java.util.Collection;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.network.packet.CServerPacket;
-import l1j.server.server.packets.Protocol.MainServer.Proto.SC_EVENT_COUNTDOWN_NOTI_PACKET;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacketWriter;
+import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.world.instance.CInstantZoneEvents;
+import l1j.server.server.packets.Protocol.MainServer.Proto.SC_EVENT_COUNTDOWN_NOTI_PACKET;
 
 public class StadiumObject {
     private int m_map_id;
@@ -23,7 +27,7 @@ public class StadiumObject {
         m_is_on = false;
         m_name = name;
     }
-    
+
     public void execute(){
         StadiumManager.getInstance().regist(this);
         CInstantZoneEvents.start(new Runnable(){
@@ -40,23 +44,22 @@ public class StadiumObject {
                         }
                         byte[] countDownData = null;
                         if(i == 0){
-                            // 경기 시작 — 카운트다운 패킷으로 경기 시간/이름 표시
                             countDownData = SC_EVENT_COUNTDOWN_NOTI_PACKET.create(m_play_seconds, String.format("\\f3%s", m_name)).encode();
                         }
-                        try(var shared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
+                        try(var shared=new CAsyncSendConstBuffer(
                 SC_PacketBox.nativeGreenWriter(message),Integer.MIN_VALUE,Integer.MAX_VALUE);
-                            var sharedCountdown = l1j.server.server.model.network.core.broadcast.CSharedBroadcast.openRaw(countDownData)){
+                            var sharedCountdown = CSharedBroadcast.openRaw(countDownData)){
             for(User pc : col){
                             if(!check_pc(pc))
                                 continue;
 
-                            l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipientBestEffort(shared,pc);
+                            CSharedBroadcast.sendRecipientBestEffort(shared,pc);
                             if(sharedCountdown != null)
-                                l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipientBestEffort(sharedCountdown, pc);
+                                CSharedBroadcast.sendRecipientBestEffort(sharedCountdown, pc);
                         }
         } catch (RuntimeException noticeFailure) {
-                            java.util.logging.Logger.getLogger(StadiumObject.class.getName()).log(
-                                    java.util.logging.Level.WARNING, "Stadium start countdown notice failed", noticeFailure);
+                            Logger.getLogger(StadiumObject.class.getName()).log(
+                                    Level.WARNING, "Stadium start countdown notice failed", noticeFailure);
                         }
                         message = null;
                         Thread.sleep(1000);
@@ -69,7 +72,7 @@ public class StadiumObject {
             }
         });
     }
-    
+
     private void do_wait(){
         try{
             Thread.sleep(m_play_seconds * 1000);
@@ -79,7 +82,7 @@ public class StadiumObject {
             e.printStackTrace();
         }
     }
-    
+
     public void do_ended() throws Exception{
         m_is_on = false;
         StadiumManager.getInstance().remove(this);
@@ -87,23 +90,23 @@ public class StadiumObject {
         String message = String.format("%s 경기가 종료되었습니다.", m_name);
         Collection<User> col = CWorld.getInstance().getVisiblePlayers(m_map_id);
         byte[] countDown = countDownData;
-        try(var shared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
+        try(var shared=new CAsyncSendConstBuffer(
                 SC_SystemMessage.nativeWriter(message),Integer.MIN_VALUE,Integer.MAX_VALUE);
-                            var sharedCountdown = l1j.server.server.model.network.core.broadcast.CSharedBroadcast.openRaw(countDown)){
+                            var sharedCountdown = CSharedBroadcast.openRaw(countDown)){
             for(User pc : col){
             if(!check_pc(pc))
                 continue;
 
-            l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipientBestEffort(sharedCountdown, pc);
-            l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipientBestEffort(shared,pc);
+            CSharedBroadcast.sendRecipientBestEffort(sharedCountdown, pc);
+            CSharedBroadcast.sendRecipientBestEffort(shared,pc);
         }
         }
     }
-    
+
     public boolean is_on(){
         return m_is_on;
     }
-    
+
     public int get_current_play_map_id(){
         return m_map_id;
     }
@@ -111,5 +114,5 @@ public class StadiumObject {
     private boolean check_pc(User pc){
         return !(pc == null || pc.getNetConnection() == null || pc.getNetConnection().isClosed());
     }
-    
+
 }

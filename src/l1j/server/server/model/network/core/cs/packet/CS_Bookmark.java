@@ -1,3 +1,4 @@
+// 현재 위치를 기억 장소로 등록한다.
 package l1j.server.server.model.network.core.cs.packet;
 
 import l1j.server.server.model.Instance.User;

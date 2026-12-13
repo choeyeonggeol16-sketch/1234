@@ -1,19 +1,18 @@
+// 마법인형 소환과 해제에 따라 경험치 보너스를 조정한다.
 package l1j.server.server.model.item.function;
-import l1j.server.server.model.Instance.CMagicDoll;
-import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.item.Exp.ExpBonusState;
 
 import static l1j.server.server.model.item.function.DollTickBonuses.calcHpTick;
 import static l1j.server.server.model.item.function.DollTickBonuses.calcMpTick;
+
+import l1j.server.server.model.Instance.CMagicDoll;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.item.Exp.ExpBonusState;
 import l1j.server.server.model.item.function.ItemBonusPrimitiveMaps.IntDoubleMap;
-/** Doll EXP bonus and lifecycle bookkeeping, without per-use temporary containers. */
+
 final class DollExperienceBonuses {
     private DollExperienceBonuses() {}
     private static final IntDoubleMap DOLL_ADD = new IntDoubleMap(64);
     static {
-// ========== DOLL_ADD ==========
-	    // +0.10 group
 	    putAll(DOLL_ADD, 0.10,
 	            CMagicDoll.DOLLTYPE_SNOWMAN_A,
 	            CMagicDoll.DOLLTYPE_SNOWMAN_B,
@@ -40,7 +39,6 @@ final class DollExperienceBonuses {
 
 	    DOLL_ADD.put(CMagicDoll.Antaras, 0.25);
 
-        
     }
 static void putAll(IntDoubleMap map, double v, int... keys) {
 		for (int k : keys) map.put(k, v);
@@ -48,7 +46,6 @@ static void putAll(IntDoubleMap map, double v, int... keys) {
     public static void onDollSpawned(User pc, CMagicDoll doll) {
         if (pc == null || doll == null) return;
 		ExpBonusState st = pc.expBonusState();
-        // 중복 적용 방지
         if (doll._dollHpTickDelta != 0 || doll._dollMpTickDelta != 0 || doll._expBonusDeltaExp != 0) return;
 
 		double add = calcDollAdd(doll);
@@ -71,9 +68,9 @@ static void putAll(IntDoubleMap map, double v, int... keys) {
 
     public static void onDollRemoved(User pc, CMagicDoll doll) {
         if (pc == null || doll == null) return;
-        
+
     	ExpBonusState st = pc.expBonusState();
-    	
+
         final int hpPrev = doll._dollHpTickDelta;
         final int mpPrev = doll._dollMpTickDelta;
         double prev = doll._expBonusDeltaExp;
@@ -81,7 +78,7 @@ static void putAll(IntDoubleMap map, double v, int... keys) {
 			st.addDollDelta(-prev);
 			doll._expBonusDeltaExp = 0.0;
 		}
-		
+
         if (hpPrev != 0) {
             pc.addDollHpRegenTick(-hpPrev);
             doll._dollHpTickDelta = 0;

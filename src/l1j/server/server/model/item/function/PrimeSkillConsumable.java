@@ -1,22 +1,22 @@
+// 혈맹과 결정체 조건을 확인하고 프라임 시전을 요청한다.
 package l1j.server.server.model.item.function;
-
-import static l1j.server.server.model.character.skill.CSkillId.STATUS_FREEZE;
 
 import l1j.server.Config;
 import l1j.server.server.model.AreaBasedRule;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.CSkillUse;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
+import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus;
 import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
-/** Consumable active skill for item ID 70708. */
 final class PrimeSkillConsumable {
     private PrimeSkillConsumable() {}
 
@@ -50,8 +50,6 @@ final class PrimeSkillConsumable {
             final int level = pc.getLevel();
             final int tierId = level >= 95 ? CSkillId.프라임95
                     : level >= 90 ? CSkillId.프라임90 : CSkillId.프라임85;
-            // The existing 32-slot per-PC serializer executes every stat,
-            // timer and status update, including the caster's own buff.
             if (!submitPrime(pc, pc, skillId, tierId)) {
                 SC_SystemMessage.send(pc, "프라임 효과를 적용하지 못했습니다.");
                 return;
@@ -69,10 +67,10 @@ final class PrimeSkillConsumable {
             SC_SkillSound.broadcast(pc, pc.getId(), 12301);
 
             if (clan == null) return;
-            try (var ordinaryNotice = new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
+            try (var ordinaryNotice = new CAsyncSendConstBuffer(
                     SC_SystemMessage.nativeWriter("프라임의 효과가 적용되었습니다."),
                     Integer.MIN_VALUE, Integer.MAX_VALUE);
-                 var castleNotice = new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
+                 var castleNotice = new CAsyncSendConstBuffer(
                     SC_SystemMessage.nativeWriter("공성존의 프라임 효과가 적용되었습니다."),
                     Integer.MIN_VALUE, Integer.MAX_VALUE)) {
                 try (var neighbors = CWorld.getInstance().GetNeighborUsers(pc, 20)) {
@@ -80,7 +78,7 @@ final class PrimeSkillConsumable {
                         final User recipient = neighbors.get(index);
                         if (recipient == pc || recipient.getClanid() != pc.getClanid()) continue;
                         if (!submitPrime(recipient, pc, skillId, tierId)) continue;
-                        l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(
+                        CSharedBroadcast.sendRecipient(
                                 castle ? castleNotice : ordinaryNotice, recipient);
                     }
                 }

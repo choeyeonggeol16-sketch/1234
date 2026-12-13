@@ -1,24 +1,21 @@
+// 혈맹 가입 여부를 확인하고 주문서로 혈맹 포인트를 지급한다.
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.shared.GameRandom;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import static l1j.server.server.model.character.skill.CSkillId.STATUS_HOLY_MITHRIL_POWDER;
-import static l1j.server.server.model.character.skill.CSkillId.STATUS_HOLY_WATER;
-import static l1j.server.server.model.character.skill.CSkillId.STATUS_HOLY_WATER_OF_EVA;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
 import l1j.server.Config;
 import l1j.server.server.datatables.ClanTable;
 import l1j.server.server.model.CPledge;
-import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.character.skill.CSkillId;
-import l1j.server.server.model.network.core.sc.packet.SC_Board;
-import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
-import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
-import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.shared.GameRandom;
+import l1j.server.server.storage.CacheD;
 
 final class ClanRewardScrollItems {
     private ClanRewardScrollItems() {}
@@ -75,39 +72,37 @@ final class ClanRewardScrollItems {
 			}
 			final int points = GameRandom.nextInt(pointRange) + Config.혈맹포인트최소;
 			if (points <= 0) return;
-			try (l1j.server.server.model.inventory.CInventoryTransaction tx =
-					l1j.server.server.model.inventory.CInventoryTransaction.begin(pc,
-						l1j.server.server.storage.CacheD.accountOrderKey("item-use:", pc.getId()))) {
+			try (CInventoryTransaction tx =
+					CInventoryTransaction.begin(pc,
+						CacheD.accountOrderKey("item-use:", pc.getId()))) {
 				if (!tx.debit(itemInstance, 1)) return;
 				ClanTable.stageWarPointDelta(tx, pointsClan, points);
 				tx.onFailure(() -> pc.sendPackets("혈맹포인트 상자 사용을 저장하지 못했습니다. 아이템을 확인해 주세요."));
                 tx.commit(() -> {
                     try {
-                        // Economic state may fail: preserve the existing exception behavior.
                         pointsClan.addWarPointCommitted(points);
-                        // Notifications are presentation only and must not invalidate the receipt.
-                        try (var shared = new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
+                        try (var shared = new CAsyncSendConstBuffer(
                                 SC_PacketBox.nativeGreenWriter("\\fH" + pc.getName()
                                         + "\\f2님이 혈맹포인트상자에서 \\fH[" + points + "]\\f2 포인트를 획득하였습니다."),
                                 Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-                            try (var systemShared = new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
+                            try (var systemShared = new CAsyncSendConstBuffer(
                                     SC_SystemMessage.nativeWriter("\\fH" + pc.getName()
                                             + "\\f2님이 혈맹포인트상자에서 \\fH[" + points + "]\\f2 포인트를 획득하였습니다."),
                                     Integer.MIN_VALUE, Integer.MAX_VALUE)) {
                                 for (User member : pointsClan.getOnlineClanMember()) {
                                     try {
-                                        l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(shared, member);
-                                        l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(systemShared, member);
+                                        CSharedBroadcast.sendRecipient(shared, member);
+                                        CSharedBroadcast.sendRecipient(systemShared, member);
                                     } catch (RuntimeException outputFailure) {
-                                        java.util.logging.Logger.getLogger(ClanRewardScrollItems.class.getName())
-                                                .log(java.util.logging.Level.WARNING,
+                                        Logger.getLogger(ClanRewardScrollItems.class.getName())
+                                                .log(Level.WARNING,
                                                         "Committed clan point notice failed: " + pc.getId(), outputFailure);
                                     }
                                 }
                             }
                         } catch (RuntimeException outputFailure) {
-                            java.util.logging.Logger.getLogger(ClanRewardScrollItems.class.getName())
-                                    .log(java.util.logging.Level.WARNING,
+                            Logger.getLogger(ClanRewardScrollItems.class.getName())
+                                    .log(Level.WARNING,
                                             "Committed clan point broadcast failed: " + pc.getId(), outputFailure);
                         }
                     } finally {

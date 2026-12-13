@@ -1,29 +1,29 @@
+// 도감 달성 기준과 업적을 연결하고 도감 갱신 일정을 관리한다.
 package l1j.server.server.model.monsterbook;
 
-import java.sql.Timestamp;
-import java.util.Calendar;
-import java.util.ArrayList;
 import java.sql.SQLException;
-import l1j.server.server.packets.Protocol.MainServer.Proto.MonsterBook.MonsterBookV2Info.DeckT;
-import l1j.server.server.shared.GameRandom;
-import l1j.server.server.storage.cached.CTransaction;
+import java.sql.Timestamp;
+import java.util.ArrayList;
+import java.util.Calendar;
 
 import l1j.server.DatabaseFactory;
-import l1j.server.server.model.world.CWorldWork;
-import l1j.server.server.model.monsterbook.MonsterBookCard;
-import l1j.server.server.model.monsterbook.WeeklyMonsterBookTimer;
-import l1j.server.server.model.monsterbook.UserMonsterBook;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.gametime.CGameTime;
+import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
+import l1j.server.server.model.world.CWorldWork;
+import l1j.server.server.packets.Protocol.MainServer.Proto.MonsterBook.MonsterBookV2Info.DeckT;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_CRITERIA_UPDATE_NOTI;
+import l1j.server.server.shared.GameRandom;
 import l1j.server.server.shared.PropertyReader;
 import l1j.server.server.shared.command.Command;
 import l1j.server.server.shared.command.CommandArgs;
 import l1j.server.server.shared.command.CommandTree;
+import l1j.server.server.storage.cached.CTransaction;
 import l1j.server.server.utils.CSpawnUtil;
 
 public class MonsterBookManager implements Command{
@@ -33,22 +33,22 @@ public class MonsterBookManager implements Command{
             _instance = new MonsterBookManager();
         return _instance;
     }
-    
+
     public static int criteriaIdToAchievementId(int criteria_id, int achievement_level){
         int result = (criteria_id - 1) * TrophyTable.LEVEL_COUNT + achievement_level;
         if(criteria_id > 577)
             result += 31;
         return result;
     }
-    
+
     public static int achievementIdToCriteriaId(int achievement_id){
         int temp = achievement_id;
         if(achievement_id >= 1763)
             temp -= 31;
-        
+
         return ((temp - 1) / TrophyTable.LEVEL_COUNT) + 1;
     }
-    
+
     public static int achievementIdToAchievementLevel(int achievement_id){
         int temp = achievement_id;
         if(achievement_id >= 1763){
@@ -56,7 +56,7 @@ public class MonsterBookManager implements Command{
         }
         return ((temp - 1) % TrophyTable.LEVEL_COUNT) + 1;
     }
-    
+
     public static void loadBqsUpdateCalendar(){
         try (var connection = DatabaseFactory.getInstance().getConnection();
                 var statement = connection.prepareStatement("select * from mbook_wq_startup");
@@ -78,10 +78,7 @@ public class MonsterBookManager implements Command{
             DatabaseFactory.logOperationFailure(MonsterBookManager.class, "loadBqsUpdateCalendar", failure);
         }
     }
-    
-    // Only the existing calendar worker/GM reset produces a generation.
-    // Retain the same candidate across a failed/ambiguous COMMIT: both
-    // writes are idempotent upserts, so a retry cannot randomly reroll it.
+
     private static Calendar pendingWeek;
     private static ArrayList<DeckT> pendingDecks;
 
@@ -122,8 +119,6 @@ public class MonsterBookManager implements Command{
             WeeklyMonsterBookDeckDB.PublishWeek(next, decks);
             pendingWeek = null;
             pendingDecks = null;
-            // Normal rollover refreshes stale users only. A same-date explicit
-            // reset retains the legacy forced-reset behavior.
             db.notifyUpdated(previous != null && Math.abs(previous.getTimeInMillis() - next.getTimeInMillis()) <= 1000L);
         } finally {
             BQS_IS_ONUPDATE_BOOKS = enabled;
@@ -131,8 +126,6 @@ public class MonsterBookManager implements Command{
     }
 
     public static void truncateBqsUpdateCalendar(){
-        // Replace the date and deck rows atomically instead of a separate
-        // autocommitting TRUNCATE followed by two independent writes.
         updateBqsUpdateCalendar();
     }
 
@@ -149,7 +142,7 @@ public class MonsterBookManager implements Command{
     private MonsterBookManager(){
         _commands = createCommand();
     }
-    
+
     public void run(){
         loadConfig();
         MonsterBookScript.getInstance();
@@ -160,10 +153,10 @@ public class MonsterBookManager implements Command{
         loadBqsUpdateCalendar();
         WeeklyMonsterBookTimer.getInstance().run();
     }
-    
+
     private void loadConfig(){
         PropertyReader reader = null;
-        try{	
+        try{
             reader = new PropertyReader("./config/mj_bookquestsystem.properties");
             BQS_UPDATE_STDHOUR = reader.readInt("UpdateStandardHour", "9");
             BQS_UPDATE_HOURS = reader.readInt("UpdateHours", "24");
@@ -192,7 +185,7 @@ public class MonsterBookManager implements Command{
         .add_command(createReloadConfigCommand())
         .add_command(createInitializedCommand());
     }
-    
+
     private CommandTree createCriteriaCommand(){
         return new CommandTree("도감", "몬스터북 관련 명령을 수행합니다.", null)
         .add_command(new CommandTree("리로드", "몬스터 도감 내 각종 데이터를 리로드합니다.", null)
@@ -219,7 +212,7 @@ public class MonsterBookManager implements Command{
                 User gm = args.getOwner();
                 if(pc == null){
                     args.notify("케릭터 이름 %s을(를) 찾을 수 없습니다.");
-                    return;					
+                    return;
                 }
                 CWorldWork.execute(new Runnable(){
                     @Override
@@ -249,28 +242,27 @@ public class MonsterBookManager implements Command{
                         String message = "운영자에 의해 몬스터 도감 정보가 초기화되었습니다. 몬스터는 갱신되나, 보상을 위해서는 리스하시기 바랍니다.";
                         int amount = 0;
                         try{
-                            try(var shared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
+                            try(var shared=new CAsyncSendConstBuffer(
        SC_SystemMessage.nativeWriter(message),Integer.MIN_VALUE,Integer.MAX_VALUE)) {
 for(User pc : CWorld.getInstance().getAllPlayers()){
                                 if(pc == null)
                                     continue;
-                                
+
                                 UserMonsterBook bqs = pc.GetMonsterBook();
                                 if(bqs == null)
                                     continue;
-                                
+
                                 ++amount;
                                 for (int criteriaId : bqs.resetProgress())
                                     SC_CRITERIA_UPDATE_NOTI.sendFields(pc, criteriaId, 0L);
                                 UserMonsterBookDB.UpdateMonsterBookToDB(bqs, false);
-                                l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(shared,pc);
+                                CSharedBroadcast.sendRecipient(shared,pc);
                             }
 }
                             gm.sendPackets(String.format("%d명의 캐릭터 도감정보를 초기화하였습니다.", amount));
                         }catch(Exception e){
                             e.printStackTrace();
                         }finally{
-                        //	message.clear();
                             BQS_IS_ONUPDATE_BOOKS = true;
                         }
                     }
@@ -278,7 +270,7 @@ for(User pc : CWorld.getInstance().getAllPlayers()){
             }
         });
     }
-    
+
     private CommandTree createV2Command(){
         return new CommandTree("주퀘", "주간퀘스트 관련 명령을 수행합니다.", null)
         .add_command(new CommandTree("리로드", "주간퀘스트 내 각종 데이터를 리로드합니다.", null)
@@ -305,7 +297,7 @@ for(User pc : CWorld.getInstance().getAllPlayers()){
                 User gm = args.getOwner();
                 if(pc == null){
                     args.notify("케릭터 이름 %s을(를) 찾을 수 없습니다.");
-                    return;					
+                    return;
                 }
                 final var session = pc.getNetConnection();
                 if (session == null || session.getActiveChar() != pc) {
@@ -341,7 +333,7 @@ for(User pc : CWorld.getInstance().getAllPlayers()){
             }
         });
     }
-    
+
     private CommandTree createSpawnCommand(){
         return new CommandTree("스폰", "북아이디를 기반으로 몬스터를 소환합니다.", new String[]{"북아이디", "마릿수"}){
             @Override
@@ -359,7 +351,7 @@ for(User pc : CWorld.getInstance().getAllPlayers()){
             }
         };
     }
-    
+
     private CommandTree createCharacterUpdateCommand(){
         return new CommandTree("케릭터업데이트", "보내온 북아이디에 해당하는 도감정보를 지정된 케릭터의 도감에서 업데이트 시킵니다.", new String[]{"케릭터이름", "북아이디", "변경시킬 수"}){
             @Override
@@ -373,13 +365,13 @@ for(User pc : CWorld.getInstance().getAllPlayers()){
                     args.notify("케릭터 이름 %s을(를) 찾을 수 없습니다.");
                     return;
                 }
-                
+
                 MonsterBookCard bqsInfo = MonsterBookScript.getInstance().GetCard(criteria_id);
                 if(bqsInfo == null){
                     args.notify(String.format("도감번호 %d을(를) 찾을 수 없습니다.", criteria_id));
                     return;
                 }
-                
+
                 CWorldWork.execute(new Runnable(){
                     @Override
                     public void run(){
@@ -402,7 +394,7 @@ for(User pc : CWorld.getInstance().getAllPlayers()){
             }
         };
     }
-    
+
     private CommandTree createReloadConfigCommand(){
         return new CommandTree("컨피그리로드", "도감 시스템에서 사용하는 컨픽을 리로드합니다.", null){
             @Override
@@ -413,7 +405,7 @@ for(User pc : CWorld.getInstance().getAllPlayers()){
             }
         };
     }
-    
+
     private CommandTree createInitializedCommand(){
         return new CommandTree("시스템초기화", "모든 도감 정보가 초기화됩니다.", null){
             @Override
@@ -422,7 +414,7 @@ for(User pc : CWorld.getInstance().getAllPlayers()){
             }
         };
     }
-    
+
     private static synchronized void resetSystem(CommandArgs args) {
         final boolean enabled = BQS_IS_ONUPDATE_BOOKS;
         BQS_IS_ONUPDATE_BOOKS = false;

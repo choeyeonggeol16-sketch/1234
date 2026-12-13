@@ -1,27 +1,26 @@
+// 초보자 장비 지급함을 열어 직업에 맞는 장비를 지급한다.
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.datatables.CObjectDB;
-import l1j.server.server.model.network.core.cs.packet.CDB;
-import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import java.util.ArrayList;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+
 import l1j.server.server.IdFactory;
-import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.network.core.cs.packet.CDB;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.templates.CItemConstInfo;
 
-/** Dedicated item-use handler extracted from a mixed domain. */
 final class StarterEquipmentGiftBox {
     private StarterEquipmentGiftBox() {}
 
     private static final Logger LOG = Logger.getLogger(StarterEquipmentGiftBox.class.getName());
-    // Seven supported classes: crown, knight, elf, wizard, dark elf, dragon knight, illusionist.
-    // Fixed rewards are retained once per JVM, rather than allocating arrays for each opening.
     private static final int[][] WEAPON = {
         { 1113, 169 },
         { 9, 62, 180 },
@@ -82,7 +81,6 @@ final class StarterEquipmentGiftBox {
             int itemId, int count, int enchant, int bless, int attr, boolean identified) {
         final CItemConstInfo template = CObjectDB.LoadItem().getTemplate(itemId);
         if (template == null || count <= 0) return false;
-        // createItem() publishes the item to CWorld before COMMIT. Build a detached image.
         final CItem item = new CItem(template, count);
         item.setId(IdFactory.getInstance().nextId());
         item.setCount(count);
@@ -95,7 +93,6 @@ final class StarterEquipmentGiftBox {
         announcements.add(granted);
         return true;
     }
-
 
     public static void openStarterKit(User pc, CItem source) {
         if (pc == null || source == null || source.getItemId() != 30071
@@ -126,23 +123,21 @@ final class StarterEquipmentGiftBox {
         try (CInventoryTransaction tx = CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
                 CacheD.accountOrderKey("item-use:", pc.getId()))) {
             if (!tx.debit(source, 1)) return;
-					for (int i = 0; i < Weapon.length; i++) { // 무기
+					for (int i = 0; i < Weapon.length; i++) {
 						if (!grant(tx, rewards, Weapon[i], 1, 9, 129, 3, true)) return;
 					}
-					for (int i = 0; i < Armor.length; i++) { // 방어구
+					for (int i = 0; i < Armor.length; i++) {
 						if (!grant(tx, rewards, Armor[i], 1, ArmorEnchant[i], 129, 0, true)) return;
 					}
-					for (int i = 0; i < Accessory.length; i++) { // 악세사리
+					for (int i = 0; i < Accessory.length; i++) {
 						if (!grant(tx, rewards, Accessory[i], 1, AccessoryEnchant[i], 129, 0, true)) return;
 					}
-					for (int i = 0; i < SpellBook.length; i++) { // 법서
+					for (int i = 0; i < SpellBook.length; i++) {
 						if (!grant(tx, rewards, SpellBook[i], 1, 0, 1, 0, false)) return;
 					}
 					if (!grant(tx, rewards, MagicDoll, 1, 0, 129, 0, false)) return;
-					if (!grant(tx, rewards, 30072, 200, 0, 129, 0, false)) return; // 단테스의
-					// 유물
-					// 주머니
-					if (!grant(tx, rewards, 40308, 2000000, 0, 1, 0, false)) return; // 아데나
+					if (!grant(tx, rewards, 30072, 200, 0, 129, 0, false)) return;
+					if (!grant(tx, rewards, 40308, 2000000, 0, 1, 0, false)) return;
 
             tx.onFailure(() -> SC_SystemMessage.send(pc, "장비 지급함 저장에 실패했습니다. 아이템을 확인해 주세요."));
             CDB.RequestUseItem(pc, tx, () -> {
@@ -154,8 +149,6 @@ final class StarterEquipmentGiftBox {
                         if (pc.getInventory().GetByServerID(reward.getId()) != null)
                             SC_ServerMessage.send(pc, 403, reward.getLogName());
                     } catch (RuntimeException notificationFailure) {
-                        // A disconnected client cannot undo a committed reward.
-                        // Still attempt the remaining rewards' notifications.
                         if (firstNotificationFailure == null)
                             firstNotificationFailure = notificationFailure;
                     }

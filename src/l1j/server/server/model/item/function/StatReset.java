@@ -1,3 +1,4 @@
+// 초기화 촛불 사용 조건을 확인하고 능력치 재분배 화면을 준비한다.
 package l1j.server.server.model.item.function;
 
 import java.sql.SQLException;
@@ -61,8 +62,6 @@ public final class StatReset {
         }
         if (pc.getReturnStat() != 0) return;
         try {
-            // The receipt's character lane drains this progression image first.
-            // A restart after the candle debit must be able to reopen the reset.
             if (!pc.saveIfReady()) {
                 SC_SystemMessage.send(pc, "다른 저장 처리가 끝난 뒤 다시 시도해 주세요.");
                 return;

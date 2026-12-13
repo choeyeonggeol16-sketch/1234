@@ -1,3 +1,4 @@
+// 탐 포인트 적립과 남은 이용 시간을 갱신하고 저장한다.
 package l1j.server.server.model.item.tam;
 
 import java.sql.Connection;
@@ -6,7 +7,6 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.util.Arrays;
-import l1j.server.server.storage.cached.CTransaction;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -14,10 +14,11 @@ import l1j.server.Config;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.Account;
 import l1j.server.server.storage.CacheD;
+import l1j.server.server.storage.cached.CTransaction;
 import l1j.server.server.utils.SQLUtil;
 
 public class CTam {
-	
+
     private static final Logger _log = Logger.getLogger(CTam.class.getName());
 
     private static final String SQL_SELECT_CHARS_BY_ACCOUNT =
@@ -35,7 +36,6 @@ public class CTam {
     private static final String SQL_SELECT_NEXT_TAM_DAY =
             "SELECT day FROM tam WHERE objid=? ORDER BY id ASC LIMIT 1";
 
-    // ====== (추가) encobjid 기반 취소/조회 ======
     private static final String SQL_SELECT_TAM_DAY_BY_ENC =
             "SELECT day FROM tam WHERE encobjid=? ORDER BY id ASC LIMIT 1";
 
@@ -48,12 +48,9 @@ public class CTam {
     private static final String SQL_SELECT_ACCOUNT_BY_OBJID =
             "SELECT account_name FROM characters WHERE objid=? LIMIT 1";
 
-    // =========================================================
-    // 온라인 TamController(30분)과 1:1로 맞춘 오프라인 정산값
-    // =========================================================
-    private static final long OFFLINE_TICK_MS = 60L * 60L * 1000L; // 30분
+    private static final long OFFLINE_TICK_MS = 60L * 60L * 1000L;
     private static int TAM_PER_TICK_PER_RING = Config.탐갯수;
-    
+
     private final Account owner;
 
     public CTam(Account owner) {
@@ -148,9 +145,6 @@ public class CTam {
         if (owner == null || owner.getName() == null) return;
         final String account = owner.getName();
         synchronized (owner) {
-            // The inventory receipt updates Tam_Point in SQL before its CIO
-            // callback updates the Account object. A snapshot written here
-            // would otherwise undo the committed item award.
             if (owner.isTamAwardPending()) return;
             final int point = owner.getTamPoint();
             CacheD.getInstance().submitDbJobOrdered(account, () -> {
@@ -168,9 +162,6 @@ public class CTam {
         }
     }
 
-    /** Absolute balance is idempotent; retries remain ahead of later
-     * account jobs, including receipt-backed rewards and reconnect reads.
-     * Called under the Account monitor before publishing the new balance. */
     public void SaveTimedReward(int point) {
         if (owner == null || !Thread.holdsLock(owner) || owner.isTamAwardPending()
                 || owner.getName() == null || point < 0)
@@ -264,10 +255,6 @@ public class CTam {
         return count;
     }
 
-    // =========================================================
-    // (기존 호환)
-    // =========================================================
-
     public boolean hasReservation(int objid) {
         Connection con = null;
         try {
@@ -308,11 +295,6 @@ public class CTam {
         }
     }
 
-    // =========================================================
-    //  encobjid 기반 취소/조회 + 계정 소유권 체크
-    // =========================================================
-
-    /** encobjid로 다음 예약 day 조회 (없으면 0) */
     public int Nexttam(String encobjid) {
         if (encobjid == null || encobjid.isEmpty()) return 0;
         try (Connection con = newCon();
@@ -325,7 +307,6 @@ public class CTam {
         return 0;
     }
 
-    /** encobjid로 예약 대상 objid 조회 (없으면 0) */
     public int TamCharid(String encobjid) {
         if (encobjid == null || encobjid.isEmpty()) return 0;
         try (Connection con = newCon();
@@ -338,7 +319,6 @@ public class CTam {
         return 0;
     }
 
-    /** encobjid 기준 예약 1개 삭제(취소) 성공 여부 */
     public boolean tamcancle(String encobjid) {
         if (encobjid == null || encobjid.isEmpty()) return false;
         try (Connection con = newCon();
@@ -349,7 +329,6 @@ public class CTam {
         return false;
     }
 
-    /** objid가 내 계정(owner) 소유인지 확인 */
     public boolean isMyAccountChar(int objid) {
         if (owner == null || owner.getName() == null) return false;
         if (objid <= 0) return false;
@@ -366,12 +345,7 @@ public class CTam {
         return false;
     }
 
-    // =========================================================
-    // 내부: 예약 pop + TamEndTime 연장
-    // =========================================================
-
     private Timestamp tryExtendByReservation(Connection con, int objid, long nowMs) throws SQLException {
-        // No write transaction for the common expired-with-no-reservation case.
         if (!hasWait(con, objid)) return null;
         if (!con.getAutoCommit()) throw new SQLException("Unexpected TAM transaction scope");
         con.setAutoCommit(false);
@@ -403,8 +377,6 @@ public class CTam {
             }
             throw failure;
         } finally {
-            // Never implicitly commit after an unresolved rollback. The caller
-            // closes the failed connection; Hikari retires/resets it.
             if (resolved) con.setAutoCommit(true);
         }
     }
@@ -428,7 +400,6 @@ public class CTam {
         return 0;
     }
 
-    // ===== CIO: non-blocking TAM cache =====
     private volatile long _cacheAtMs;
     private volatile int _cacheActiveCount;
     private volatile long _cacheRemainMs;
@@ -444,7 +415,6 @@ public class CTam {
         }
     }
 
-    // Call from an existing CacheD owner job, never from CIO.
     public void refreshCacheOnDbWorker() {
         final long version;
         synchronized (_cacheLock) {
@@ -485,8 +455,6 @@ public class CTam {
         }
     }
 
-    /** An invalidated or previously active account refreshes normally.
-     * A known-zero account creates no recurring DB work until invalidated. */
     public int getActiveCountForTimer() {
         final long now = System.currentTimeMillis();
         final long cachedAt = _cacheAtMs;
@@ -495,7 +463,6 @@ public class CTam {
         if (cachedAt == 0L || active > 0) {
             if (now - cachedAt >= CACHE_TTL_MS) requestCacheRefresh();
         }
-        // Never award from an invalidated count or after its earliest ring expired.
         if (cachedAt == 0L || _cacheAtMs != cachedAt || active <= 0
                 || remaining <= 0L || now - cachedAt >= remaining) return 0;
         return active;

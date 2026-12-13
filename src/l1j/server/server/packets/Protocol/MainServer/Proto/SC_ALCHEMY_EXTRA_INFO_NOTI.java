@@ -1,20 +1,13 @@
+// 마법인형 합성에 필요한 추가 정보를 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import java.util.LinkedList;
 import java.util.Map;
 
 import l1j.server.server.model.Instance.CMagicDoll;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 
-/**
- * SC_ALCHEMY_EXTRA_INFO_NOTI (0x0080) — 소환중인 인형(펫볼) 목록
- *  1 summoned_petball_item_id repeated int32
- */
 public final class SC_ALCHEMY_EXTRA_INFO_NOTI extends ProtoPacket {
 
     private final LinkedList<Integer> _petballIds;
@@ -40,11 +33,9 @@ public final class SC_ALCHEMY_EXTRA_INFO_NOTI extends ProtoPacket {
     @Override
     protected void body(ProtoWriter w) {
         for(int id : _petballIds)
-            w.int32(1, id);  
+            w.int32(1, id);
     }
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, LinkedList<Integer> _petballIds) {
         for (int id : _petballIds) w.int32(1, id);
     }

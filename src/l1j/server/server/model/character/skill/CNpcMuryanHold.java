@@ -1,11 +1,12 @@
+// 무리안의 속박 스킬 시전과 해제를 처리한다.
 package l1j.server.server.model.character.skill;
 
 import java.util.Iterator;
 
 import l1j.server.server.model.AreaBasedRule;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CCreature;
 import l1j.server.server.model.character.skill.CSkillEffectActivation.HandlerResult;
 import l1j.server.server.model.character.skill.CSkillEffectPumpEnd.StopResult;
 import l1j.server.server.model.character.skill.core.DurationResolver;

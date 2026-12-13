@@ -1,34 +1,36 @@
+// 화면의 확인 응답에 따라 대기 중인 작업을 처리한다.
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.server.model.character.transform.TransformType;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import l1j.server.Config;
-import l1j.server.server.Account;
 import l1j.server.server.datatables.ExpTable;
-import l1j.server.server.model.character.transform.CTransformDB;
+import l1j.server.server.model.CHauntedHouse;
+import l1j.server.server.model.CPledge;
+import l1j.server.server.model.CRacing;
+import l1j.server.server.model.CReplyChecker;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CPledge;
-import l1j.server.server.model.CReplyChecker;
-import l1j.server.server.model.inventory.CTrade;
-import l1j.server.server.model.CHauntedHouse;
-import l1j.server.server.model.inventory.CInventoryTransaction;
-import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.character.transform.CTransform;
-import l1j.server.server.model.CRacing;
-import l1j.server.server.model.CWorld;
 import l1j.server.server.model.ai.core.WorldCollisionHash;
-import l1j.server.server.model.character.combat.statistics.CUserKillDeathInfo;
 import l1j.server.server.model.character.combat.statistics.CUserKillDeathDB;
+import l1j.server.server.model.character.combat.statistics.CUserKillDeathInfo;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.CSkillUse;
 import l1j.server.server.model.character.survey.SurveySystemLoader;
-import l1j.server.server.model.item.Card.CCardAdd;
+import l1j.server.server.model.character.transform.CTransform;
+import l1j.server.server.model.character.transform.CTransformDB;
+import l1j.server.server.model.character.transform.TransformType;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.inventory.CTrade;
 import l1j.server.server.model.item.CItemId;
+import l1j.server.server.model.item.Card.CCardAdd;
 import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CUserSocket;
@@ -40,11 +42,14 @@ import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.npc.spawn.boss.BossTeleportInvites;
+import l1j.server.server.model.world.residence.CAuctionTransaction;
 import l1j.server.server.model.world.siege.War;
 import l1j.server.server.model.world.siege.WarFactory;
+import l1j.server.server.packets.Protocol.MainServer.Indun.Proto.GludioDungeonPackets;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.storage.cached.CUser.CharacterSnapshot;
+
 public final class CS_Attr {
 
 	public static final int MSGCODE_622_BOSS 				= 1;
@@ -58,7 +63,6 @@ public final class CS_Attr {
 	public static final int MSGCODE_NO 			= 0;
 	public static final int MSGCODE_YES 			= 1;
 
-
 	private CS_Attr() {
 	}
 
@@ -66,8 +70,8 @@ public final class CS_Attr {
         return pc == null || pc.isItemTransferBusy() || pc.isTradeResolving() || pc.getTradeID() != 0;
     }
     private static void confirmationFailed(User pc, RuntimeException failure) {
-        java.util.logging.Logger.getLogger(CS_Attr.class.getName()).log(
-                java.util.logging.Level.WARNING, "Confirmation economy preparation failed", failure);
+        Logger.getLogger(CS_Attr.class.getName()).log(
+                Level.WARNING, "Confirmation economy preparation failed", failure);
         SC_SystemMessage.send(pc, "처리를 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.");
     }
 
@@ -86,9 +90,6 @@ public final class CS_Attr {
         }
     }
 
-    /** Cost and persisted K/D image are committed together. Positive PVP events
-     * that arrive while SQL is pending remain as deltas after the reset.
-     */
     public static void resetKillDeath(User pc, CItem item,
             boolean resetKill, boolean resetDeath) {
         if (unavailable(pc) || item == null || (!resetKill && !resetDeath)) return;
@@ -143,8 +144,6 @@ public final class CS_Attr {
         if (pc.getLawful() >= 0) cost = (long) (cost * 0.7);
         if (cost <= 0 || cost > Integer.MAX_VALUE) return;
         try {
-            // Serialize the current character state before the economy receipt;
-            // construct the immutable save directly, without pc.save's other I/O.
             CacheD.getInstance().saveCharacter(new CharacterSnapshot(pc));
             try (CInventoryTransaction tx = CInventoryTransaction.begin(pc,
                     CacheD.accountOrderKey("experience-recovery:" + owner))) {
@@ -157,8 +156,6 @@ public final class CS_Attr {
                     if (pc.getExp() != before || pc.getExpRes() != 1 || pc.getLevel() != level)
                         throw new IllegalStateException("Experience recovery memory preimage changed");
                     pc.setExp(target); pc.setExpRes(0);
-                    // Same-level packet/buff refresh only. The old levelUp path
-                    // has extra random stats/quest/item mutations outside receipt.
                     pc.onChangeExp();
                 });
             }
@@ -187,7 +184,7 @@ public final class CS_Attr {
 
 		if (attrcode == 622) {
 			switch(msgIdx){
-			case 2: // Retired dialog ID. Do not consume another pending confirmation.
+			case 2:
 				return;
 			case MSGCODE_622_KDINIT:
                 CItem resetItem = pc.getKillDeathInitializeItem();
@@ -215,8 +212,6 @@ public final class CS_Attr {
 				}
 				pc.setNameInstance(null);
 				return;
-            // Confirmation packets must use the same durable item/account receipt
-            // as direct item use. Never mutate Account or debit inventory here.
             case MSGCODE_622_Card2:
                 if (c == MSGCODE_YES) CCardAdd.legend1(pc);
                 else pc.setCollecItem(null);
@@ -244,15 +239,13 @@ public final class CS_Attr {
 				SurveySystemLoader.getInstance().submitSurvey(pc, msgIdx, c == 1);
 				return;
 			}
-            // No active friend-confirmation producer uses this retired dialog.
-            // Unknown 622 replies must not consume another action's temp ID.
             return;
 		}
 
 		switch (attrcode) {
         case 6008:
             if (msgIdx == 48) {
-                l1j.server.server.packets.Protocol.MainServer.Indun.Proto.GludioDungeonPackets.handleInviteResponse(pc,c==MSGCODE_YES);
+                GludioDungeonPackets.handleInviteResponse(pc,c==MSGCODE_YES);
             }
             return;
 		case 180:
@@ -382,7 +375,7 @@ public final class CS_Attr {
                         || ownClan.getHouseId() != houseId) {
                     SC_SystemMessage.send(pc, "아지트 이름 변경 권한이 없습니다.");
                 } else {
-                    l1j.server.server.model.world.residence.CAuctionTransaction.renameHouse(pc, houseId, name);
+                    CAuctionTransaction.renameHouse(pc, houseId, name);
                 }
 			}
 			break;
@@ -440,7 +433,7 @@ public final class CS_Attr {
 							|| CRacing.getInstance().getGameStatus() == CRacing.STATUS_READY) {
 						int locx = 32767 + GameRandom.nextInt(2);
 						int locy = 32848 + GameRandom.nextInt(2);
-						
+
 						CSkillUse.cast(
 								pc,
 								CSkillId.CANCELLATION,
@@ -450,7 +443,7 @@ public final class CS_Attr {
 								null,
 								0,
 								CSkillUse.TYPE_LOGIN);
-						
+
 						pc.TeleportToLocation(locx, locy, 5143, 5, 169, true, false);
 					}
 				} else if (CHauntedHouse.getInstance().isMember(pc) && pc.getMapId() != 5140) {
@@ -468,7 +461,7 @@ public final class CS_Attr {
 								null,
 								0,
 								CSkillUse.TYPE_LOGIN);
-						
+
 						pc.Transform(6284, 600, TransformType.LOGIN, false);
 						pc.TeleportToLocation(32722, 32830, 5140, 2, 169, true, false);
 					}

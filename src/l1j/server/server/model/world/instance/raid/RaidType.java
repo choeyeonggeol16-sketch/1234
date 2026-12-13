@@ -1,39 +1,38 @@
+// 레이드 종류별 입장 위치와 정원, 제한 시간을 정의한다.
 package l1j.server.server.model.world.instance.raid;
 
-import l1j.server.server.model.item.CDefinitionScript;
-
 import java.sql.ResultSet;
+import java.util.function.BooleanSupplier;
 
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.model.world.instance.raid.objects.RaidAntaras;
 import l1j.server.server.model.world.instance.raid.objects.RaidFafurion;
 import l1j.server.server.model.world.instance.raid.objects.RaidRindvior;
 import l1j.server.server.model.world.instance.raid.objects.RaidValakas;
 
-/** 레이드 타입에 대한 템플릿을 정의한 클래스 **/
 public class RaidType {
 	public static final String 	TB_NAME 		= "mjraid_types";
-	
-	/** 레이드 ID를 나타낸다. **/
-	public static final int		RID_ANTARAS 	= 1;	// 안타라스
-	public static final int		RID_FAFURION	= 2;	// 파푸리온
-	public static final int		RID_RINDVIOR	= 3;	// 린드비오르
-	public static final int		RID_VALAKAS		= 4;	// 발라카스
-	
-	private int 	_id;		// raid id.
-	private String 	_name;		// raid name.
-	private int		_portalId;	// 레이드에 입장하기 위한 매개체npc의 id.
-	private int		_maxUser;	// 레이드에 입장할 수 있는 최대 인원 수.
-	private int		_inputMid;	// 입장 시 이동 될 mapId
-	private int		_inputX;	// 입장 시 이동 될 X좌표
-	private int		_inputY;	// 입장 시 이동 될 Y좌표
-	private int		_outMid;	// 아웃 시 이동 될 mapId.
-	private int		_outX;		// 아웃 시 이동 될 x
-	private int		_outY;		// 아웃 시 이동 될 y
-	private int		_movX;		// 대기 방에서 레이드 장소로 이동 시 이동 될 X좌표
-	private int		_movY;		// 대기 방에서 레이드 장소로 이동 시 이동 될 Y좌표
-	private long	_raidTime;	// 레이드 시간.
-	
+
+	public static final int		RID_ANTARAS 	= 1;
+	public static final int		RID_FAFURION	= 2;
+	public static final int		RID_RINDVIOR	= 3;
+	public static final int		RID_VALAKAS		= 4;
+
+	private int 	_id;
+	private String 	_name;
+	private int		_portalId;
+	private int		_maxUser;
+	private int		_inputMid;
+	private int		_inputX;
+	private int		_inputY;
+	private int		_outMid;
+	private int		_outX;
+	private int		_outY;
+	private int		_movX;
+	private int		_movY;
+	private long	_raidTime;
+
 	public boolean setInformation(ResultSet rs) {
 	    return readInformation(CDefinitionScript.Row.jdbc(rs));
 	}
@@ -47,40 +46,40 @@ public class RaidType {
 		try{
 			column		= "id";
 			_id 		= rs.getInt(column);
-			
+
 			column 		= "name";
 			_name		= rs.getString(column);
-			
+
 			column		= "portal_id";
 			_portalId	= rs.getInt(column);
-			
+
 			column		= "max_user";
 			_maxUser	= rs.getInt(column);
-			
+
 			column		= "input_mapId";
 			_inputMid	= rs.getInt(column);
-			
+
 			column		= "input_x";
 			_inputX		= rs.getInt(column);
-			
+
 			column		= "input_y";
 			_inputY		= rs.getInt(column);
-			
+
 			column		= "out_mapId";
 			_outMid		= rs.getInt(column);
-			
+
 			column		= "out_x";
 			_outX		= rs.getInt(column);
-			
+
 			column		= "out_y";
 			_outY		= rs.getInt(column);
-			
+
 			column		= "mov_x";
 			_movX		= rs.getInt(column);
-			
+
 			column		= "mov_y";
 			_movY		= rs.getInt(column);
-			
+
 			column		= "raid_time";
 			_raidTime	= rs.getLong(column);
 		}catch(Exception e){
@@ -92,74 +91,74 @@ public class RaidType {
 		}
 		return true;
 	}
-	
+
 	public int getId(){
 		return _id;
 	}
 	public void setId(int i){
 		_id = i;
 	}
-	
+
 	public String getName(){
 		return _name;
 	}
 	public void setName(String s){
 		_name = s;
 	}
-	
+
 	public int getPortalId(){
 		return _portalId;
 	}
-	
+
 	public int getMaxUser(){
 		return _maxUser;
 	}
-	
+
 	public long getRaidTime(){
 		return _raidTime;
 	}
-	
+
 	public int getInputMapId(){
 		return _inputMid;
 	}
-	
+
 	public int getInputX(){
 		return _inputX;
 	}
-	
+
 	public int getInputY(){
 		return _inputY;
 	}
-	
+
 	public int getOutMapId(){
 		return _outMid;
 	}
-	
+
 	public int getOutX(){
 		return _outX;
 	}
-	
+
 	public int getOutY(){
 		return _outY;
 	}
-	
+
 	public void inputRaid(User pc, int mid){
 		pc.TeleportToLocation(_inputX, _inputY, mid, 5, 169, true, false);
 	}
-	
+
 	public void outRaid(User pc){
 		pc.TeleportToLocation(_outX, _outY, _outMid, 5, 169, true, false);
 	}
-	
+
 	public void move(User pc, int mid){
 		pc.TeleportToLocation(_movX, _movY, mid, 5, 169, true, false);
 	}
-	
+
 	public void create(User pc) {
         create(pc, () -> true);
     }
 
-    public boolean create(User pc, java.util.function.BooleanSupplier accept){
+    public boolean create(User pc, BooleanSupplier accept){
 		RaidObject obj = null;
 		switch(_id){
 		case RID_ANTARAS:
@@ -175,13 +174,12 @@ public class RaidType {
 			obj = new RaidValakas(pc, this);
 			break;
 		default:
-			// error message.
 			break;
 		}
-		
+
 		return obj != null && RaidSpace.getInstance().startInstance(obj, accept);
 	}
-	
+
 	@Override
 	public String toString(){
 		StringBuilder sb = new StringBuilder(128);

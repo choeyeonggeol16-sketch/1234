@@ -1,7 +1,8 @@
+// 대상을 향해 이동할 때 거리와 대상의 유효성, 근접 공격 위치를 확인한다.
 package l1j.server.server.model.npc.ai.action;
 
-import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.CCreature;
+import l1j.server.server.model.Instance.CNPC;
 
 final class CMoveToTargetActionBase {
     private CMoveToTargetActionBase() {

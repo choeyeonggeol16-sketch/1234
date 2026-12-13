@@ -1,3 +1,4 @@
+// 지역 제한을 확인하고 캐릭터 이름 변경을 요청한다.
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.Instance.User;
@@ -6,7 +7,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_ChangeCharName;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 
-/** Dedicated item action; original transaction and effect ordering preserved. */
 final class NameChangeRequestItemUse {
     private NameChangeRequestItemUse() {}
 

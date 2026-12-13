@@ -1,68 +1,76 @@
+// 플레이어의 장비 슬롯과 착용 효과, 장비 교체를 관리한다.
 package l1j.server.server.model.inventory;
 
-import l1j.server.server.model.character.transform.CTransform;
-import l1j.server.server.model.character.transform.CTransformDB;
-import l1j.server.server.model.character.transform.CTransformCombatData;
-import l1j.server.server.model.character.transform.TransformType;
-import static l1j.server.server.model.inventory.EquipmentTraits.Flag.*;
+import static l1j.server.server.model.inventory.EquipmentTraits.Flag.CHARGED_POLYMORPH;
+import static l1j.server.server.model.inventory.EquipmentTraits.Flag.CLASS_DEPENDENT_BONUS;
+import static l1j.server.server.model.inventory.EquipmentTraits.Flag.FIXED_ARMOR_AC;
+import static l1j.server.server.model.inventory.EquipmentTraits.Flag.HALPHAS;
+import static l1j.server.server.model.inventory.EquipmentTraits.Flag.INVISIBILITY;
+import static l1j.server.server.model.inventory.EquipmentTraits.Flag.MAP_BREATH_ICON;
+import static l1j.server.server.model.inventory.EquipmentTraits.Flag.NONNEGATIVE_ENCHANT_AC;
+import static l1j.server.server.model.inventory.EquipmentTraits.Flag.NO_WIS_ARMOR_MP;
+import static l1j.server.server.model.inventory.EquipmentTraits.Flag.WATER_BREATHING;
 
+import gnu.trove.set.hash.TIntHashSet;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
-import gnu.trove.set.hash.TIntHashSet;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CCreature;
 import l1j.server.server.model.character.combat.CItemTriggerSkills;
 import l1j.server.server.model.character.skill.BraveSpeedEffects;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.MovementSpeedEffects;
 import l1j.server.server.model.character.skill.passive.PassiveID;
+import l1j.server.server.model.character.transform.CTransform;
+import l1j.server.server.model.character.transform.CTransformCombatData;
+import l1j.server.server.model.character.transform.CTransformDB;
+import l1j.server.server.model.character.transform.TransformType;
+import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.item.EquipmentBlessing;
 import l1j.server.server.model.item.ItemCondition;
 import l1j.server.server.model.item.ItemEffectRegistry;
 import l1j.server.server.model.item.ItemStat;
-import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.item.function.ItemBonusHooks;
 import l1j.server.server.model.item.proc.CItemTriggerSkill;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus2;
-import l1j.server.server.model.network.core.sc.packet.SC_Weight;
-import l1j.server.server.packets.Protocol.MainServer.Proto.SC_CHAR_STAT;
 import l1j.server.server.model.network.core.sc.packet.SC_Ability;
 import l1j.server.server.model.network.core.sc.packet.SC_AddSkill;
+import l1j.server.server.model.network.core.sc.packet.SC_CharVisualUpdate;
 import l1j.server.server.model.network.core.sc.packet.SC_DelSkill;
+import l1j.server.server.model.network.core.sc.packet.SC_EquipmentWindow;
 import l1j.server.server.model.network.core.sc.packet.SC_InventoryIcon;
+import l1j.server.server.model.network.core.sc.packet.SC_ItemName;
 import l1j.server.server.model.network.core.sc.packet.SC_ItemStatus;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
+import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus2;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
-import l1j.server.server.model.network.core.sc.packet.SC_EquipmentWindow;
 import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
+import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillHaste;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillIconBlessOfEva;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import l1j.server.server.model.network.core.sc.packet.SC_CharVisualUpdate;
-import l1j.server.server.model.network.core.sc.packet.SC_ItemName;
-import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.network.core.sc.packet.SC_Weight;
+import l1j.server.server.packets.Protocol.MainServer.Proto.SC_CHAR_STAT;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.templates.CItemConstInfo;
-import l1j.server.server.utils.eKind;
+
 public final class CUserEquipment {
-    private static final java.util.logging.Logger NOTICE_LOG =
-            java.util.logging.Logger.getLogger(CUserEquipment.class.getName());
+    private static final Logger NOTICE_LOG =
+            Logger.getLogger(CUserEquipment.class.getName());
 
     private void equipmentNoticeFailed(RuntimeException notice) {
-        NOTICE_LOG.log(java.util.logging.Level.WARNING,
+        NOTICE_LOG.log(Level.WARNING,
                 "Equipment notice failed: " + _owner.getId(), notice);
     }
 
-    /** A real mutation failure cannot be repaired by blindly applying the inverse:
-     * some effects (HP clamps, buff removal, committed receipts) are not reversible.
-     * Let login/receipt recovery own their failures; retire an ordinary live actor. */
     private void equipmentMutationFailed(RuntimeException failure, boolean loaded) {
-        NOTICE_LOG.log(java.util.logging.Level.SEVERE,
+        NOTICE_LOG.log(Level.SEVERE,
                 "Equipment mutation failed: " + _owner.getId(), failure);
         if (loaded || CacheD.isItemTransferReplaying()) return;
         final var session = _owner.getNetConnection();
@@ -74,9 +82,6 @@ public final class CUserEquipment {
         }
     }
 
-
-    // Only a synchronous preset swap on the inventory gate owner may defer UI.
-    // No game-state mutation, persistence or equipment-slot notification is deferred.
     private static final int PRESET_UI_ACTIVE = 1 << 30;
     public static final int PRESET_UI_PRIMARY = 1, PRESET_UI_STR = 1 << 1,
             PRESET_UI_CON = 1 << 2, PRESET_UI_DEX = 1 << 3, PRESET_UI_INT = 1 << 4,
@@ -100,11 +105,6 @@ public final class CUserEquipment {
         return true;
     }
 
-    /**
-     * A pure equipped-flag change on ordinary equipment changes only its
-     * view-name suffix. Keep full status for any potentially dynamic tooltip,
-     * for non-preset callers, and across set-definition reloads.
-     */
     boolean canUsePresetNameOnly(CItem item) {
         if ((presetUiState & PRESET_UI_ACTIVE) == 0 || !_owner.getInventory().isEquipmentChangeOwner()
                 || item == null || item.getCount() != 1 || !item.isIdentified()
@@ -157,7 +157,6 @@ public final class CUserEquipment {
     }
 
 	private final User _owner;
-	// PC 전용 장비 슬롯 추적
 	private static final int RING_WINDOW_SLOTS = 4;
 	private static final int EARRING_WINDOW_SLOTS = 2;
 	private static final int RUNE_WINDOW_SLOTS = 3;
@@ -169,7 +168,6 @@ public final class CUserEquipment {
 	private long invisibleGearRemovedAtMs;
 	private volatile long equipmentSpellMask;
     private volatile CItemTriggerSkills itemTriggerSkills;
-    // Read and written by the existing victim controller; gear changes do not reset it.
     private long lindviorReuseDeadline;
     private long halphasBlessingReuseDeadline;
 
@@ -217,7 +215,6 @@ public final class CUserEquipment {
 	private enum ClassArmorBonus { MELEE, MAGIC, BOW }
 
 	private static final ClassArmorBonus[] CLASS_ARMOR_BONUSES = ClassArmorBonus.values();
-	// Object ID and applied class option for state-dependent armor only.
 	private int[] appliedArmorBonuses;
 	private int appliedArmorBonusSize;
 
@@ -244,7 +241,6 @@ public final class CUserEquipment {
         final CUserInventory inventory = _owner.getInventory();
         if (!inventory.tryBeginEquipmentChange()) return;
         try {
-            // Reject a stale request before it can retire the currently worn item.
             if (inventory.GetByServerID(item.getId()) != item || item.getItem() != template) return;
             if (type == 2 && !item.isEquipped()) {
                 if (!EquipRules.canUseByClass(_owner, template)) {
@@ -364,7 +360,6 @@ public final class CUserEquipment {
             boolean equipped, boolean loaded, boolean changingWeapon) {
         if (item == null) return;
         final CUserInventory inventory = _owner.getInventory();
-        // Receipt replay already owns the inventory reservation.
         final boolean reserve = !CacheD.isItemTransferReplaying();
         if (reserve && !inventory.tryBeginEquipmentChange()) return;
         try {
@@ -409,7 +404,6 @@ public final class CUserEquipment {
             } finally {
                 if (!item.isEquipped()) _owner.stopEquipmentTimer(item);
             }
-            // A set polymorph may synchronously remove the newly applied item.
             if (!item.isEquipped()) return;
             if (!loaded && weapon && getWeaponCount() == 2) {
                 try { SC_SkillSound.send(_owner, _owner.getId(), 12534); }
@@ -429,9 +423,6 @@ public final class CUserEquipment {
         }
         sendEquipmentChanged(inventory, item, loaded, changingWeapon, weapon);
         if (!equipped && (weapon || type == 2)) {
-            // Enchant, registered and set effects retire after the base-stat
-            // notification. Publish the final SP/MR, including committed deletes.
-            // Preset swaps already coalesce this packet on the equipment owner.
             EquipmentEnchantOptions.sendSpMr(_owner);
         }
     }
@@ -440,8 +431,6 @@ public final class CUserEquipment {
         item.setEquipped(equipped);
         if (!persist || CacheD.isItemTransferReplaying()) return;
         try {
-            // A receipt admitted after this equipment gate must follow this
-            // snapshot on the same CacheD owner lane before checking its preimage.
             CacheD.getInstance().saveEquipmentState(item);
         } catch (RuntimeException failure) {
             item.setEquipped(!equipped);
@@ -449,7 +438,6 @@ public final class CUserEquipment {
         }
     }
 
-    /** A queued delete already owns the row; complete only its worn-state teardown. */
     void retireDeletedEquipment(CItem item) {
         applyEquipment(_owner.getInventory(), item, false, false, false, _owner.getType(), false);
     }
@@ -528,8 +516,6 @@ public final class CUserEquipment {
                 restoreEquippedItem(inventory, item, false);
             }
 
-            // Older saves classified this glove as leggings. Restore a real
-            // glove first so both effects cannot accumulate on the same slot.
             if (restoreRelocatedGlove) {
                 for (int i = 0, size = loadedEquipment.size(); i < size; i++) {
                     final CItem item = loadedEquipment.get(i);
@@ -577,7 +563,6 @@ public final class CUserEquipment {
                 : CTransformCombatData.weaponAction(_owner, primary));
     }
 
-    /** Transform callers hold the existing inventory equipment gate. */
     public int removeIncompatibleForTransform(CTransform form, Object source) {
         if (form == null) return 29;
         CItem primary = getWeapon();
@@ -673,7 +658,6 @@ public final class CUserEquipment {
         try {
             sent = SC_EquipmentWindow.send(_owner, itemId, accessoryWindowIndex(index), equipped);
         } finally {
-            // Keep a sent-state copy only when the transport refused a frame.
             if (!sent) {
                 lastSentAccessories = accessorySlots.clone();
                 lastSentAccessories[index] = previous;
@@ -714,7 +698,6 @@ public final class CUserEquipment {
 		final int mainIndex = SC_EquipmentWindow.EQUIPMENT_INDEX_WEAPON;
 		final int offIndex = SC_EquipmentWindow.EQUIPMENT_INDEX_SHIELD;
 
-		// Empty both stale slots before putting an axe into its new position.
 		if (displayedPrimaryWeapon != 0 && displayedPrimaryWeapon != primaryId) {
 			if (!SC_EquipmentWindow.send(_owner, displayedPrimaryWeapon, mainIndex, false)) return;
 			displayedPrimaryWeapon = 0;
@@ -732,9 +715,6 @@ public final class CUserEquipment {
 		}
 	}
 
-    /**
-     * 슬롯 추적 배열 초기화.
-     */
     private void resetSlotTracking() {
         displayedPrimaryWeapon = 0;
         displayedSecondaryWeapon = 0;
@@ -748,7 +728,6 @@ public final class CUserEquipment {
         resetSlotTracking();
     }
 
-    /** Rebuild the login equipment window from applied slots, not inventory rows. */
     void sendEquipmentWindow(CUserInventory inventory) {
         if (!inventory.tryBeginEquipmentChange())
             throw new IllegalStateException("Equipment window restore busy: " + _owner.getId());
@@ -797,10 +776,8 @@ public final class CUserEquipment {
 	public boolean canUseSecondWeaponBySlayer(final CItem left, final CItem right) {
 	    if (_owner == null || left == null || right == null) return false;
 
-	    // 슬레이어 패시브
 	    if (!_owner.isPassive(PassiveID.SLAYER.toInt())) return false;
 
-	    // type1 == 11, type == 6 (한손도끼)
 	    if (left.getItem() == null || right.getItem() == null) return false;
 
 	    return left.getItem().getType1() == 11
@@ -909,7 +886,6 @@ public final class CUserEquipment {
 		return item != null && item.isEquipped() && item.getItem().getMaxUseTime() > 0;
 	}
 
-
     private void setArmor(CItem armor) {
         final CItemConstInfo item = armor.getItem();
         final int itemId = item.getItemId();
@@ -967,7 +943,6 @@ public final class CUserEquipment {
 			try { SC_InventoryIcon.icoEnd(_owner, CSkillId.할파스); }
 			catch (RuntimeException notice) { equipmentNoticeFailed(notice); }
 		}
-
 
         if (_owner.getTransformEquipmentSource() == weapon) _owner.CancelTransform();
         applyWeaponBlessBonus(weapon, -1);
@@ -1041,7 +1016,6 @@ public final class CUserEquipment {
         catch (RuntimeException notice) { equipmentNoticeFailed(notice); }
     }
 
-	// Inventory owns the equipped flag and persistence. This stage owns slot and effect changes.
 	void equipItem(CItem equipment) {
 		final CItemConstInfo item = equipment.getItem();
 		final int type = item.getType2();
@@ -1082,15 +1056,12 @@ public final class CUserEquipment {
         if (type == 1 && traits.morph() != 0 && equipment.isEquipped()) {
             _owner.Transform(traits.morph(), 0, TransformType.ITEM_MAGIC, false, equipment);
         }
-		// A set polymorph can synchronously unequip gear. Complete this item's
-		// own options and callbacks before exposing that transition.
 		if (equipment.isEquipped()
 				&& ValidateSetItem(item.getItemId(), true, type == 2 && item.getType() == 9, true)) {
 			try { SC_SPMR.send(_owner); }
 			catch (RuntimeException notice) { equipmentNoticeFailed(notice); }
 		}
 		refreshSetDefinitions(CSetItem.currentDefinitions());
-		// The last charge can still activate the set's polymorph on this equip.
 		if (type == 2 && traits.has(CHARGED_POLYMORPH) && equipment.getChargeCount() != 0) {
 			equipment.setChargeCount(equipment.getChargeCount() - 1);
 			_owner.getInventory().updateItem(equipment, CUserInventory.COL_CHARGE_COUNT);
@@ -1451,7 +1422,6 @@ public final class CUserEquipment {
 		ValidateSetItem(itemId, false, false, true);
 	}
 
-    /** The existing character owner heartbeat retries after an inventory receipt releases its gate. */
     public void RefreshSetDefinitionsFromOwner() {
         if (setDefinitions == null || _owner.isLogoutStarted()) return;
         final CSetItem.Definitions current = CSetItem.currentDefinitions();
@@ -1492,8 +1462,6 @@ public final class CUserEquipment {
             }
         }
 
-        // Commit the numeric replacement before publishing the receipt; publish
-        // before an equipment polymorph can recursively unequip items.
         CSetItem.replaceEffects(_owner, previousSets, nextSets);
         activeSets = nextSets;
         setDefinitions = next;
@@ -1515,8 +1483,6 @@ public final class CUserEquipment {
     }
 
     private void refreshSetPolymorph(CSetItem newPolymorph) {
-        // Transform may synchronously unequip other items. A mutation or
-        // persistence failure must reach the enclosing equipment recovery.
         if (_owner.getTransformEquipmentSource() instanceof CSetItem previous) {
             final CSetItem replacement = findSet(activeSets, previous.id);
             if (replacement != null && previous.polyId == replacement.polyId) {
@@ -1597,8 +1563,6 @@ public final class CUserEquipment {
 		final boolean markSecond = refreshSetItemDisplay(getWeapon(), mainItemId, active, resend);
 		refreshSetItemDisplay(getSecondWeapon(), mainItemId, markSecond, resend);
 	}
-
-
 
 	private boolean refreshSetItemDisplay(CItem item, int itemId, boolean markNext, boolean resend) {
 		if (item == null || item.getItemId() != itemId) return markNext;

@@ -1,3 +1,4 @@
+// 월드 작업을 즉시 실행하거나 지정한 시각과 주기에 맞춰 예약한다.
 package l1j.server.server.model.world;
 
 import java.util.ArrayDeque;
@@ -9,12 +10,10 @@ import java.util.logging.Logger;
 
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.CNPC;
-
-import l1j.server.server.model.network.thread.CServerTimer;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
+import l1j.server.server.model.network.thread.CServerTimer;
 import l1j.server.server.task.COwnedWork;
 
-/** World-wide work such as rebuilds, multi-actor settlement and blocking administrative work. */
 public final class CWorldWork {
     private static final COwnedWork WORK = new COwnedWork("RKern-World-",
             Math.clamp(Runtime.getRuntime().availableProcessors(), 4, 16), 32_768, 65_536);
@@ -56,18 +55,12 @@ public final class CWorldWork {
         return CServerTimer.fixedDelayOnShard(WORK, 0, action, delayMs, intervalMs);
     }
 
-    /**
-     * Callers own deduplication. Use static callbacks or capture primitive
-     * generations only. Resolve the actor by world identity at execution time.
-     * The optional abandonment callback must be nonblocking.
-     */
     public static void scheduleActorTimer(long identity, long delayMs, LongConsumer action,
             LongConsumer onAbandon) {
         if (identity == 0L || delayMs <= 0L || action == null) throw new IllegalArgumentException();
         new ActorTimer(identity, delayMs, action, onAbandon).arm();
     }
 
-    /** Called by world maintenance. Never execute inventory work on this tick. */
     public static void retryActorTimers() {
         int budget;
         synchronized (ActorTimer.PENDING) {
@@ -94,8 +87,6 @@ public final class CWorldWork {
         private final long deadlineNs;
         private final LongConsumer action;
         private final LongConsumer onAbandon;
-        // Both fields below are protected by PENDING. A polled retry keeps its
-        // slot until admission succeeds, even when new timers arrive meanwhile.
         private static int reserved;
         private boolean hasSlot;
         private boolean deferred;
@@ -116,8 +107,6 @@ public final class CWorldWork {
             if (current() != null) action.accept(identity);
         }
 
-        // An admission can return null alone, or invoke discard synchronously
-        // and also return null. A later discard can arrive on the CIO thread.
         private synchronized void arm() {
             deferred = false;
             final long remaining = deadlineNs - System.nanoTime();

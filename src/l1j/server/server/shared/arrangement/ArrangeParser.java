@@ -1,3 +1,4 @@
+// 구분자로 나눈 문자열이나 문서 노드를 항목별로 해석한다.
 package l1j.server.server.shared.arrangement;
 
 import org.w3c.dom.Element;
@@ -7,7 +8,7 @@ public class ArrangeParser {
 	public static ArrangeParsee<?> parsing(String s, String tok, ArrangeParsee<?> parsee){
 		if(s == null || s.equals(""))
 			return null;
-		
+
 		String[] arr 	= s.split(tok);
 		int size		= arr.length;
 		parsee.ready(size);
@@ -18,10 +19,10 @@ public class ArrangeParser {
 				break;
 			}
 		}
-		
+
 		return parsee;
 	}
-	
+
 	public static ArrangeParsee<?> parsing(NodeList nodes, ArrangeParsee<?> parsee){
 		int size = nodes.getLength();
 		parsee.ready(size);

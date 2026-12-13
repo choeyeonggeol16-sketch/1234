@@ -1,12 +1,12 @@
+// 장비 관련 대화창의 선택을 처리한다.
 package l1j.server.server.model.network.core.cs.packet;
 
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.shared.GameRandom;
 
-/** Equipment exchanges, crafting and their NPC dialogue. */
 final class NpcEquipmentHtmlCommands {
     private NpcEquipmentHtmlCommands() {}
 
@@ -18,33 +18,7 @@ final class NpcEquipmentHtmlCommands {
         int[] createcount = null;
 
         if (templateId == 71126) {
-            /*int TeleportType = 0, TeleportX = 0, TeleportY = 0, TeleportMap = 0;
-            if (s.equals("0")) { // 중앙광장 외각 부근 이동
-                TeleportType = 1;
-                TeleportX = 32746;
-                TeleportY = 32764;
-                TeleportMap = 479;
-            } else if (s.equals("1")) { // 명법군 입구 부근 이동
-                TeleportType = 1;
-                TeleportX = 32788;
-                TeleportY = 32682;
-                TeleportMap = 479;
-            } else if (s.equals("2")) { // 마령군 입구 부근 이동
-                TeleportType = 1;
-                TeleportX = 32922;
-                TeleportY = 32701;
-                TeleportMap = 479;
-            } else if (s.equals("3")) { // 마수군 입구 부근 이동
-                TeleportType = 1;
-                TeleportX = 32910;
-                TeleportY = 32822;
-                TeleportMap = 479;
-            } else if (s.equals("4")) { // 암살군 입구 부근 이동
-                TeleportType = 1;
-                TeleportX = 32739;
-                TeleportY = 32843;
-                TeleportMap = 479;
-            } else*/ if (s.equalsIgnoreCase("B")) {
+            if (s.equalsIgnoreCase("B")) {
                 if (pc.getInventory().HaveItemByClassId(41007, 1)) {
                     htmlid = "eris10";
                 } else {
@@ -139,17 +113,7 @@ final class NpcEquipmentHtmlCommands {
                     }
                 }
             }
-            /*if (TeleportType == 1) {
-                if (pc.getRadungeonTime() >= 120) {
-                    SC_ChatPacket.sendDirect(pc, pc, "라스타바드 던전 시간이 만료 되었습니다.");
-                    return;
-                } else {
-                    // TeleportMap, 0, true);
-                    pc.TeleportToLocation(TeleportX, TeleportY, TeleportMap, 5, 169, true, false);
-                }
-            }*/
 
-            // 넘어진 항해사
         } else if (templateId == 80076) {
             if (s.equalsIgnoreCase("A")) {
                 final int variant = GameRandom.nextInt(2);
@@ -157,186 +121,177 @@ final class NpcEquipmentHtmlCommands {
                         49082 + variant, 1, false, variant == 0 ? "voyager6a" : "voyager6b");
                 return;
             }
-            // 연금 술사 페리타
         } else if (templateId == 71128) {
             if (s.equals("A")) {
-                if (pc.getInventory().HaveItemByClassId(41010, 1)) { // 이리스의 추천서
+                if (pc.getInventory().HaveItemByClassId(41010, 1)) {
                     htmlid = "perita2";
                 } else {
                     htmlid = "perita3";
                 }
             } else if (s.equals("p")) {
-                // 저주해진 블랙 귀 링 판별
-                if (pc.getInventory().HaveItemByClassId(40987, 1) // 위저드 클래스
-                        && pc.getInventory().HaveItemByClassId(40988, 1) // 나이트 클래스
-                        && pc.getInventory().HaveItemByClassId(40989, 1)) { // 워리아크라스
+                if (pc.getInventory().HaveItemByClassId(40987, 1)
+                        && pc.getInventory().HaveItemByClassId(40988, 1)
+                        && pc.getInventory().HaveItemByClassId(40989, 1)) {
                     htmlid = "perita43";
-                } else if (pc.getInventory().HaveItemByClassId(40987, 1) // 위저드 클래스
-                        && pc.getInventory().HaveItemByClassId(40989, 1)) { // 워리아크라스
+                } else if (pc.getInventory().HaveItemByClassId(40987, 1)
+                        && pc.getInventory().HaveItemByClassId(40989, 1)) {
                     htmlid = "perita44";
-                } else if (pc.getInventory().HaveItemByClassId(40987, 1) // 위저드 클래스
-                        && pc.getInventory().HaveItemByClassId(40988, 1)) { // 나이트 클래스
+                } else if (pc.getInventory().HaveItemByClassId(40987, 1)
+                        && pc.getInventory().HaveItemByClassId(40988, 1)) {
                     htmlid = "perita45";
-                } else if (pc.getInventory().HaveItemByClassId(40988, 1) // 나이트 클래스
-                        && pc.getInventory().HaveItemByClassId(40989, 1)) { // 워리아크라스
+                } else if (pc.getInventory().HaveItemByClassId(40988, 1)
+                        && pc.getInventory().HaveItemByClassId(40989, 1)) {
                     htmlid = "perita47";
-                } else if (pc.getInventory().HaveItemByClassId(40987, 1)) { // 위저드 클래스
+                } else if (pc.getInventory().HaveItemByClassId(40987, 1)) {
                     htmlid = "perita46";
-                } else if (pc.getInventory().HaveItemByClassId(40988, 1)) { // 나이트 클래스
+                } else if (pc.getInventory().HaveItemByClassId(40988, 1)) {
                     htmlid = "perita49";
-                } else if (pc.getInventory().HaveItemByClassId(40987, 1)) { // 워리아크라스
+                } else if (pc.getInventory().HaveItemByClassId(40987, 1)) {
                     htmlid = "perita48";
                 } else {
                     htmlid = "perita50";
                 }
             } else if (s.equals("q")) {
-                // 블랙 귀 링 판별
-                if (pc.getInventory().HaveItemByClassId(41173, 1) // 위저드 클래스
-                        && pc.getInventory().HaveItemByClassId(41174, 1) // 나이트 클래스
-                        && pc.getInventory().HaveItemByClassId(41175, 1)) { // 워리아크라스
+                if (pc.getInventory().HaveItemByClassId(41173, 1)
+                        && pc.getInventory().HaveItemByClassId(41174, 1)
+                        && pc.getInventory().HaveItemByClassId(41175, 1)) {
                     htmlid = "perita54";
-                } else if (pc.getInventory().HaveItemByClassId(41173, 1) // 위저드 클래스
-                        && pc.getInventory().HaveItemByClassId(41175, 1)) { // 워리아크라스
+                } else if (pc.getInventory().HaveItemByClassId(41173, 1)
+                        && pc.getInventory().HaveItemByClassId(41175, 1)) {
                     htmlid = "perita55";
-                } else if (pc.getInventory().HaveItemByClassId(41173, 1) // 위저드 클래스
-                        && pc.getInventory().HaveItemByClassId(41174, 1)) { // 나이트 클래스
+                } else if (pc.getInventory().HaveItemByClassId(41173, 1)
+                        && pc.getInventory().HaveItemByClassId(41174, 1)) {
                     htmlid = "perita56";
-                } else if (pc.getInventory().HaveItemByClassId(41174, 1) // 나이트 클래스
-                        && pc.getInventory().HaveItemByClassId(41175, 1)) { // 워리아크라스
+                } else if (pc.getInventory().HaveItemByClassId(41174, 1)
+                        && pc.getInventory().HaveItemByClassId(41175, 1)) {
                     htmlid = "perita58";
-                } else if (pc.getInventory().HaveItemByClassId(41174, 1)) { // 위저드 클래스
+                } else if (pc.getInventory().HaveItemByClassId(41174, 1)) {
                     htmlid = "perita57";
-                } else if (pc.getInventory().HaveItemByClassId(41175, 1)) { // 나이트 클래스
+                } else if (pc.getInventory().HaveItemByClassId(41175, 1)) {
                     htmlid = "perita60";
-                } else if (pc.getInventory().HaveItemByClassId(41176, 1)) { // 워리아크라스
+                } else if (pc.getInventory().HaveItemByClassId(41176, 1)) {
                     htmlid = "perita59";
                 } else {
                     htmlid = "perita61";
                 }
             } else if (s.equals("s")) {
-                // 신비적인 블랙 귀 링 판별
-                if (pc.getInventory().HaveItemByClassId(41161, 1) // 위저드 클래스
-                        && pc.getInventory().HaveItemByClassId(41162, 1) // 나이트 클래스
-                        && pc.getInventory().HaveItemByClassId(41163, 1)) { // 워리아크라스
+                if (pc.getInventory().HaveItemByClassId(41161, 1)
+                        && pc.getInventory().HaveItemByClassId(41162, 1)
+                        && pc.getInventory().HaveItemByClassId(41163, 1)) {
                     htmlid = "perita62";
-                } else if (pc.getInventory().HaveItemByClassId(41161, 1) // 위저드 클래스
-                        && pc.getInventory().HaveItemByClassId(41163, 1)) { // 워리아크라스
+                } else if (pc.getInventory().HaveItemByClassId(41161, 1)
+                        && pc.getInventory().HaveItemByClassId(41163, 1)) {
                     htmlid = "perita63";
-                } else if (pc.getInventory().HaveItemByClassId(41161, 1) // 위저드 클래스
-                        && pc.getInventory().HaveItemByClassId(41162, 1)) { // 나이트 클래스
+                } else if (pc.getInventory().HaveItemByClassId(41161, 1)
+                        && pc.getInventory().HaveItemByClassId(41162, 1)) {
                     htmlid = "perita64";
-                } else if (pc.getInventory().HaveItemByClassId(41162, 1) // 나이트 클래스
-                        && pc.getInventory().HaveItemByClassId(41163, 1)) { // 워리아크라스
+                } else if (pc.getInventory().HaveItemByClassId(41162, 1)
+                        && pc.getInventory().HaveItemByClassId(41163, 1)) {
                     htmlid = "perita66";
-                } else if (pc.getInventory().HaveItemByClassId(41161, 1)) { // 위저드 클래스
+                } else if (pc.getInventory().HaveItemByClassId(41161, 1)) {
                     htmlid = "perita65";
-                } else if (pc.getInventory().HaveItemByClassId(41162, 1)) { // 나이트 클래스
+                } else if (pc.getInventory().HaveItemByClassId(41162, 1)) {
                     htmlid = "perita68";
-                } else if (pc.getInventory().HaveItemByClassId(41163, 1)) { // 워리아크라스
+                } else if (pc.getInventory().HaveItemByClassId(41163, 1)) {
                     htmlid = "perita67";
                 } else {
                     htmlid = "perita69";
                 }
             } else if (s.equals("B")) {
-                // 정화의 일부
-                if (pc.getInventory().HaveItemByClassId(40651, 10) // 불의 숨결
-                        && pc.getInventory().HaveItemByClassId(40643, 10) // 수의 숨결
-                        && pc.getInventory().HaveItemByClassId(40618, 10) // 대지의 숨결
-                        && pc.getInventory().HaveItemByClassId(40645, 10) // 돌풍이 심함 취
-                        && pc.getInventory().HaveItemByClassId(40676, 10) // 어둠의 숨결
-                        && pc.getInventory().HaveItemByClassId(40442, 5) // 프롭브의 위액
-                        && pc.getInventory().HaveItemByClassId(40051, 1)) { // 고급 에메랄드
+                if (pc.getInventory().HaveItemByClassId(40651, 10)
+                        && pc.getInventory().HaveItemByClassId(40643, 10)
+                        && pc.getInventory().HaveItemByClassId(40618, 10)
+                        && pc.getInventory().HaveItemByClassId(40645, 10)
+                        && pc.getInventory().HaveItemByClassId(40676, 10)
+                        && pc.getInventory().HaveItemByClassId(40442, 5)
+                        && pc.getInventory().HaveItemByClassId(40051, 1)) {
                     htmlid = "perita7";
                     materials = Recipes.RECIPE_VALUES_62;
                     counts = Recipes.RECIPE_VALUES_63;
-                    createitem = Recipes.RECIPE_VALUES_64; // 정화의 일부
+                    createitem = Recipes.RECIPE_VALUES_64;
                     createcount = NpcCraftCommands.UnitCounts.ONE;
                 } else {
                     htmlid = "perita8";
                 }
             } else if (s.equals("G") || s.equals("h") || s.equals("i")) {
-                // 신비적인 일부：1 단계
-                if (pc.getInventory().HaveItemByClassId(40651, 5) // 불의 숨결
-                        && pc.getInventory().HaveItemByClassId(40643, 5) // 수의 숨결
-                        && pc.getInventory().HaveItemByClassId(40618, 5) // 대지의 숨결
-                        && pc.getInventory().HaveItemByClassId(40645, 5) // 돌풍이 심함 취
-                        && pc.getInventory().HaveItemByClassId(40676, 5) // 어둠의 숨결
-                        && pc.getInventory().HaveItemByClassId(40675, 5) // 어둠의 광석
-                        && pc.getInventory().HaveItemByClassId(40049, 3) // 고급 루비
-                        && pc.getInventory().HaveItemByClassId(40051, 1)) { // 고급 에메랄드
+                if (pc.getInventory().HaveItemByClassId(40651, 5)
+                        && pc.getInventory().HaveItemByClassId(40643, 5)
+                        && pc.getInventory().HaveItemByClassId(40618, 5)
+                        && pc.getInventory().HaveItemByClassId(40645, 5)
+                        && pc.getInventory().HaveItemByClassId(40676, 5)
+                        && pc.getInventory().HaveItemByClassId(40675, 5)
+                        && pc.getInventory().HaveItemByClassId(40049, 3)
+                        && pc.getInventory().HaveItemByClassId(40051, 1)) {
                     htmlid = "perita27";
                     materials = Recipes.RECIPE_VALUES_65;
                     counts = Recipes.RECIPE_VALUES_66;
-                    createitem = Recipes.RECIPE_VALUES_67; // 신비적인 일부：1 단계
+                    createitem = Recipes.RECIPE_VALUES_67;
                     createcount = NpcCraftCommands.UnitCounts.ONE;
                 } else {
                     htmlid = "perita28";
                 }
             } else if (s.equals("H") || s.equals("j") || s.equals("k")) {
-                // 신비적인 일부：2 단계
-                if (pc.getInventory().HaveItemByClassId(40651, 10) // 불의 숨결
-                        && pc.getInventory().HaveItemByClassId(40643, 10) // 수의 숨결
-                        && pc.getInventory().HaveItemByClassId(40618, 10) // 대지의 숨결
-                        && pc.getInventory().HaveItemByClassId(40645, 10) // 돌풍이 심함 취
-                        && pc.getInventory().HaveItemByClassId(40676, 20) // 어둠의 숨결
-                        && pc.getInventory().HaveItemByClassId(40675, 10) // 어둠의 광석
-                        && pc.getInventory().HaveItemByClassId(40048, 3) // 고급 다이아몬드
-                        && pc.getInventory().HaveItemByClassId(40051, 1)) { // 고급 에메랄드
+                if (pc.getInventory().HaveItemByClassId(40651, 10)
+                        && pc.getInventory().HaveItemByClassId(40643, 10)
+                        && pc.getInventory().HaveItemByClassId(40618, 10)
+                        && pc.getInventory().HaveItemByClassId(40645, 10)
+                        && pc.getInventory().HaveItemByClassId(40676, 20)
+                        && pc.getInventory().HaveItemByClassId(40675, 10)
+                        && pc.getInventory().HaveItemByClassId(40048, 3)
+                        && pc.getInventory().HaveItemByClassId(40051, 1)) {
                     htmlid = "perita29";
                     materials = Recipes.RECIPE_VALUES_68;
                     counts = Recipes.RECIPE_VALUES_69;
-                    createitem = Recipes.RECIPE_VALUES_70; // 신비적인 일부：2 단계
+                    createitem = Recipes.RECIPE_VALUES_70;
                     createcount = NpcCraftCommands.UnitCounts.ONE;
                 } else {
                     htmlid = "perita30";
                 }
             } else if (s.equals("I") || s.equals("l") || s.equals("m")) {
-                // 신비적인 일부：3 단계
-                if (pc.getInventory().HaveItemByClassId(40651, 20) // 불의 숨결
-                        && pc.getInventory().HaveItemByClassId(40643, 20) // 수의 숨결
-                        && pc.getInventory().HaveItemByClassId(40618, 20) // 대지의 숨결
-                        && pc.getInventory().HaveItemByClassId(40645, 20) // 돌풍이 심함 취
-                        && pc.getInventory().HaveItemByClassId(40676, 30) // 어둠의 숨결
-                        && pc.getInventory().HaveItemByClassId(40675, 10) // 어둠의 광석
-                        && pc.getInventory().HaveItemByClassId(40050, 3) // 고급 사파이어
-                        && pc.getInventory().HaveItemByClassId(40051, 1)) { // 고급 에메랄드
+                if (pc.getInventory().HaveItemByClassId(40651, 20)
+                        && pc.getInventory().HaveItemByClassId(40643, 20)
+                        && pc.getInventory().HaveItemByClassId(40618, 20)
+                        && pc.getInventory().HaveItemByClassId(40645, 20)
+                        && pc.getInventory().HaveItemByClassId(40676, 30)
+                        && pc.getInventory().HaveItemByClassId(40675, 10)
+                        && pc.getInventory().HaveItemByClassId(40050, 3)
+                        && pc.getInventory().HaveItemByClassId(40051, 1)) {
                     htmlid = "perita31";
                     materials = Recipes.RECIPE_VALUES_71;
                     counts = Recipes.RECIPE_VALUES_72;
-                    createitem = Recipes.RECIPE_VALUES_73; // 신비적인 일부：3 단계
+                    createitem = Recipes.RECIPE_VALUES_73;
                     createcount = NpcCraftCommands.UnitCounts.ONE;
                 } else {
                     htmlid = "perita32";
                 }
             } else if (s.equals("J") || s.equals("n") || s.equals("o")) {
-                // 신비적인 일부：4 단계
-                if (pc.getInventory().HaveItemByClassId(40651, 30) // 불의 숨결
-                        && pc.getInventory().HaveItemByClassId(40643, 30) // 수의 숨결
-                        && pc.getInventory().HaveItemByClassId(40618, 30) // 대지의 숨결
-                        && pc.getInventory().HaveItemByClassId(40645, 30) // 돌풍이 심함 취
-                        && pc.getInventory().HaveItemByClassId(40676, 30) // 어둠의 숨결
-                        && pc.getInventory().HaveItemByClassId(40675, 20) // 어둠의 광석
-                        && pc.getInventory().HaveItemByClassId(40052, 1) // 최고급 다이아몬드
-                        && pc.getInventory().HaveItemByClassId(40051, 1)) { // 고급 에메랄드
+                if (pc.getInventory().HaveItemByClassId(40651, 30)
+                        && pc.getInventory().HaveItemByClassId(40643, 30)
+                        && pc.getInventory().HaveItemByClassId(40618, 30)
+                        && pc.getInventory().HaveItemByClassId(40645, 30)
+                        && pc.getInventory().HaveItemByClassId(40676, 30)
+                        && pc.getInventory().HaveItemByClassId(40675, 20)
+                        && pc.getInventory().HaveItemByClassId(40052, 1)
+                        && pc.getInventory().HaveItemByClassId(40051, 1)) {
                     htmlid = "perita33";
                     materials = Recipes.RECIPE_VALUES_74;
                     counts = Recipes.RECIPE_VALUES_75;
-                    createitem = Recipes.RECIPE_VALUES_73; // 신비적인 일부：4 단계
+                    createitem = Recipes.RECIPE_VALUES_73;
                     createcount = NpcCraftCommands.UnitCounts.ONE;
                 } else {
                     htmlid = "perita34";
                 }
-            } else if (s.equals("K")) { // 1 단계 귀 링(영혼의 귀 링)
+            } else if (s.equals("K")) {
                 if (pc.getInventory().IsEquippedByClassID(21014) || pc.getInventory().IsEquippedByClassID(21006)
                         || pc.getInventory().IsEquippedByClassID(21007)) {
                     htmlid = "perita36";
-                } else if (pc.getInventory().HaveItemByClassId(21014, 1)) { // 위저드 클래스
+                } else if (pc.getInventory().HaveItemByClassId(21014, 1)) {
                     materials = EarringRecipes.WIZARD_INPUT;
                     createitem = EarringRecipes.WIZARD_REWARD;
-                } else if (pc.getInventory().HaveItemByClassId(21006, 1)) { // 나이트 클래스
+                } else if (pc.getInventory().HaveItemByClassId(21006, 1)) {
                     materials = EarringRecipes.KNIGHT_INPUT;
                     createitem = EarringRecipes.KNIGHT_REWARD;
-                } else if (pc.getInventory().HaveItemByClassId(21007, 1)) { // 워리아크라스
+                } else if (pc.getInventory().HaveItemByClassId(21007, 1)) {
                     materials = EarringRecipes.WARRIOR_INPUT;
                     createitem = EarringRecipes.WARRIOR_REWARD;
                 } else {
@@ -346,7 +301,7 @@ final class NpcEquipmentHtmlCommands {
                     counts = NpcCraftCommands.UnitCounts.ONE;
                     createcount = NpcCraftCommands.UnitCounts.ONE;
                 }
-            } else if (s.equals("L")) { // 2 단계 귀 링(지혜의 귀 링)
+            } else if (s.equals("L")) {
                 if (pc.getInventory().IsEquippedByClassID(21015)) {
                     htmlid = "perita22";
                 } else if (pc.getInventory().HaveItemByClassId(21015, 1)) {
@@ -357,7 +312,7 @@ final class NpcEquipmentHtmlCommands {
                 } else {
                     htmlid = "perita22";
                 }
-            } else if (s.equals("M")) { // 3 단계 귀 링(진실의 귀 링)
+            } else if (s.equals("M")) {
                 if (pc.getInventory().IsEquippedByClassID(21016)) {
                     htmlid = "perita26";
                 } else if (pc.getInventory().HaveItemByClassId(21016, 1)) {
@@ -368,7 +323,7 @@ final class NpcEquipmentHtmlCommands {
                 } else {
                     htmlid = "perita26";
                 }
-            } else if (s.equals("b")) { // 2 단계 귀 링(정열의 귀 링)
+            } else if (s.equals("b")) {
                 if (pc.getInventory().IsEquippedByClassID(21009)) {
                     htmlid = "perita39";
                 } else if (pc.getInventory().HaveItemByClassId(21009, 1)) {
@@ -379,7 +334,7 @@ final class NpcEquipmentHtmlCommands {
                 } else {
                     htmlid = "perita39";
                 }
-            } else if (s.equals("d")) { // 3 단계 귀 링(명예의 귀 링)
+            } else if (s.equals("d")) {
                 if (pc.getInventory().IsEquippedByClassID(21012)) {
                     htmlid = "perita41";
                 } else if (pc.getInventory().HaveItemByClassId(21012, 1)) {
@@ -390,7 +345,7 @@ final class NpcEquipmentHtmlCommands {
                 } else {
                     htmlid = "perita41";
                 }
-            } else if (s.equals("a")) { // 2 단계 귀 링(분노의 귀 링)
+            } else if (s.equals("a")) {
                 if (pc.getInventory().IsEquippedByClassID(21008)) {
                     htmlid = "perita38";
                 } else if (pc.getInventory().HaveItemByClassId(21008, 1)) {
@@ -401,7 +356,7 @@ final class NpcEquipmentHtmlCommands {
                 } else {
                     htmlid = "perita38";
                 }
-            } else if (s.equals("c")) { // 3 단계 귀 링(용맹의 귀 링)
+            } else if (s.equals("c")) {
                 if (pc.getInventory().IsEquippedByClassID(21010)) {
                     htmlid = "perita40";
                 } else if (pc.getInventory().HaveItemByClassId(21010, 1)) {
@@ -414,12 +369,11 @@ final class NpcEquipmentHtmlCommands {
                 }
             }
 
-            // 보석 세공인 룸스
         } else if (templateId == 71129) {
             if (s.equals("Z")) {
                 htmlid = "rumtis2";
             } else if (s.equals("Y")) {
-                if (pc.getInventory().HaveItemByClassId(41010, 1)) { // 이리스의 추천서
+                if (pc.getInventory().HaveItemByClassId(41010, 1)) {
                     htmlid = "rumtis3";
                 } else {
                     htmlid = "rumtis4";
@@ -428,84 +382,72 @@ final class NpcEquipmentHtmlCommands {
                 htmlid = "rumtis92";
             } else if (s.equals("A")) {
                 if (pc.getInventory().HaveItemByClassId(41161, 1)) {
-                    // 신비적인 블랙 귀 링
                     htmlid = "rumtis6";
                 } else {
                     htmlid = "rumtis101";
                 }
             } else if (s.equals("B")) {
                 if (pc.getInventory().HaveItemByClassId(41164, 1)) {
-                    // 신비적인 위저드 귀 링
                     htmlid = "rumtis7";
                 } else {
                     htmlid = "rumtis101";
                 }
             } else if (s.equals("C")) {
                 if (pc.getInventory().HaveItemByClassId(41167, 1)) {
-                    // 신비적인 회색 위저드 귀 링
                     htmlid = "rumtis8";
                 } else {
                     htmlid = "rumtis101";
                 }
             } else if (s.equals("T")) {
                 if (pc.getInventory().HaveItemByClassId(41167, 1)) {
-                    // 신비적인 화이트 위저드 귀 링
                     htmlid = "rumtis9";
                 } else {
                     htmlid = "rumtis101";
                 }
             } else if (s.equals("w")) {
                 if (pc.getInventory().HaveItemByClassId(41162, 1)) {
-                    // 신비적인 블랙 귀 링
                     htmlid = "rumtis14";
                 } else {
                     htmlid = "rumtis101";
                 }
             } else if (s.equals("x")) {
                 if (pc.getInventory().HaveItemByClassId(41165, 1)) {
-                    // 신비적인 나이트 귀 링
                     htmlid = "rumtis15";
                 } else {
                     htmlid = "rumtis101";
                 }
             } else if (s.equals("y")) {
                 if (pc.getInventory().HaveItemByClassId(41168, 1)) {
-                    // 신비적인 회색 나이트 귀 링
                     htmlid = "rumtis16";
                 } else {
                     htmlid = "rumtis101";
                 }
             } else if (s.equals("z")) {
                 if (pc.getInventory().HaveItemByClassId(41171, 1)) {
-                    // 신비적인 화이트 나이트 귀 링
                     htmlid = "rumtis17";
                 } else {
                     htmlid = "rumtis101";
                 }
             } else if (s.equals("U")) {
                 if (pc.getInventory().HaveItemByClassId(41163, 1)) {
-                    // 신비적인 블랙 귀 링
                     htmlid = "rumtis10";
                 } else {
                     htmlid = "rumtis101";
                 }
             } else if (s.equals("V")) {
                 if (pc.getInventory().HaveItemByClassId(41166, 1)) {
-                    // 미스테리아스워리아이아링
                     htmlid = "rumtis11";
                 } else {
                     htmlid = "rumtis101";
                 }
             } else if (s.equals("W")) {
                 if (pc.getInventory().HaveItemByClassId(41169, 1)) {
-                    // 미스테리아스그레이워리아이아링
                     htmlid = "rumtis12";
                 } else {
                     htmlid = "rumtis101";
                 }
             } else if (s.equals("X")) {
                 if (pc.getInventory().HaveItemByClassId(41172, 1)) {
-                    // 미스테리아스화이워리아이아링
                     htmlid = "rumtis13";
                 } else {
                     htmlid = "rumtis101";

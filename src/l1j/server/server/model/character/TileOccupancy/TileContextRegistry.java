@@ -1,3 +1,4 @@
+// 맵별 타일 점유 정보를 필요할 때 생성하고 조회한다.
 package l1j.server.server.model.character.TileOccupancy;
 
 import java.lang.invoke.MethodHandles;
@@ -8,7 +9,6 @@ import java.util.function.IntFunction;
 import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.map.CWorldMap;
 
-/** Each occupancy layer has its own map slots and initialization lock. */
 final class TileContextRegistry<T extends TileOccupancyContext> {
     private final T[] contexts;
     private final VarHandle element;
@@ -21,7 +21,7 @@ final class TileContextRegistry<T extends TileOccupancyContext> {
         this.factory = factory;
     }
 
-    @SuppressWarnings("unchecked") // The handle reads only this registry's T[].
+    @SuppressWarnings("unchecked")
     private T current(int id) {
         return (T) element.getAcquire(contexts, id);
     }

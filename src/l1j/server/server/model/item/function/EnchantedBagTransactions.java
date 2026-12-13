@@ -1,14 +1,14 @@
+// 문장 주머니를 소모하고 강화된 보상으로 교환한다.
 package l1j.server.server.model.item.function;
 
-
-import l1j.server.server.datatables.CObjectDB;
-import static l1j.server.server.model.item.function.CreatureItemActions.*;
-
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.IdFactory;
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.network.core.cs.packet.CDB;
 import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
@@ -27,18 +27,14 @@ public final class EnchantedBagTransactions {
                 || (input.getItemId() != 3000126 && input.getItemId() != 3000127)
                 || (input.getItemId() == 3000126 ? rewardId != 900021 : rewardId != 900020)
                 || enchantLevel != 3) return;
-        l1j.server.server.templates.CItemConstInfo definition = CObjectDB.LoadItem().getTemplate(rewardId);
+        CItemConstInfo definition = CObjectDB.LoadItem().getTemplate(rewardId);
         if (definition == null) return;
-        // A detached image is required: createItem() publishes to CWorld and
-        // is invalid for a receipt-backed NEW grant.
         CItem reward = new CItem(definition, 1);
-        // grant() snapshots via Warehouse.transferCopy(), which requires a
-        // positive ID, but this ID must not already exist in the world.
         reward.setId(IdFactory.getInstance().nextId());
         reward.setBless(definition.getBless());
         reward.setEnchantLevel(enchantLevel);
         reward.setIdentified(true);
-        try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+        try (CInventoryTransaction tx =
                 CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
                         CacheD.accountOrderKey("item-use:", pc.getId()))) {
             if (!tx.debit(input, 1)) return;
@@ -50,7 +46,7 @@ public final class EnchantedBagTransactions {
             tx.onFailure(() -> SC_SystemMessage.send(pc, "문장 주머니 교환이 저장되지 않았습니다."));
             CDB.RequestUseItem(pc, tx, () -> SC_ServerMessage.send(pc, 403, prepared.getLogName()));
         } catch (RuntimeException failure) {
-            ITEM_USE2_LOG.log(java.util.logging.Level.WARNING,
+            ITEM_USE2_LOG.log(Level.WARNING,
                     "Enchanted bag prepare failed: " + pc.getId(), failure);
             SC_SystemMessage.send(pc, "문장 주머니 사용을 처리하지 못했습니다.");
         }

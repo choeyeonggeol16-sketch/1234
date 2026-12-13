@@ -1,41 +1,28 @@
+// 선택한 경매 매물의 세부 정보를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
+import java.nio.charset.Charset;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.util.Calendar;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import l1j.server.DatabaseFactory;
 import l1j.server.server.Opcodes;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
-import java.nio.charset.Charset;
-
-import l1j.server.server.storage.CacheD;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
+import l1j.server.server.storage.CacheD;
 
 public final class SC_AuctionBoardRead {
 
-	
-	
-	
-	
-	
-	
-	
-	
-	
-	
-	
-	
-
-	/**
-	 * DB 조회를 선행 처리하여 완벽한 스냅샷을 만들어내는 정적 팩토리 메서드
-	 */
-	public static void sendAsync(l1j.server.server.model.Instance.User pc,
+	public static void sendAsync(User pc,
 			int objectId, String houseNumber) {
 		if (pc == null) return;
 		final CUserSocket owner = pc.getNetConnection();
@@ -49,8 +36,8 @@ public final class SC_AuctionBoardRead {
 				});
 			});
 		} catch (RuntimeException e) {
-			java.util.logging.Logger.getLogger(SC_AuctionBoardRead.class.getName())
-					.log(java.util.logging.Level.WARNING, "Auction board read request rejected", e);
+			Logger.getLogger(SC_AuctionBoardRead.class.getName())
+					.log(Level.WARNING, "Auction board read request rejected", e);
 		}
 	}
 
@@ -111,19 +98,11 @@ public final class SC_AuctionBoardRead {
 		return new Data(objectId, houseNumber, "", "", "", "", "", "", "", "", "", false);
 	}
 
-	
-
-	
-
     private static final Charset MS949 = Charset.forName("MS949");
 
     private static int bytesOf(String s) {
         return (s == null ? 0 : s.getBytes(MS949).length) + 1;
     }
-
-    
-
-    
 
     public static final class Data {
 private final int _objectId;

@@ -1,3 +1,4 @@
+// 마법인형 합성법을 불러와 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import java.io.IOException;
@@ -6,24 +7,15 @@ import java.util.HashMap;
 import java.util.LinkedList;
 
 import l1j.server.Config;
-import l1j.server.server.model.world.CWorldWork;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
+import l1j.server.server.model.world.CWorldWork;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Stream.ProtoInputStream;
+import l1j.server.server.shared.GameRandom;
 import l1j.server.server.utils.HexHelper;
 
-/**
- * SC_ALCHEMY_DESIGN_ACK (0x007B) — 인형합성 설계 데이터
- *  1 result_code enum [required]
- *  2 inputLists  repeated InputList
- *  3 outputLists repeated OutputList
- *  4 alchemies   repeated Alchemy
- *
- * alchemyInfo.dat(server 바이너리) 로드 → 싱글턴 → byte[] 4단 캐시.
- * 게임로직 게터(getAlchemy 등)도 여기서 제공.
- */
 public class SC_ALCHEMY_DESIGN_ACK extends ProtoPacket {
 
 	private static volatile ArrayList<byte[]> _alchemyCaches;
@@ -52,7 +44,6 @@ public class SC_ALCHEMY_DESIGN_ACK extends ProtoPacket {
 				true, false, false, false);
 	}
 
-	/** alchemyInfo.dat 로드 + 캐시 구축 — 서버 시작 시 1회 */
 	public static void load(){
 		final SC_ALCHEMY_DESIGN_ACK message = new SC_ALCHEMY_DESIGN_ACK();
 		_instance = message;
@@ -75,11 +66,11 @@ public class SC_ALCHEMY_DESIGN_ACK extends ProtoPacket {
 	public static void send(User pc, byte[] hash_val){
 		try{
 			if(HexHelper.compareArrays(Config.ALCHEMY_VERSION_HASH, hash_val, Config.ALCHEMY_VERSION_HASH.length)){
-				l1j.server.server.packets.Protocol.MainServer.Proto.Proto.sendRaw(pc, _alchemySameCache);
+				Proto.sendRaw(pc, _alchemySameCache);
 			}else if(Config.CRAFT_TRANSMIT_SAFELINE <= CWorld.getInstance().getAllPlayersSize()){
 				pc.sendPackets("현재 클라이언트의 인형 정보가 이전 버전임으로 모든 목록이 나오지 않을 수 있습니다.");
 				pc.sendPackets("접속기에서 오류패치를 하신 후 다시 접속하면 모든 목록을 받아볼 수 있습니다.");
-				l1j.server.server.packets.Protocol.MainServer.Proto.Proto.sendRaw(pc, _alchemySameCache);
+				Proto.sendRaw(pc, _alchemySameCache);
 			}else{
                 final CUserSocket socket = pc.getNetConnection();
                 if (socket == null || !socket.isConnected()) return;
@@ -105,8 +96,6 @@ public class SC_ALCHEMY_DESIGN_ACK extends ProtoPacket {
 		return ack;
 	}
 
-	// ────────────── 게임로직 접근 ──────────────
-
 	public static SC_ALCHEMY_DESIGN_ACK getInstance(){
 		return _instance;
 	}
@@ -130,7 +119,7 @@ public class SC_ALCHEMY_DESIGN_ACK extends ProtoPacket {
 		if(outputs == null) return null;
 		HashMap<Integer, Item> output = outputs.get_item();
 		if(output == null) return null;
-		int select = l1j.server.server.shared.GameRandom.next(output.size());
+		int select = GameRandom.next(output.size());
 		int idx = 0;
 		Item result = null;
 		for(Item item : output.values()){
@@ -148,8 +137,6 @@ public class SC_ALCHEMY_DESIGN_ACK extends ProtoPacket {
 		return inputs.get(alchemyId);
 	}
 
-	// ────────────── 데이터 ──────────────
-
 	private ResultCode _result_code;
 	private LinkedList<InputList> _inputLists;
 	private LinkedList<OutputList> _outputLists;
@@ -159,8 +146,6 @@ public class SC_ALCHEMY_DESIGN_ACK extends ProtoPacket {
 
 	private SC_ALCHEMY_DESIGN_ACK(){
 	}
-
-	// ────────────── setter/getter ──────────────
 
 	public ResultCode get_result_code(){ return _result_code; }
 	public void set_result_code(ResultCode val){ _hasResultCode = true; _result_code = val; }
@@ -199,27 +184,26 @@ public class SC_ALCHEMY_DESIGN_ACK extends ProtoPacket {
 		while(!input.isAtEnd()){
 			int tag = input.readTag();
 			switch(tag){
-			case 0x00000008:{   // result_code (varint)
+			case 0x00000008:{
 				set_result_code(ResultCode.fromInt(input.readEnum()));
 				break;
 			}
-			case 0x00000012:{   // inputLists (LEN)
+			case 0x00000012:{
 				byte[] sub = input.readBytes();
 				add_inputLists(InputList.fromBinary(ProtoInputStream.newInstance(sub)));
 				break;
 			}
-			case 0x0000001A:{   // outputLists (LEN)
+			case 0x0000001A:{
 				byte[] sub = input.readBytes();
 				add_outputLists(OutputList.fromBinary(ProtoInputStream.newInstance(sub)));
 				break;
 			}
-			case 0x00000022:{   // alchemies (LEN)
+			case 0x00000022:{
 				byte[] sub = input.readBytes();
 				add_alchemies(Alchemy.fromBinary(ProtoInputStream.newInstance(sub)));
 				break;
 			}
 			default:{
-				// unknown 필드 스킵 후 계속 — dat 확장 대비
 				if(!input.skipField(tag))
 					return;
 				break;
@@ -234,7 +218,6 @@ public class SC_ALCHEMY_DESIGN_ACK extends ProtoPacket {
 			_alchemies.sort((o1, o2) -> o1.get_id() - o2.get_id());
 	}
 
-	/** dat 로드 검증용 */
 	public boolean isInitialized(){
 		return _hasResultCode;
 	}
@@ -245,8 +228,6 @@ public class SC_ALCHEMY_DESIGN_ACK extends ProtoPacket {
 				| (_hasAlchemies ? 0x8L : 0);
 	}
 
-	// ────────────── 직렬화 ──────────────
-
 	@Override
 	public int msgId() { return ProtoMsg.SC_ALCHEMY_DESIGN_ACK; }
 
@@ -255,8 +236,6 @@ public class SC_ALCHEMY_DESIGN_ACK extends ProtoPacket {
 		writeFields(w, _result_code, _inputLists, _outputLists, _alchemies,
 				_hasResultCode, _hasInputLists, _hasOutputLists, _hasAlchemies);
 	}
-
-	// ────────────── ResultCode ──────────────
 
 	public enum ResultCode{
 		RC_ALCHEMY_LOAD_START(0),
@@ -286,12 +265,6 @@ public class SC_ALCHEMY_DESIGN_ACK extends ProtoPacket {
 			}
 		}
 	}
-
-	// ═══════════════════════════════════════════
-	// 중첩 서브메시지
-	// dat 역직렬화: 상위에서 readBytes() → 서브 스트림 주입
-	// 직렬화: writeTo(ProtoWriter)
-	// ═══════════════════════════════════════════
 
 	public static class Item {
 		private int _name_id;
@@ -327,7 +300,6 @@ public class SC_ALCHEMY_DESIGN_ACK extends ProtoPacket {
 		}
 	}
 
-	/** Both list types have the same binary layout, but only inputs expose lookup by name. */
 	private abstract static class ItemList {
 		private int id;
 		private boolean hasId;
@@ -581,8 +553,6 @@ public class SC_ALCHEMY_DESIGN_ACK extends ProtoPacket {
 		}
 	}
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, ResultCode _result_code, LinkedList<InputList> _inputLists, LinkedList<OutputList> _outputLists, LinkedList<Alchemy> _alchemies, boolean _hasResultCode, boolean _hasInputLists, boolean _hasOutputLists, boolean _hasAlchemies) {
         if (_hasResultCode) {
             w.int32(1, _result_code.toInt());
@@ -643,7 +613,6 @@ public class SC_ALCHEMY_DESIGN_ACK extends ProtoPacket {
         boolean proto7_hasOutputLists = false;
         boolean proto7_hasAlchemies = false;
 
-
         return sendFields(
                 protoRecipient, proto7_result_code, proto7_inputLists, proto7_outputLists, proto7_alchemies,
                 proto7_hasResultCode, proto7_hasInputLists, proto7_hasOutputLists, proto7_hasAlchemies);
@@ -658,7 +627,6 @@ public class SC_ALCHEMY_DESIGN_ACK extends ProtoPacket {
                 boolean ackWire_hasInputLists = false;
                 boolean ackWire_hasOutputLists = false;
                 boolean ackWire_hasAlchemies = false;
-
 
                 { ackWire_hasResultCode = true; ackWire_result_code = ResultCode.RC_ALCHEMY_CURRENTLY_CLOSED; }
                 return SC_ALCHEMY_DESIGN_ACK.sendFields(

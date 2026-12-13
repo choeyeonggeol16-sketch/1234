@@ -1,3 +1,4 @@
+// 방어구 세트의 구성과 착용 효과를 관리한다.
 package l1j.server.server.templates;
 
 public class CArmorSet {
@@ -9,7 +10,6 @@ public class CArmorSet {
 	public int getId() {  return _id;  }
 	public void setId(int i) {  _id = i;  }
 
-	//-- 추가
 	private int main_id;
 	public int get_main_id() {
 		return main_id;
@@ -17,7 +17,7 @@ public class CArmorSet {
 	public void set_main_id(int i) {
 		this.main_id = i;
 	}
-	
+
 	private String _sets;
 	public String getSets() {  return _sets;  }
 	public void setSets(String s) {  _sets = s;  }
@@ -97,7 +97,7 @@ public class CArmorSet {
 	private int _defense_water = 0;
 	public int get_defense_water() {  return _defense_water;  }
 	public void set_defense_water(int i) {  _defense_water = i;  }
-	
+
 	private int _defense_earth = 0;
 	public int get_defense_earth() {  return _defense_earth;  }
 	public void set_defense_earth(int i) {  _defense_earth = i;  }
@@ -109,5 +109,5 @@ public class CArmorSet {
 	private int _defense_fire = 0;
 	public int get_defense_fire() {  return _defense_fire;  }
 	public void set_defense_fire(int i) {  _defense_fire = i;  }
-	
+
 }

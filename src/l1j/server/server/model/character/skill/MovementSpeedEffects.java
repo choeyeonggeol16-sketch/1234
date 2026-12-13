@@ -1,13 +1,19 @@
+// 감속과 가속 효과의 적용과 종료를 처리한다.
 package l1j.server.server.model.character.skill;
 
+import static l1j.server.server.model.character.skill.CSkillId.GREATER_HASTE;
+import static l1j.server.server.model.character.skill.CSkillId.HASTE;
+import static l1j.server.server.model.character.skill.CSkillId.MOB_BERSERKERS;
+import static l1j.server.server.model.character.skill.CSkillId.MOB_SLOW_1;
+import static l1j.server.server.model.character.skill.CSkillId.MOB_SLOW_18;
+import static l1j.server.server.model.character.skill.CSkillId.SLOW;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_HASTE;
+
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CCreature;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillHaste;
 
-import static l1j.server.server.model.character.skill.CSkillId.*;
-
-/** Resolves the first movement-speed tier using the existing skill timers. */
 public final class MovementSpeedEffects {
     private static final int NORMAL = 0;
     private static final int HASTED = 1;
@@ -40,8 +46,6 @@ public final class MovementSpeedEffects {
     public static void endSlow(CCreature target, int skillId) {
         if (target.getMoveSpeed() != SLOWED || activeSlow(target, skillId) != 0) return;
 
-        // Independent haste sources can outlive the final slow timer. Do not
-        // erase them by forcing normal speed as the slow effect disappears.
         final int haste = activeHaste(target, 0);
         final boolean equipped = hasEquippedHaste(target);
         final boolean npcBerserk = target instanceof CNPC
@@ -67,8 +71,6 @@ public final class MovementSpeedEffects {
         if (target instanceof CNPC && skillId != MOB_BERSERKERS && target.hasSkillEffect(MOB_BERSERKERS))
             return;
 
-        // Match endSlow: a surviving independent slow timer wins once the
-        // final haste source ends. Do not silently overwrite it with normal.
         final int slow = activeSlow(target, 0);
         if (slow != 0) {
             target.setMoveSpeed(SLOWED);
@@ -81,7 +83,6 @@ public final class MovementSpeedEffects {
             }
             return;
         }
-        // NPC haste expiration must also clear the visible speed animation.
         reset(target, true);
     }
 

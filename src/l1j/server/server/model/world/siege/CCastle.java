@@ -1,4 +1,6 @@
+// 성의 소유 정보와 세율, 성 금고의 잔액과 공성 일정을 관리한다.
 package l1j.server.server.model.world.siege;
+
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.BitSet;
@@ -14,23 +16,18 @@ import java.util.logging.Logger;
 
 import l1j.server.Config;
 import l1j.server.DatabaseFactory;
-import l1j.server.server.storage.CacheD;
-import l1j.server.server.model.world.instance.CInstantZoneWork;
-import l1j.server.server.storage.CUserDb;
 import l1j.server.server.datatables.ClanTable;
-import l1j.server.server.model.world.door.CDoorDB;
+import l1j.server.server.model.CCastleLocation;
+import l1j.server.server.model.CLocation;
+import l1j.server.server.model.CPledge;
+import l1j.server.server.model.CWarSpawn;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.Instance.CControlTower;
 import l1j.server.server.model.Instance.CCrown;
-import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.Instance.CFieldObject;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.Instance.CControlTower;
-import l1j.server.server.model.CCastleLocation;
-import l1j.server.server.model.CPledge;
-import l1j.server.server.model.CLocation;
-import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.CWarSpawn;
-import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.gametime.CGameTime;
@@ -38,17 +35,22 @@ import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.map.CWorldMap;
 import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
-import l1j.server.server.model.network.thread.CServerTimer;
 import l1j.server.server.model.network.core.sc.packet.SC_CastleMaster;
 import l1j.server.server.model.network.core.sc.packet.SC_IconMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_WarStartMessage;
+import l1j.server.server.model.network.thread.CServerTimer;
+import l1j.server.server.model.world.door.CDoor;
+import l1j.server.server.model.world.door.CDoorDB;
+import l1j.server.server.model.world.instance.CInstantZoneWork;
 import l1j.server.server.model.world.siege.WarFactory.WAR_TYPE;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SIEGE_INJURY_TIME_NOIT;
 import l1j.server.server.shared.SimpleRgb;
+import l1j.server.server.storage.CUserDb;
+import l1j.server.server.storage.CacheD;
 
 public final class CCastle extends War {
     private static final Logger _log = Logger.getLogger(CCastle.class.getName());
@@ -63,8 +65,6 @@ public final class CCastle extends War {
     private volatile CastleSiegeState _state;
     private CServerTimer evacuationRetry;
     private volatile Capture capture;
-    // Guarded by _warLock. At most one ordered save or world step can be
-    // in flight. A rejected submission is retried by the existing real clock.
     private enum WorldStep { OPEN, RESUME, CLOSE }
     private record Change(CastleSiegeState before, CastleSiegeSchedule previous,
                           CastleSiegeState after, CastleSiegeSchedule next,
@@ -226,7 +226,6 @@ public final class CCastle extends War {
         _warLock.lock();
         try {
             final CWorld world = CWorld.getInstance();
-            // Admission checked the deadline. A commit may complete after it.
             if (capture != expected || disposed || _state != CastleSiegeState.RUN || schedule != expected.round()
                     || _defense != expected.oldDefense() || expected.winner().getCastleId() != 0
                     || world.getClan(expected.winner().getClanId()) != expected.winner()
@@ -262,7 +261,6 @@ public final class CCastle extends War {
         cancelEvacuationRetry();
         try {
             final CLocation loc = createGetBackLocation();
-            // Keep random landing assignment and notifications in the existing fan-out order.
             final Set<User> areaPlayers = Collections.newSetFromMap(new IdentityHashMap<>());
             forEachAreaPlayer(areaPlayers::add);
             try (var shared = new CAsyncSendConstBuffer(
@@ -355,8 +353,6 @@ public final class CCastle extends War {
                 if (worldStep == WorldStep.CLOSE || nowMillis >= schedule.startMillis) submitWorldStep();
             } else if (_state != CastleSiegeState.RUN) {
                 if (nowMillis >= schedule.endMillis) {
-                    // Old installations use long-expired war_time values for
-                    // disabled castles. Only advance schedules we have tracked.
                     if (schedule.tracked)
                         change(CastleSiegeState.IDLE, schedule.nextOccurrence(nowMillis), false, null);
                 } else if (nowMillis >= schedule.startMillis) {
@@ -384,8 +380,6 @@ public final class CCastle extends War {
     }
 
     private void closeRound(long nowMillis) {
-        // Expired during downtime (or before opening ran): there is no live
-        // battlefield to clean up, and no ending notification to replay.
         WorldStep cleanup = worldStep == null || installedFlags != null ? WorldStep.CLOSE : null;
         CastleSiegeSchedule next = schedule.nextOccurrence(nowMillis);
         installedFlags = null;
@@ -463,8 +457,6 @@ public final class CCastle extends War {
     private synchronized void runWorldStep(WorldStep step) {
         if (disposed) return;
         if (step != WorldStep.CLOSE && !IsUnderSiege()) {
-            // If dispatch crossed the deadline, keep the unstarted step so
-            // the next tick advances without evacuating an unopened field.
             _warLock.lock();
             try {
                 busy = false;
@@ -478,8 +470,6 @@ public final class CCastle extends War {
             switch (step) {
                 case OPEN -> StartSiege();
                 case RESUME -> {
-                    // Only transient map structures are missing after restart.
-                    // Do not repeat security evacuation, opening messages or buffs.
                     spawns();
                 }
                 case CLOSE -> EndSiege();
@@ -491,8 +481,6 @@ public final class CCastle extends War {
             _warLock.lock();
             try {
                 if (installedFlags != null) {
-                    // Retry only incomplete structure setup. Even a failed OPEN
-                    // has already sent its notices and must never run twice.
                     worldStep = WorldStep.RESUME;
                     retryTransition(setupFailure);
                 } else {
@@ -557,7 +545,6 @@ public final class CCastle extends War {
         }
     }
 
-    /** 수성/공성측별 injury 패킷 — clan null 가드는 기존 유지 */
     public byte[] createInjury(CPledge clan, SC_SIEGE_INJURY_TIME_NOIT.SiegeKind kind) {
         if (clan == null) {
             _log.warning("[CCastle] createInjury — clan is null. (castle: "
@@ -573,7 +560,6 @@ public final class CCastle extends War {
         return SC_SIEGE_INJURY_TIME_NOIT.encodeFields(kind, getRemainingSeconds(), clanName);
     }
 
-    /** off 상태용 — kind=ATTACK, 0초, 혈맹명 없음*/
     public static byte[] createInjury() {
         return SC_SIEGE_INJURY_TIME_NOIT.encodeFields(SC_SIEGE_INJURY_TIME_NOIT.SiegeKind.ATTACK, 0, null);
     }
@@ -591,7 +577,6 @@ public final class CCastle extends War {
         SC_PacketBox.send(pc, SC_PacketBox.NONE_TIME_ICON, 0, 490);
     }
 
-    
     private void clearEndedSiege() {
         _warLock.lock();
         try {

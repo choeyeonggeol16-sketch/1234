@@ -1,24 +1,19 @@
+// 펫이 배운 기술과 숙련 정보를 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Companion.Proto;
 
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import java.util.ArrayList;
 import java.util.List;
 
 import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
 
-/**
- * SC_COMPANION_SKILL_NOTI (0x07D6) — 컴패니언 스킬 목록 통지
- * wire: [1]=skills repeated message
- *  Skill: [1]=id uint32 (required), [2]=enchant uint32 (required)
- */
 public final class SC_COMPANION_SKILL_NOTI extends ProtoPacket {
 
-    /** 서브메시지 Skill — required: id + enchant (구 isInitialized 계승) */
     public static final class Skill {
         private int _id;
         private int _enchant;
@@ -35,7 +30,6 @@ public final class SC_COMPANION_SKILL_NOTI extends ProtoPacket {
         public void set_enchant(int val){ _bit |= 0x2; _enchant = val; }
         public boolean has_enchant()    { return (_bit & 0x2) == 0x2; }
 
-        /** 구 deep_copy 계승 — 같은 스킬 복제 (NOTI 재사용 시 원본 보호) */
         public Skill deep_copy() {
             Skill sk = newInstance();
             sk.set_id(_id);
@@ -67,13 +61,9 @@ public final class SC_COMPANION_SKILL_NOTI extends ProtoPacket {
     public boolean has_skills() { return _skills != null; }
     public List<Skill> get_skills() { return _skills; }
 
-    // ── 구 send 3종 — 시그니처 동일 ──
-
-    /** 스킬 목록 전체 통지 */
     public static void send(User master, ArrayList<Skill> skills) {
         if (master == null || skills == null) return;
         List<Skill> notiWire_skills = null;
-
 
         for (Skill sk : skills)
             {
@@ -85,16 +75,13 @@ public final class SC_COMPANION_SKILL_NOTI extends ProtoPacket {
         SC_COMPANION_SKILL_NOTI.sendFields(master, notiWire_skills);
     }
 
-    /** 컴패니언 전체 스킬 통지 */
     public static void send(User master, CPet companionInstance) {
         send(master, companionInstance.get_all_skills());
     }
 
-    /** 단일 스킬 통지 */
     public static void send(User master, Skill skill) {
         if (master == null || skill == null) return;
         List<Skill> notiWire_skills = null;
-
 
         {
         Skill proto976_arg0 = skill.deep_copy();
@@ -112,15 +99,13 @@ public final class SC_COMPANION_SKILL_NOTI extends ProtoPacket {
     protected void body(ProtoWriter w) {
         if (has_skills()) {
             for (Skill val : _skills) {
-                w.msg(1);               // 구: writeMessage(1, val)
+                w.msg(1);
                 val.body(w);
                 w.end();
             }
         }
     }
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, List<Skill> _skills) {
         if ((_skills != null)) {
                 for (Skill val : _skills) {
@@ -154,7 +139,6 @@ public final class SC_COMPANION_SKILL_NOTI extends ProtoPacket {
 
     private static boolean sendCtor(CUserSocket protoRecipient) {
         List<Skill> proto24_skills = null;
-
 
         return sendFields(protoRecipient, proto24_skills);
     }

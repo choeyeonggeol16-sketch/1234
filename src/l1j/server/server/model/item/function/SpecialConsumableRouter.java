@@ -1,11 +1,11 @@
+// 특수 소모품을 구분해 해당 사용 절차로 보낸다.
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.item.ItemTime;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.item.ItemTime;
 
-/** Shared admission for special maan/raid and voucher items; item effects live in domain handlers. */
 public final class SpecialConsumableRouter {
     public enum Result {
         NOT_HANDLED,
@@ -26,9 +26,6 @@ public final class SpecialConsumableRouter {
     static final int ITEM_RAID_3 = 779933;
 
     static final int ITEM_LIFE_MAAN_ONCE = 3000159;
-
-
-
 
     private SpecialConsumableRouter() {}
 
@@ -69,16 +66,12 @@ public final class SpecialConsumableRouter {
             return Result.NOT_HANDLED;
         }
 
-        // A voucher is a debit-and-grant transaction, not a normal reusable
-        // consumable. Never write its timestamp or start item delay before COMMIT.
         if (itemId == AdenaVoucherTransactions.ITEM_ADENA_VOUCHER_100M
                 || itemId == AdenaVoucherTransactions.ITEM_ADENA_VOUCHER_50M
                 || itemId == AdenaVoucherTransactions.ITEM_ADENA_VOUCHER_10M) {
             return AdenaVoucherTransactions.useAdenaVoucher(pc, item);
         }
 
-        // Preserve any pre-existing cooldown, but never create or mutate the
-        // consumable's last-used timestamp ahead of the durable debit.
         if (itemId == ITEM_LIFE_MAAN_ONCE) {
             final ItemTime previous = item.GetLastUsedValue();
             if (previous != null && System.currentTimeMillis() < previous.epochMillis())
@@ -88,8 +81,6 @@ public final class SpecialConsumableRouter {
 
         ItemTime lastUsed = item.GetLastUsedValue();
 
-        // Raid consumables have a deferred durable debit. Do not modify their
-        // live cooldown timestamp until the receipt is committed.
         final boolean raid = itemId == ITEM_RAID_1 || itemId == ITEM_RAID_2
                 || itemId == ITEM_RAID_3;
         if (lastUsed == null && !raid) {
@@ -175,6 +166,5 @@ public final class SpecialConsumableRouter {
             return Result.NOT_HANDLED;
         }
     }
-
 
 }

@@ -1,8 +1,8 @@
+// 도감의 단계별 달성에 필요한 몬스터 처치 수를 조회한다.
 package l1j.server.server.model.monsterbook;
 
 import java.sql.SQLException;
 
-/** Cumulative kill thresholds for the three ordinary achievement levels in this pack. */
 public record TrophyTable(int first, int second, int third) {
     static final int LEVEL_COUNT = 3;
     static final TrophyTable EMPTY = new TrophyTable(0, 0, 0);
@@ -21,7 +21,6 @@ public record TrophyTable(int first, int second, int third) {
         return level >= 0 && level < LEVEL_COUNT;
     }
 
-    /** Levels are zero-based. A completed card has no next threshold. */
     public int GetKillCount(int level) {
         return switch (level) {
             case 0 -> first;

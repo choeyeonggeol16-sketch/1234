@@ -1,3 +1,4 @@
+// 작업의 준비와 실행, 정리와 완료 상태를 구분한다.
 package l1j.server.server.shared;
 
 public enum EStatus {
@@ -10,15 +11,15 @@ public enum EStatus {
 	EStatus(int val){
 		_val = val;
 	}
-	
+
 	public int toInt(){
 		return _val;
 	}
-	
+
 	public boolean equals(EStatus status){
 		return _val == status.toInt();
 	}
-	
+
 	public static EStatus fromInt(int val){
 		switch(val){
 		case 0:

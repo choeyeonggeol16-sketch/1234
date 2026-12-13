@@ -1,18 +1,19 @@
+// 특수 강화 아이템을 종류에 맞는 장비 강화 절차로 보낸다.
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.Instance.CItem;
 import static l1j.server.server.model.item.function.SpecialEnchantScrolls.무기축복;
 import static l1j.server.server.model.item.function.SpecialEnchantScrolls.무기축복100;
-import static l1j.server.server.model.item.function.SpecialEnchantScrolls.악세인챈;
-import static l1j.server.server.model.item.function.SpecialEnchantScrolls.악세인챈100;
 import static l1j.server.server.model.item.function.SpecialEnchantScrolls.방어구축복;
 import static l1j.server.server.model.item.function.SpecialEnchantScrolls.방어구축복100;
+import static l1j.server.server.model.item.function.SpecialEnchantScrolls.악세인챈;
+import static l1j.server.server.model.item.function.SpecialEnchantScrolls.악세인챈100;
 import static l1j.server.server.model.item.function.SpecialEnchantScrolls.옵션부여;
-import static l1j.server.server.model.item.function.SpecialEnchantScrolls.품질부여주문서;
 import static l1j.server.server.model.item.function.SpecialEnchantScrolls.집행진화주문서;
+import static l1j.server.server.model.item.function.SpecialEnchantScrolls.품질부여주문서;
 
-/** Dedicated handler for nine special enhancement scrolls; original effects and consumption preserved. */
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+
 final class SpecialEnchantmentItems {
     private SpecialEnchantmentItems() {}
 

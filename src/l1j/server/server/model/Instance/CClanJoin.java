@@ -1,3 +1,4 @@
+// 혈맹 가입을 대신 받는 무인 로봇을 배치하고 가입 요청을 처리한다.
 package l1j.server.server.model.Instance;
 
 import java.util.WeakHashMap;
@@ -7,8 +8,8 @@ import l1j.server.server.IdFactory;
 import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CPledgeJoinSystem;
-import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
 import l1j.server.server.model.network.packet.CServerPacket;
@@ -19,7 +20,7 @@ public class CClanJoin extends CWorldObject{
 	private static final long serialVersionUID = 1L;
 	private static final int USE_ITEM_ID = 3000248;
 	private static final ConcurrentHashMap<Integer, CClanJoin> _clan_to_cj = new ConcurrentHashMap<Integer, CClanJoin>(32);
-	
+
 	public static boolean ban_user(User pc){
 		CClanJoin cjInstance = _clan_to_cj.get(pc.getClanid());
 		if(cjInstance == null){
@@ -28,37 +29,37 @@ public class CClanJoin extends CWorldObject{
 		removeInstance(pc.getClanid());
 		return true;
 	}
-	
+
 	public static boolean use_item(User pc, CItem item){
 		if(item.getItemId() != USE_ITEM_ID)
 			return false;
-		
+
 		if(item.getItem().getMinLevel() > pc.getLevel()){
 			pc.sendPackets(String.format("%s레벨부터 사용할 수 있습니다.", item.getItem().getMinLevel()));
 			return true;
 		}
-		
+
 		CClanJoin cjInstance = _clan_to_cj.get(pc.getClanid());
 		if(cjInstance == null){
 			CPledge clan = pc.getClan();
-			
+
 			if(clan == null){
 				pc.sendPackets("\\aH혈맹이 없으면 사용할 수 없습니다.");
 				return true;
 			}
-			
+
 			if (!clan.getLeaderName().equalsIgnoreCase(pc.getName())) {
 				pc.sendPackets("\\aH혈맹군주가 아닌경우 사용할 수 없습니다.");
 				return true;
 			}
-			
+
 			int x = pc.getX();
 			int y = pc.getY();
 			if(x < 33422 || y < 32794 || x > 33436 || y > 32799){
 				pc.sendPackets("\\aH기란여관 앞주변에서만 사용가능 합니다.");
 				return true;
 			}
-			
+
 			pc.setSkillEffect(CSkillId.무인혈맹, -1);
 			pc.sendPackets("\\aH무인 혈맹 가입 로봇을 배치하였습니다.");
 			pc.sendPackets("\\aH로봇을 어택할 시 가입종류에 따라 가입이 진행됩니다.");
@@ -75,10 +76,10 @@ public class CClanJoin extends CWorldObject{
 			}
 			removeInstance(pc.getClanid());
 		}
-		
+
 		return true;
 	}
-	
+
 	public static CClanJoin newInstance(User pc){
 		IdFactory ids = IdFactory.getInstance();
 		return newInstance(pc, ids.nextId(), ids.nextId());
@@ -115,18 +116,18 @@ public class CClanJoin extends CWorldObject{
 			throw failure;
 		}
 	}
-	
+
 	public static CClanJoin newInstance(){
 		return new CClanJoin();
 	}
-	
+
 	public static void removeInstance(int clan_id){
 		CClanJoin cjInstance = _clan_to_cj.remove(clan_id);
 		if(cjInstance != null){
-			cjInstance.dispose();		
+			cjInstance.dispose();
 		}
 	}
-	
+
 	private String _name;
 	private String _title;
 	private int _owner_id;
@@ -138,12 +139,11 @@ public class CClanJoin extends CWorldObject{
 	private volatile CServerPacket _world_put;
 	private byte[] appearance;
 	private volatile boolean disposed;
-	// Weak keys avoid retaining disconnected characters. FALSE reserves an in-flight appearance.
 	private transient WeakHashMap<User, Boolean> viewers;
 	private CClanJoin(){
-		
+
 	}
-	
+
 	public void dispose() {
 		final User[] seen;
 		synchronized (this) {
@@ -168,91 +168,91 @@ public class CClanJoin extends CWorldObject{
 		_name = name;
 		return this;
 	}
-	
+
 	public String get_name(){
 		return _name;
 	}
-	
+
 	public CClanJoin set_title(String title){
 		_title = title;
 		return this;
 	}
-	
+
 	public String get_title(){
 		return _title;
 	}
-	
+
 	public CClanJoin set_owner_id(int owner_id){
 		_owner_id = owner_id;
 		return this;
 	}
-	
+
 	public int get_owner_id(){
 		return _owner_id;
 	}
-	
+
 	public User get_owner(){
 		return CWorld.getInstance().getPlayer(get_name());
 	}
-	
+
 	public CClanJoin set_clan_id(int clan_id){
 		_clan_id = clan_id;
 		return this;
 	}
-	
+
 	public int get_clan_id(){
 		return _clan_id;
 	}
-	
+
 	public CPledge get_clan(){
 		return CWorld.getInstance().getClan(get_clan_id());
 	}
-	
+
 	public CClanJoin set_emblem_id(int emblem_id){
 		_emblem_id = emblem_id;
 		return this;
 	}
-	
+
 	public int get_emblem_id(){
 		return _emblem_id;
 	}
-	
+
 	public CClanJoin set_lawful(int lawful){
 		_lawful = lawful;
 		return this;
 	}
-	
+
 	public int get_lawful(){
 		return _lawful;
 	}
-	
+
 	public CClanJoin set_gfx(int gfx){
 		_gfx = gfx;
 		return this;
 	}
-	
+
 	public int get_gfx(){
 		return _gfx;
 	}
-	
+
 	public CClanJoin set_heading(int heading){
 		_heading = heading;
 		return this;
 	}
-	
+
 	public int get_heading(){
 		return _heading;
 	}
-	
+
 	public CClanJoin set_world_put(CServerPacket pck){
 		_world_put = pck;
 		return this;
 	}
-	
+
 	public CServerPacket get_world_put(){
 		return _world_put;
 	}
-	
+
 	@Override
 	public void onPerceive(User pc) {
 		if (disposed || pc == null || !pc.isPublishedIn(getMap()) || !pc.canSeeObject(this)) return;
@@ -286,29 +286,29 @@ public class CClanJoin extends CWorldObject{
 	@Override
 	public void onPerceive(CSupport perceivedFrom) {
 	}
-	
+
 	public void receiveDamage(CCreature attacker, int damage){
 		if(attacker == null || !attacker.instanceOf(CObjectType.PC))
 			return;
-		
+
 		join((User)attacker);
 	}
-	
+
 	public void join(User joinner){
 		if(joinner.getClanid() != 0 || joinner.getRedKnightClanId() != 0)
 			return;
-		
+
 		CPledge clan = get_clan();
 		if(clan == null)
 			return;
-		
+
 		try{
             final var request = CPledgeJoinSystem.Inst().RequestPledgeJoin(clan, joinner, null,
                     committed -> joinner.sendPackets(String.format(
                             committed ? "%s 혈맹에 가입하였습니다." : "%s 혈맹 가입에 실패하였습니다.",
                             clan.getClanName())));
             switch (request) {
-                case SUBMITTED -> { } // The transaction callback sends the result.
+                case SUBMITTED -> { }
                 case REJECTED -> joinner.sendPackets(String.format(
                         "%s 혈맹 가입에 실패하였습니다.", clan.getClanName()));
                 case WAITING_FOR_APPROVAL -> joinner.sendPackets(String.format(
@@ -320,89 +320,88 @@ public class CClanJoin extends CWorldObject{
 			e.printStackTrace();
 		}
 	}
-	
+
 	public byte[] serialize(){
 		BytesOutputStream s = new BytesOutputStream(256);
 		byte[] 				b = null;
 		try{
 			CPledge clan = get_clan();
-			
-			s.write(0x08);				// point
+
+			s.write(0x08);
 			s.writePoint(getX(), getY());
-			s.write(0x10);				// objectnumber
+			s.write(0x10);
 			s.writeBit(getId());
-			s.write(0x18); 				// objectsprite
+			s.write(0x18);
 			s.writeBit(_gfx == 0 ? 6094 : 6080);
-			//s.writeBit(get_gfx());
-			s.write(0x20); 				// action
+			s.write(0x20);
 			s.writeBit(0x00);
-			s.write(0x28); 				// direction
+			s.write(0x28);
 			s.writeBit(get_heading());
-			s.write(0x30); 				// lightRadius
+			s.write(0x30);
 			s.writeBit(15);
-			s.write(0x38); 				// objectcount
+			s.write(0x38);
 			s.write(1);
-			s.write(0x40); 				// alignment(lawful)
+			s.write(0x40);
 			s.writeBit(get_lawful());
-			s.write(0x4A);				// desc
+			s.write(0x4A);
 			if(clan == null){
 				s.writeS2(String.format("무인가입^%s", get_name()));
 			}else{
 				s.writeS2(String.format("혈맹: %s^군주 <%s>", clan.getClanName(), get_name()));
 			}
-			s.write(0x52); 				// title
+			s.write(0x52);
 			s.writeS2(get_title());
-			s.write(0x58);	 			// speed data
+			s.write(0x58);
 			s.write(0x00);
-			s.write(0x60); 				// emotion
+			s.write(0x60);
 			s.write(0x00);
-			s.write(0x68);				// drunken
+			s.write(0x68);
 			s.writeBit(0x00);
-			s.write(0x70); 				// isghost
+			s.write(0x70);
 			s.write(0x00);
-			s.write(0x78); 				// isparalyzed
+			s.write(0x78);
 			s.write(0x00);
-			s.writeBit(0x80);			// isuser
+			s.writeBit(0x80);
 			s.write(0x00);
-			s.writeBit(0x88);			// isinvisible
+			s.writeBit(0x88);
 			s.write(0x00);
-			s.writeBit(0x90); 			// ispoisoned
+			s.writeBit(0x90);
 			s.write(0x00);
-			s.writeBit(0x98);			// emblemid
+			s.writeBit(0x98);
 			s.write(0x00);
-			s.writeBit(0xA2); 			// pledgename
-			s.write(0x00);				
-			s.writeBit(0xAA); 			// mastername
+			s.writeBit(0xA2);
 			s.write(0x00);
-			s.writeBit(0xB0); 			// altitude
+			s.writeBit(0xAA);
 			s.write(0x00);
-			s.writeBit(0xB8);			// hitratio
+			s.writeBit(0xB0);
+			s.write(0x00);
+			s.writeBit(0xB8);
 			s.writeBit(-1);
-			s.writeBit(0xC0); 			// safelevel
+			s.writeBit(0xC0);
 			s.write(0x01);
-			s.writeBit(0xCA);			// shop title.
+			s.writeBit(0xCA);
 			s.writeBit(0x00);
-			s.writeBit(0xD0); 		// weapon sprite
+			s.writeBit(0xD0);
 			s.writeBit(-1);
-			s.writeBit(0xD8); 		// couplestate
+			s.writeBit(0xD8);
 			s.writeB(false);
-			s.writeBit(0xE0); 		// boundarylevelindex
+			s.writeBit(0xE0);
 			s.write(0x01);
-			s.writeBit(0xE8); 		// weakelemental
+			s.writeBit(0xE8);
 			s.writeBit(0x00);
-			s.writeBit(0xF0);		// manaratio
+			s.writeBit(0xF0);
 			s.writeBit(-1);
-			s.writeBit(0xF8);		// botindex
+			s.writeBit(0xF8);
 			s.writeBit(0x00);
-			s.writeBit(0x100); 		// home server no
+			s.writeBit(0x100);
 			s.write(0x00);
-			s.writeBit(0x108); 		// team_id
+			s.writeBit(0x108);
 			s.writeBit(0x00);
-			s.writeBit(0x110); 		// dialog_radius
+			s.writeBit(0x110);
 			s.write(0x05);
-			s.writeBit(0x118); 		// speed_value_flag
+			s.writeBit(0x118);
 			s.write(0x00);
-			s.writeBit(0x120);		// second_speed_type
+			s.writeBit(0x120);
 			s.write(0x00);
 			s.writeH(0x00);
 			b = s.toArray();
@@ -417,7 +416,7 @@ public class CClanJoin extends CWorldObject{
 		}
 		return b;
 	}
-	
+
 	private static int _instanceType = -1;
 	@Override
 	public int getObjectTypeMask(){

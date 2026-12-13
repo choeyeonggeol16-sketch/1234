@@ -1,8 +1,6 @@
+// 개인이나 단체가 이동할 무작위 목적지를 정하고 이동시킨다.
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
-
-import l1j.server.Config;
 import l1j.server.server.model.CLocation;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.CItem;
@@ -11,14 +9,8 @@ import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.map.CWorldMap;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
-import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.templates.BookmarkSlot;
-import l1j.server.server.packets.Protocol.MainServer.PlaySupport.ClientAutomationSession;
 
-
-/** Random-location teleport, including random clan mass teleport and action packets. */
 final class TeleportRandomTravel {
     private TeleportRandomTravel() {}
     static void doRandomTeleport(User pc, int skillId, CItem consumeItem) {
@@ -40,7 +32,6 @@ final class TeleportRandomTravel {
         }
     }
 
-
     static void executeRandomTeleport(User pc, int skillId,
                                               int x, int y, short mapId) {
         if (skillId == CSkillId.MASS_TELEPORT) {
@@ -53,10 +44,9 @@ final class TeleportRandomTravel {
         }
     }
 
-
     static void doMassTeleportRandom(User pc, int x, int y, short mapId) {
         final int clanId = pc.getClanid();
-        if (clanId == 0) { // 원본도 clan 체크 있었음
+        if (clanId == 0) {
             startAction(pc);
             pc.TeleportToLocation(x, y, mapId, pc.getHeading(), 169, true, true);
             return;

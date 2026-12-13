@@ -1,3 +1,4 @@
+// 데이터베이스 질의별 처리 통계를 기록한다.
 package l1j.server.diagnostics;
 
 import java.lang.reflect.Proxy;
@@ -11,10 +12,6 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicLongArray;
 import java.util.function.Supplier;
 
-/**
- * A sample of newly acquired JDBC connections. The query path only updates
- * primitive counters. A report never borrows a connection or runs a query.
- */
 public final class CQueryStat {
     private CQueryStat() {}
 
@@ -28,7 +25,6 @@ public final class CQueryStat {
     private static volatile boolean unavailable;
     private static boolean ready;
 
-    /** Static method reference only. Never keep a Hikari pool or a checked-out connection here. */
     public static void BindPoolReport(Supplier<String> source) {
         pool = source;
     }
@@ -41,12 +37,10 @@ public final class CQueryStat {
         Window(long epoch) { this.epoch = epoch; }
     }
 
-    /** Called by the diagnostics worker before publishing a new profile. */
     public static void ResetQsData(long epoch) {
         current = null;
         if (epoch == 0) return;
         if (!ready) {
-            // Generate proxy bytecode here, never on the first checkout thread.
             try {
                 for (Class<?> type : new Class<?>[]{Connection.class, Statement.class,
                         PreparedStatement.class, CallableStatement.class}) {
@@ -63,7 +57,6 @@ public final class CQueryStat {
         current = new Window(epoch);
     }
 
-    /** Additional token bucket for SQL wrappers. A losing worker skips its sample. */
     public static boolean TakeSample(long epoch) {
         Window window = current;
         if (window == null || epoch == 0 || window.epoch != epoch || CProfile.GetEpoch() != epoch) return false;
@@ -75,11 +68,6 @@ public final class CQueryStat {
         return true;
     }
 
-    /**
-     * A bounded grouping hint, not a statement identity. Raw SQL, arguments,
-     * comments and quoted text are not stored. Stop at the first literal,
-     * placeholder or comment to avoid parsing database-specific SQL syntax.
-     */
     public static int QueryId(String sql) {
         if (sql == null) return 7 << 28;
         int limit = Math.min(sql.length(), 192), i = 0;
@@ -104,7 +92,6 @@ public final class CQueryStat {
         return key == 0 ? 1 : key;
     }
 
-    /** Keep eight probes at most. Excess shapes share the last bucket. */
     public static void RecordQuery(long epoch, int id, long nanos, boolean failure) {
         Window window = current;
         if (id <= 0 || nanos < 0 || window == null || epoch == 0 || window.epoch != epoch

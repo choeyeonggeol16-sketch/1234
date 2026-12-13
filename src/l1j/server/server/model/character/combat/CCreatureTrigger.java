@@ -1,20 +1,20 @@
+// 버프 발동 조건을 등록하고 피해 발생 시 연계 스킬을 판정한다.
 package l1j.server.server.model.character.combat;
 
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CCreature;
-import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.character.action.CAttackAction.AttackTargetDataType;
 import l1j.server.server.model.character.combat.attack.AttackSkillChanceConfig;
 import l1j.server.server.model.character.combat.counterbarrier.CounterBarrierProcEngine;
 import l1j.server.server.model.character.combat.inferno.InfernoProcEngine;
 import l1j.server.server.model.character.combat.mortalbody.MortalBodyProcEngine;
 import l1j.server.server.model.character.combat.titan.TitanProcEngine;
-import l1j.server.server.model.character.action.CAttackAction.AttackTargetDataType;
+import l1j.server.server.model.character.skill.CSkillId;
 
 public final class CCreatureTrigger {
     private CCreatureTrigger() {}
 
-    /** Active buff trigger index; lifetime state remains owned by SkillEffectContainer. */
     public static int GetBuffTriggerBit(int skillId) {
         return switch (skillId) {
             case CSkillId.COUNTER_BARRIER -> 1;
@@ -24,7 +24,6 @@ public final class CCreatureTrigger {
         };
     }
 
-    /** PumpStart and PumpEnd run in the existing CIO-owned effect mutation. */
     public static long PumpStart(long activeMask, int skillId) {
         return activeMask | GetBuffTriggerBit(skillId);
     }
@@ -33,15 +32,11 @@ public final class CCreatureTrigger {
         return activeMask & ~((long) GetBuffTriggerBit(skillId));
     }
 
-    /** Called after physical hit confirmation. A true result means the hit is already finalized.
-     * NPC physical AoE selects normal animation only for its primary target. */
     public static boolean TriggerSkillByDamage(AttackTargetDataType hit, CCreature attacker,
                                         CCreature defender, boolean animateNormalAttack, long focusTargetLife) {
         if (attacker == null || attacker == defender || !(defender instanceof User pc)
                 || pc.isDead()) return false;
 
-        // Preserve the existing victim proc priority. ARMOR_BRAKE suppresses
-        // Counter Barrier, but must not turn Titan Rock into Titan Blitz.
         final AttackSkillChanceConfig.Settings chances = AttackSkillChanceConfig.get();
         final boolean melee = hit.isShortDistance()
                 && (!(attacker instanceof User a) || hasMeleeWeapon(a));
@@ -82,7 +77,6 @@ public final class CCreatureTrigger {
         return false;
     }
 
-    /** Magic victim response: Titan Magic prevents the hit; Mortal Body does not. */
     public static boolean TriggerSkillByMagicDamage(CCreature attacker, User defender) {
         if (attacker == null || defender == null || defender.isDead()) return false;
         final AttackSkillChanceConfig.Settings chances = AttackSkillChanceConfig.get();

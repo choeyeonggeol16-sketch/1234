@@ -1,6 +1,5 @@
+// 인스턴스에 지도를 할당하고 사용이 끝난 지도를 회수한다.
 package l1j.server.server.model.world.instance;
-
-import java.util.function.BooleanSupplier;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -8,22 +7,23 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicIntegerArray;
-import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.model.Instance.CMonster;
-import l1j.server.server.model.Instance.CPet;
-import l1j.server.server.model.Instance.CNPC;
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.inventory.CGroundInventory;
-import l1j.server.server.model.world.cleanup.MapCleaner;
-import l1j.server.server.model.world.cleanup.MapCleanerFilterFactory;
+import java.util.function.BooleanSupplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.CPet;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CGroundInventory;
 import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.map.CWorldMap;
+import l1j.server.server.model.world.cleanup.MapCleaner;
+import l1j.server.server.model.world.cleanup.MapCleanerFilterFactory;
 
-/** Allocates one globally unique map ID per dungeon run, including runs on original terrain. */
 public final class CInstantZoneManager<T> {
     interface Maps {
         CMap borrow(int id);
@@ -78,9 +78,6 @@ public final class CInstantZoneManager<T> {
 
     public static CInstantZone<?> destination(int id) { return OWNERS.get(id); }
 
-    // A teleport to a currently public base can already be moving a player into
-    // the world when the first party tries to claim it. Publish the pin before
-    // checking ownership; the allocator publishes ownership before checking pins.
     public static boolean enterDestination(int id, CInstantZone<?> expected, Runnable move) {
         return tryEnterDestination(id, expected, () -> { move.run(); return true; });
     }
@@ -144,9 +141,6 @@ public final class CInstantZoneManager<T> {
                 return null;
             }
             if (borrowed && maps.occupied(terrain)) return null;
-            // Copies may be expensive, so only the final publication shares
-            // a lock with stopAccepting. The shutdown sweep can then close
-            // every published owner even before its cleanup is registered.
             synchronized (CInstantZoneManager.class) {
                 if (stopping) return null;
                 zone.publish(terrain);
@@ -209,12 +203,10 @@ public final class CInstantZoneManager<T> {
         }
     }
 
-    /** Re-check the draining rooms owned by this manager. */
     public void reap() {
         for (var zone : DRAINING) if (zone.manager == this) zone.reap();
     }
 
-    /** The existing real-time world clock drives retirement even if timer admission was saturated. */
     public static void reapWorld() {
         if (DRAINING.isEmpty()) return;
         for (var zone : DRAINING) {
@@ -230,7 +222,6 @@ public final class CInstantZoneManager<T> {
 
     public static synchronized void stopAccepting() { stopping = true; }
 
-    /** Sessions and script workers have quiesced. Retire remaining prepared rooms with their own cleanup. */
     public static void closePrepared() {
         for (var zone : OWNERS.values()) {
             try { zone.closePrepared(); }

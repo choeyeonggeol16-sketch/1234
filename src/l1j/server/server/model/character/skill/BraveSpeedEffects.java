@@ -1,13 +1,23 @@
+// 용기 계열 가속 효과의 속도와 종료 처리를 관리한다.
 package l1j.server.server.model.character.skill;
 
-import static l1j.server.server.model.character.skill.CSkillId.*;
+import static l1j.server.server.model.character.skill.CSkillId.BLOOD_LUST;
+import static l1j.server.server.model.character.skill.CSkillId.DANCING_BLADES;
+import static l1j.server.server.model.character.skill.CSkillId.FOCUS_WAVE;
+import static l1j.server.server.model.character.skill.CSkillId.HOLY_WALK;
+import static l1j.server.server.model.character.skill.CSkillId.HURRICANE;
+import static l1j.server.server.model.character.skill.CSkillId.MOB_BERSERKERS;
+import static l1j.server.server.model.character.skill.CSkillId.MOVING_ACCELERATION;
+import static l1j.server.server.model.character.skill.CSkillId.SAND_STORM;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_BRAVE;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_ELFBRAVE;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_FRUIT;
 
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CCreature;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.passive.PassiveID;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillBrave;
 
-/** Reconciles the second speed tier when an owning timer is removed. */
 public final class BraveSpeedEffects {
     private static final int[] SPEED_SOURCES = {
         STATUS_FRUIT, HOLY_WALK, MOVING_ACCELERATION, STATUS_ELFBRAVE, STATUS_BRAVE, BLOOD_LUST, MOB_BERSERKERS

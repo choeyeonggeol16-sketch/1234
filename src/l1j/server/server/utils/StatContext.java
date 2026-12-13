@@ -1,13 +1,15 @@
+// 능력치 계산에 쓰이는 상태를 보관한다.
 package l1j.server.server.utils;
 
 import java.util.Arrays;
+
 import l1j.server.server.model.Instance.User;
 
 public class StatContext {
     private final int classType;
     private final int statValue;
     private int targetType;
-    private final int[] stats = new int[6]; // [0]STR, [1]INT, [2]WIS, [3]DEX, [4]CON, [5]CHA
+    private final int[] stats = new int[6];
     private final int[] pureStats = new int[6];
 
     public StatContext(int classType, int statValue) {
@@ -28,7 +30,7 @@ public class StatContext {
 
     public boolean resolve(User pc) {
         if (pc == null) return false;
-        
+
         final boolean redistributing = pc.getReturnStat() != 0;
         final var stage = redistributing ? pc.rst : null;
         this.targetType = 0;
@@ -45,8 +47,6 @@ public class StatContext {
         final int currentTotal = effective(pure + added);
         final int preview = stats[index] == -1 ? currentTotal : effective(stats[index]);
         stats[index] = preview;
-        // The client requests a projected total. Apply that change to the staged
-        // allocation while keeping the character's current equipment and buffs.
         pureStats[index] = effective(preview == currentTotal ? pure : preview - added);
         if (targetType == 0 && preview != currentTotal) targetType = index + 1;
     }
@@ -56,7 +56,7 @@ public class StatContext {
     public int getTotalStat(int index) { return stats[index]; }
     public int getPureStat(int index) { return pureStats[index]; }
 
-    public int[] getStats() { 
-        return stats.clone(); 
+    public int[] getStats() {
+        return stats.clone();
     }
 }

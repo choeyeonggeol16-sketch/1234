@@ -1,8 +1,7 @@
+// 펫의 경험치 획득에 적용할 감점률을 조회한다.
 package l1j.server.server.model.character.companion.basic.exp;
 
-
 import l1j.server.server.model.item.CDefinitionScript;
-
 
 public class CompanionExpPenalty {
 	private static volatile int[] m_companion_penalties;
@@ -16,11 +15,11 @@ public class CompanionExpPenalty {
 		}
 		m_companion_penalties = companion_penalties;
 	}
-	
+
 	public static int get_companion_penalty(int level){
 		return m_companion_penalties[level];
 	}
-	
+
 	public static double get_companion_penalty_rate(int level) {
 		return 1.0 / m_companion_penalties[level];
 	}

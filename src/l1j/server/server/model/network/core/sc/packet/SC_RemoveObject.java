@@ -1,3 +1,4 @@
+// 화면에서 제거할 객체의 식별자를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
@@ -93,12 +94,8 @@ public final class SC_RemoveObject {
                 Opcodes.S_REMOVE_OBJECT, objectId, 0, 0, 0, true, -1, null);
     }
 
-
-    /** Immutable remove-object frame, including the original 2-byte trailer. */
-
     public static CSharedBroadcast.NativeWireWriter nativeWriter(int objectId) {
         return b -> b.put((byte)Opcodes.S_REMOVE_OBJECT).putInt(objectId).putShort((short)0);
     }
-
 
 }

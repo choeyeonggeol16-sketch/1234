@@ -1,9 +1,11 @@
+// 열쇠의 발급과 삭제 내역을 저장한다.
 package l1j.server.server.datatables;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.Map;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -39,7 +41,7 @@ public class KeyTable {
                 insert.addBatch();
             }
             for (int rows : insert.executeBatch()) {
-                if (rows != 1 && rows != java.sql.Statement.SUCCESS_NO_INFO)
+                if (rows != 1 && rows != Statement.SUCCESS_NO_INFO)
                     throw new SQLException("Training room key insert failed: " + mapId);
             }
         }
@@ -55,7 +57,7 @@ public class KeyTable {
 			_log.log(Level.SEVERE, "DeleteKey error for item id: " + item.getId(), e);
 		}
 	}
-	
+
 	public static void DeleteKeyId(int keyId) {
 		String sql = "DELETE FROM item_key_boss WHERE key_id=?";
 		try (Connection con = DatabaseFactory.getInstance().getConnection();
@@ -66,7 +68,7 @@ public class KeyTable {
 			_log.log(Level.SEVERE, "DeleteKeyId error for keyId: " + keyId, e);
 		}
 	}
-	
+
 	public static void initBossKey() {
 		String[] queries = {
 			"TRUNCATE TABLE `item_key_boss`",
@@ -88,8 +90,6 @@ public class KeyTable {
 		}
 	}
 
-    /** Resolve all loaded boss keys on the inventory connection. A legacy object can
-     * have multiple mappings; its first key in composite primary-key order wins. */
     public static void loadInventoryKeys(Connection con, int ownerId, Map<Integer, CItem> keys) throws SQLException {
         String sql = "SELECT k.item_obj_id, MIN(k.key_id) FROM character_items i "
                 + "JOIN item_key_boss k ON k.item_obj_id=i.id "
@@ -109,9 +109,9 @@ public class KeyTable {
 		String sql = "SELECT key_id FROM item_key_boss WHERE item_obj_id=?";
 		try (Connection con = DatabaseFactory.getInstance().getConnection();
 			 PreparedStatement pstm = con.prepareStatement(sql)) {
-			
+
 			pstm.setInt(1, item.getId());
-			
+
 			try (ResultSet rs = pstm.executeQuery()) {
 				if (rs.next()) {
 					item.setKeyId(rs.getInt("key_id"));

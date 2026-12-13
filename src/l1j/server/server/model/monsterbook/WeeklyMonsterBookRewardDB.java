@@ -1,9 +1,8 @@
+// 주간 도감 과제별 보상 설정을 불러오고 조회한다.
 package l1j.server.server.model.monsterbook;
 
-import l1j.server.server.model.item.CDefinitionScript;
-
-
 import l1j.server.DatabaseFactory;
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.packets.Protocol.MainServer.Proto.MonsterBook.MonsterBookV2Info;
 
 public class WeeklyMonsterBookRewardDB {
@@ -13,13 +12,12 @@ public class WeeklyMonsterBookRewardDB {
 			_instance = new WeeklyMonsterBookRewardDB();
 		return _instance;
 	}
-	
+
     public static synchronized void reload(){
         _instance = new WeeklyMonsterBookRewardDB();
     }
 
     public static synchronized void release(){
-        // A reader may still own the old generation. Do not clear its data.
         _instance = null;
     }
 
@@ -27,7 +25,7 @@ public class WeeklyMonsterBookRewardDB {
 	private WeeklyMonsterBookRewardDB(){
 		_rewards = loadRewardInfo();
 	}
-	
+
 	private MonsterBookV2Info.SystemT loadRewardInfo(){
 		MonsterBookV2Info.SystemT sysT = MonsterBookV2Info.SystemT.newInstance();
 		try (var rs = CDefinitionScript.open("mbook_wq_reward_info")) {
@@ -49,11 +47,11 @@ public class WeeklyMonsterBookRewardDB {
 		sysT.set_min_level(MonsterBookManager.BQS_WQ_MINLEVEL);
 		return sysT;
 	}
-	
+
 	public MonsterBookV2Info.SystemT get(){
 		return _rewards;
 	}
-	
+
 	public void dispose(){
 		if(_rewards != null){
 			_rewards.dispose();

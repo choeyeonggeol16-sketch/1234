@@ -1,14 +1,14 @@
+// 혈맹원에게 보낼 알림과 명단을 구성한다.
 package l1j.server.server.model.network.core.broadcast;
 
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CExcludingList;
+import l1j.server.server.model.CPledge;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 
-/** One stateless service for all three native pledge chat channels. */
 @FunctionalInterface
 public interface CPledgeMemberService {
     CPledgeMemberService CHAT = CPledgeMemberService::ServeChat;
@@ -36,8 +36,6 @@ public interface CPledgeMemberService {
         }
         if (recipient.getSessionStamp() != stamp || recipient.getClan() != pledge) return;
         try {
-            // Native shared-send rechecks the socket and online roster after
-            // freezing the writer and immediately before FIFO admission.
             shared.sendClanMember(socket, recipient, pledge, true);
         } catch (RuntimeException failure) {
             Logger.getLogger(CPledgeMemberService.class.getName()).log(Level.FINE, "Pledge chat send", failure);

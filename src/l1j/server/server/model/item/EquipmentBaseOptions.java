@@ -1,8 +1,8 @@
+// 장비의 기본 옵션과 착용 가능 조건을 불러온다.
 package l1j.server.server.model.item;
 
 import gnu.trove.map.hash.TIntObjectHashMap;
 
-/** Supplies base option values while the weapon and armor templates are loaded. */
 public final class EquipmentBaseOptions {
     public enum Field {
         dmg_small, dmg_large, safenchant, hitmodifier, dmgmodifier,

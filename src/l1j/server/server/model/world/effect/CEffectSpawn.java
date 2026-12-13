@@ -1,14 +1,15 @@
+// 지정된 위치에 마법 효과나 불길을 생성한다.
 package l1j.server.server.model.world.effect;
 
 import l1j.server.server.ActionCodes;
 import l1j.server.server.IdFactory;
 import l1j.server.server.datatables.CObjectDB;
-import l1j.server.server.model.character.skill.CSkillDB;
+import l1j.server.server.model.CCreature;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CEffect;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CCreature;
-import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.CWorld;
+import l1j.server.server.model.character.skill.CSkillDB;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.map.CWorldMap;
@@ -59,7 +60,6 @@ public class CEffectSpawn {
                 }
             }
 
-            // Enter/perception can synchronously retire or replace the effect.
             if (effect.isDestroyed() || world.findObject(effect.getId()) != effect) return null;
             effect.startDamageTimer();
 
@@ -71,14 +71,12 @@ public class CEffectSpawn {
             effect.startTimedDelete(time);
             return effect;
         } catch (Exception | Error failure) {
-            // Registration may have published the ID before entry threw.
             if (effect != null && world != null && world.findObject(effect.getId()) == effect) {
                 try {
                     effect.deleteMe();
                 } catch (RuntimeException cleanup) {
                     if (failure != cleanup) failure.addSuppressed(cleanup);
                 } finally {
-                    // A failing leave notification must not strand the factory entry.
                     if (world.findObject(effect.getId()) == effect) {
                         try {
                             world.leaveAndRemoveObject(effect);

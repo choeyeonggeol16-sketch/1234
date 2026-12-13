@@ -1,3 +1,4 @@
+// 함정을 밟은 캐릭터에게 설정된 종류와 지속 시간에 맞는 독을 적용한다.
 package l1j.server.server.model.world.trap;
 
 import l1j.server.server.datatables.MonsterParalyzeDelay;

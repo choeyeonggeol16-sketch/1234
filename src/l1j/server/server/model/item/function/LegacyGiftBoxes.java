@@ -1,10 +1,12 @@
+// 선물 상자를 열고 종류에 맞는 아데나 등 보상을 지급한다.
 package l1j.server.server.model.item.function;
 
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import l1j.server.server.model.inventory.CInventoryTransaction;
+
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.network.core.cs.packet.CDB;
 import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
@@ -12,8 +14,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.storage.CacheD;
 
-
-/** Both legacy boxes use one receipt: source debit + guaranteed Adena + optional random reward. */
 final class LegacyGiftBoxes {
     private static final Logger LOG = Logger.getLogger(LegacyGiftBoxes.class.getName());
     private LegacyGiftBoxes() {}
@@ -26,7 +26,6 @@ final class LegacyGiftBoxes {
                 || pc.getInventory().GetByServerID(source.getId()) != source)
             return ItemActionResult.STOP;
 
-        // Sample EXACTLY once, with the same shared RNG and bounds as the original boxes.
         final int roll = GameRandom.nextInt(boxId == 41303 ? 120 : 170) + 1;
         final int adena = boxId == 41303 ? 500000 : 5000000;
         final String adenaNotice = boxId == 41303
@@ -67,7 +66,6 @@ final class LegacyGiftBoxes {
         try (CInventoryTransaction tx = CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
                 CacheD.accountOrderKey("item-use:", pc.getId()))) {
             if (!tx.debit(source, 1)) return ItemActionResult.STOP;
-            // Do not expose any reward or success message before the receipt is committed.
             if (tx.grant(40308, adena) == null
                     || (bonusId != 0 && tx.grant(bonusId, 1) == null)) {
                 SC_ServerMessage.send(pc, 82);

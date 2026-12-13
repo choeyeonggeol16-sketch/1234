@@ -1,23 +1,27 @@
+// 혈맹의 구성원과 문장, 공지 및 가입 정책을 관리한다.
 package l1j.server.server.model;
 
 import java.lang.ref.WeakReference;
 import java.sql.Timestamp;
 import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
+import java.util.concurrent.atomic.AtomicIntegerFieldUpdater;
+import java.util.concurrent.atomic.AtomicLongFieldUpdater;
 import java.util.concurrent.atomic.AtomicReferenceFieldUpdater;
 import java.util.logging.Logger;
 import java.util.stream.Stream;
 
 import javolution.util.FastTable;
-
 import l1j.server.Config;
-import l1j.server.server.datatables.ClanTable;
 import l1j.server.server.datatables.CPledgeCrestDB;
+import l1j.server.server.datatables.ClanTable;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
-import l1j.server.server.model.network.core.broadcast.CPledgeMemberService;
 import l1j.server.server.model.inventory.warehouse.ClanWarehouse;
 import l1j.server.server.model.inventory.warehouse.WarehouseManager;
+import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
+import l1j.server.server.model.network.core.broadcast.CPledgeMemberService;
 import l1j.server.server.model.world.siege.War;
 import l1j.server.server.utils.IntRange;
 
@@ -74,23 +78,15 @@ public class CPledge {
 	private int _maxuser;
 	private int _curuser;
 
-	private volatile long _emblemIds; // high: persisted ID, low: validated visible ID
+	private volatile long _emblemIds;
     private volatile long _lastCrestAttempt;
 
 	private int _emblemStatus = 0;
-
-	// private int _clan_exp; // 클랜경험치
 
     public record JoinPolicy(int setting, int type, String password) {}
     private static final JoinPolicy DEFAULT_JOIN_POLICY = new JoinPolicy(0, 0, null);
     private static final JoinPolicy UNAVAILABLE_JOIN_POLICY = new JoinPolicy(0, -1, null);
     private volatile JoinPolicy joinPolicy = DEFAULT_JOIN_POLICY;
-
-	// public int getClanExp() { return _clan_exp; } // 클랜경험치
-	// public synchronized void setClanExp(int clanexp) { _clan_exp = clanexp; }
-	// // 클랜경험치
-	// public synchronized void addClanExp(int clanexp) { _clan_exp += clanexp;
-	// } // 클랜경험치
 
 	public String getAnnouncement() {
 		if (_clanName.equalsIgnoreCase(Config.신규혈맹이름))
@@ -117,7 +113,6 @@ public class CPledge {
         _emblemIds = ((long) emblemId << 32) | Integer.toUnsignedLong(CPledgeCrestDB.GetVisibleId(emblemId));
     }
 
-    /** CPledgeCrestDB admits only one pending request for this clan. */
     public boolean TryAdmitCrestChange(long now, long intervalNs) {
         final long last = _lastCrestAttempt;
         if (last != 0 && now - last < intervalNs) return false;
@@ -135,16 +130,14 @@ public class CPledge {
 		this._emblemStatus = emblemStatus;
 	}
 
-	/** 혈맹자동가입 */
 	private boolean _bot;
 	private int _bot_style;
 	private int _bot_level;
-	/** 혈맹자동가입 */
     private static final User[] EMPTY_ONLINE = new User[0];
 
     private volatile int m_Dismissed;
-    private static final java.util.concurrent.atomic.AtomicIntegerFieldUpdater<CPledge> DISMISSED =
-            java.util.concurrent.atomic.AtomicIntegerFieldUpdater.newUpdater(CPledge.class, "m_Dismissed");
+    private static final AtomicIntegerFieldUpdater<CPledge> DISMISSED =
+            AtomicIntegerFieldUpdater.newUpdater(CPledge.class, "m_Dismissed");
 
     public boolean IsDismissed() { return m_Dismissed != 0; }
     boolean TryBeginDismiss() { return DISMISSED.compareAndSet(this, 0, 1); }
@@ -172,12 +165,10 @@ public class CPledge {
         ClanTable.updateOnlineUser(this);
     }
 
-    /** DB load never enqueues a roster-count write. */
     public void addLoadedClanMember(String name, int rank, int memberId) {
         clanMemberList.AddDbMember(name, rank, memberId);
     }
 
-    /** Memory-only detach, shared with the committed lifecycle. */
     ClanMember RemoveDbMember(int memberId) {
         return clanMemberList.RemoveDbMember(memberId);
     }
@@ -192,7 +183,6 @@ public class CPledge {
         FinishMemberRemoval(RemoveDbMember(memberId));
     }
 
-    /** Compatibility for legacy name-only callers. */
     public void removeClanMember(String name) {
         FinishMemberRemoval(clanMemberList.RemoveDbMember(name));
     }
@@ -205,7 +195,6 @@ public class CPledge {
         clanMemberList.invalidateRosterDetails();
     }
 
-	/////////// 혈맹리뉴얼//////////////
     public void setClanMemberRank(int memberId, int rank) {
         clanMemberList.setMemberRank(memberId, rank);
     }
@@ -214,7 +203,6 @@ public class CPledge {
         clanMemberList.renameMember(memberId, oldName, newName);
     }
 
-	/////////// 혈맹리뉴얼//////////////
 	public int getOnlineMaxUser() {
 		return _maxuser;
 	}
@@ -236,7 +224,6 @@ public class CPledge {
         ClanTable.updateOnlineUser(this);
     }
 
-    /** Total and online count from one ordered structural snapshot. */
     public long GetMemberCounts() {
         return clanMemberList.getMemberCounts(this);
     }
@@ -246,7 +233,7 @@ public class CPledge {
     }
 
     public String[] getAllMembersName() {
-        java.util.LinkedHashSet<String> names = new java.util.LinkedHashSet<>();
+        LinkedHashSet<String> names = new LinkedHashSet<>();
         for (ClanMember member : clanMemberList.snapshot()) names.add(member.name);
         return names.toArray(new String[0]);
     }
@@ -362,7 +349,7 @@ public class CPledge {
     }
 
     public Stream<User> onlinePlayers() {
-        return createMembersStream().map(this::FindOnlineMember).filter(java.util.Objects::nonNull);
+        return createMembersStream().map(this::FindOnlineMember).filter(Objects::nonNull);
     }
 
     public boolean hasAtLeastOnlineMembers(int minimum) {
@@ -388,8 +375,6 @@ public class CPledge {
             final User pc = FindOnlineMember(member);
             if (pc == null) continue;
             if (online == null) {
-                // Use the online index only for sizing. A concurrent login or
-                // clan change must not truncate the roster-ordered snapshot.
                 final int candidates = members.length == 1 ? 1
                         : CWorld.getInstance().getOnlineClanCandidateCount(getClanId());
                 online = new User[Math.clamp(candidates, 1, members.length)];
@@ -435,7 +420,6 @@ public class CPledge {
 		_rankDate = t;
 	}
 
-	/** 혈맹자동가입 */
 	public boolean isBot() {
 		return _bot;
 	}
@@ -460,32 +444,26 @@ public class CPledge {
 		this._bot_level = _bot_level;
 	}
 
-	/** 혈맹자동가입 */
-	// 문장주시 목록
 	private final FastTable<String> GazeList = new FastTable<>();
 
-	// 문장주시 추가
 	public void addGazelist(String name) {
 		synchronized (GazeList) {
 			if (name != null && !GazeList.contains(name)) GazeList.add(name);
 		}
 	}
 
-	// 문장주시 삭제
 	public void removeGazelist(String name) {
 		synchronized (GazeList) {
 			GazeList.remove(name);
 		}
 	}
 
-	// 문장주시 사이즈
 	public int getGazeSize() {
 		synchronized (GazeList) {
 			return GazeList.size();
 		}
 	}
 
-	// 주시 리스트 반환
 	public List<String> getGazeList() {
 		synchronized (GazeList) {
 			return List.copyOf(GazeList);
@@ -525,11 +503,9 @@ public class CPledge {
         joinPolicy = new JoinPolicy(policy.setting(), i, policy.password());
 	}
 
-	/** 혈맹버프 포인트 **/
 	private volatile int _bless;
 	private volatile int _blesscount;
 	private final int[] buffTimes = new int[4];
-	// Only the active stance runs. Persist whole seconds, never a JVM clock value.
 	private static final long SECOND_NS = 1_000_000_000L;
 	private long m_nBlessingEndTime;
 	private long blessingGeneration;
@@ -537,7 +513,6 @@ public class CPledge {
 
 	public record Blessing(int number, int time, long generation) {}
 
-	/** Called under the clan monitor. Round up like the character skill timer. */
 	private int GetAbnormalTime() {
 		if (_bless == 0) return 0;
 		final long remaining = m_nBlessingEndTime - System.nanoTime();
@@ -554,7 +529,6 @@ public class CPledge {
 		return _bless != 0 && slot == _bless - 1 ? GetAbnormalTime() : buffTimes[slot];
 	}
 
-	/** Reload candidates are detached. Do not restart a live stance from a stale SQL checkpoint. */
 	public void RestoreBlessingTime(CPledge live) {
 		if (live == null || _bless == 0 || live == this) return;
 		synchronized (live) {
@@ -642,7 +616,6 @@ public class CPledge {
 		CClanRegistry.blessingChanged(this);
 	}
 
-	/** 2016.11.25 server 앱센터 혈맹 **/
 	public String getJoinPassword() {
 		return joinPolicy.password();
 	}
@@ -651,26 +624,22 @@ public class CPledge {
     public void setJoinPolicy(JoinPolicy policy) { joinPolicy = policy; }
     public void suspendJoinPolicy() { joinPolicy = UNAVAILABLE_JOIN_POLICY; }
 
-	/** 2016.11.25 server 앱센터 혈맹 **/
-
 	private volatile long _warPoint;
 	private volatile boolean _warPointUncertain;
 	public boolean isWarPointUncertain() { return _warPointUncertain; }
 	public void markWarPointUncertain() { _warPointUncertain = true; }
-	private static final java.util.concurrent.atomic.AtomicLongFieldUpdater<CPledge> WAR_POINT =
-		java.util.concurrent.atomic.AtomicLongFieldUpdater.newUpdater(CPledge.class, "_warPoint");
+	private static final AtomicLongFieldUpdater<CPledge> WAR_POINT =
+		AtomicLongFieldUpdater.newUpdater(CPledge.class, "_warPoint");
 
 	public int getWarPoint() {
 		final long points = _warPoint;
 		return points <= 0 ? 0 : points >= Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) points;
 	}
 
-	/** Initial DB load only. Durable point changes use addWarPointCommitted. */
 	public void setWarPoint(int i) {
 		_warPoint = i;
 	}
 
-	/** SQL and its receipt have already committed. Delta updates commute across CIO owners. */
 	public void addWarPointCommitted(int delta) {
 		WAR_POINT.getAndAdd(this, delta);
 	}
@@ -691,14 +660,6 @@ public class CPledge {
 	public Stream<ClanMember> createOnlineMembers() {
 		return createMembersStream().filter(member -> clanMemberList.isOnlineMember(this, member));
 	}
-
-	
-
-	
-
-	
-
-	
 
 	private static final AtomicReferenceFieldUpdater<CPledge, War> CURRENT_WAR =
 			AtomicReferenceFieldUpdater.newUpdater(CPledge.class, War.class, "_currentWar");
@@ -740,7 +701,6 @@ public class CPledge {
         }
 	}
 
-	//TODO 혈맹 버프 리뉴얼 2017-11-12
 	private int _BuffFirst = 0;
 	private int _BuffSecond = 0;
 	private int _BuffThird = 0;
@@ -769,7 +729,7 @@ public class CPledge {
 	public void setBuffThird(int i) {
 		_BuffThird = i;
 	}
-	
+
 	public int getEinhasadBlessBuff() {
 		return _EinhasadBlessBuff;
 	}
@@ -791,6 +751,5 @@ public class CPledge {
         if (clanWarehouse != null) clanWarehouse.releaseWarehouseUser(targetObjectId);
         manager.releaseOfflineClanWarehouse(this);
 	}
-	
-}
 
+}

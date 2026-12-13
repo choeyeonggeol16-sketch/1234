@@ -1,10 +1,11 @@
+// 펫 스킬이 더하는 명중과 공격력 등 전투 보너스를 집계한다.
 package l1j.server.server.model.character.companion.basic.skills;
 
 public class CompanionSkillEffect extends CompanionSkillStats {
 	public static CompanionSkillEffect newInstance(){
 		return new CompanionSkillEffect();
 	}
-	private CompanionSkillEffect(){	
+	private CompanionSkillEffect(){
 	}
 	public CompanionSkillEffect add_melee_dmg(int melee_dmg){
 		m_melee_dmg += melee_dmg;

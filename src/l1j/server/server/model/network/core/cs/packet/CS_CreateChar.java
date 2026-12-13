@@ -1,26 +1,34 @@
+// 캐릭터 생성 요청을 처리한다.
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.server.model.network.core.sc.packet.SC_AddSkill;
-import l1j.server.server.model.network.core.sc.packet.SC_CharCreateStatus;
 import java.io.IOException;
 import java.io.UnsupportedEncodingException;
+import java.sql.SQLException;
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
+import java.util.logging.Level;
 import java.util.logging.Logger;
+
 import l1j.server.Config;
+import l1j.server.server.Account;
 import l1j.server.server.BadNamesList;
 import l1j.server.server.IdFactory;
-import l1j.server.server.storage.CUserDb;
-import l1j.server.server.model.character.skill.CSkillDB;
-import l1j.server.server.storage.mysql.CSkillAcquireStorage;
 import l1j.server.server.model.Beginner;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillDB;
 import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.model.network.core.sc.packet.SC_CharCreateStatus;
+import l1j.server.server.model.network.core.sc.packet.SC_NewCharPacket;
+import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.shared.GameRandom;
+import l1j.server.server.storage.CUserDb;
+import l1j.server.server.storage.CacheD;
+import l1j.server.server.storage.cached.CTransaction;
+import l1j.server.server.storage.mysql.CSkillAcquireStorage;
 import l1j.server.server.templates.CSkillData;
+import l1j.server.server.utils.CPCParamDB;
 import l1j.server.server.utils.CheckInitStat;
-
 
 public final class CS_CreateChar {
 
@@ -44,8 +52,7 @@ public final class CS_CreateChar {
 		if (client == null) return;
 
 		User pc = new User();
-		
-		// 버그/어뷰징 방지 (이름 길이 제한)
+
 		if (name != null && name.length() > 20) {
 			_log.warning("패킷공격 ID 감지: " + name + " / IP: " + client.getIp());
 			client.kick();
@@ -61,7 +68,6 @@ public final class CS_CreateChar {
 		int hour = cal.get(Calendar.HOUR);
 		int minute = cal.get(Calendar.MINUTE);
 		String ampm = (cal.get(Calendar.AM_PM) == 0) ? "오전" : "오후";
-
 
 		if (BadNamesList.getInstance().isBadName(name) || isInvalidName(name)) {
 			SC_CharCreateStatus.send(client, SC_CharCreateStatus.REASON_INVALID_NAME);
@@ -79,7 +85,6 @@ public final class CS_CreateChar {
 			return;
 		}
 
-		// 자모음 및 부적절한 단어 포함 여부 검사
 		if (containsForbiddenChars(name)) {
 			SC_CharCreateStatus.send(client, SC_CharCreateStatus.REASON_INVALID_NAME);
 			return;
@@ -114,13 +119,13 @@ public final class CS_CreateChar {
             initNewChar(client, pc);
             persistNewCharacter(client, pc);
         } catch (Exception failure) {
-            _log.log(java.util.logging.Level.WARNING, "Character creation not admitted", failure);
+            _log.log(Level.WARNING, "Character creation not admitted", failure);
             SC_CharCreateStatus.send(client, SC_CharCreateStatus.REASON_WRONG_AMOUNT);
         }
     }
 
     private static void persistNewCharacter(CUserSocket client, User pc) {
-        final l1j.server.server.Account account = client.getAccount();
+        final Account account = client.getAccount();
         final var socket = client;
         final var state = client.getConnectionState();
         final CWorld world = CWorld.getInstance();
@@ -131,45 +136,45 @@ public final class CS_CreateChar {
             Beginner.getInstance().writeBookmark(con, pc);
             if (skill != null) CSkillAcquireStorage.insert(con, pc.getId(), skill);
         }, failure -> creationFailed(client, account, failure),
-                move -> l1j.server.server.model.network.thread.CIOThreadCallback.getInstance()
+                move -> CIOThreadCallback.getInstance()
                     .completeWorldMutation(world, () -> {
                 CUserDb.getInstance().registerCreatedCharacter(pc);
                 synchronized (client) {
                     if (client.isConnected() && client == socket && client.getAccount() == account
                             && client.getActiveChar() == null && client.getConnectionState() == state) {
                         SC_CharCreateStatus.send(client, SC_CharCreateStatus.REASON_OK);
-                        l1j.server.server.model.network.core.sc.packet.SC_NewCharPacket.send(client, pc);
+                        SC_NewCharPacket.send(client, pc);
                     }
                 }
                 _log.info("Character creation committed and published: " + pc.getName());
             }, failure -> {
                 move.finishOwnerApply(failure);
                 if (failure != null) {
-                    _log.log(java.util.logging.Level.SEVERE, "Creation publication requires reconciliation", failure);
-                    l1j.server.server.model.network.thread.CIOThreadCallback.getInstance()
+                    _log.log(Level.SEVERE, "Creation publication requires reconciliation", failure);
+                    CIOThreadCallback.getInstance()
                             .completeSession(client, () -> { if (client.getAccount() == account) client.close(); });
                 }
             }));
     }
 
-    private static void creationFailed(CUserSocket client, l1j.server.server.Account account, Throwable failure) {
+    private static void creationFailed(CUserSocket client, Account account, Throwable failure) {
         boolean unsafe = false;
         String sqlState = null;
         for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
-            if (cause instanceof l1j.server.server.storage.CacheD.CommittedReplayException
-                    || cause instanceof l1j.server.server.storage.cached.CTransaction.OutcomeUnknownException) unsafe = true;
-            if (cause instanceof java.sql.SQLException && sqlState == null)
-                sqlState = ((java.sql.SQLException) cause).getSQLState();
+            if (cause instanceof CacheD.CommittedReplayException
+                    || cause instanceof CTransaction.OutcomeUnknownException) unsafe = true;
+            if (cause instanceof SQLException && sqlState == null)
+                sqlState = ((SQLException) cause).getSQLState();
         }
         final boolean unresolved = unsafe;
         final String state = sqlState;
-        l1j.server.server.model.network.thread.CIOThreadCallback.getInstance().completeSession(client, () -> {
+        CIOThreadCallback.getInstance().completeSession(client, () -> {
             if (client.getAccount() != account || client.getActiveChar() != null) return;
             if (unresolved) client.close();
             else SC_CharCreateStatus.send(client, "23000".equals(state)
                     ? SC_CharCreateStatus.REASON_ALREADY_EXSISTS : SC_CharCreateStatus.REASON_WRONG_AMOUNT);
         });
-        _log.log(unresolved ? java.util.logging.Level.SEVERE : java.util.logging.Level.WARNING,
+        _log.log(unresolved ? Level.SEVERE : Level.WARNING,
                 unresolved ? "Creation receipt/publication unresolved" : "Creation SQL rolled back", failure);
     }
 
@@ -191,8 +196,8 @@ public final class CS_CreateChar {
 
 	private static void initNewChar(CUserSocket client, User pc) throws IOException, Exception {
 		short init_hp = 0, init_mp = 0;
-		final int NewHi = 0; // 숨계
-		int startPosType = NewHi; 
+		final int NewHi = 0;
+		int startPosType = NewHi;
 		int startPos = GameRandom.nextInt(5);
 
 		pc.setId(IdFactory.getInstance().nextId());
@@ -203,8 +208,8 @@ public final class CS_CreateChar {
 			pc.setClassId(FEMALE_LIST[pc.getType()]);
 		}
 
-        init_hp = l1j.server.server.utils.CPCParamDB.initialHp(pc.getType());
-        init_mp = l1j.server.server.utils.CPCParamDB.initialMp(pc.getType(), pc.GetOriginalStatWis());
+        init_hp = CPCParamDB.initialHp(pc.getType());
+        init_mp = CPCParamDB.initialMp(pc.getType(), pc.GetOriginalStatWis());
 
 		if (Config.캐릭터시작점) {
 			pc.setX(START_LOC_X[startPosType][startPos]);
@@ -213,12 +218,12 @@ public final class CS_CreateChar {
 		} else {
 			int randIdx = GameRandom.nextInt(10) + 1;
 			int offset = GameRandom.nextInt(3) - 3;
-			
+
 			int[][] baseCoords = {
 				{33445, 32794}, {33426, 32817}, {33426, 32802}, {33441, 32818}, {33438, 32813},
 				{33430, 32819}, {33426, 32808}, {33438, 32806}, {33443, 32805}, {33433, 32798}
 			};
-			
+
 			int coordIdx = Math.min(randIdx - 1, baseCoords.length - 1);
 			pc.setX(baseCoords[coordIdx][0] + offset);
 			pc.setY(baseCoords[coordIdx][1] + offset);

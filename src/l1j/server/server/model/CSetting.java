@@ -1,23 +1,21 @@
+// 지역별 귀환 지점과 재시작 위치 설정을 불러오고 조회한다.
 package l1j.server.server.model;
-
-import l1j.server.server.model.item.CDefinitionScript;
-
-import java.sql.SQLException;
-import java.util.Arrays;
-import java.util.concurrent.atomic.AtomicReference;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 
 import gnu.trove.list.array.TIntArrayList;
 import gnu.trove.map.TIntLongMap;
 import gnu.trove.map.TIntObjectMap;
 import gnu.trove.map.hash.TIntLongHashMap;
 import gnu.trove.map.hash.TIntObjectHashMap;
+import java.sql.SQLException;
+import java.util.Arrays;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.logging.Logger;
+
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.model.world.residence.CHouseLocation;
 import l1j.server.server.shared.GameRandom;
 
-/** Published views of the escape rules and the per-map restart overrides. */
 public final class CSetting {
     private static final Logger LOG = Logger.getLogger(CSetting.class.getName());
     public static final long NO_RESTART_POINT = -1L;
@@ -96,7 +94,6 @@ public final class CSetting {
                 : new CSetting(old.groups, points, old.wideEscapePoints, widePoints));
     }
 
-    /** Decode the point with the same settings view that selected it. */
     public long GetEscapePoint(User pc) {
         return pc == null ? DEFAULT_ESCAPE : getEscapePoint(pc, pc.getMapId(), pc.getX(), pc.getY());
     }
@@ -113,7 +110,6 @@ public final class CSetting {
         final RestartTerritory rule = group.find(x, y);
         if (rule == null) return DEFAULT_ESCAPE;
 
-        // The territory draw also occurs when a town override supplies the result.
         final long point = rule.point(GameRandom.nextInt(3));
         if (pc.isElf() && rule.elfTown > 0) return CTownLocation.getTownRestartPoint(rule.elfTown);
         if (pc.isDarkelf() && rule.darkElfTown > 0) return CTownLocation.getTownRestartPoint(rule.darkElfTown);
@@ -121,12 +117,10 @@ public final class CSetting {
         return GetRestartX(point) == 0 || GetRestartY(point) == 0 ? DEFAULT_ESCAPE : point;
     }
 
-    /** Login keeps coordinates on these maps only when no restart rule overrides them. */
     public static boolean IsKeepPositionMap(int mapId) {
         return mapId == 4 || mapId == 3 || mapId == 0 || mapId == 445 || mapId == 63;
     }
 
-    /** A map override is also used by login independently of death-return rules. */
     public long GetRestartPointForMap(int mapId) {
         return restartPoints == null ? NO_RESTART_POINT : restartPoints.get(mapId);
     }
@@ -156,7 +150,6 @@ public final class CSetting {
         }
     }
 
-    /** For built-in map points whose coordinates fit the existing world position format. */
     public static long PackRestartPoint(int x, int y, int mapId) {
         final long point = inlinePoint(x, y, mapId);
         if (point == NO_RESTART_POINT) throw new IllegalArgumentException("Restart point exceeds world position format");
@@ -173,8 +166,6 @@ public final class CSetting {
         final long point = inlinePoint(x, y, mapId);
         if (point != NO_RESTART_POINT) return point;
 
-        // SQL permits coordinates wider than the world format. Retain those raw values in
-        // the same published view so a reload cannot change how a pending point decodes.
         final int offset = wide.size();
         wide.add(x);
         wide.add(y);

@@ -1,16 +1,23 @@
+// 장비 강화 단계에 따른 능력치 보정과 설명창 표시값을 계산한다.
 package l1j.server.server.model.inventory;
 
-import static l1j.server.server.model.item.ItemStat.*;
+import static l1j.server.server.model.item.ItemStat.AC;
+import static l1j.server.server.model.item.ItemStat.EVASION;
+import static l1j.server.server.model.item.ItemStat.MR;
+import static l1j.server.server.model.item.ItemStat.PVP_ARMOR_DR_IGNORE;
+import static l1j.server.server.model.item.ItemStat.SP;
 
-import l1j.server.server.model.Instance.User;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
 import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.item.ItemStat;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
 import l1j.server.server.templates.CItemConstInfo;
 
-/** Lineage 1 equipment options shared by equip, unequip, and enchant changes. */
 public final class EquipmentEnchantOptions {
     private static final ItemStat[] STATS = ItemStat.values();
 
@@ -26,7 +33,6 @@ public final class EquipmentEnchantOptions {
         }
     }
 
-    /** The selected Gaia or Hyperion weapon's own contribution to this modifier. */
     public static int legendaryWeaponModifier(int itemId, int enchant, ItemStat stat) {
         return EquipmentOptionTable.legendaryWeaponModifier(itemId, enchant, stat);
     }
@@ -35,11 +41,11 @@ public final class EquipmentEnchantOptions {
         return EquipmentOptionTable.ARMOR_SLOT.modifier(itemId, enchant, PVP_ARMOR_DR_IGNORE);
     }
 
-    private static final java.util.logging.Logger NOTICE_LOG =
-            java.util.logging.Logger.getLogger(EquipmentEnchantOptions.class.getName());
+    private static final Logger NOTICE_LOG =
+            Logger.getLogger(EquipmentEnchantOptions.class.getName());
 
     private static void noticeFailed(User pc, RuntimeException notice) {
-        NOTICE_LOG.log(java.util.logging.Level.WARNING,
+        NOTICE_LOG.log(Level.WARNING,
                 "Equipment option notice failed: " + pc.getId(), notice);
     }
 
@@ -50,7 +56,6 @@ public final class EquipmentEnchantOptions {
         return changes;
     }
 
-    /** Collect the displayed modifiers and return the signed armor AC change from enchantment. */
     public static int collectTooltipModifiers(CItem item, User owner, int[] totals) {
         final CItemConstInfo template = item.getItem();
         final int enchant = item.getEnchantLevel();

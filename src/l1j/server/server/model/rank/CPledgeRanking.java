@@ -1,6 +1,8 @@
+// 혈맹 순위를 갱신하고 이전 순위와 현재 순위를 제공한다.
 package l1j.server.server.model.rank;
 
 import java.sql.Timestamp;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -13,7 +15,7 @@ import l1j.server.server.model.world.event.CEventManager;
 import l1j.server.server.storage.CacheD;
 
 public class CPledgeRanking  {
-	
+
 	private static final Logger _log = Logger.getLogger(CPledgeRanking.class.getName());
 
 	private static CPledgeRanking _instance = new CPledgeRanking();
@@ -34,7 +36,6 @@ public class CPledgeRanking  {
                 final long hour = Math.floorDiv(now, HOUR);
                 if (hour <= updatedHour) return (hour + 1) * HOUR;
                 submitUpdate(hour);
-                // Wait for a positive SQL confirmation before retiring this due hour.
                 return now + 60_000L;
             }
         });
@@ -59,16 +60,16 @@ public class CPledgeRanking  {
 
 	public void gmcommand() {
 		try {
-			clanchange();	
+			clanchange();
 		} catch (Exception e) {
 			e.printStackTrace();
 		}
 	}
-	
+
     private synchronized boolean clanchange() {
         final var previous = new HashMap<String, Integer>();
         for (RankData entry : rankings) previous.put(entry.getClanName(), entry.getCurrentR());
-        final var next = new java.util.ArrayList<RankData>();
+        final var next = new ArrayList<RankData>();
         try (var con = DatabaseFactory.getInstance().getConnection();
                 var query = con.prepareStatement("SELECT clan_id, clan_name, ranktime, rankdate "
                         + "FROM clan_data WHERE ranktime > 0 ORDER BY ranktime, clan_id LIMIT 200");
@@ -126,14 +127,14 @@ public class CPledgeRanking  {
 		public Timestamp getDate() {
 			return _date;
 		}
-		
+
 		public RankData(int currentRank, int pastRank, int clanId, String clanName, int tiMe, Timestamp daTa) {
 			_currentR = currentRank;
 			_pastR = pastRank == 0 ? currentRank : pastRank;
 			_clanid = clanId;
 			_clanname = clanName;
 			_comtime = tiMe;
-			_date = daTa;		
+			_date = daTa;
 		}
 	}
 }

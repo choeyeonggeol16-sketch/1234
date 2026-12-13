@@ -1,3 +1,4 @@
+// 경주 시작 신호와 제한 시간을 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
@@ -10,11 +11,8 @@ import l1j.server.server.model.network.core.connection.CUserSocket;
 public final class SC_GameStart {
     private SC_GameStart() {}
 
-
-    /** Immutable fixed 10-byte start frame, S_EVENT 0x40 0x05. */
     public static CSharedBroadcast.NativeWireWriter nativeWriter() { return b -> b.put((byte)Opcodes.S_EVENT).put((byte)0x40).put((byte)5).putInt(0).put((byte)0);
     }
-
 
     public static boolean send(CUserSocket client) {
         if (client == null || !client.isConnected()) return false;

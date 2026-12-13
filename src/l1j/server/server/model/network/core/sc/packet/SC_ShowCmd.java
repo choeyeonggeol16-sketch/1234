@@ -1,3 +1,4 @@
+// 명령 실행 결과와 화면 안내 문구를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
@@ -64,7 +65,6 @@ public final class SC_ShowCmd {
             out.put((byte) 0x28).put((byte) 1).putShort((short) 0);
         };
     }
-
 
     private static boolean send(User pc, int mode, byte[] a, byte[] b, int sec, int opcode) {
         if (pc == null) return false;

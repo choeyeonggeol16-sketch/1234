@@ -1,11 +1,8 @@
+// 캐릭터의 감정 표현 동작을 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 
 public final class SC_SOCIAL_ACTION_NOTI extends ProtoPacket {
 
@@ -35,8 +32,6 @@ public final class SC_SOCIAL_ACTION_NOTI extends ProtoPacket {
 		 .int32(3, _code);
 	}
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, int _id, int _type, int _code) {
         w.int32(1, _id).int32(2, _type).int32(3, _code);
     }

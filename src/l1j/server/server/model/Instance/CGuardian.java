@@ -1,19 +1,15 @@
-
+// 수호자가 주변 대상을 감지하고 공격에 반응하는 동작을 처리한다.
 package l1j.server.server.model.Instance;
-
-
 
 import l1j.server.Config;
 import l1j.server.server.ActionCodes;
-import l1j.server.server.model.item.drop.CContributeData;
-import l1j.server.server.model.npc.dialog.NPCTalkDataTable;
 import l1j.server.server.model.CCreature;
-import l1j.server.server.model.npc.dialog.CNpcTalkData;
-import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.character.action.CAttackAction;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.item.Exp.CalcExp;
+import l1j.server.server.model.item.drop.CContributeData;
 import l1j.server.server.model.network.core.sc.packet.SC_ChangeHeading;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_Karma;
@@ -21,43 +17,25 @@ import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.network.core.sc.packet.SC_NpcChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.npc.ai.NpcEventFactory;
+import l1j.server.server.model.npc.dialog.CNpcTalkData;
+import l1j.server.server.model.npc.dialog.NPCTalkDataTable;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.templates.CNPCClassConst;
+
 public class CGuardian extends CNPC {
-	/**
-	 * 
-	 */
 	private static final long serialVersionUID = 1L;
 
 	private CGuardian _npc = this;
 
-	/**
-	 * @param template
-	 */
 	public CGuardian(CNPCClassConst template) {
 		super(template);
 	}
 
-	/**
-	 * AOI가 이미 넘겨준 PC 한 명만 SEE_CREATURE로 전달한다.
-	 * 주변 player scan 없음.
-	 */
 	@Override
 	public void onPerceive(User perceivedFrom) {
 		perceiveAndWake(perceivedFrom, true);
 	}
 
-	/**
-	 * Guardian SEE_CREATURE 단일 후보 판정.
-	 *
-	 * 기존 searchTarget() 규칙:
-	 * - target이 없을 때만
-	 * - 살아있는 PC
-	 * - GM / Ghost 제외
-	 * - invis는 agrocoi일 때만
-	 * - Elf는 공격하지 않음
-	 * - 실제 최초 target 채택 시 $804 경고
-	 */
 	public boolean isSightTargetCandidate(CCreature target) {
 		if (_target != null
 				|| !(target instanceof User)) {
@@ -106,9 +84,8 @@ public class CGuardian extends CNPC {
 		}
 	}
 
-	/** Called only after the reference design executor confirms a barehanded elf hit. */
 	public boolean onGuardianBarehandedHit(User player) {
-		if (getNpcTemplate().get_npcId() == 70848) { // tree
+		if (getNpcTemplate().get_npcId() == 70848) {
 			int chance = GameRandom.nextInt(100) + 1;
 			if (chance <= 10) {
 				player.getInventory().CreateOrAddItem(40506, 1);
@@ -120,7 +97,7 @@ public class CGuardian extends CNPC {
 				player.getInventory().CreateOrAddItem(40505, 1);
 				SC_ServerMessage.send(player, 143, "$755", "$770");
 			} else {
-				return false; // original path skips swing and commit when no tree reward
+				return false;
 			}
 		}
 		if (getNpcTemplate().get_npcId() == 70850) {
@@ -153,10 +130,10 @@ public class CGuardian extends CNPC {
 		CNPC target = (CNPC) object;
 
 		if (talking != null) {
-			int pcx = player.getX(); // PC의 X좌표
-			int pcy = player.getY(); // PC의 Y좌표
-			int npcx = target.getX(); // NPC의 X좌표
-			int npcy = target.getY(); // NPC의 Y좌표
+			int pcx = player.getX();
+			int pcy = player.getY();
+			int npcx = target.getX();
+			int npcy = target.getY();
 
 			if (pcx == npcx && pcy < npcy) {
 				setHeading(0);
@@ -182,7 +159,7 @@ public class CGuardian extends CNPC {
 			} else {
 				SC_NPCTalkReturn.send(player, talking, objid, 1);
 			}
-			
+
 			pauseForDialog();
 		}
 	}
@@ -207,13 +184,12 @@ public class CGuardian extends CNPC {
     }
 
     private void receiveDamage(CCreature attacker, int damage, boolean showDamageMotion, boolean spellHpDrain) {
-		
+
 		if(attacker == null) return;
-		 
 
 		if (attacker instanceof User && damage > 0) {
 			User pc = (User) attacker;
-			if (pc.getType() == 2 && 
+			if (pc.getType() == 2 &&
 					pc.getCurrentWeapon() == 0) {
 			} else {
 				if (getCurrentHp() > 0 && !isDead()) {
@@ -308,14 +284,12 @@ public class CGuardian extends CNPC {
 
 		final var dropHate = CopyDropContributionSnapshot();
 		try {
-			// Guardian still uses the legacy untagged hate input; do not reinterpret it as HP damage.
 			DropItemOnDying(CContributeData.Distribute(this, dropHate, false),
 					player, null, null, CopyPosition());
 		} catch (Exception e) {
 			e.printStackTrace();
 		}
 
-		// 펫/소환수로 죽인 경우에도 해당 플레이어에게 카르마를 지급한다.
 		player.ChangeKarmaByDelta((int) (getKarma() * Config.RATE_KARMA));
 		SC_Karma.send(player);
 	}

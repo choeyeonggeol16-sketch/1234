@@ -1,18 +1,18 @@
+// 서버 로그의 수집과 기록을 관리한다.
 package l1j.server.server.logd;
 
 import java.nio.file.Path;
 
 import javax.swing.JTextArea;
-
 import l1j.server.Server;
 import l1j.server.server.logd.CLogRecord.Chat;
 import l1j.server.server.logd.CLogRecord.DirectedChat;
 import l1j.server.server.logd.CLogRecord.DogFightTicket;
-import l1j.server.server.logd.CLogRecord.Pvp;
 import l1j.server.server.logd.CLogRecord.ItemAction;
 import l1j.server.server.logd.CLogRecord.ItemOutcome;
 import l1j.server.server.logd.CLogRecord.Kind;
 import l1j.server.server.logd.CLogRecord.Level;
+import l1j.server.server.logd.CLogRecord.Pvp;
 import l1j.server.server.logd.CLogRecord.Shop;
 import l1j.server.server.logd.CLogRecord.Text;
 import l1j.server.server.logd.CLogRecord.Trade;
@@ -22,7 +22,6 @@ import l1j.server.server.model.Instance.User;
 import l1j.server.swing.ManagerLogBuffer;
 import l1j.server.swing.chocco;
 
-/** In-process, best-effort operational logging. Domain persistence is owned by CacheD. */
 public final class CLogD {
     private static final int MAX_NAME = 128;
     private static final int MAX_TEXT = 2048;
@@ -36,7 +35,6 @@ public final class CLogD {
         static { started = INSTANCE; }
     }
 
-    /** Reading the manager menu must never initialize Holder or start a LogD thread. */
     public static String ReportStatus() {
         CLogD current = started;
         if (current == null) return "LogD 미시작";
@@ -65,7 +63,6 @@ public final class CLogD {
         writer.offer(new Shop(name(npc), name(pc), name(itemName), count, price, System.currentTimeMillis()));
     }
 
-    /** Operational ticket audit only; no database work or live object references. */
     public void addDogFightTicket(boolean selling, User pc, int itemId, String itemName,
             int count, int ticketPrice, int totalPrice) {
         if (pc == null || count <= 0 || totalPrice <= 0) return;
@@ -77,7 +74,6 @@ public final class CLogD {
         }
     }
 
-    /** Gameplay event audit. Authoritative counters and receipts remain in CacheD. */
     public void addPvp(int killerId, String killer, int kills, int victimId, String victim, int deaths) {
         try {
             writer.offer(new Pvp(killerId, name(killer), kills, victimId, name(victim),

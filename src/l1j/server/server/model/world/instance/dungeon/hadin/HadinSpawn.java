@@ -1,20 +1,20 @@
+// 하딘 던전에서 사용할 몬스터 배치 목록을 불러온다.
 package l1j.server.server.model.world.instance.dungeon.hadin;
 
-import l1j.server.server.model.item.CDefinitionScript;
-
-import l1j.server.server.datatables.CObjectDB;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashMap;
 
-import l1j.server.server.utils.CSpawnUtil;
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.item.CDefinitionScript;
+import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.templates.CNPCClassConst;
+import l1j.server.server.utils.CSpawnUtil;
 
 public class HadinSpawn {
-	
+
 	private static HadinSpawn _instance;
 
 	public static HadinSpawn getInstance() {
@@ -55,11 +55,11 @@ public class HadinSpawn {
 						if(field instanceof CDoor){
 							CDoor fi = (CDoor) field;
 							fi.setDoorId(rs.getInt("npc_id"));
-							if(fi.getDoorId() == 900151 || fi.getDoorId() == 900153){//11시
+							if(fi.getDoorId() == 900151 || fi.getDoorId() == 900153){
 								fi.setDirection(0);
 								fi.setLeftEdgeLocation(fi.getX());
 								fi.setRightEdgeLocation(fi.getX());
-							} else if(fi.getDoorId() == 900152 || fi.getDoorId() == 900154){//1시
+							} else if(fi.getDoorId() == 900152 || fi.getDoorId() == 900154){
 								fi.setDirection(1);
 								fi.setLeftEdgeLocation(fi.getY());
 								fi.setRightEdgeLocation(fi.getY());
@@ -127,7 +127,6 @@ public class HadinSpawn {
 		HashMap<String, CNPC> list = null;
 		list = new HashMap<String, CNPC>();
 		try (var rs = CDefinitionScript.open("spawnlist_hadin")) {
-			//int count = 0;
 			while(rs.next()){
 				if (type != rs.getInt("type")) continue;
 				npcTemplate = CObjectDB.GetNPC(rs.getInt("npc_id"));

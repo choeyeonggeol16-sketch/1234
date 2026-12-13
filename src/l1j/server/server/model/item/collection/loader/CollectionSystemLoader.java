@@ -1,6 +1,6 @@
+// 캐릭터 구슬에 표시할 기본 정보와 스킬 자료를 구성한다.
 package l1j.server.server.model.item.collection.loader;
 
-import l1j.server.server.datatables.CObjectDB;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -8,18 +8,22 @@ import java.sql.SQLException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import l1j.server.DatabaseFactory;
-import l1j.server.server.storage.CacheD;
-import l1j.server.server.storage.mysql.CSkillAcquireStorage;
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.item.collection.CollectionCharInfo;
 import l1j.server.server.model.item.collection.CollectionItem;
 import l1j.server.server.model.item.collection.CollectionObject;
 import l1j.server.server.model.item.collection.CollectionSpell;
 import l1j.server.server.model.network.core.sc.packet.SC_CTPacket;
 import l1j.server.server.packets.Protocol.MainServer.Inventory.Proto.SC_WAREHOUSE_ITEM_LIST_NOTI;
+import l1j.server.server.storage.CacheD;
+import l1j.server.server.storage.mysql.CSkillAcquireStorage;
 import l1j.server.server.templates.CItemConstInfo;
 import l1j.server.server.utils.SQLUtil;
+
 public class CollectionSystemLoader {
 	private static final Object 	_lock = new Object();
 	private static volatile CollectionSystemLoader _instance;
@@ -31,10 +35,8 @@ public class CollectionSystemLoader {
             return _instance;
         }
     }
-	
+
     public static void release(){
-        // SQL mapping is authoritative and updated inside the item receipt.
-        // Never truncate/rebuild it from an incomplete presentation cache.
         synchronized (_lock) {
             if (_instance != null) _instance._objs.clear();
             _instance = null;
@@ -51,7 +53,7 @@ public class CollectionSystemLoader {
 			long tmp			= rs.getLong("einhasad");
 			if(tmp > 0)	tmp 	/= 10000;
 			if(tmp < 0) tmp 	= 0;
-			cInfo.einhasad 		= (int)tmp; 
+			cInfo.einhasad 		= (int)tmp;
 			cInfo.tamEndTime 	= rs.getTimestamp("TamEndTime");
 			cInfo.sex			= rs.getInt("Sex");
 			cInfo.clanName 		= rs.getString("Clanname");
@@ -68,7 +70,7 @@ public class CollectionSystemLoader {
 		}
 		return cInfo;
 	}
-	
+
 	private void setInfo(Connection con, CollectionObject obj){
 		PreparedStatement 		pstm	= null;
 		ResultSet 				rs		= null;
@@ -86,13 +88,13 @@ public class CollectionSystemLoader {
 			SQLUtil.close(pstm);
 		}
 	}
-	
+
 	private void setInfo(Connection con, ArrayList<CollectionObject> list){
 		PreparedStatement 	pstm	= null;
 		ResultSet 				rs		= null;
 		CollectionObject				obj	= null;
 		CollectionCharInfo			cInfo	= null;
-		int							size	= list.size();	
+		int							size	= list.size();
 		try{
 			pstm							= con.prepareStatement("select * from characters where objid=?");
 			for(int i=0; i<size; i++){
@@ -111,7 +113,7 @@ public class CollectionSystemLoader {
 			SQLUtil.close(pstm);
 		}
 	}
-	
+
     private void setSkills(Connection con, CollectionObject obj) {
         try {
             int[] ids = CSkillAcquireStorage.load(con, obj.charId);
@@ -152,7 +154,7 @@ public class CollectionSystemLoader {
 		}
 		return itemQ;
 	}
-	
+
 	private void setItems(Connection con, CollectionObject obj){
 		PreparedStatement 	pstm	= null;
 		ResultSet 			rs		= null;
@@ -170,7 +172,7 @@ public class CollectionSystemLoader {
 			SQLUtil.close(pstm);
 		}
 	}
-	
+
 	private void setItems(Connection con, ArrayList<CollectionObject> list){
 		int 				size 	= list.size();
 		PreparedStatement 	pstm	= null;
@@ -195,7 +197,7 @@ public class CollectionSystemLoader {
 			SQLUtil.close(pstm);
 		}
 	}
-	
+
 	private final HashMap<Integer, CollectionObject> _objs;
 	private CollectionSystemLoader(){
 		_objs = new HashMap<Integer, CollectionObject>(64);
@@ -223,7 +225,7 @@ public class CollectionSystemLoader {
 				obj.classn = rs.getInt("char_class");
 				obj.hp = rs.getInt("char_hp");
 				obj.mp = rs.getInt("char_mp");
-				
+
 				_objs.put(obj.marbleId, obj);
 				ctl.add(obj);
 			}
@@ -238,7 +240,7 @@ public class CollectionSystemLoader {
 			SQLUtil.close(rs, pstm, con);
 		}
 	}
-	
+
 	public ArrayList<CollectionObject> getValues(){
 		ArrayList<CollectionObject> list	= null;
 		synchronized(_lock){
@@ -246,7 +248,7 @@ public class CollectionSystemLoader {
 		}
 		return list;
 	}
-	
+
 	public CollectionObject get(String name){
 		ArrayList<CollectionObject> 	list	= getValues();
 		CollectionObject 				obj 	= null;
@@ -260,29 +262,27 @@ public class CollectionSystemLoader {
 		}
 		return null;
 	}
-	
+
 	public CollectionObject get(int i){
 		synchronized(_lock){
 			return _objs.get(i);
 		}
 	}
-	
+
 	public CollectionObject remove(int i){
 		synchronized(_lock){
 			return _objs.remove(i);
 		}
 	}
-	
+
 	public void reset(CollectionObject obj){
 		if(obj == null) return;
-		
+
 		synchronized(_lock){
 			_objs.put(obj.marbleId, obj);
 		}
 	}
-	
-    // Called on the existing receipt DB worker after durable COMMIT. If the
-    // loader has been released, its next initialization reads the durable DB.
+
     public static void publishCommitted(CollectionObject obj) {
         if (obj == null) throw new IllegalStateException("Committed marble missing");
         final CollectionSystemLoader loader;
@@ -321,8 +321,8 @@ public class CollectionSystemLoader {
             CacheD.getInstance().submitDbJob(new PckCreator(obj));
         } catch (RuntimeException failure) {
             obj.finishPreview();
-            java.util.logging.Logger.getLogger(CollectionSystemLoader.class.getName())
-                    .log(java.util.logging.Level.WARNING, "Marble preview rejected", failure);
+            Logger.getLogger(CollectionSystemLoader.class.getName())
+                    .log(Level.WARNING, "Marble preview rejected", failure);
         }
     }
 

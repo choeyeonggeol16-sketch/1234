@@ -1,5 +1,7 @@
+// 경주에 참여할 선수 정보를 관리한다.
 package l1j.server.server.datatables;
 
+import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.util.HashMap;
@@ -21,11 +23,11 @@ public class RaceTable{
 
 	public RaceTable(){
 		_namelist = new HashMap<Integer, CRacer>();
-		bnl(); 
+		bnl();
 	}
-	
+
 	private void bnl(){
-		java.sql.Connection con = null;
+		Connection con = null;
 		PreparedStatement statement = null;
 		ResultSet namelist = null;
 		try{
@@ -50,12 +52,9 @@ public class RaceTable{
 			name = new CRacer();
 			name.setNum(Data.getInt(1));
             name.setWinCount(Data.getInt(2));
-            name.setLoseCount(Data.getInt(3));			
+            name.setLoseCount(Data.getInt(3));
 			_namelist.put(name.getNum(), name);
 		}
-		//Data.close();
-//		System.out.println("[::::::] util_racer: "+_namelist.size()+"개의 정보가 로드되었습니다.");
-//                eros.tarea.append("\n[::::::] util_racer: "+_namelist.size()+"개의 정보가 로드되었습니다.");
 	}
 
 	public CRacer getTemplate(int name)

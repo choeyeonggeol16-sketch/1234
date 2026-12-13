@@ -1,16 +1,5 @@
+// 방어구에 지정한 강화 주문서를 사용할 수 있는지 검사한다.
 package l1j.server.server.model.item.function;
-
-import static l1j.server.server.model.item.function.EnchantmentItems.FailureEnchant;
-import static l1j.server.server.model.item.function.EnchantmentItems.SuccessEnchant;
-import static l1j.server.server.model.item.function.EnchantmentItems.enchant_insignia;
-import static l1j.server.server.model.item.function.EnchantmentItems.enchant_insignia1;
-import static l1j.server.server.model.item.function.EnchantmentItems.enchant_roomtis;
-import static l1j.server.server.model.item.function.EnchantmentItems.enchant_roomtis1;
-import static l1j.server.server.model.item.function.EnchantmentItems.enchant_sentence;
-import static l1j.server.server.model.item.function.EnchantmentItems.enchant_sentence1;
-import static l1j.server.server.model.item.function.EnchantmentItems.enchant_should;
-import static l1j.server.server.model.item.function.EnchantmentItems.enchant_snapper;
-import static l1j.server.server.model.item.function.EnchantmentItems.enchant_snapper1;
 
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
@@ -22,7 +11,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.templates.CArmor;
 
-/** Armor enchant domain: extracted unchanged from the Phase 9 item handler. */
 final class ArmorEnchantTargetRules {
     private ArmorEnchantTargetRules() {}
 
@@ -32,7 +20,6 @@ final class ArmorEnchantTargetRules {
         CItem item = use.item();
         CItem targetItem = use.targetItem();
         int itemId = use.itemId();
-        // BEGIN_ORIGINAL_ARMORENCHANTTARGETRULES
             if (targetItem == null || targetItem.getItem().getType2() != 2) {
                 SC_ServerMessage.send(pc, 79);
                 return ItemActionResult.STOP;
@@ -294,7 +281,6 @@ final class ArmorEnchantTargetRules {
                 SC_ServerMessage.send(pc, 79);
                 return ItemActionResult.STOP;
             }
-        // END_ORIGINAL_ARMORENCHANTTARGETRULES
         return ItemActionResult.COMPLETE;
     }
 

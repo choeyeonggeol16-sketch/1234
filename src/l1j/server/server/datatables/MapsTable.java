@@ -1,22 +1,20 @@
+// 지도의 속성과 이용 조건을 조회한다.
 package l1j.server.server.datatables;
 
-import l1j.server.server.model.item.CDefinitionScript;
-
 import java.sql.SQLException;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.logging.Level;
 import java.util.logging.Logger;
 
+import l1j.server.server.model.item.CDefinitionScript;
 
 public final class MapsTable {
 
     private static final Logger _log = Logger.getLogger(MapsTable.class.getName());
 
-    // 인스턴스는 volatile로 가시성 확보
     private static volatile MapsTable _instance;
 
-    // 맵 데이터는 불변 객체로
     private static final class MapData {
         final String mapName;
         final int startX, endX, startY, endY;
@@ -92,13 +90,12 @@ public final class MapsTable {
                     throw new SQLException("Invalid map definition " + mapId);
             }
             if (tmp.isEmpty()) throw new SQLException("Empty map definitions");
-            return java.util.Collections.unmodifiableMap(tmp);
+            return Collections.unmodifiableMap(tmp);
         } catch (SQLException e) {
             throw new IllegalStateException("맵 정의 로드 실패", e);
         }
     }
 
-    /** Existing terrain and instance policy are copied at map creation. Only live metadata can be swapped. */
     public static synchronized void reload() {
         final MapsTable current = getInstance();
         final Map<Integer, MapData> old = current._maps;

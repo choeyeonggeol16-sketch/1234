@@ -1,5 +1,7 @@
+// 아이템에 연결된 기억 장소 정보를 담는다.
 package l1j.server.server.templates;
 
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -8,19 +10,18 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
-
-import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
-import l1j.server.server.IdFactory;
-import l1j.server.server.model.inventory.CInventoryTransaction;
-import l1j.server.server.model.character.bookmark.CUserBookmark;
-import l1j.server.server.storage.CacheD;
-import l1j.server.server.storage.cached.CTransaction;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.DatabaseFactory;
+import l1j.server.server.IdFactory;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.bookmark.CUserBookmark;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.network.core.sc.packet.SC_BookMarkLoad;
+import l1j.server.server.storage.CacheD;
+import l1j.server.server.storage.cached.CTransaction;
 import l1j.server.server.utils.SQLUtil;
 
 public class CItemBookmark {
@@ -127,22 +128,20 @@ public class CItemBookmark {
 	public CItemBookmark() {
 	}
 
-    /** Replace the owner's bookmarks and consume the physical storage orb in
-     * one receipt. Never clear the live list before the SQL is confirmed. */
     public static void UseBookmarkItem(User pc, CItem item) {
         if (pc == null || item == null || item.getItemId() != 700023 || item.getCount() != 1
                 || pc.isItemTransferBusy() || pc.getTradeID() != 0 || pc.isTradeResolving()) return;
         final int charId = pc.getId(), objectId = item.getId(), limit = pc.getMark_count();
         final ArrayList<BookmarkSlot> prepared = new ArrayList<>();
-        try (l1j.server.server.model.inventory.CInventoryTransaction tx =
-                l1j.server.server.model.inventory.CInventoryTransaction.begin(pc,
-                    l1j.server.server.storage.CacheD.accountOrderKey("bookmark:" + charId))) {
+        try (CInventoryTransaction tx =
+                CInventoryTransaction.begin(pc,
+                    CacheD.accountOrderKey("bookmark:" + charId))) {
             if (!tx.debit(item, 1)) return;
             tx.sql(con -> prepared.addAll(ReplaceItemSlots(con, charId, limit, objectId)));
             tx.onFailure(() -> pc.sendPackets("기억 장소를 교체하지 못했습니다. 구슬은 소비되지 않았습니다."));
             tx.commit(() -> {
                 pc.getUserBookmark().OnLoadList(prepared);
-                l1j.server.server.model.network.core.sc.packet.SC_BookMarkLoad.send(pc);
+                SC_BookMarkLoad.send(pc);
             });
         } catch (RuntimeException failure) {
             _log.log(Level.WARNING, "Stored bookmark orb was not admitted: " + charId, failure);
@@ -150,11 +149,9 @@ public class CItemBookmark {
         }
     }
 
-    /** SQL-only helper. Source item ownership/debit is verified by the same
-     * enclosing inventory receipt; the returned DTOs are installed on the CIO. */
     public static ArrayList<BookmarkSlot> ReplaceItemSlots(Connection con, int charId,
             int markLimit, int objectId) throws SQLException {
-        l1j.server.server.storage.cached.CTransaction.requireTransactionalTables(con,
+        CTransaction.requireTransactionalTables(con,
                 "characters", "character_teleport", "character_teleport_item");
         int capacity;
         try (PreparedStatement ps = con.prepareStatement(
@@ -173,7 +170,7 @@ public class CItemBookmark {
                 while (rs.next()) {
                     if (result.size() >= capacity) throw new SQLException("Stored bookmark capacity exceeded");
                     BookmarkSlot book = new BookmarkSlot();
-                    book.setId(l1j.server.server.IdFactory.getInstance().nextId());
+                    book.setId(IdFactory.getInstance().nextId());
                     book.setCharId(charId); book.setNumId(result.size());
                     book.setTemp_id(book.getNumId()); book.setSpeed_id(rs.getInt("speed_id"));
                     book.setName(rs.getString("name")); book.setLocX(rs.getInt("locx"));
@@ -217,7 +214,6 @@ public class CItemBookmark {
         loadSavedOrbSlots(List.of(item));
     }
 
-    /** Hydrate detached physical bookmark orbs before they are published on CIO. */
     public static void loadSavedOrbSlots(List<CItem> items) {
         if (items.isEmpty()) return;
         try (Connection con = DatabaseFactory.getInstance().getConnection()) {
@@ -240,7 +236,6 @@ public class CItemBookmark {
                 + "FROM character_teleport_item WHERE item_id IN (" + "?,".repeat(count - 1) + "?) "
                 + "ORDER BY item_id,num_id,id";
         final Int2ObjectOpenHashMap<ArrayList<CItemBookmark>> byOrb = new Int2ObjectOpenHashMap<>(count);
-        // item_id is the object ID of the orb, so the list follows a traded orb.
         try (PreparedStatement ps = con.prepareStatement(sql)) {
             for (int i = 0; i < count; i++) ps.setInt(i + 1, items.get(first + i).getId());
             try (ResultSet rows = ps.executeQuery()) {
@@ -273,9 +268,6 @@ public class CItemBookmark {
         }
     }
 
-
-    /** L1-specific bookmark export: the physical token, new orb and every
-     * destination row belong to the same durable inventory receipt. */
     public static void SaveItemSlots(User pc, CItem source) {
         if (pc == null || source == null || source.getItemId() != 3000208
                 || pc.isLogoutStarted() || pc.isDead() || pc.isGhost()

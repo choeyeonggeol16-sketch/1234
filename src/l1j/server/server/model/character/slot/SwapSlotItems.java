@@ -1,3 +1,4 @@
+// 캐릭터의 장비 교체 슬롯별 아이템 목록을 저장하고 복원한다.
 package l1j.server.server.model.character.slot;
 
 import java.util.AbstractList;
@@ -5,18 +6,18 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.RandomAccess;
-import l1j.server.server.model.inventory.CUserInventory;
-import l1j.server.server.model.inventory.CUserEquipment;
-import l1j.server.server.model.character.transform.CTransform;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.transform.CTransform;
+import l1j.server.server.model.inventory.CUserEquipment;
+import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.inventory.EquipRules;
 import l1j.server.server.model.network.core.cs.packet.CDB;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 
-/**
- * SlotChange 관리 전용.
- */
 public final class SwapSlotItems {
 
     private static final int SLOT0 = 0;
@@ -37,8 +38,6 @@ public final class SwapSlotItems {
 
     private int slotNumber = 0;
     private boolean restored;
-    // Keep a before-image only on the first edit of each preset. Null means
-    // untouched, while EMPTY_IDS means an edit to a previously empty preset.
     private int[] original0, original1;
 
     private CItem[] unequipBuffer = EMPTY_ITEMS;
@@ -46,7 +45,6 @@ public final class SwapSlotItems {
     private CItem[] plannedBuffer = EMPTY_ITEMS;
     private CItem[] originalBuffer = EMPTY_ITEMS;
 
-    /** applySlot 중첩 실행 방지  */
     private boolean swapping = false;
 
     public SwapSlotItems(User owner) {
@@ -96,7 +94,6 @@ public final class SwapSlotItems {
         }
     }
 
-    /** CUser.LoadSlots returns (slot, object ID) pairs, including a valid empty result. */
     public synchronized void RestoreCharacterSlots(int[] slots) {
         if (restored || slots == null || (slots.length & 1) != 0) return;
         for (int i = 0; i < slots.length; i += 2) {
@@ -116,7 +113,6 @@ public final class SwapSlotItems {
         if (list == slot1 && original1 == null) original1 = list.copyIds();
     }
 
-    /** Only an admitted, retryable CacheD job advances the saved baseline. */
     public synchronized boolean SaveInventorySlotIndex() {
         if (!restored) return true;
         final int mask = (slot0.changed(original0) ? 1 : 0) | (slot1.changed(original1) ? 2 : 0);
@@ -125,7 +121,6 @@ public final class SwapSlotItems {
         return true;
     }
 
-    /** Captured synchronously after CacheD reserves this player's session lane. */
     public int[] MakeSlotIndexPacket(int mask) {
         final int n = (mask & 1) != 0 ? slot0.size : 0;
         final int m = (mask & 2) != 0 ? slot1.size : 0;
@@ -136,7 +131,6 @@ public final class SwapSlotItems {
         return ids;
     }
 
-    /** 유효하지 않은 슬롯이면 빈 리스트 반환  */
     public List<Integer> getSlotItems(int slotNum) {
     	switch (slotNum) {
     	case SLOT0: return slot0View;
@@ -145,9 +139,6 @@ public final class SwapSlotItems {
     	}
     }
 
-    /**
-     * 내부 리스트 직접 노출용.
-     */
     public IntIdList getSlotRaw(int slotNum) {
         return getList(slotNum);
     }
@@ -166,7 +157,6 @@ public final class SwapSlotItems {
                 try {
                     applySlot(slotNum, desired, inventory);
                 } finally {
-                    // Includes any rollback performed by applySlot's finally block.
                     equipment.endPresetUiBatch(session, stamp);
                 }
             }
@@ -197,8 +187,6 @@ public final class SwapSlotItems {
                 }
             }
 
-            // Validate all target equipment together, including future rings and
-            // second weapons, before touching the currently equipped state.
             if (!EquipRules.canEquipPreset(owner, inventory, plannedBuffer, plannedCount)) return;
             for (int i = 0; i < equipCount; i++) {
                 if (!owner.startEquipmentTimer(equipBuffer[i])) return;
@@ -218,7 +206,6 @@ public final class SwapSlotItems {
             for (int i = 0; i < plannedCount; i++) {
                 if (!plannedBuffer[i].isEquipped()) return;
             }
-            // Do not publish the new preset number on an incomplete switch.
             slotNumber = slotNum;
             completed = true;
         } finally {
@@ -239,8 +226,6 @@ public final class SwapSlotItems {
         }
     }
 
-    /** Read only currently applied weapon and armor references. A disagreement
-     * with the equipped index rejects the request before any mutation. */
     private int collectEquipped(CUserInventory inventory) {
         final CUserEquipment slots = owner.getEquipment();
         final List<CItem> armors = slots.getArmors();
@@ -259,8 +244,6 @@ public final class SwapSlotItems {
         return inventory.GetEquippedObjectCount() == count ? count : -1;
     }
 
-    /** Resolve desired IDs directly; sort only the bounded selected rows in
-     * legacy inventory order to retain weapon and accessory assignment. */
     private int planFromSlots(IntIdList desired, CUserInventory inventory, int spriteId) {
         final int original = collectEquipped(inventory);
         if (original < 0 || !inventory.SortSelectedByInventoryOrder(originalBuffer, original))
@@ -308,26 +291,23 @@ public final class SwapSlotItems {
 
     private void restoreEquipment(CUserInventory inventory, int originalCount,
             int equipCount, CItem originalPrimary) {
-        // Runtime rejection after preflight: restore the original worn image
-        // using normal inventory persistence, without a separate DB transaction.
         for (int i = 0; i < equipCount; i++) {
             final CItem item = equipBuffer[i];
             if (item == null || !item.isEquipped()) continue;
             try {
                 owner.UnequipItem(item);
             } catch (RuntimeException failure) {
-                java.util.logging.Logger.getLogger(SwapSlotItems.class.getName())
-                        .log(java.util.logging.Level.SEVERE, "Preset rollback remove failed", failure);
+                Logger.getLogger(SwapSlotItems.class.getName())
+                        .log(Level.SEVERE, "Preset rollback remove failed", failure);
             }
         }
-        // Preserve the original primary position when restoring dual weapons.
         if (originalPrimary != null && !originalPrimary.isEquipped()
                 && inventory.GetRegisteredItemByServerID(originalPrimary.getId()) == originalPrimary) {
             try {
                 owner.EquipItem(originalPrimary);
             } catch (RuntimeException failure) {
-                java.util.logging.Logger.getLogger(SwapSlotItems.class.getName())
-                        .log(java.util.logging.Level.SEVERE, "Preset rollback primary failed", failure);
+                Logger.getLogger(SwapSlotItems.class.getName())
+                        .log(Level.SEVERE, "Preset rollback primary failed", failure);
             }
         }
         for (int i = 0; i < originalCount; i++) {
@@ -336,12 +316,12 @@ public final class SwapSlotItems {
             try {
                 owner.EquipItem(item);
                 if (!item.isEquipped()) {
-                    java.util.logging.Logger.getLogger(SwapSlotItems.class.getName())
+                    Logger.getLogger(SwapSlotItems.class.getName())
                             .severe("Preset rollback restore refused: item=" + item.getId());
                 }
             } catch (RuntimeException failure) {
-                java.util.logging.Logger.getLogger(SwapSlotItems.class.getName())
-                        .log(java.util.logging.Level.SEVERE, "Preset rollback restore failed", failure);
+                Logger.getLogger(SwapSlotItems.class.getName())
+                        .log(Level.SEVERE, "Preset rollback restore failed", failure);
             }
         }
     }
@@ -358,7 +338,6 @@ public final class SwapSlotItems {
         return primary == null || EquipRules.canEquipAsSecondWeaponSlayer(owner, inventory, primary, item).ok;
     }
 
-    /** 변신 상태에서 장착 가능 여부 (무기/방어구 모두 체크) */
     private static boolean canEquipWithPoly(CItem item, int spriteId) {
         return CTransform.CanUseItem(spriteId, item.getItem());
     }
@@ -369,9 +348,6 @@ public final class SwapSlotItems {
         return null;
     }
 
-    // =========================
-    // int[] 기반 리스트
-    // =========================
     public static final class IntIdList {
         private int[] a;
         private int size;
@@ -404,7 +380,6 @@ public final class SwapSlotItems {
             a[size++] = v;
         }
 
-        /** 오름차순 정렬 + 중복 제거. contains()는 이게 선행되어야 정확함 */
         public void sortUnique() {
             if (size <= 1) return;
             Arrays.sort(a, 0, size);
@@ -420,7 +395,6 @@ public final class SwapSlotItems {
             size = w;
         }
 
-        /** 정렬된 상태에서만 정확함. sortUnique() 이후에 사용할 것 */
         public boolean contains(int v) {
             if (size == 0) return false;
             return Arrays.binarySearch(a, 0, size, v) >= 0;
@@ -438,8 +412,7 @@ public final class SwapSlotItems {
 
         @Override public int size() { return src.size(); }
     }
-    
-    /** Logout frees memory. Class changes explicitly clear the two saved presets. */
+
     public synchronized void ReleaseInventorySlotIndex() {
         restored = false;
         original0 = original1 = null;
@@ -451,7 +424,7 @@ public final class SwapSlotItems {
         RememberSlot(slot1);
         slot0.clear();
         slot1.clear();
-        
+
         Arrays.fill(unequipBuffer, null);
         Arrays.fill(equipBuffer, null);
         Arrays.fill(plannedBuffer, null);

@@ -1,3 +1,4 @@
+// 레이드 보스가 대상에게 거는 물약 저주의 지속 시간을 갱신한다.
 package l1j.server.server.model.world.instance.raid.boss.skill;
 
 import l1j.server.server.model.Instance.CNPC;
@@ -12,12 +13,6 @@ public class DeathPotion extends TargetedRaidBossSkill{
 
     @Override
     protected void processAction(CNPC own, User pc){
-        // [TEST] S_OnlyEffect 임시 주석 처리
-        /*if(_effectId > 0){
-            S_OnlyEffect oe = new S_OnlyEffect(pc.getId(), _effectId);
-            pc.sendPackets(oe, false);
-            Broadcaster.broadcastPacket(pc, oe);
-        }*/
 
         if(pc.hasSkillEffect(RaidLoadManager.MRS_BS_DEATHPOTION_ID))
             pc.removeSkillEffect(RaidLoadManager.MRS_BS_DEATHPOTION_ID);

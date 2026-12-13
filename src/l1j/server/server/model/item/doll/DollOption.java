@@ -1,14 +1,9 @@
+// 마법인형 옵션별 적용 방식과 설명창 표시 유형을 정한다.
 package l1j.server.server.model.item.doll;
 
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.utils.eKind;
 
-/**
- * 마법인형 옵션 종류.
- *
- * directCapable=true  : 소환(+1)/해제(-1) 시 자동 적용 가능
- * directCapable=false : 경험치/회복/확률발동처럼 다른 계산 루틴에서 조회
- */
 public enum DollOption {
 
     AC(true, TooltipKind.AC) {
@@ -92,7 +87,6 @@ public enum DollOption {
     FOU_DMG(true, TooltipKind.FOUSLAYER) {
         @Override public void apply(User p, int v) { p.AddFouDmgUp(v); }
     },
-    // query / proc / meta
     EXP_RATE(false, TooltipKind.EXP),
     MP_UP(false, TooltipKind.MP_UP),
     HP_UP(false, TooltipKind.HP_UP),
@@ -146,6 +140,5 @@ public enum DollOption {
     public boolean canDisplay() { return tooltipKind != TooltipKind.NONE; }
 
     public void apply(User pc, int v) {
-        // query/meta 기본 no-op
     }
 }

@@ -1,9 +1,10 @@
+// 전쟁 시작 안내 문구를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast.NativeWireWriter;
@@ -25,7 +26,6 @@ public final class SC_WarStartMessage {
         }
         return names;
     }
-
 
     public static NativeWireWriter nativeWriter(String[] clanNames) {
         if (clanNames == null || clanNames.length != CASTLE_NAMES.length) return null;

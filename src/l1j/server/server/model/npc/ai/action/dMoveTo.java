@@ -1,12 +1,13 @@
+// 지정한 좌표로의 이동 요청과 출발 지점으로의 복귀를 처리한다.
 package l1j.server.server.model.npc.ai.action;
 
 import l1j.server.Config;
-import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.ai.core.PathNodeWorld;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
-import l1j.server.server.model.npc.ai.CNPCEvent;
 import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.npc.ai.CNPCEvent;
 import l1j.server.server.model.npc.ai.CNPCServer;
 
 public final class dMoveTo {
@@ -21,7 +22,6 @@ public final class dMoveTo {
     private dMoveTo() {
     }
 
-    /** Native-like positional desire entry, installed on its fixed CIO owner. */
     public static boolean request(
             final CNPC npc,
             final int x,
@@ -48,8 +48,6 @@ public final class dMoveTo {
         npc._pathFindFailCount = 0;
         CNpcMoveAction.invalidatePath(npc);
         CNpcController.submit(npc, CNpcController.ACTION_MOVE_TO_POINT);
-        // The owner applies the action inline. A rejected shutdown/death
-        // admission must not leave the return marker and immunity behind.
         if (targetId < 0 && isReturningHome(npc)
                 && CNpcController.currentAction(npc)
                         != CNpcController.ACTION_MOVE_TO_POINT) {
@@ -59,7 +57,6 @@ public final class dMoveTo {
         return true;
     }
 
-    /** Reuse the existing positional payload; negative IDs are never object IDs. */
     public static boolean isReturningHome(final CNPC npc) {
         if (!(npc instanceof CMonster)) return false;
         final int mode = npc._scriptMoveTargetId;
@@ -75,8 +72,6 @@ public final class dMoveTo {
             return false;
         }
 
-        // L1 migration: prefer the spawn-specific movement radius; legacy
-        // rows without a radius retain their existing global fallback.
         final int configured = npc.getMovementDistance();
         final int radius = configured > 0 ? configured
                 : (npc.getMaxHp() >= 100000 ? Config.Boss_Location : Config.Npc_Location);
@@ -99,7 +94,6 @@ public final class dMoveTo {
                 && PathNodeWorld.moveStraight(map, x, y, npc.getX(), npc.getY());
 
         synchronized (npc) {
-            // The damage CAS and the return admission use the same monitor.
             if (!CNPCServer.getInstance().isRunning() || !npc.aiEngineIsRunning()
                     || npc.isDestroyed() || npc.isDead() || npc.getCurrentHp() <= 0
                     || npc.getHiddenStatus() != CNPC.HIDDEN_STATUS_NONE
@@ -114,8 +108,6 @@ public final class dMoveTo {
             if (!request(npc, x, y, reachable ? RETURN_WALK : RETURN_TELEPORT)) {
                 return false;
             }
-            // The inline action may finish instantly. No external hit can
-            // commit until both HP and MP recovery have completed.
             if (npc.applyNpcHpDelta(npc.getMaxHp()) <= 0
                     || npc.isDead() || npc.isDestroyed()) return true;
             npc.setCurrentMp(npc.getMaxMp());
@@ -123,7 +115,6 @@ public final class dMoveTo {
         }
     }
 
-    /** Execute the stored DESIRE_MOVE_TO through the existing timer wheel. */
     static byte onTick(final CNPC npc) {
         if (npc == null || npc._scriptMoveMapId != npc.getMapId()) {
             return CNpcController.RESULT_INVALID;
@@ -146,7 +137,6 @@ public final class dMoveTo {
                 npc._pathFindFailCount = 0;
                 return CNpcController.RESULT_DONE;
             }
-            // Do not leave an untargetable NPC stranded at an occupied home.
             if (++npc._pathFindFailCount >= RETURN_RETRY_LIMIT) {
                 npc.setHomeX(npc.getX());
                 npc.setHomeY(npc.getY());
@@ -158,7 +148,6 @@ public final class dMoveTo {
         return dMoveTo(npc, x, y);
     }
 
-    /** One owner tick, without allocating a Point/path object. */
     public static byte dMoveTo(
             final CNPC npc,
             final int x,
@@ -203,7 +192,6 @@ public final class dMoveTo {
                 CNpcController.sleep(npc, Math.max(NEXT_MS, npc.getSleepTime()));
                 return CNpcController.RESULT_RUNNING;
             }
-            // Reservation lost between path probe and physical commit.
             if (returning && ++npc._pathFindFailCount > PATH_FAIL_TELEPORT) {
                 npc._scriptMoveTargetId = RETURN_TELEPORT;
                 npc._pathFindFailCount = 0;
@@ -213,7 +201,6 @@ public final class dMoveTo {
         }
 
         if (returning) {
-            // Both static and transient blockage must have a bounded return.
             if (++npc._pathFindFailCount > PATH_FAIL_TELEPORT) {
                 npc._scriptMoveTargetId = RETURN_TELEPORT;
                 npc._pathFindFailCount = 0;
@@ -224,14 +211,11 @@ public final class dMoveTo {
 
         if (dir == CNpcMoveAction.DIR_HARD_BLOCK) {
             if (++npc._pathFindFailCount > PATH_FAIL_TELEPORT) {
-                // L1 may teleport only into a genuinely free map cell.
                 if (teleportIfFree(npc, x, y)) {
                     npc._pathFindFailCount = 0;
                     CNpcController.sleep(npc, TELEPORT_MS);
                     return CNpcController.RESULT_RUNNING;
                 }
-                // Never teleport onto a PC, NPC, door or occupied cell.
-                // Keep the desire alive and retry when occupancy changes.
                 npc._pathFindFailCount = PATH_FAIL_TELEPORT;
             }
         } else if (dir == CNpcMoveAction.DIR_INVALID) {

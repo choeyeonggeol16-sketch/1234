@@ -1,28 +1,17 @@
+// 제거용 막대로 지정한 필드 NPC를 삭제한다.
 package l1j.server.server.model.item.function;
 
-import java.sql.Timestamp;
-import java.util.Calendar;
-import java.util.Random;
-import java.util.logging.Logger;
 import l1j.server.server.ActionCodes;
 import l1j.server.server.datatables.NpcSpawnTable;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.inventory.CInventory;
-import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.inventory.CUserInventory;
-import l1j.server.server.model.CWorld;
-import l1j.server.server.model.character.skill.CSkillId;
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_AttackPacket;
-import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import static l1j.server.server.model.character.skill.CSkillId.ABSOLUTE_BARRIER;
-import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableConsume;
 
-/** Domain-specific item handler; original transaction ordering preserved. */
 final class NpcRemovalWandItems {
     private NpcRemovalWandItems() {}
 

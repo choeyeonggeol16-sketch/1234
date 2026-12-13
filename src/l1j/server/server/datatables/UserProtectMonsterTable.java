@@ -1,11 +1,11 @@
+// 사용자 보호 규칙을 적용할 몬스터를 판별한다.
 package l1j.server.server.datatables;
 
-import l1j.server.server.model.item.CDefinitionScript;
-
+import gnu.trove.list.array.TIntArrayList;
 import java.sql.SQLException;
 import java.util.Arrays;
 
-import gnu.trove.list.array.TIntArrayList;
+import l1j.server.server.model.item.CDefinitionScript;
 
 public final class UserProtectMonsterTable {
     private static final class Holder {

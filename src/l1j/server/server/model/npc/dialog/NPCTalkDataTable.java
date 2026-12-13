@@ -1,13 +1,12 @@
+// NPC별 대화 설정을 불러오고 대화에 사용할 정보를 조회한다.
 package l1j.server.server.model.npc.dialog;
-
-import l1j.server.server.model.item.CDefinitionScript;
-
-import java.sql.SQLException;
-import java.util.logging.Logger;
 
 import gnu.trove.map.TIntObjectMap;
 import gnu.trove.map.hash.TIntObjectHashMap;
+import java.sql.SQLException;
+import java.util.logging.Logger;
 
+import l1j.server.server.model.item.CDefinitionScript;
 
 public class NPCTalkDataTable {
 
@@ -16,7 +15,6 @@ public class NPCTalkDataTable {
 
 	private final TIntObjectMap<CNpcTalkData> _datatable = new TIntObjectHashMap<CNpcTalkData>(512);
 
-	/** Report a single published generation without invoking the lazy loader. */
 	public static String ReportNpcTalk() {
 		NPCTalkDataTable current = _instance;
 		return current == null ? "NPC 대화 정의   미초기화" : "NPC 대화 정의   " + current._datatable.size() + "건";
@@ -48,7 +46,7 @@ public class NPCTalkDataTable {
 				npcTalkData.setCaoticAction(rs.getString(3));
 				npcTalkData.setTeleportURL(rs.getString(4));
 				npcTalkData.setTeleportURLA(rs.getString(5));
-				
+
 				_datatable.put(npcId, npcTalkData);
 			}
 			_log.config("NPC 액션 리스트 " + _datatable.size() + "건 로드 완료");

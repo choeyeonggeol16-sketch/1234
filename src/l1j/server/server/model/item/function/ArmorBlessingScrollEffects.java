@@ -1,61 +1,24 @@
+// 방어구 축복 주문서의 사용 조건과 축복 부여 여부를 판정한다.
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.shared.GameRandom;
+import static l1j.server.server.model.item.function.SpecialEnchantScrolls.isAccessoryEnchantTarget;
+import static l1j.server.server.model.item.function.SpecialEnchantScrolls.isOwnedScrollTarget;
 
-
-
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-
+import java.util.logging.Level;
 import java.util.logging.Logger;
-import l1j.server.server.model.item.enchant.CEnchantOptionDB;
-import l1j.server.server.storage.CacheD;
+
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
-
-
-
-import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-
-
-import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.item.enchant.CEnchantOptionDB;
 import l1j.server.server.model.network.core.cs.packet.CDB;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
+import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
+import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
+import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.shared.GameRandom;
+import l1j.server.server.storage.CacheD;
 
-
-import static l1j.server.server.model.item.function.EnchantmentItems.*;
-import static l1j.server.server.model.item.function.PotionEffects.*;
-import static l1j.server.server.model.item.function.TransformationItems.*;
-import static l1j.server.server.model.item.function.SpellBookItems.*;
-import static l1j.server.server.model.item.function.TowerTeleportAmulets.*;
-import static l1j.server.server.model.item.function.FurniturePlacementItems.*;
-import static l1j.server.server.model.item.function.WandInspectionItems.*;
-import static l1j.server.server.model.item.function.CombatSkillItemEffects.*;
-import static l1j.server.server.model.item.function.DogFightEnhancementItems.*;
-import static l1j.server.server.model.item.function.NpcWandAndSpawnItems.*;
-import static l1j.server.server.model.item.function.WarriorSkillBookItems.*;
-import static l1j.server.server.model.item.function.PcRoomPassTransactions.*;
-import static l1j.server.server.model.item.function.CashBuffTransactions.*;
-import static l1j.server.server.model.item.function.EquipmentItemActions.*;
-import static l1j.server.server.model.item.function.ChargedRewardBoxItems.*;
-import static l1j.server.server.model.item.function.DurabilityRepairItems.*;
-import static l1j.server.server.model.item.function.ItemReceiptOperations.*;
-import static l1j.server.server.model.item.function.EnchantedBagTransactions.*;
-import static l1j.server.server.model.item.function.LawfulPotionTransactions.*;
-import static l1j.server.server.model.item.function.InventorySlotExpansionItems.*;
-import static l1j.server.server.model.item.function.ReceiptCraftingItems.*;
-import static l1j.server.server.model.item.function.RevivalScrollCraftingItems.*;
-import static l1j.server.server.model.item.function.TowerCharmCraftingItems.*;
-import static l1j.server.server.model.item.function.ImmuneBladeSkillItems.*;
-import static l1j.server.server.model.item.function.BossSummonWandItems.*;
-import static l1j.server.server.model.item.function.PetVoucherTransactions.*;
-import static l1j.server.server.model.item.function.ElixirStatTransactions.*;
-import static l1j.server.server.model.item.function.CombatAbilityItems.*;
-import static l1j.server.server.model.item.function.DollEffectItems.*;
-
-import static l1j.server.server.model.item.function.CreatureItemActions.*;
-import static l1j.server.server.model.item.function.SpecialEnchantScrolls.*;
-
-/** Effect implementation; public entrypoints remain in SpecialEnchantScrolls. */
 final class ArmorBlessingScrollEffects {
     private static final Logger ITEM_USE2_LOG = CreatureItemActions.ITEM_USE2_LOG;
     private ArmorBlessingScrollEffects() {}
@@ -94,9 +57,9 @@ final class ArmorBlessingScrollEffects {
         if (roll < options.setting("방어구축복1단")) nextLevel = 1; else if (roll < options.setting("방어구축복2단")) nextLevel = 2; else if (roll < options.setting("방어구축복3단")) nextLevel = 3; else nextLevel = 0;
     }
     final String targetName = target.getLogName();
-    try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+    try (CInventoryTransaction tx =
             CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
-                    l1j.server.server.storage.CacheD.accountOrderKey("item-use:", pc.getId()))) {
+                    CacheD.accountOrderKey("item-use:", pc.getId()))) {
         if (!tx.debit(scroll, 1)) return;
         if (nextLevel != 0) tx.change(target, image -> {
             image.setBless(0);
@@ -110,16 +73,16 @@ final class ArmorBlessingScrollEffects {
                                     ? "\\aL에 축복의 기운이 스며듭니다."
                                     : "\\fH에 축복의 기운이 스며들지 못했습니다."));
             } catch (RuntimeException notificationFailure) {
-                ITEM_USE2_LOG.log(java.util.logging.Level.WARNING, "Special enchant post-commit notification failed", notificationFailure);
+                ITEM_USE2_LOG.log(Level.WARNING, "Special enchant post-commit notification failed", notificationFailure);
             }
             try {
                 if (nextLevel != 0) SC_SkillSound.send(pc, pc.getId(), 8857);
             } catch (RuntimeException notificationFailure) {
-                ITEM_USE2_LOG.log(java.util.logging.Level.WARNING, "Special enchant post-commit notification failed", notificationFailure);
+                ITEM_USE2_LOG.log(Level.WARNING, "Special enchant post-commit notification failed", notificationFailure);
             }
         });
     } catch (RuntimeException failure) {
-        ITEM_USE2_LOG.log(java.util.logging.Level.WARNING,
+        ITEM_USE2_LOG.log(Level.WARNING,
                 "Armor blessing prepare failed: " + pc.getId(), failure);
         SC_SystemMessage.send(pc, "방어구 축복 주문서를 처리하지 못했습니다.");
     }

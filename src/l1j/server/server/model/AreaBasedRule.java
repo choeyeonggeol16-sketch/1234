@@ -1,9 +1,10 @@
+// 지역에 따라 적용할 전투와 이용 규칙을 판정한다.
 package l1j.server.server.model;
 
 import l1j.server.Config;
 import l1j.server.server.model.Instance.CPet;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.Instance.CSummon;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.helper.SkillUseHelper;
 import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.world.residence.CHouseLocation;
@@ -11,7 +12,6 @@ import l1j.server.server.model.world.siege.CCastleSiegeManager;
 import l1j.server.server.model.world.siege.War;
 import l1j.server.server.packets.Protocol.MainServer.PlaySupport.ClientAutomationSession;
 
-/** Applies the existing region policy to live map and siege data. */
 public final class AreaBasedRule {
     public static final int NORMAL_ZONE = 0;
     public static final int SAFETY_ZONE = 1;
@@ -84,7 +84,6 @@ public final class AreaBasedRule {
         return actor instanceof CSummon || actor instanceof CPet;
     }
 
-    /** The receiver supplies the raw combat tile for the legacy non-PvP check. */
     public static boolean blocksNonPvP(User receiver, User pc, CCreature target) {
         final User targetPlayer = playerResponsibleFor(target);
         if (targetPlayer == null || Config.ALT_NONPVP || isRawCombatTile(receiver)) return false;
@@ -140,12 +139,10 @@ public final class AreaBasedRule {
         return actor.getMap().isEnabledDeathPenalty();
     }
 
-    /** Legacy travel consumables and commands allow the ordinary GM override. */
     public static boolean canEscapeOrGm(User pc) {
         return pc.getMap().isEscapable() || pc.isGm();
     }
 
-    /** Bookmark and random teleport keep the player restrictions during client PSS. */
     public static boolean canBypassTeleportMapRestrictions(User pc) {
         if (pc == null || !pc.isGm()) return false;
         final var client = pc.getNetConnection();

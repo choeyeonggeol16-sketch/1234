@@ -1,3 +1,4 @@
+// 자동 획득 대상 아이템을 판별한다.
 package l1j.server.server.datatables;
 
 import java.util.ArrayList;

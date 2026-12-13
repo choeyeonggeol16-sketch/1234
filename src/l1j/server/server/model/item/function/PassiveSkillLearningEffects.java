@@ -1,20 +1,17 @@
+// 패시브 스킬을 배울 때 적용할 효과를 찾는다.
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.Instance.CItem;
+import static l1j.server.server.model.item.function.ItemLearningRule.finishPassive;
+import static l1j.server.server.model.item.function.ItemLearningRule.playLearnSound;
+
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.network.core.sc.packet.SC_InventoryIcon;
-import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillBrave;
-import l1j.server.server.model.item.function.ItemLearningRule.Gate;
-import l1j.server.server.model.item.function.ItemLearningRule.Requirement;
-import static l1j.server.server.model.item.function.ItemLearningRule.*;
+import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
-/** Item-use behavior extracted without changing invocation order. */
 final class PassiveSkillLearningEffects {
     private PassiveSkillLearningEffects() {}
-
-
 
     static Runnable effectFor(User pc, int itemId) {
         return switch (itemId) {

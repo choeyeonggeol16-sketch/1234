@@ -1,5 +1,7 @@
+// 무기 강화 마법의 발동 조건과 상태 이상 확률을 조회한다.
 package l1j.server.server.model.item.proc;
 
+import gnu.trove.map.hash.TIntObjectHashMap;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.Serial;
@@ -8,12 +10,10 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 
-import gnu.trove.map.hash.TIntObjectHashMap;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.item.ItemScript;
 import l1j.server.server.templates.CSkillData;
 
-/** Shared weapon trigger definitions, keyed by the actual item template ID. */
 public final class CWeaponEnchantMagic {
     private static final String FILE_NAME = "weapon-trigger-skills.txt";
     private static final String PATH_PROPERTY = "rkern.weapon.enchantMagic";
@@ -111,14 +111,12 @@ public final class CWeaponEnchantMagic {
                     || areaRadius != 0 || critical || dollEligible || earringEligible)) {
                 throw new IllegalArgumentException("Repeated MP drain must be a pure delayed mana effect");
             }
-            // Mana-staff absorption rolls an enchant-based range and then applies a target MR half-resist.
             if (drainStaffFormula && (kind != Kind.MP_DRAIN || formula != Formula.RAW_RANGE || magic
                     || element != CSkillData.ATTR_NONE || baseChancePercent != 100 || chancePerEnchantPercent != 0
                     || delayMillis != 0 || hitCount != 1 || drainMinimum != 0 || drainMaximum != 0
                     || drainDivisor != 0 || drainMrChance || statusBaseChancePercent != 0)) {
                 throw new IllegalArgumentException("Mana-staff absorption requires an immediate pure MP drain");
             }
-            // MR-sensitive mana absorption has exactly one target-side roll and one MP per success.
             if (drainMrChance && (kind != Kind.MP_DRAIN || formula != Formula.RAW_RANGE || magic
                     || element != CSkillData.ATTR_NONE || baseChancePercent != 100 || chancePerEnchantPercent != 0
                     || delayMillis != 0 || hitCount != 1 || drainMinimum != 1 || drainMaximum != 1
@@ -165,8 +163,6 @@ public final class CWeaponEnchantMagic {
                     || (statusMillis != 0 && statusMaxMillis != 0)) {
                 throw new IllegalArgumentException("Use either a fixed status duration or an explicit positive range");
             }
-            // Validate immutable execution contracts once, including reconstructed records.
-            // Combat only needs the enchant gate and dynamic target/lifetime checks.
             if (kind == Kind.SPECIAL && ((itemId != 2 && itemId != 200002)
                     || formula != Formula.RAW_RANGE || !magic || !counterMagic
                     || eraseMode != EraseMode.NONE || critical || dollEligible || earringEligible

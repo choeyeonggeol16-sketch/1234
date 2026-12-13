@@ -1,28 +1,25 @@
+// 장비 슬롯 개방과 아이템 소모 내역을 함께 저장한다.
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.quest.CQuestSystem;
-
-import l1j.server.server.model.network.core.cs.packet.CDB;
-import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
-import java.util.logging.Logger;
-import l1j.server.server.model.network.core.sc.packet.SC_ItemName;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.logging.Level;
-import l1j.server.server.Account;
+import java.util.logging.Logger;
+
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.network.core.cs.packet.CDB;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
-import l1j.server.server.model.network.core.sc.packet.SC_NewCreateItem;
-import l1j.server.server.model.network.core.sc.packet.SC_SlotOpen;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
+import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
+import l1j.server.server.model.network.core.sc.packet.SC_SlotOpen;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.templates.CItemConstInfo;
+import l1j.server.server.model.quest.CQuestSystem;
+import l1j.server.server.storage.CacheD;
 
-/** Item-specific effect extracted without changing its original execution body. */
 final class EquipmentSlotUnlockReceipt {
     private static final Logger _log = Logger.getLogger(SpecialConsumableRouter.class.getName());
     private static final int[] SLOT_UNLOCK_QUESTS = {
@@ -40,9 +37,6 @@ final class EquipmentSlotUnlockReceipt {
                 : id >= 4100140 && id <= 4100144 ? 1 << (id - 4100140) : 0;
         if (selected == 0) return;
 
-        // The full unlock ticket can be used on a partially opened character.
-        // Only the still-closed slots are written; an already fully opened
-        // character must not lose a ticket for no benefit.
         int missing = 0;
         for (int i = 0; i < SLOT_UNLOCK_QUESTS.length; i++) {
             final int bit = 1 << i;
@@ -55,9 +49,9 @@ final class EquipmentSlotUnlockReceipt {
         }
         final int missingMask = missing;
         final int charId = pc.getId();
-        try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+        try (CInventoryTransaction tx =
                 CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
-                        l1j.server.server.storage.CacheD.accountOrderKey("item-use:" + charId))) {
+                        CacheD.accountOrderKey("item-use:" + charId))) {
             if (!tx.debit(item, 1)) return;
             tx.requireTables("character_quests");
             tx.sql(con -> {
@@ -91,7 +85,6 @@ final class EquipmentSlotUnlockReceipt {
                     if ((missingMask & (1 << i)) != 0)
                         pc.getQuest().applyCommittedStepIfLoaded(SLOT_UNLOCK_QUESTS[i], CQuestSystem.QUEST_END);
                 }
-                // Use the same complete mask as login, not a ring-count update.
                 SC_SlotOpen.sendCurrent(pc);
                 SC_NPCTalkReturn.send(pc, pc.getId(), "slot9");
                 final int sound = id == 4100203 || id == 4100143 ? 12358

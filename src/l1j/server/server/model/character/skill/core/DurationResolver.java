@@ -1,3 +1,4 @@
+// 스킬의 실제 지속 시간을 밀리초 단위로 계산한다.
 package l1j.server.server.model.character.skill.core;
 
 import l1j.server.server.datatables.MonsterParalyzeDelay;
@@ -36,7 +37,6 @@ public enum DurationResolver {
             d = su.exEarthBindDurationMs();
         }
 
-        // 몬스터 마비 딜레이 테이블
         if (MonsterParalyzeDelay.getInstance().contains_paralyze(su.hdSkillId())) {
             MonsterParalyze par = MonsterParalyzeDelay.getInstance().get_paralyze(su.hdSkillId());
             if (par != null) {

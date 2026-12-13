@@ -1,25 +1,21 @@
+// 펫의 공격 대상과 행동 방식을 변경한다.
 package l1j.server.server.packets.Protocol.MainServer.Companion.Proto;
 
+import l1j.server.server.model.CCreature;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CCreature;
-import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.companion.basic.joke.CompanionJokeInfo;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.packets.Protocol.MainServer.Companion.Proto.CompanionT.eCommand;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoReader;
 
-/**
- * CS_COMPANION_TM_COMMAND_REQ (0x07D4) — 컴패니언 명령 (공격대상지정/소환/장난/기쁨/태세변경)
- * wire: [1]=command enum(varint), [2]=target_id uint32(optional)
- */
 public final class CS_COMPANION_TM_COMMAND_REQ {
 
     private CS_COMPANION_TM_COMMAND_REQ() {}
 
     public static void handleRequest(CUserSocket client, ProtoReader r) {
-        // ── 파싱 ──
         eCommand command = null;
         int targetId = 0;
         boolean hasCommand = false;
@@ -27,11 +23,11 @@ public final class CS_COMPANION_TM_COMMAND_REQ {
             while (!r.isAtEnd()) {
                 int tag = r.tag();
                 switch (tag) {
-                case (1 << 3) | 0:                       // field 1, enum(varint)
+                case (1 << 3) | 0:
                     command = eCommand.fromInt(r.varint32());
                     hasCommand = true;
                     break;
-                case (2 << 3) | 0:                       // field 2, uint32
+                case (2 << 3) | 0:
                     targetId = r.varint32();
                     break;
                 default:
@@ -43,10 +39,8 @@ public final class CS_COMPANION_TM_COMMAND_REQ {
             return;
         }
 
-        // required 계약 (구 isInitialized 대응)
         if (!hasCommand || command == null) return;
 
-        // ── 처리 (구 readFrom 로직 이식) ──
         try {
             User master = client.getActiveChar();
             if (master == null) return;

@@ -1,4 +1,10 @@
+// 낚시 경험치 보상 한도를 계산하고 진행 기록을 저장한다.
 package l1j.server.server.model.character.fishing;
+
+import static l1j.server.server.model.character.fishing.CFishingDB.CFishingRodInfo;
+import static l1j.server.server.model.character.fishing.CFishingDB.EXP_ANCIENT_GOLD;
+import static l1j.server.server.model.character.fishing.CFishingDB.EXP_ANCIENT_SILVER;
+import static l1j.server.server.model.character.fishing.CFishingDB.getExperience;
 
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
@@ -18,8 +24,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.packets.Protocol.MainServer.Pledge.Proto.SC_REST_EXP_INFO_NOTI;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.storage.cached.CUser.CharacterSnapshot;
-
-import static l1j.server.server.model.character.fishing.CFishingDB.*;
 
 record CFishingExpReward(int level, int before, int credit, List<Runnable> effects) {
     private static final Logger LOG = Logger.getLogger(CFishingExpReward.class.getName());
@@ -41,7 +45,6 @@ record CFishingExpReward(int level, int before, int credit, List<Runnable> effec
             if (growth) {
                 if (configured > 0 && (level < maxLevel
                         || before < ExpTable.getExpByLevel(maxLevel + 1))) {
-                    // A growth rod can grant EXP even without a catch. It never records a monster kill.
                     calculated = ExpGainCalculator.calcAddExpWithEffects(pc, configured, effects::add);
                     if (calculated > 0) {
                         final var companion = pc.get_companion();
@@ -61,8 +64,6 @@ record CFishingExpReward(int level, int before, int credit, List<Runnable> effec
             }
             final int credit = LimitExp(before, calculated);
             if (credit == 0 && effects.isEmpty()) return NONE;
-            // The existing CacheD owner lane writes this preimage ahead of the
-            // receipt, including changes since the previous character save.
             if (credit > 0 && !CacheD.getInstance().saveCharacter(new CharacterSnapshot(pc)))
                 throw new IllegalStateException("Fishing EXP snapshot deferred for " + pc.getId());
             return new CFishingExpReward(level, before, credit, effects);
@@ -93,8 +94,6 @@ record CFishingExpReward(int level, int before, int credit, List<Runnable> effec
             exp += exp * bonus;
         }
 
-        // Keep the original debit basis (before PC room and rod multipliers).
-        // Register it only for EXP that this receipt can actually credit.
         final double basis = exp;
         if (pc.PC방_버프) exp *= 1.1D;
         exp = Math.max(1D, exp * data.multiplier());

@@ -1,17 +1,17 @@
+// 경비병의 이동과 추적 대상 관리, 성 소유 관계 확인을 공통으로 처리한다.
 package l1j.server.server.model.Instance;
 
-import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CCastleLocation;
 import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CPledge;
-import l1j.server.server.model.CCastleLocation;
-import l1j.server.server.model.npc.dialog.CNpcTalkData;
-import l1j.server.server.model.npc.dialog.NPCTalkDataTable;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.npc.ai.action.CNpcController;
 import l1j.server.server.model.npc.ai.action.dMoveTo;
+import l1j.server.server.model.npc.dialog.CNpcTalkData;
+import l1j.server.server.model.npc.dialog.NPCTalkDataTable;
 import l1j.server.server.templates.CNPCClassConst;
 
-/** Movement, aggro lifetime and castle ownership checks shared by both guard NPC types. */
 abstract class CGuardNPC extends CNPC {
     private static final long serialVersionUID = 1L;
 
@@ -31,8 +31,6 @@ abstract class CGuardNPC extends CNPC {
         final int homeX = getHomeX();
         final int homeY = getHomeY();
 
-        // PC/NPC tile when a path is briefly blocked by another character.
-        // Existing CIO action timer retries without a new worker or queue.
         if (getX() != homeX || getY() != homeY) {
             if (dMoveTo.dMoveTo(this, homeX, homeY)
                     == CNpcController.RESULT_INVALID) {
@@ -83,11 +81,8 @@ abstract class CGuardNPC extends CNPC {
                 return;
             }
         }
-        // Bound pathological concurrent hate insertion; the next owner
-        // tick will continue pruning without recursive stack growth.
     }
 
-    /** Common guard dialogue. Preserve the five ordinary-guard gate variants. */
     protected final void onGuardTalk(User player, boolean castleGuard) {
         final int objid = getId();
         final CNpcTalkData talking = NPCTalkDataTable.getInstance().getTemplate(getNpcTemplate().get_npcId());

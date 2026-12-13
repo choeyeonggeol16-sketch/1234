@@ -1,6 +1,6 @@
+// 캐릭터와 접속 인원 정보를 조회한다.
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.server.model.network.core.sc.packet.SC_WhoAmount;
 import l1j.server.Config;
 import l1j.server.server.datatables.MapsTable;
 import l1j.server.server.model.CPledge;
@@ -8,6 +8,7 @@ import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.model.network.core.sc.packet.SC_WhoAmount;
 
 public final class CS_Who {
 
@@ -46,9 +47,6 @@ public final class CS_Who {
             }
         }
 
-
-        // The optional /who count reports actual connected characters.
-        // No configured multipliers or manually injected player counts.
         if (Config.Neige_Count_Pass == 2) {
             SC_WhoAmount.send(pc, Integer.toString(world.getConnectedPlayerCount()));
         }
@@ -56,9 +54,6 @@ public final class CS_Who {
 
     private static void sendPlayerInfo(User pc, User target) {
 
-        /*
-         * 일반 유저는 GM(운영자) 정보 조회 불가.
-         */
         if (target.isGm() && !pc.isGm()) {
             pc.sendPackets("운영자의 정보는 알 수 없습니다.");
             return;
@@ -106,7 +101,7 @@ public final class CS_Who {
 
         pc.sendPackets("\\fQ========= [" + target.getName() + "]님의 정보 " + lawfulStr + " \\fQ=========");
         pc.sendPackets("\\fQ클래스: \\aH" + className + "  \\fQ혈맹: " + clanName);
-        pc.sendPackets("\\fQKILL: \\aH" + (int) win + "  \\fQDEATH: \\aH" + (int) lose 
+        pc.sendPackets("\\fQKILL: \\aH" + (int) win + "  \\fQDEATH: \\aH" + (int) lose
                 + "  \\fQ승률: \\aH" + winner + "%  \\fQ수배: " + wantedStatus);
 
         if (wanted1 || wanted2) {

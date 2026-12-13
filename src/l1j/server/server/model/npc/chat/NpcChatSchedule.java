@@ -1,3 +1,4 @@
+// NPC가 대사를 말할 수 있는 시간과 다음 발화 시점을 계산한다.
 package l1j.server.server.model.npc.chat;
 
 import java.time.Instant;
@@ -8,7 +9,6 @@ import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.npc.ai.TimerData;
 
-/** Lazy state behind the NPC's existing dialogue slot. The NPC monitor protects changes. */
 public final class NpcChatSchedule {
     private static final long MINUTE_MS = 60_000L;
     private static final long NO_OCCURRENCE = Long.MIN_VALUE;
@@ -25,7 +25,6 @@ public final class NpcChatSchedule {
         return hhmm >= 0 && hhmm < 2400 && hhmm % 100 < 60;
     }
 
-    /** Include the current matching minute, skip gaps, and choose the first live overlap occurrence. */
     static long nextDailyTime(int hhmm, ZoneId zone, long nowMs, long lastCivilMinute) {
         final int hour = hhmm / 100;
         final int minute = hhmm % 100;
@@ -140,7 +139,6 @@ public final class NpcChatSchedule {
         lastCivilMinute = Instant.ofEpochMilli(dailyDue).atZone(zone).toLocalDate().toEpochDay() * 1440
                 + hhmm / 100 * 60 + hhmm % 100;
         dailyDue = nextDailyTime(hhmm, zone, now, lastCivilMinute);
-        // An existing infinite repeat owns the dialogue across midnight.
         for (TimerData timer = head; timer != null; timer = timer.next)
             if (timer.hasDefinition(dailyDefinition)) return;
         AddTimerEx(new TimerData(dailyDefinition, lifeEpoch, now, smartId));

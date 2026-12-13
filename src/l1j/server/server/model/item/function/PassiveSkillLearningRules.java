@@ -1,21 +1,16 @@
+// 패시브별 선행 조건과 중복 습득 여부를 검사한다.
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.network.core.sc.packet.SC_HpUpdate;
-import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.model.Instance.User;
+import static l1j.server.server.model.item.function.ItemLearningRule.Gate;
+import static l1j.server.server.model.item.function.ItemLearningRule.Requirement;
+import static l1j.server.server.model.item.function.ItemLearningRule.passive;
+
 import l1j.server.server.model.character.skill.CSkillId;
-import l1j.server.server.model.network.core.sc.packet.SC_InventoryIcon;
-import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillBrave;
 import l1j.server.server.model.item.function.ItemLearningRule.Gate;
 import l1j.server.server.model.item.function.ItemLearningRule.Requirement;
-import static l1j.server.server.model.item.function.ItemLearningRule.*;
 
-/** Item-use behavior extracted without changing invocation order. */
 final class PassiveSkillLearningRules {
     private PassiveSkillLearningRules() {}
-
-
 
     private static final ItemLearningRule 램페이지 = passive(CSkillId.램페이지, 0, Gate.DRAGON_KNIGHT_1, Requirement.NONE,
             "이미 습득한 패시브입니다.", "현재 [램페이지] 패시브를 배울 수 없는 상태입니다");
@@ -67,8 +62,6 @@ final class PassiveSkillLearningRules {
 
     private static final ItemLearningRule 어드밴스 = passive(CSkillId.어드밴스, 0, Gate.WIZARD, Requirement.NONE,
             "이미 습득한 패시브입니다.", "현재 [어드밴스 스피릿]을 배울 수 없는 조건입니다");
-
-
 
     static ItemLearningRule ruleFor(int itemId) {
         return switch (itemId) {

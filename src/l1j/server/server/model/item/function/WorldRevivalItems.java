@@ -1,11 +1,12 @@
+// 소생 재료를 모아 해당 마법서나 기술서로 복구한다.
 package l1j.server.server.model.item.function;
 
 import java.util.Arrays;
+
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 
-/** Static revival recipes; the durable transaction remains in UseDurableRevive. */
 final class WorldRevivalItems {
     private static final int[] INPUT_IDS = {
         32001, 32002, 32005, 32011, 32029, 32038, 32039, 32047,

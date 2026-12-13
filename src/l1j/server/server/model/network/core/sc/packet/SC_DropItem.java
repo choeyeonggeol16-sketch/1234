@@ -1,3 +1,4 @@
+// 바닥에 놓인 아이템 정보를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import java.nio.ByteBuffer;
@@ -16,21 +17,10 @@ import l1j.server.server.model.world.instance.inn.InnHelper;
 
 public final class SC_DropItem {
 
-	/*
-	 * Payload fixed bytes including opcode and writeS trailing NUL,
-	 * excluding only the encoded item-name bytes.
-	 *
-	 * Total wire reserve:
-	 *   2-byte frame header + 43 fixed payload bytes + MS949 item-name bytes.
-	 */
 	private static final int FIXED_PAYLOAD_BYTES = 43;
 	private static final int FIXED_WIRE_BYTES =
 			CIOConfig.HEADER_SIZE + FIXED_PAYLOAD_BYTES;
 
-	/*
-	 * Reused only when the visible ground name needs decoration.
-	 * Plain one-count items return the template name directly and never touch it.
-	 */
 	private static final ThreadLocal<StringBuilder> NAME_BUILDER =
 			ThreadLocal.withInitial(() -> new StringBuilder(96));
 
@@ -81,22 +71,10 @@ public final class SC_DropItem {
 				itemName);
 	}
 
-	/**
-	 * Ground-item fanout.
-	 *
-	 * Item state and visible name are captured once, then the same primitive/string
-	 * snapshot is serialized once and submitted as one immutable frame across recipients.
-	 */
 	public static void broadcast(CItem item) {
 		broadcast(item, false);
 	}
 
-	/**
-	 * Ground-item fanout with optional known-object registration.
-	 *
-	 * insertItem() uses addKnownObject=true so AOI lookup and item-name snapshot
-	 * happen exactly once for the whole fanout.
-	 */
 	public static int broadcast(
 			CItem item,
 			boolean addKnownObject) {
@@ -134,7 +112,6 @@ public final class SC_DropItem {
 
 }
 
-    // Guard the native pool by encoded MS949 length, not UTF-16 worst case.
     private static boolean fitsNativeGroundItemWire(String name) {
         final String text=name==null?"":name;
         final long reserve=(long)FIXED_WIRE_BYTES+((long)text.length()<<1);
@@ -267,10 +244,6 @@ public final class SC_DropItem {
 							&& item.isNowLighting();
 		}
 
-		/*
-		 * Most plain one-count drops need no decoration.
-		 * Reuse the immutable template name directly: no builder, no new String.
-		 */
 		if (!equipmentPrefix && !specialSuffix) {
 			return item.getItem().getNameId();
 		}
@@ -385,7 +358,6 @@ public final class SC_DropItem {
 		sb.append(value);
 	}
 
-
     private static void writeNativeGroundItem(ByteBuffer b,
             int x,int y,int objectId,int groundGfxId,int lightRange,int count,
             String frozenName) {
@@ -398,6 +370,5 @@ public final class SC_DropItem {
         b.put((byte)255).put((byte)0).put((byte)0).put((byte)0);
         b.putShort((short)65535).putInt(0).put((byte)8).put((byte)0);
     }
-
 
 }

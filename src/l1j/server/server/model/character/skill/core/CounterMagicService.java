@@ -1,8 +1,8 @@
-
+// 마법을 차단할 때 대상의 카운터 매직을 소모한다.
 package l1j.server.server.model.character.skill.core;
 
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CCreature;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_OnlyEffect;
 
 public enum CounterMagicService {

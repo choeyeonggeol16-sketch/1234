@@ -1,20 +1,17 @@
+// 피격 조건에 따라 타이탄 계열 반격 스킬의 발동을 판정한다.
 package l1j.server.server.model.character.combat.titan;
 
-import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
-import l1j.server.server.shared.GameRandom;
-
-
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CCreature;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.character.skill.helper.SkillUseHelper;
 import l1j.server.server.model.character.skill.passive.PassiveID;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.shared.GameRandom;
 
-/** src22 TitanProcEngine: victim passive, HP threshold, probability, catalyst,
- * counter damage and original-hit cancellation. No per-hit callback or state map. */
 public final class TitanProcEngine {
     public enum Mode { ROCK, BLITZ, MAGIC }
 
@@ -26,7 +23,6 @@ public final class TitanProcEngine {
 
     private TitanProcEngine() {}
 
-    /** true: proc succeeded and caller must cancel the incoming HP commit. */
     public static boolean tryProc(CCreature attacker, User defender, Mode mode, int chance) {
         if (attacker == null || defender == null || mode == null || attacker == defender
                 || defender.isDead() || !CCreatureSkillMod.CanGetDamageHP(defender)
@@ -58,12 +54,10 @@ public final class TitanProcEngine {
         final int threshold = Math.min(100, BASE_HP_THRESHOLD
                 + Math.min(weaponCount, 2) * TITAN_WEAPON_HP_THRESHOLD_BONUS
                 + Math.max(0, defender.getRisingUp()));
-        // src22 evaluates the integer HP percentage before comparison.
         final int hpPercent = (int) (((long) hp * 100L) / maxHp);
         if (hpPercent > threshold) return false;
         if (chance < 100 && GameRandom.nextInt(100) >= chance) return false;
 
-        // Do not reflect when CacheD will reject the catalyst mutation.
         if (defender.isItemTransferBusy()) return false;
         if (!defender.getInventory().HaveItemByClassId(CATALYST_ITEM_ID, CATALYST_COUNT)) {
             SC_SystemMessage.send(defender, "타이탄: 촉매제가 부족합니다.");

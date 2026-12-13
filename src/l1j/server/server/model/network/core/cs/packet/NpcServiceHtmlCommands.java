@@ -1,27 +1,22 @@
+// 편의 서비스 대화창의 선택을 처리한다.
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.server.shared.GameRandom;
-
-
-import l1j.server.server.model.world.instance.dungeon.hadin.HadinSystem;
-import l1j.server.server.model.world.residence.HouseTable;
-import l1j.server.server.model.Instance.CPet;
-import l1j.server.server.model.Instance.CHousekeeper;
-import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.model.Instance.CShopKeeper;
-import l1j.server.server.model.Instance.CNPC;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CCastleLocation;
 import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CPledge;
-import l1j.server.server.model.world.residence.CHouseLocation;
-import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.quest.CQuestSystem;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.inventory.warehouse.CWareHouseWithdraw;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.Instance.CHousekeeper;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.CPet;
+import l1j.server.server.model.Instance.CShopKeeper;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.CSkillUse;
+import l1j.server.server.model.inventory.warehouse.CWareHouseWithdraw;
 import l1j.server.server.model.item.CItemId;
+import l1j.server.server.model.item.function.StatReset;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ApplyAuction;
 import l1j.server.server.model.network.core.sc.packet.SC_AuctionBoardRead;
@@ -36,13 +31,17 @@ import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_TaxRate;
+import l1j.server.server.model.quest.CQuestSystem;
+import l1j.server.server.model.world.instance.dungeon.hadin.HadinSystem;
 import l1j.server.server.model.world.instance.inn.InnRoom;
+import l1j.server.server.model.world.residence.CAuctionTransaction;
+import l1j.server.server.model.world.residence.CHouse;
+import l1j.server.server.model.world.residence.CHouseLocation;
+import l1j.server.server.model.world.residence.HouseTable;
 import l1j.server.server.model.world.siege.CCastle;
 import l1j.server.server.model.world.siege.CCastleSiegeManager;
-import l1j.server.server.model.world.residence.CHouse;
-import l1j.server.server.model.item.function.StatReset;
+import l1j.server.server.shared.GameRandom;
 
-/** General HTML commands and NPC services. */
 final class NpcServiceHtmlCommands {
     private NpcServiceHtmlCommands() {}
 
@@ -63,21 +62,19 @@ final class NpcServiceHtmlCommands {
         } else if (CWareHouseWithdraw.IsListCommand(s)) {
             CWareHouseWithdraw.SendList(pc, objid, s);
             return;
-        } else if (templateId == 200007) {//오류
+        } else if (templateId == 200007) {
             if (s.equalsIgnoreCase("1")) {
                 htmlid = "camus5";
             } else if (s.equalsIgnoreCase("2")) {
                 htmlid = NpcExchangeCommands.prism(pc, objid, GameRandom.current());
             }
-            // 결혼반지 충전
         } else if (templateId == 70702) {
             if (s.equalsIgnoreCase("chg")) NpcExchangeCommands.rechargeWeddingRing(pc);
-        } else if (templateId == 900106) {// 달나라
+        } else if (templateId == 900106) {
             if (s.equalsIgnoreCase("0")) {
                 htmlid = NpcExchangeCommands.moonItem(pc, objid);
             }
 
-            // 호슈
         } else if (templateId == 1000004) {
             htmlid = NpcTravelCommands.hyosue(pc, s, htmlid);
         } else if (s.equalsIgnoreCase("get")) {
@@ -185,7 +182,6 @@ final class NpcServiceHtmlCommands {
                     htmldata = (new String[] { "여관주인", count });
 
                 } else {
-                    // htmlid = "inn7";
                     SC_SystemMessage.send(pc, "대여한 방 또는 홀이 없습니다.");
                 }
             } else if (s.equalsIgnoreCase("enter")) {
@@ -240,7 +236,7 @@ final class NpcServiceHtmlCommands {
 
         } else if (s.equalsIgnoreCase("return")) {
 
-        } else if (templateId == 900136) {// 말섬 인던 유키
+        } else if (templateId == 900136) {
             if (s.equalsIgnoreCase("enter")) {
                 if (pc.isInParty()) {
                     if (pc.getParty().isLeader(pc)) {
@@ -465,7 +461,7 @@ final class NpcServiceHtmlCommands {
                             if (house.isPurchaseBasement()) {
                                 SC_ServerMessage.send(pc, 1135);
                             } else {
-                                if (l1j.server.server.model.world.residence.CAuctionTransaction.upgradeBasement(pc, house)) {
+                                if (CAuctionTransaction.upgradeBasement(pc, house)) {
                                     SC_ServerMessage.send(pc, 1099);
                                 } else {
                                     SC_SystemMessage.send(pc, "지하실 확장을 완료하지 못했습니다. 아데나와 소유권을 확인해 주세요.");
@@ -504,7 +500,7 @@ final class NpcServiceHtmlCommands {
         else if (((CNPC) obj).getNpcTemplate().get_npcId() == 9291) {
             NpcLocalCommands.elementalAttribute(pc, objid, s, htmlid);
             return;
-        } else if (s.equalsIgnoreCase("exp")) {// 신녀 아가타
+        } else if (s.equalsIgnoreCase("exp")) {
             if (pc.getExpRes() == 1) {
                 int cost = 0;
                 int level = pc.getLevel();
@@ -523,7 +519,7 @@ final class NpcServiceHtmlCommands {
                 htmlid = "";
             }
             htmlid = "";
-        } else if (s.equalsIgnoreCase("material")) { // 구호의 증서
+        } else if (s.equalsIgnoreCase("material")) {
             if (pc.getInventory().HaveItemByClassId(3000049, 1)) {
                 if (pc.getExpRes() == 1) {
                     SC_MessageYN.send(pc, 2551, "");
@@ -533,7 +529,6 @@ final class NpcServiceHtmlCommands {
                 }
             } else {
                 pc.sendPackets("구호 증서가 부족 합니다.");
-//					pc.sendPackets(new SC_NpcChatPacket(npc, "구호 증서가 필요합니다.", 0));
                 htmlid = "";
             }
         } else if (s.equalsIgnoreCase("pk")) {
@@ -559,7 +554,7 @@ final class NpcServiceHtmlCommands {
             } else if (npcId == 80086 || npcId == 80087 || npcId == 80088) {
                 SC_ServerMessage.send(pc, 1182);
                 htmlid = "";
-            } else if (npcId == 300000) { // 펫 레이싱
+            } else if (npcId == 300000) {
                 htmlid = NpcGameEventActions.enterPe(pc, npcId);
             } else if (npcId == 200014) {
                 StatReset.useNpcCandle(pc);
@@ -571,7 +566,6 @@ final class NpcServiceHtmlCommands {
             }
         } else if (s.equalsIgnoreCase("par")) {
             htmlid = NpcGameEventActions.enterUb(pc, ((CNPC) obj).getNpcId());
-            //pc.sendPackets("이용이 불가능 합니다.");
         } else if (s.equalsIgnoreCase("info")) {
             int npcId = ((CNPC) obj).getNpcId();
             if (npcId == 80085) {
@@ -581,14 +575,12 @@ final class NpcServiceHtmlCommands {
         } else if (s.equalsIgnoreCase("sco")) {
             htmldata = DialogData.EMPTY_SCOREBOARD;
             htmlid = "colos3";
-                //TODO 헤이스트 사
         } else if (s.equalsIgnoreCase("haste")) {
             if (pc.hasSkillEffect(CSkillId.HASTE))
                 pc.removeSkillEffect(CSkillId.HASTE);
 
             CSkillUse.cast(pc, CSkillId.HASTE, pc.getId(), pc.getX(), pc.getY(), null, 0,CSkillUse.TYPE_GMBUFF);
 
-                //TODO 변신술사
         } else if ((beginnerMorphId = NpcLocalCommands.beginnerMorphId(s)) != 0) {
             if (!NpcLocalCommands.beginnerMorph(pc, beginnerMorphId)) return;
             htmlid = "";

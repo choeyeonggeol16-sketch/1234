@@ -1,3 +1,4 @@
+// 장비 옵션 설정을 읽고 해석해 적용할 규칙을 구성한다.
 package l1j.server.server.model.inventory;
 
 import java.io.BufferedReader;
@@ -7,7 +8,6 @@ import java.util.Map;
 
 import l1j.server.server.model.item.ItemScript;
 
-/** Reads the same script format from an operator file or the bundled defaults. */
 final class EquipmentOptionScript {
     private static final Loaded LOADED = ItemScript.load(
             "equipment-options.txt", "rkern.equipment.options", EquipmentOptionScript::parse);

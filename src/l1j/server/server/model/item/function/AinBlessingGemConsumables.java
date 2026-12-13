@@ -1,45 +1,32 @@
+// 보석별 레벨 제한과 아인하사드의 축복 충전 한도를 확인한다.
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.item.CItemId;
-import l1j.server.server.model.character.skill.CSkillId;
 import static l1j.server.server.model.character.skill.CSkillId.DRAGON_PUPLE;
 import static l1j.server.server.model.character.skill.CSkillId.DRAGON_TOPAZ;
 import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableConsume;
-import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
-import l1j.server.server.model.network.core.cs.packet.CDB;
-import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.util.logging.Level;
-import java.util.logging.Logger;
-import l1j.server.server.Account;
-import l1j.server.server.model.inventory.CInventoryTransaction;
+
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.item.CItemId;
+import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
+import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
+import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.storage.CacheD;
 
-/** Item-use behavior extracted without changing invocation order. */
 final class AinBlessingGemConsumables {
     private AinBlessingGemConsumables() {}
-
-
 
 	public static boolean useGemCase(User pc, CItem itemInstance, int itemId) {
 		if (itemId == 410139 && pc.getLevel() >= 82) {
 			pc.sendPackets("레벨 82이상은 사용이 불가능 합니다.");
 			return true;
 		}
-		/** 드래곤의 최고급 다이아몬드 **/
 		if (itemId == CItemId.DRAGON_DIAMOND2) {
 			if (pc.hasSkillEffect(CSkillId.EMERALD_YES) == true) {
 				SC_ServerMessage.send(pc, 2146);
 				return true;
 			}
-			//						if (pc.getAccount().getBlessOfAin() <= 12000000) {
 			if (pc.getAccount().getBlessOfAin() <= 34000000) {
 				AinBlessingItems.consume(pc, itemInstance, 16000000, 34000000, () -> {
 					SC_SystemMessage.send(pc, "아인하사드의 축복이 1600% 추가되었습니다.");

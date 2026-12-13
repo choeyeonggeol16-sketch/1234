@@ -1,43 +1,21 @@
-/*
- * This program is free software; you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation; either version 2, or (at your option)
- * any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA
- * 02111-1307, USA.
- *
- * http://www.gnu.org/copyleft/gpl.html
- */
+// 생성된 몬스터 무리의 우두머리와 구성원 관계를 관리한다. (GPL 2 이상, 무보증. src/NOTICE.txt 참조)
 package l1j.server.server.model.npc.spawn.group;
+
+import java.util.Arrays;
 
 import l1j.server.server.model.CNpcMaker;
 import l1j.server.server.model.CWorld;
-import java.util.Arrays;
-
 import l1j.server.server.model.Instance.CNPC;
-
-// Referenced classes of package l1j.server.server.model:
-// CMobGroupInfo
 
 public class CMobGroupInfo {
 
 	private static final CNPC[] EMPTY_MEMBERS = new CNPC[0];
 	private volatile CNPC[] _members = EMPTY_MEMBERS;
 
-	/** Read-only snapshot; never change its elements. Membership updates replace the array. */
 	public CNPC[] getMembersSnapshot() {
 		return _members;
 	}
 
-	// The NPC owner observes leader changes from respawn/delete threads.
 	private volatile CNPC _leader;
 	private int _nextFormationIndex;
 	private final CMobGroup _definition;
@@ -86,7 +64,6 @@ public class CMobGroupInfo {
 		return keep;
 	}
 
-	/** Deletion may empty a partially built group before its remaining NPCs enter the world. */
 	public void finishSpawn() {
 		final CNpcMaker maker;
 		final int slot;
@@ -108,7 +85,6 @@ public class CMobGroupInfo {
 		if (maker != null && epoch != 0L) maker.executeSpawnTask(slot, epoch, 0);
 	}
 
-	/** One shared leader publication; no per-member identity rewrite. */
 	public synchronized void setLeader(final CNPC npc) {
 		_leader = npc;
 	}
@@ -148,14 +124,6 @@ public class CMobGroupInfo {
 		return _leader;
 	}
 
-	/**
-	 * On an ordinary L1 group, a dead leader is replaced as soon as a
-	 * follower needs to move, not minutes later when the corpse is deleted.
-	 * Existing remove-group-on-leader-death policy is not overridden.
-	 *
-	 * Live leader: one volatile read, no monitor or allocation on hot path.
-	 * Dead leader: one synchronized O(members) election per transition.
-	 */
 	public CNPC getActiveLeader() {
 		CNPC leader = _leader;
 		if (leader == null || _isRemoveGroup || active(leader)) {
@@ -234,8 +202,6 @@ public class CMobGroupInfo {
 	}
 
 	private int removeMemberLocked(CNPC npc) {
-		// A late duplicate delete must not detach a newly rejoined NPC or
-		// disturb a different leader's group.
 		final CNPC[] members = _members;
 		int index = -1;
 		for (int i = 0; i < members.length; i++) {
@@ -257,16 +223,11 @@ public class CMobGroupInfo {
 
 		if (_isRemoveGroup) {
 			_closed = true;
-			// A member which has already entered the registry keeps the old
-			// detached-minion policy. An unpublished reservation is discarded.
 			final CNPC publishing = _publishingMember;
 			if (publishing != null && publishing != npc
 					&& CWorld.getInstance().findObject(publishing.getId()) != publishing) {
 				_discardPublishingMember = true;
 			}
-			// The original L1 remove-group policy disables minion respawn.
-			// Release member IDs and the retained list as well, otherwise a
-			// group object can retain removed NPCs until its own GC.
 			for (CNPC minion : next) {
 				minion.setRespawn(false);
 				minion.setMobGroupInfo(null);
@@ -285,7 +246,6 @@ public class CMobGroupInfo {
 	public int getNumOfMembers() {
 		return _members.length;
 	}
-
 
 	private volatile boolean _isRemoveGroup;
 

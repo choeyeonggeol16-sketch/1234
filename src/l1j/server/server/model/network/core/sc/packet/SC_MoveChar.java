@@ -1,3 +1,4 @@
+// 캐릭터가 이동한 위치와 방향을 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
@@ -66,10 +67,6 @@ public final class SC_MoveChar {
 		}
 	}
 
-	/**
-	 * 현재 cha 좌표에서 heading 방향으로 한 칸 이동한
-	 * 목적지 좌표를 계산해서 전송한다.
-	 */
 	public static boolean send(CUserSocket client, CCreature cha) {
 		if (cha == null) {
 			return false;
@@ -85,16 +82,13 @@ public final class SC_MoveChar {
 				heading);
 	}
 
-    /** Exact immutable 17-byte move frame, shared by any recipient set. */
     public static CSharedBroadcast.NativeWireWriter nativeWriter(int objectId,int x,int y,int heading) {
         return b -> b.put((byte)Opcodes.S_MOVE_OBJECT).putInt(objectId).putShort((short)x)
              .putShort((short)y).put((byte)heading).put((byte)129).putInt(0);
     }
 
-
     public static void broadcast(CCreature cha, int x, int y, int heading) {
         if (cha == null) return;
-        // Snapshot the moving object's ID and destination before AOI enumeration.
         CSharedBroadcast.sendMove(
                 cha, cha.getId(), x, y, heading);
     }

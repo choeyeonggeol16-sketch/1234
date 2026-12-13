@@ -1,3 +1,4 @@
+// 플레이어가 이동할 때 타일 점유와 해제를 조율한다.
 package l1j.server.server.model.character.TileOccupancy;
 
 import l1j.server.server.model.map.CMap;
@@ -9,8 +10,6 @@ public final class TileOccupancy {
 
     private TileOccupancy() {}
 
-    // Both creature types MUST use the same coordinate gate for a final tile claim.
-    // Fixed-size stripes limit contention without a map-wide lock or hot-path allocation.
     private static final int CROSS_MASK = 4095;
     private static final Object[] CROSS_GATES = createCrossGates();
 
@@ -41,7 +40,6 @@ public final class TileOccupancy {
         return reserved == 0 || reserved == actorId;
     }
 
-    // Call only with BOTH source and destination coordinate gates held.
     private boolean moveGuarded(MapContext ctx, int mapId,
                                 int sx, int sy, int dx, int dy, int actorId) {
         return peerClear(mapId, dx, dy, actorId)
@@ -73,10 +71,6 @@ public final class TileOccupancy {
     public void retireMap(CMap terrain) {
         registry.retireMap(terrain);
     }
-
-    // =========================================================
-    // Public APIs
-    // =========================================================
 
     public int getOccupier(int mapId, int x, int y) {
         final MapContext ctx = peekContext(mapId);
@@ -218,10 +212,6 @@ public final class TileOccupancy {
     public void destroy() {
         resetAll();
     }
-
-    // =========================================================
-    // Ghost Detection & Safe Cleanup
-    // =========================================================
 
     public boolean isGhostOccupier(int occupierId) {
         return TileOccupancyContext.isGhostOccupier(occupierId);

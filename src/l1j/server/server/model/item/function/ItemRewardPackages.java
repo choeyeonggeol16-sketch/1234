@@ -1,11 +1,13 @@
+// 보상 패키지를 소모하고 종류에 맞는 구성품을 지급한다.
 package l1j.server.server.model.item.function;
 
 import java.util.ArrayList;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import l1j.server.server.model.inventory.CInventoryTransaction;
+
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.storage.CacheD;
 
@@ -27,9 +29,8 @@ public final class ItemRewardPackages {
 
             case 4100164, 4100165, 3000035 -> StarterSupportPackages.stage(pc, itemId, tx, messages);
             case 68088, 68089, 68090, 68091, 68092, 68083, 68084, 68085, 68086, 68087, 68078, 68079, 68080, 68081, 68082, 60041, 60042, 60043, 60044, 60045, 60036, 60037, 60038, 60039, 60040 -> RuneRewardPackages.stage(pc, itemId, tx, messages);
-            default -> { /* no reward, receipt rolls back */ }
+            default -> { }
         }
-			// Unknown class/reward configuration: do not consume the input.
 			if (messages.isEmpty()) return;
 			tx.onFailure(() -> SC_ServerMessage.send(pc, 82));
 			tx.commit(() -> {

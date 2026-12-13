@@ -1,13 +1,12 @@
+// 오만의 탑 부적을 무작위로 교환한다.
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.shared.GameRandom;
-
-
-import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.shared.GameRandom;
 
 public class OmanRandomAmulet {
 
@@ -15,9 +14,6 @@ public class OmanRandomAmulet {
         if (pc == null || item == null || item.getItemId() != itemId
                 || pc.getInventory().GetByServerID(item.getId()) != item) return;
 
-        // Both chaos (830042-830051) and transformed (830052-830061)
-        // amulets give the same floor-specific reward. Preserve the
-        // original 40% chance on floors 1-6, 30% on floors 7-10.
         final int floor = itemId >= 830052 ? itemId - 830052 : itemId - 830042;
         if (floor < 0 || floor >= 10) return;
         final int successRate = floor < 6 ? 40 : 30;

@@ -1,3 +1,4 @@
+// 캐릭터 이름 변경 결과를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import java.util.logging.Level;
@@ -5,7 +6,6 @@ import java.util.logging.Logger;
 
 import l1j.server.server.BadNamesList;
 import l1j.server.server.Opcodes;
-import l1j.server.server.storage.CUserDb;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -15,6 +15,7 @@ import l1j.server.server.model.network.core.cs.packet.CS_CharSelect;
 import l1j.server.server.model.network.core.cs.packet.CS_CommonClick;
 import l1j.server.server.model.world.instance.raid.RaidSpace;
 import l1j.server.server.shared.observer.CopyMapObservable;
+import l1j.server.server.storage.CUserDb;
 import l1j.server.server.utils.CommonUtil;
 
 public final class SC_ChangeCharName {
@@ -94,9 +95,6 @@ public final class SC_ChangeCharName {
         }
     }
 
-	/**
-	 * 변경할 캐릭터 이름의 유효성 검사 (중복 코드 및 연산 낭비 최적화)
-	 */
 	private static boolean isValidNewName(String name) {
 		if (name == null || name.isEmpty()) {
 			return false;
@@ -111,33 +109,27 @@ public final class SC_ChangeCharName {
 			return false;
 		}
 
-		// DB 및 시스템 상의 이름 중복 체크
 		if (CUserDb.getInstance().isContainNameList(name)
 				|| BadNamesList.getInstance().isBadName(name)) {
 			return false;
 		}
 
-		// 한글 단독 자음/모음, 특정 비속어, 공백 문자(U+3164) 검사
 		for (int i = 0; i < name.length(); i++) {
 			char ch = name.charAt(i);
 
-			// 완성되지 않은 한글 자음/모음 범위 (ㄱ~ㅣ: 0x3131~0x3163) 및 특수 공백 (0x3164)
 			if ((ch >= 'ㄱ' && ch <= 'ㅣ') || ch == 'ㅤ') {
 				return false;
 			}
 
-			// 금지어 단일 문자 체크
 			if (ch == '씹' || ch == '좃' || ch == '좆') {
 				return false;
 			}
 
-			// 문자 및 숫자가 아닌 특수문자 차단
 			if (!Character.isLetterOrDigit(ch)) {
 				return false;
 			}
 		}
 
-		// Preserve the legacy supported-character requirement without command dependencies.
 		for (int i = 0; i < name.length(); i++) {
 			char ch = name.charAt(i);
 			if ((ch >= 'A' && ch <= 'z') || (ch >= '0' && ch <= '9')

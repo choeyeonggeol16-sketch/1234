@@ -1,10 +1,11 @@
+// 혈맹 구성원과 혈맹 정보를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import java.nio.ByteBuffer;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CPledge;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -15,7 +16,6 @@ public final class SC_Pledge {
 
     private SC_Pledge() {}
 
-    /** Fields copied from live actors and database rows before sending any page. */
     public static final class Members {
         private static final int BYTES_PER_MEMBER = 3;
         private final String[] names;
@@ -106,7 +106,7 @@ public final class SC_Pledge {
                 buffer.writeS(name == null ? "" : name);
                 buffer.writeBytes(members.rankLevelType, offset, 2);
                 buffer.writeFixedMs949(members.notes[index], NOTE_BYTES);
-                buffer.writeD(0); // Legacy client member slot field.
+                buffer.writeD(0);
                 buffer.writeByte(members.rankLevelType[offset + 2]);
                 buffer.writeD((int) (System.currentTimeMillis() / 1000L));
             }
@@ -142,11 +142,6 @@ public final class SC_Pledge {
         }
     }
 
-    /**
-     * Clan notification is recipient-independent during a single locked clan
-     * tick. Snapshot the source fields once; retain the individual sendBless
-     * method for asynchronous, recipient-timed updates (e.g. CS_Craft).
-     */
     public static CSharedBroadcast.NativeWireWriter
             nativeBlessWriter(CPledge clan, int bless) {
         final long blessCount = clan == null ? 0L : clan.getBlessCount();

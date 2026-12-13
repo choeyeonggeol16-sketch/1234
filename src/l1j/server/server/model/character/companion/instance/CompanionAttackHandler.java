@@ -1,3 +1,4 @@
+// 펫의 공격 명중 여부와 최종 피해량을 계산한다.
 package l1j.server.server.model.character.companion.instance;
 
 import static l1j.server.server.model.character.skill.CSkillId.DRAGON_SKIN;
@@ -6,11 +7,11 @@ import static l1j.server.server.model.character.skill.CSkillId.PHANTASM;
 import static l1j.server.server.model.character.skill.CSkillId.REDUCTION_ARMOR;
 
 import l1j.server.Config;
-import l1j.server.server.model.Instance.CPet;
-import l1j.server.server.model.Instance.CMonster;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CSkillFunc;
+import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.CPet;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.action.CAttackAction.AttackTargetDataType;
 import l1j.server.server.model.character.animation.EActionCodes;
 import l1j.server.server.model.character.companion.CompanionSettings;
@@ -25,8 +26,6 @@ import l1j.server.server.utils.IntRange;
 
 public final class CompanionAttackHandler {
 
-	// A missing proc contributes zeroes. Read through the getters-only base
-	// so an ordinary attack needs neither a temporary effect nor a shared writer.
 	private static final CompanionSkillStats NO_SKILL = CompanionSkillEffect.newInstance();
 
 	public static int do_calculate_hit(AttackTargetDataType attack_object, CCreature attacker, CCreature target) {
@@ -35,7 +34,6 @@ public final class CompanionAttackHandler {
 		}
 		return 0;
 	}
-
 
 	public static void on_hit_notify(AttackTargetDataType attack_object, CCreature attacker, CCreature target, boolean is_hit) {
 		if(attacker instanceof CPet){
@@ -57,19 +55,19 @@ public final class CompanionAttackHandler {
 		}
 		return damage;
 	}
-	
+
 	private static int GetHitRatio(CPet attacker, CCreature target){
 		if(!(target instanceof CMonster) && target.getZoneType() == -1)
 			return 0;
-		
+
 		double hit = attacker.getLevel() * CompanionSettings.HIT_BY_LEVEL;
 		hit += ((attacker.getLevel() - target.getLevel()) * CompanionSettings.HIT_BY_LEVEL_DIFF);
 		hit += attacker.get_melee_hit();
 
 		if(target instanceof User){
-			hit += (target.getAc() * 0.01);	
+			hit += (target.getAc() * 0.01);
 		}
-		
+
 		double target_dodge = target.getDg();
 		if(target_dodge > 0){
 			target_dodge = (target_dodge * (Config.PER_DODGE * 0.02D));
@@ -82,13 +80,13 @@ public final class CompanionAttackHandler {
 
 		return IntRange.ensure((int)Math.round(hit), CompanionSettings.MINIMUM_HIT, CompanionSettings.MAXIMUM_HIT);
 	}
-	
+
 	private static int CalcFinalDamage(AttackTargetDataType attack_object, CPet attacker, CCreature target){
 		if (!CCreatureSkillMod.CanGetDamageFromCompanion(target)) return 0;
 
 		double dmg = attacker.getLevel() * CompanionSettings.DMG_BY_LEVEL;
 		dmg += ((attacker.getLevel() - target.getLevel()) * CompanionSettings.DMG_BY_LEVEL_DIFF);
-		
+
 		final var proc = GameRandom.isWinning(100, attacker.get_spell_hit()) ? attacker.select_exercise_skills() : null;
 		final CompanionSkillStats skill = proc != null ? proc : NO_SKILL;
 		final int melee = attacker.get_melee_dmg() + skill.get_melee_dmg();
@@ -143,7 +141,6 @@ public final class CompanionAttackHandler {
 		if (skill.get_target_effect_id() > 0)
 			SC_SkillSound.broadcast(target, target.getId(), skill.get_target_effect_id());
 
-		// Retain the old edge rolls inside the damage limits, even for a fixed range.
 		final int low = CompanionSettings.MINIMUM_DMG;
 		final int high = Math.max(low, CompanionSettings.MAXIMUM_DMG);
 		final int roll = Math.min(GameRandom.next(5), (high - low) / 2);
@@ -158,7 +155,6 @@ public final class CompanionAttackHandler {
 		if (target.hasSkillEffect(CSkillId.메티스축복주문서)) {
 			reduction += 3;
 		}
-		// 전사스킬 : 아머가드 - 캐릭의 AC/10의 데미지감소 효과를 얻는다.
 		if (target.getPassive(PassiveID.ARMOR_GUARD.toInt()) != null) {
 			reduction += (target.getAc() / 10);
 		}
@@ -169,22 +165,10 @@ public final class CompanionAttackHandler {
 		}
 
 		if (target.hasSkillEffect(CSkillId.MAJESTY)) {
-			/*원본
-			int lvl = Math.max(60, target.getLevel());
-			if(lvl < 60){
-				lvl = 60;
-			}
-			int r = (lvl - 60) / 2 + 1;
-			reduction += r;
-			*/
 			int lvl = Math.max(50, target.getLevel());
 			reduction += (lvl - 50) / 5 + 1;
 		}
-		/*수호성 아툰 추가하기
-		if(target.getAccount().getTree_cri() == 1){
-			
-		}
-		*/
+
 		if (target.hasSkillEffect(DRAGON_SKIN)) {
 			if (target.getLevel() >= 80) {
 				reduction += (5 + ((target.getLevel() - 78) / 2));

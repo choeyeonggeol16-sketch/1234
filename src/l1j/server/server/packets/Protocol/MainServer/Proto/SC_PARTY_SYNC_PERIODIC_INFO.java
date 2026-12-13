@@ -1,3 +1,4 @@
+// 주기적으로 갱신되는 파티원 정보를 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import java.util.List;
@@ -7,11 +8,6 @@ import java.util.function.IntUnaryOperator;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 
-/**
- * SC_PARTY_SYNC_PERIODIC_INFO (0x033B) — 파티원 상태 주기 동기화
- *  1 status  repeated { 1 name, 2 objectId, 3 hpRatio, 4 mpRatio,
- *                       5 status, 6 world, 7 location, 8 mark }
- */
 public final class SC_PARTY_SYNC_PERIODIC_INFO extends ProtoPacket {
 
     public static final class MemberStatus {
@@ -45,8 +41,6 @@ public final class SC_PARTY_SYNC_PERIODIC_INFO extends ProtoPacket {
         writeFields(w, _members);
     }
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, List<MemberStatus> _members) {
         for (MemberStatus member : _members) {
             w.msg(1);
@@ -104,7 +98,6 @@ public final class SC_PARTY_SYNC_PERIODIC_INFO extends ProtoPacket {
     public static boolean sendConstructed(CUserSocket protoRecipient, List<MemberStatus> members) { return sendCtor(protoRecipient, members); }
 
     public static boolean sendConstructed(User protoRecipient, List<MemberStatus> members) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), members); }
-
 
     private static int capacityFor(List<MemberStatus> members) {
         long bytes = 128L;

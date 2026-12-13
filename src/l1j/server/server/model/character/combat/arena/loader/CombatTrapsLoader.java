@@ -1,9 +1,9 @@
+// 경기장 함정 목록을 불러오고 무작위 함정을 고른다.
 package l1j.server.server.model.character.combat.arena.loader;
-
-import l1j.server.server.model.item.CDefinitionScript;
 
 import java.util.ArrayList;
 
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.model.world.trap.AbstractTrap;
 import l1j.server.server.shared.GameRandom;
 
@@ -28,7 +28,7 @@ public class CombatTrapsLoader{
 	private CombatTrapsLoader(){
 		_traps = load();
 	}
-	
+
 	private ArrayList<AbstractTrap> load(){
 		ArrayList<AbstractTrap> traps = new ArrayList<AbstractTrap>(4);
 		try (var rs = CDefinitionScript.open("combat_traps")) {
@@ -39,11 +39,11 @@ public class CombatTrapsLoader{
 		}
 		return traps;
 	}
-	
+
 	public AbstractTrap get(int index){
 		return _traps.get(index);
 	}
-	
+
 	public AbstractTrap to_rand_trap(){
 		return get(GameRandom.next(_traps.size()));
 	}

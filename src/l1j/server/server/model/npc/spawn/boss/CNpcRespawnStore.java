@@ -1,3 +1,4 @@
+// 보스의 재출현 일정을 저장하고 현재 배치 설정과 맞춘다.
 package l1j.server.server.model.npc.spawn.boss;
 
 import java.sql.Connection;
@@ -11,7 +12,6 @@ import java.util.function.BooleanSupplier;
 
 import l1j.server.DatabaseFactory;
 
-/** Blocking checkpoint I/O for server startup and the database worker. */
 final class CNpcRespawnStore {
     record Entry(String fingerprint, long slot, long due) {}
 
@@ -65,14 +65,12 @@ final class CNpcRespawnStore {
         }
     }
 
-    /** A false result means the placement has already changed. An I/O failure has an unknown outcome. */
     static boolean advance(CBossSpawnKey key, Entry expected, Entry next) throws SQLException {
         try (Connection con = DatabaseFactory.getConnectionInstance()) {
             return advance(con, key, expected, next);
         }
     }
 
-    /** Publishes the world occurrence only while owning its exact SQL checkpoint. */
     static boolean dispatch(CBossSpawnKey key, Entry expected, Entry next, BooleanSupplier publish) throws SQLException {
         Objects.requireNonNull(expected);
         Objects.requireNonNull(publish);
@@ -97,10 +95,6 @@ final class CNpcRespawnStore {
         }
     }
 
-    /**
-     * Applies only the supplied replacements as a single transaction. Missing expected rows
-     * must be absent in SQL. A null replacement removes the exact previous receipt.
-     */
     static boolean reconcile(Map<CBossSpawnKey, Entry> expected, Map<CBossSpawnKey, Entry> replacements)
             throws SQLException {
         if (replacements.isEmpty()) return true;
@@ -180,7 +174,6 @@ final class CNpcRespawnStore {
         return failure.getErrorCode() == 1062;
     }
 
-    // Existing rows are read verbatim so the calendar can replace a malformed time under its exact CAS guard.
     private static void validate(Entry entry) {
         String hash = entry.fingerprint();
         if (hash == null || hash.isEmpty() || hash.length() > 64 || entry.due() < entry.slot()

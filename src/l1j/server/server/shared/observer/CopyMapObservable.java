@@ -1,3 +1,4 @@
+// 복제 지도의 위치와 이동 설정을 갱신한다.
 package l1j.server.server.shared.observer;
 
 import java.util.ArrayList;
@@ -5,6 +6,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.world.instance.CInstantZoneManager;
@@ -85,13 +87,13 @@ public final class CopyMapObservable extends CInstantZoneObservable<Short> {
 			pc.TeleportImmediately(RESET_X, RESET_Y, RESET_MAPID);
 		}
 	}
-	
+
 	public void resetPosition(User pc){
 		if(pc.getMapId() >= 30000){
 			resetAlwaysPositon(pc);
 		}
 	}
-	
+
 	public void resetAlwaysPositon(User pc){
 		CWorld.setPlayerExitPosition(pc, RESET_X, RESET_Y, RESET_MAPID);
 	}

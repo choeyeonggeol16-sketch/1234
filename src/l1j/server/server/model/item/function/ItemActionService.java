@@ -1,14 +1,15 @@
+// 아이템 사용 조건 확인부터 효과 실행과 마무리까지 조율한다.
 package l1j.server.server.model.item.function;
 
 import java.util.logging.Level;
 import java.util.logging.Logger;
+
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.cs.packet.CS_ItemUse;
 import l1j.server.server.utils.SupplementalItemIds;
 
-/** Coordinates the legacy use stages on the caller's existing owner thread. */
 final class ItemActionService {
     private static final Logger LOG=Logger.getLogger(CS_ItemUse.class.getName());
     private ItemActionService() {}
@@ -16,18 +17,14 @@ final class ItemActionService {
     static void use(CUserSocket client, User pc, CItem item,
             int itemObjectId, int targetId, int x, int y, String name, int skillId) {
         final int itemId=item.getItem().getItemId();
-        // Existing inventories may still contain these retired items.
         if (itemId == 474747 || itemId == 474748 || itemId == 700085 || itemId == 700086
-                || itemId == 3000109) return; // Retired clan passage scroll.
+                || itemId == 3000109) return;
         if(SupplementalItemIds.contains(itemId)) {
             SupplementalItemActions.use(client,pc,item,targetId);
             return;
         }
         if(!ItemTargetDecoder.showSelection(pc,itemId,name)) return;
         if(!ItemActionAdmission.canUse(pc,item)) return;
-        // Keep the diagnostic value/order without allocating a context (or scanning
-        // the target inventory) for an item rejected by admission or handled by
-        // the starter-support or treasure-box fast path.
         if (LOG.isLoggable(Level.FINEST)) {
             final int mode = ItemTargetDecoder.modeOf(itemId, item.getItem().getUseType());
             final int targetObjectId = mode == ItemTargetDecoder.ITEM ? targetId
@@ -42,8 +39,6 @@ final class ItemActionService {
             if (!ItemActionAdmission.canUseEtc(pc, item)) return;
             if (ItemActionPreparation.stopsDispatch(pc, item, itemId)) return;
         } else {
-            // Equipment does not require targeting, a decoded context or
-            // delayed-consumable timestamp persistence.
             ItemActionDispatcher.useEquipment(pc, item, type2);
             if (type2 == 2 && (itemId == 20077 || itemId == 20062 || itemId == 120077)
                     && item.isEquipped() && !pc.isInvisble()) {

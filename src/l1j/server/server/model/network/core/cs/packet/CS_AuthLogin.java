@@ -1,3 +1,4 @@
+// 계정 로그인 요청을 처리한다.
 package l1j.server.server.model.network.core.cs.packet;
 
 import l1j.server.server.authd.CAuthD;

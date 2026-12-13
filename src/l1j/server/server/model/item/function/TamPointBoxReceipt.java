@@ -1,26 +1,21 @@
+// 탐 상자를 소모하고 탐 포인트 지급 내역을 저장한다.
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.network.core.cs.packet.CDB;
-import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
-import java.util.logging.Logger;
-import l1j.server.server.model.network.core.sc.packet.SC_ItemName;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.logging.Level;
+import java.util.logging.Logger;
+
 import l1j.server.server.Account;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.network.core.cs.packet.CDB;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import l1j.server.server.model.network.core.sc.packet.SC_NewCreateItem;
-import l1j.server.server.model.network.core.sc.packet.SC_ReturnedStat;
-import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.templates.CItemConstInfo;
+import l1j.server.server.storage.CacheD;
 
-/** Item-specific effect extracted without changing its original execution body. */
 final class TamPointBoxReceipt {
     private static final Logger _log = Logger.getLogger(SpecialConsumableRouter.class.getName());
 
@@ -31,9 +26,9 @@ final class TamPointBoxReceipt {
         final Account account = pc.getNetConnection().getAccount();
         if (account == null || !account.tryBeginTamAward()) return;
         boolean submitted = false;
-        try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+        try (CInventoryTransaction tx =
                 CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
-                        l1j.server.server.storage.CacheD.accountOrderKey(account.getName()))) {
+                        CacheD.accountOrderKey(account.getName()))) {
             if (!tx.debit(box, 1)) return;
             tx.requireTables("accounts");
             tx.sql(con -> {

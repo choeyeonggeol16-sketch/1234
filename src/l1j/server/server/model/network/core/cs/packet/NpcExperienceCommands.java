@@ -1,17 +1,18 @@
+// 경험치 관련 대화 명령을 처리한다.
 package l1j.server.server.model.network.core.cs.packet;
 
-
-import l1j.server.server.datatables.CObjectDB;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+
 import l1j.server.Config;
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.datatables.ExpTable;
-import l1j.server.server.model.inventory.CInventory;
-import l1j.server.server.model.inventory.CInventoryTransaction;
-import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventory;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
@@ -23,7 +24,7 @@ final class NpcExperienceCommands {
     private NpcExperienceCommands() {}
 
     static String levelSupport(User pc, String s, String htmlid) {
-				if (s.equalsIgnoreCase("0")) {// 한번씩 지급
+				if (s.equalsIgnoreCase("0")) {
 					if (pc.getLevel() < 51) {
 						pc.addExp((ExpTable.getExpByLevel(51) - 1) - pc.getExp()
 								+ ((ExpTable.getExpByLevel(51) - 1) / 100));
@@ -36,7 +37,7 @@ final class NpcExperienceCommands {
 						SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, "\\f:경험치를 지급받을 수 없는 레벨입니다.");
 						htmlid = "";
 					}
-				} else if (s.equalsIgnoreCase("1")) {// 한번에 지급
+				} else if (s.equalsIgnoreCase("1")) {
 					if (pc.getLevel() < Config.경험치지급단) {
 						pc.addExp((ExpTable.getExpByLevel(Config.경험치지급단) - 1) - pc.getExp()
 								+ ((ExpTable.getExpByLevel(Config.경험치지급단) - 1) / 30000000));
@@ -47,24 +48,22 @@ final class NpcExperienceCommands {
 						SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, "\\f:경험치를 지급받을 수 없는 레벨입니다.");
 						htmlid = "";
 					}
-				} else if (s.equalsIgnoreCase("2")) {// 신규지원
-					if (pc.getLevel() >= Config.New_Cha) {// 이하
+				} else if (s.equalsIgnoreCase("2")) {
+					if (pc.getLevel() >= Config.New_Cha) {
 						SC_SystemMessage.send(pc, "신규가 아니므로, 더 이상 지원은 불가능 합니다.");
 						return htmlid;
 					} else if (pc.getInventory().HaveItemByClassId(7241, 1) || pc.getInventory().HaveItemByClassId(1000004, 1)) {
 						SC_SystemMessage.send(pc, "중복 지급은 불가능합니다.");
 						return htmlid;
 					}
-					봉인템(pc, 7241, 5, 0, 1, 0, true); // 토파즈
-					봉인템(pc, 3000231, 3, 0, 1, 0, true); // 최고급 드다
-					봉인템(pc, 1000007, 10, 0, 1, 0, true); // 고급드다
+					봉인템(pc, 7241, 5, 0, 1, 0, true);
+					봉인템(pc, 3000231, 3, 0, 1, 0, true);
+					봉인템(pc, 1000007, 10, 0, 1, 0, true);
 				}
 
         return htmlid;
     }
 
-    // Debit and grant are one receipt; EXP is an owner-side post-commit effect,
-    // not itself a durable field of that receipt.
     static String ekins(User pc, int npcObjectId, String command, String tail) {
         final int catalyst, reward;
         final boolean diamond, largeExp;
@@ -93,7 +92,6 @@ final class NpcExperienceCommands {
 
 	private static boolean 봉인템(User pc, int item_id, int count, int EnchantLevel, int Bless, int attr,
 			boolean identi) {
-		// 봉인템(pc, 5000045, 1, 5, 128);
         CItem item = CObjectDB.LoadItem().createItem(item_id);
 		if (item != null) {
 			try {
@@ -108,16 +106,13 @@ final class NpcExperienceCommands {
 					stored.setBless(Bless);
 					pc.getInventory().updateItem(stored, CUserInventory.COL_BLESS);
 					pc.getInventory().saveItem(stored, CUserInventory.COL_BLESS);
-				} else { // 가질 수 없는 경우는 지면에 떨어뜨리는 처리의 캔슬은 하지 않는다(부정 방지)
+				} else {
 					SC_ServerMessage.send(pc, 82);
-					// 무게 게이지가 부족하거나 인벤토리가 꽉차서 더 들 수 없습니다.
 					return false;
 				}
-				SC_ServerMessage.send(pc, 403, item.getLogName()); //
+				SC_ServerMessage.send(pc, 403, item.getLogName());
 				return true;
 			} finally {
-				// ItemTable registers before an inventory decision; rejected or
-				// stack-merged item images must not survive in CWorld.
 				if (pc.getInventory().GetByServerID(item.getId()) != item) {
 					CWorld.getInstance().removeObject(item);
 				}
@@ -140,7 +135,6 @@ final class NpcExperienceCommands {
 						pc.setCurrentHp(pc.getMaxHp());
 						pc.setCurrentMp(pc.getMaxMp());
 						SC_SystemMessage.send(pc, "\\aA레벨업을 축하합니다. 이제 다음 단계를 진행 하시오.");
-						// htmlid = "archekins2";
 					} else {
 						SC_SystemMessage.send(pc, "재료 또는 레벨이 맞지 않습니다.");
 						htmlid = "archekins2";
@@ -158,7 +152,6 @@ final class NpcExperienceCommands {
 						pc.setCurrentHp(pc.getMaxHp());
 						pc.setCurrentMp(pc.getMaxMp());
 						SC_SystemMessage.send(pc, "\\aA레벨업을 축하합니다. 이제 다음 단계를 진행 하시오.");
-						// htmlid = "archekins2";
 					} else {
 						SC_SystemMessage.send(pc, "재료 또는 레벨이 맞지 않습니다.");
 						htmlid = "archekins2";
@@ -183,10 +176,8 @@ final class NpcExperienceCommands {
 						return htmlid;
 					}
 				}
-				/** 클라우디아 훈련 군터 **/
 		return htmlid;
 	}
-
 
 	private static void 에킨스경험치2(User pc) {
 		int needExp = ExpTable.getNeedExpNextLevel(52);
@@ -227,8 +218,6 @@ final class NpcExperienceCommands {
 		SC_SkillSound.broadcast(pc, pc.getId(), 3944);
 		SC_SkillSound.send(pc, pc.getId(), 3944);
 	}
-
-
 
     static String 게렝(User pc, String s) {
 		String htmlid = "";
@@ -294,8 +283,6 @@ final class NpcExperienceCommands {
 		pc.addExp(exp);
 	}
 
-    /** The reward and every consumed material share the inventory receipt.
-     * Experience remains an existing owner-side post-commit effect. */
     static String marbin(User pc, int objectId, String command, String tail) {
         final boolean small = "a".equalsIgnoreCase(command);
         final boolean gift = "b".equalsIgnoreCase(command);

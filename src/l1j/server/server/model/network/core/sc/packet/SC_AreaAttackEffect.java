@@ -1,3 +1,4 @@
+// 광역 공격의 범위와 효과를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import java.nio.ByteBuffer;
@@ -27,9 +28,6 @@ public final class SC_AreaAttackEffect {
         final int seq=SEQUENCE.incrementAndGet();
         final long length=26L+6L*ids.length;
         if(length>0xffffL)return;
-        // The 16-KiB Native pool is fixed. Large multi-target frames retain
-        // the existing explicit large-frame socket FIFO, not another SC
-        // broadcast serializer. This case needs >=2727 targets at once.
         if(length>16384L) {
             CSharedBroadcast
                     .sendWrittenLargeSelfAndVisible(caster,(int)length,
@@ -40,9 +38,6 @@ public final class SC_AreaAttackEffect {
                 b -> writeNativeArea(b,id,x,y,heading,seq,gfx,action,ids));
     }
 
-    /** Original SC_AreaAttackEffect::send Assemble byte layout. One buffer
-     * per attack; per-socket encryption and SEND FIFO remain native-owned.
-     */
     private static void writeNativeArea(ByteBuffer b,
             int id,int x,int y,int heading,int seq,int gfx,int action,int[] ids) {
         b.put((byte)Opcodes.S_ATTACK_MANY).put((byte)action).putInt(id);
@@ -55,9 +50,4 @@ public final class SC_AreaAttackEffect {
         b.putShort((short)0);
     }
 
-
-    
-
-
-    
 }

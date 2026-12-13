@@ -1,3 +1,4 @@
+// 캐릭터의 변경 상태를 추적하고 저장한다.
 package l1j.server.server.storage.cached;
 
 import java.sql.Connection;
@@ -9,13 +10,13 @@ import java.util.Arrays;
 import java.util.Objects;
 
 import l1j.server.DatabaseFactory;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CSetting;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.world.instance.CInstantZoneManager;
 import l1j.server.server.model.world.town.CResidenceSettlement;
 import l1j.server.server.model.world.town.CTownMembership;
+import l1j.server.server.shared.GameRandom;
 
-/** CacheD-side character persistence ownership, distinct from User. */
 public final class CUser extends CPendingState {
     public final String name;
     public int objectId;
@@ -23,13 +24,10 @@ public final class CUser extends CPendingState {
     public int characterReceiptRevision;
     public String accountName;
     public CharacterSnapshot latest;
-    // Keep only the last SQL-committed snapshot while this owner is active.
-    // It lets unchanged periodic saves skip JDBC entirely (no hash collisions).
     public CharacterSnapshot persisted;
 
     public CUser(String name) { this.name = name; }
 
-    /** Called under the CacheD lock. */
     public void bind(String login, int id) {
         if (login == null || login.isEmpty() || id <= 0)
             throw new IllegalArgumentException("Character owner");
@@ -41,7 +39,6 @@ public final class CUser extends CPendingState {
         objectId = id;
     }
 
-    /** Called under the CacheD lock. */
     public void SetChanged(CharacterSnapshot snapshot) {
         if (objectId != 0 && objectId != snapshot.objectId)
             throw new IllegalStateException("Character ID changed: " + name);
@@ -87,7 +84,7 @@ public final class CUser extends CPendingState {
         if (mask < 1 || mask > 3 || firstSlotCount < 0 || firstSlotCount > ids.length
                 || (mask == 1 && firstSlotCount != ids.length) || (mask == 2 && firstSlotCount != 0))
             throw new IllegalArgumentException("Invalid character slot snapshot");
-        CTransaction.persistEconomy(l1j.server.server.shared.GameRandom.receiptId(), charId, 0,
+        CTransaction.persistEconomy(GameRandom.receiptId(), charId, 0,
                 new CTransaction.Mutation[] {con -> {
                     CTransaction.requireTransactionalTables(con, "characters", "character_slot_items");
                     try (var owner = con.prepareStatement("SELECT objid FROM characters WHERE objid=? FOR UPDATE")) {
@@ -111,14 +108,11 @@ public final class CUser extends CPendingState {
                 }});
     }
 
-    /** Caller holds the character row lock. Delete only existing primary keys:
-     * a range DELETE on an empty owner can block another owner's INSERT. */
     public static void DeleteSlots(Connection con, int charId) throws SQLException {
         DeleteSlots(con, charId, 0);
     }
 
     private static void DeleteSlots(Connection con, int charId, int mask) throws SQLException {
-        // Only character deletion (mask 0) may also remove unknown legacy slots.
         final String filter = switch (mask) {
             case 1 -> " AND slot_number=0";
             case 2 -> " AND slot_number=1";
@@ -143,7 +137,6 @@ public final class CUser extends CPendingState {
         }
     }
 
-    /** Store a logout/restart position without relocating the live player. */
     private static void GetSavingPos(User pc, int[] values, int slot) {
         final var zone = CInstantZoneManager.destination(pc.getMapId());
         if (zone != null) {
@@ -176,9 +169,6 @@ public final class CUser extends CPendingState {
         public CharacterSnapshot(User pc) {
             pc.lockUserState();
             try {
-            // A direct CacheD caller must not persist staged stats together
-            // with the previous committed HP/MP ledger. Normal autosave skips
-            // this state in CDB under the same lock.
             if (pc.rst != null && pc.getReturnStat() != 0)
                 throw new IllegalStateException("Character stat reset is not committed: " + pc.getId());
             this.name = pc.getName();
@@ -258,7 +248,6 @@ public final class CUser extends CPendingState {
             } finally { pc.unlockUserState(); }
         }
 
-        /** Compare the exact SQL-bound values, including session ownership. */
         public boolean sameData(CharacterSnapshot other) {
             return other != null
                     && objectId == other.objectId
@@ -267,9 +256,9 @@ public final class CUser extends CPendingState {
                     && characterReceiptRevision == other.characterReceiptRevision
                     && onlineStatus == other.onlineStatus
                     && homeTown.equals(other.homeTown)
-                    && java.util.Arrays.equals(values, other.values)
-                    && java.util.Arrays.equals(strings, other.strings)
-                    && java.util.Arrays.equals(times, other.times);
+                    && Arrays.equals(values, other.values)
+                    && Arrays.equals(strings, other.strings)
+                    && Arrays.equals(times, other.times);
         }
 
         private static Timestamp copyStamp(Timestamp timestamp) {

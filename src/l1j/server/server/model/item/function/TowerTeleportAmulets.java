@@ -1,73 +1,15 @@
+// 오만의 탑 이동 부적으로 지정한 층에 이동한다.
 package l1j.server.server.model.item.function;
 
-
-
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-
-import java.lang.reflect.Constructor;
-import java.util.ArrayList;
-import java.util.Collection;
-import l1j.server.Config;
-import l1j.server.server.IdFactory;
-import l1j.server.server.datatables.FurnitureSpawnTable;
-import l1j.server.server.model.world.residence.CHouseLocation;
-import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.CFurniture;
 import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.Instance.CSupport;
-
-
-
-import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus;
-import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.templates.CNPCClassConst;
-import l1j.server.server.types.Point;
-
-
-
-
-import static l1j.server.server.model.item.function.EnchantmentItems.*;
-import static l1j.server.server.model.item.function.PotionEffects.*;
-import static l1j.server.server.model.item.function.TransformationItems.*;
-import static l1j.server.server.model.item.function.SpellBookItems.*;
-import static l1j.server.server.model.item.function.SpecialEnchantScrolls.*;
-import static l1j.server.server.model.item.function.WandInspectionItems.*;
-import static l1j.server.server.model.item.function.CombatSkillItemEffects.*;
-import static l1j.server.server.model.item.function.DogFightEnhancementItems.*;
-import static l1j.server.server.model.item.function.NpcWandAndSpawnItems.*;
-import static l1j.server.server.model.item.function.WarriorSkillBookItems.*;
-import static l1j.server.server.model.item.function.PcRoomPassTransactions.*;
-import static l1j.server.server.model.item.function.CashBuffTransactions.*;
-import static l1j.server.server.model.item.function.EquipmentItemActions.*;
-import static l1j.server.server.model.item.function.ChargedRewardBoxItems.*;
-import static l1j.server.server.model.item.function.DurabilityRepairItems.*;
-import static l1j.server.server.model.item.function.ItemReceiptOperations.*;
-import static l1j.server.server.model.item.function.EnchantedBagTransactions.*;
-import static l1j.server.server.model.item.function.LawfulPotionTransactions.*;
-import static l1j.server.server.model.item.function.InventorySlotExpansionItems.*;
-import static l1j.server.server.model.item.function.ReceiptCraftingItems.*;
-import static l1j.server.server.model.item.function.RevivalScrollCraftingItems.*;
-import static l1j.server.server.model.item.function.TowerCharmCraftingItems.*;
-import static l1j.server.server.model.item.function.ImmuneBladeSkillItems.*;
-import static l1j.server.server.model.item.function.BossSummonWandItems.*;
-import static l1j.server.server.model.item.function.PetVoucherTransactions.*;
-import static l1j.server.server.model.item.function.ElixirStatTransactions.*;
-import static l1j.server.server.model.item.function.CombatAbilityItems.*;
-import static l1j.server.server.model.item.function.DollEffectItems.*;
-
-import static l1j.server.server.model.item.function.CreatureItemActions.*;
 
 public final class TowerTeleportAmulets {
     private TowerTeleportAmulets() {}
 
 	public static void useToiTeleportAmulet(User pc, int itemId, CItem item) {
 		boolean isTeleport = false;
-		/** 오만부적 귀환지역제외한 아무곳이나 사용되게 **/
 		if (itemId >= 40289 && itemId <= 40297) {
 			if (pc.getMap().isEscapable()) {
 				isTeleport = true;
@@ -79,7 +21,6 @@ public final class TowerTeleportAmulets {
 					true, pc.getAutoHunt());
 		} else {
 			SC_ServerMessage.send(pc, 79);
-			// \f1 아무것도 일어나지 않았습니다.
 		}
 	}
 }

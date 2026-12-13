@@ -1,13 +1,14 @@
+// 초보자 장비 패키지에 지급할 직업별 지원품을 준비한다.
 package l1j.server.server.model.item.function;
 
-import java.util.ArrayList;
-import l1j.server.server.model.inventory.CInventoryTransaction;
-import l1j.server.server.model.Instance.User;
 import static l1j.server.server.model.item.function.PackageRewardStaging.stageReward;
 
-/** Equipment and support package recipes; caller retains transaction ownership. */
+import java.util.ArrayList;
+
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+
 final class EquipmentStarterPackages {
-    // Each row: enchant, blessing, then eight reward IDs in legacy class-check order.
     private static final int[] REWARDS = {
         0, 129, 3000573, 3000572, 3000578, 3000579, 3000575, 3000576, 3000574, 3000577,
         0, 1, 4100188, 4100187, 4100193, 4100194, 4100190, 4100191, 4100189, 4100192,

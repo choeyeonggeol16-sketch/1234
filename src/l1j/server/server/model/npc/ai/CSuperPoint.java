@@ -1,6 +1,6 @@
+// NPC가 따라갈 경로의 경유지 정보와 순서를 담는다.
 package l1j.server.server.model.npc.ai;
 
-/** Read-only cyclic path shared by every visit to this named spawn. */
 public final class CSuperPoint {
     public record SuperPointNode(int x, int y, int delay, int socialNumber, String message) {}
 
@@ -19,8 +19,6 @@ public final class CSuperPoint {
     public long Generation() { return generation; }
     int MapId() { return mapId; }
 
-    // Lazy, owner-local. Interrupted patrols remember only a numeric cursor.
-    // Neither an old script generation nor an NPC is retained by this object.
     public static final class MoveSuperPointContext {
         public long generation;
         public long resumeAt;

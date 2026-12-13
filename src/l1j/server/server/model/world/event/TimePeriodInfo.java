@@ -1,6 +1,5 @@
+// 이벤트 시간대 설정을 읽고 해당 시각이 어느 진행 구간에 속하는지 계산한다.
 package l1j.server.server.model.world.event;
-
-import l1j.server.server.model.item.CDefinitionScript;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -11,7 +10,8 @@ import java.time.ZoneId;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 
-/** A recurring local-time opening and an elapsed run duration. */
+import l1j.server.server.model.item.CDefinitionScript;
+
 public record TimePeriodInfo(int days, LocalTime opening, long durationMs, String openedMessage, String closedMessage) {
     public record Window(long openedAt, long closesAt, long nextOpening) {
         public boolean contains(long now) { return openedAt <= now && now < closesAt; }

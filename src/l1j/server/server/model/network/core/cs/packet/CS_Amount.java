@@ -1,18 +1,19 @@
+// 대화창에서 입력한 수량을 해당 거래에 반영한다.
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.server.model.world.residence.HouseTable;
 import l1j.server.server.datatables.NpcActionTable;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CAuctionBoard;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.world.residence.CAuctionTransaction;
 import l1j.server.server.model.inventory.CInventory;
-import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.npc.action.CNpcAction;
 import l1j.server.server.model.world.instance.inn.loader.InnHelperLoader;
+import l1j.server.server.model.world.residence.CAuctionTransaction;
 import l1j.server.server.model.world.residence.CHouse;
+import l1j.server.server.model.world.residence.HouseTable;
 
 public final class CS_Amount {
     private CS_Amount() {}
@@ -27,8 +28,6 @@ public final class CS_Amount {
 
         if (InnHelperLoader.getInstance().onResult(npc, pc, actionName, amount)) return;
 
-        // Preserve the old StringTokenizer whitespace and case rules without
-        // allocating a tokenizer or throwing on ordinary one-word XML actions.
         final int len = actionName.length();
         int start = 0;
         while (start < len && separator(actionName.charAt(start))) start++;
@@ -52,7 +51,7 @@ public final class CS_Amount {
                     if (round > 0) CAuctionTransaction.bid(pc, houseId, amount, round);
                 }
             } else {
-                if (amount < 100000) return; // SC_SellHouse advertised minimum
+                if (amount < 100000) return;
                 CHouse house = HouseTable.getInstance().getHouseTable(houseId);
                 if (house != null && house.getKeeperId() == npc.getNpcId())
                     CAuctionTransaction.list(pc, house, amount);

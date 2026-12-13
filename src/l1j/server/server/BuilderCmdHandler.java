@@ -1,14 +1,8 @@
+// 운영자 명령을 해석하고 실행한다.
 package l1j.server.server;
 
-import l1j.server.server.model.item.CDefinitionScript;
-
-import l1j.server.server.model.network.core.cs.packet.CDB;
-import l1j.server.server.model.character.transform.TransformType;
-import l1j.server.server.model.world.CWorldWork;
-
-import l1j.server.server.datatables.CObjectDB;
-import l1j.server.server.model.npc.ai.CNPCAIManager;
-import l1j.server.server.model.npc.ai.CSuperPointManager;
+import gnu.trove.list.array.TLongArrayList;
+import java.io.IOException;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -16,214 +10,225 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Calendar;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.Map;
+import java.util.HashMap;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.Random;
 import java.util.StringTokenizer;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.function.BooleanSupplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.util.regex.Pattern;
 
 import javolution.util.FastTable;
-
 import l1j.server.Config;
 import l1j.server.DatabaseFactory;
-import l1j.server.server.model.character.combat.arena.dogfight.DogFightCommandExecutor;
-import l1j.server.server.model.npc.spawn.boss.CBossNpcMaker;
-import l1j.server.server.model.world.instance.dungeon.tower.DominanceDataLoader;
-import l1j.server.server.model.world.event.bugrace.CBugRace;
 import l1j.server.server.auth.captcha.loader.CaptchaLoadManager;
-import l1j.server.server.datatables.AlchemyProbabilityBox;
 import l1j.server.server.datatables.AccountSettlementTable;
+import l1j.server.server.datatables.AdenShopTable;
+import l1j.server.server.datatables.AlchemyProbability;
+import l1j.server.server.datatables.AlchemyProbabilityBox;
 import l1j.server.server.datatables.AutoLoot;
-import l1j.server.server.storage.CUserDb;
-import l1j.server.server.datatables.ClanTable;
-import l1j.server.server.datatables.ExpTable;
-import l1j.server.server.model.world.residence.HouseTable;
-import l1j.server.server.datatables.IpTable;
-import l1j.server.server.datatables.MapsTable;
-import l1j.server.server.model.shop.ShopTable;
 import l1j.server.server.datatables.CNpcMakerDB;
+import l1j.server.server.datatables.CObjectDB;
+import l1j.server.server.datatables.CharactersGiftItemTable;
+import l1j.server.server.datatables.ClanBuffTable;
+import l1j.server.server.datatables.ClanTable;
+import l1j.server.server.datatables.CraftProbability;
+import l1j.server.server.datatables.ExpTable;
+import l1j.server.server.datatables.IncreaseEinhasadMap;
+import l1j.server.server.datatables.IpTable;
+import l1j.server.server.datatables.MapUserTeleportTable;
+import l1j.server.server.datatables.MapsTable;
+import l1j.server.server.datatables.MobSkillTable;
+import l1j.server.server.datatables.MonsterParalyzeDelay;
+import l1j.server.server.datatables.NoDropItem;
+import l1j.server.server.datatables.NoShopAndWare;
+import l1j.server.server.datatables.NoTradable;
+import l1j.server.server.datatables.NpcMarkTable;
+import l1j.server.server.datatables.NpcSpawnTable;
+import l1j.server.server.datatables.ResolventTable;
+import l1j.server.server.datatables.UBTable;
+import l1j.server.server.datatables.UserProtectMonsterTable;
+import l1j.server.server.datatables.WeaponAddDamage;
+import l1j.server.server.logd.CLogD;
 import l1j.server.server.model.Attendance.AttendanceLoadManager;
-import l1j.server.server.model.monsterbook.MonsterBookManager;
-import l1j.server.server.model.Instance.CMagicDoll;
+import l1j.server.server.model.Beginner;
+import l1j.server.server.model.CCreature;
+import l1j.server.server.model.CLocation;
+import l1j.server.server.model.CNeigeSaveChar;
+import l1j.server.server.model.CNpcMaker;
+import l1j.server.server.model.CParty;
+import l1j.server.server.model.CPledge;
+import l1j.server.server.model.CSetting;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.Dungeon;
+import l1j.server.server.model.DungeonRandom;
+import l1j.server.server.model.Instance.CClanJoin;
 import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CMagicDoll;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.CShopKeeper;
+import l1j.server.server.model.Instance.CSummon;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CCreature;
-import l1j.server.server.model.CPledge;
-import l1j.server.server.model.rank.CPledgeRanking;
-import l1j.server.server.model.inventory.CInventory;
-import l1j.server.server.model.CNeigeSaveChar;
-import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.CWorld;
+import l1j.server.server.model.character.ItemSkill.Doll.MagicDollCombatConfig;
+import l1j.server.server.model.character.action.listener.ActionListenerLinkageLoader;
+import l1j.server.server.model.character.action.listener.ActionListenerLoader;
+import l1j.server.server.model.character.animation.CSpriteLevelBoundary;
+import l1j.server.server.model.character.animation.loader.CSpriteTimingTable;
+import l1j.server.server.model.character.combat.arena.dogfight.DogFightCommandExecutor;
+import l1j.server.server.model.character.combat.arena.dogfight.history.DogFightTicketIdManager;
 import l1j.server.server.model.character.combat.arena.loader.CombatLoadManager;
+import l1j.server.server.model.character.combat.attack.AttackSkillChanceConfig;
+import l1j.server.server.model.character.combat.attack.CChaoticWeaponDamage;
+import l1j.server.server.model.character.combat.attack.KeylinkBalanceConfig;
 import l1j.server.server.model.character.combat.statistics.KdaLoadManager;
 import l1j.server.server.model.character.companion.CompanionCommandExecutor;
+import l1j.server.server.model.character.companion.basic.classinfo.CompanionClassInfo;
+import l1j.server.server.model.character.companion.basic.skills.CompanionClassSkillInfo;
+import l1j.server.server.model.character.effect.action.loader.EffectModelLoader;
+import l1j.server.server.model.character.experience.amplifier.ExpAmplifierLoader;
+import l1j.server.server.model.character.fishing.CFishingDB;
+import l1j.server.server.model.character.post.PostUtil;
+import l1j.server.server.model.character.skill.CBuffUtil;
+import l1j.server.server.model.character.skill.CSkillDB;
 import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.character.skill.CSkillUse;
+import l1j.server.server.model.character.skill.acquire.CSkillMaster;
+import l1j.server.server.model.character.skill.passive.PassiveLoader;
+import l1j.server.server.model.character.teleport.CCharacterTeleport;
+import l1j.server.server.model.character.transform.CTransformDB;
+import l1j.server.server.model.character.transform.TransformType;
 import l1j.server.server.model.gametime.CGameTime;
+import l1j.server.server.model.inventory.CInventory;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.inventory.CUserInventory;
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.model.item.CItemId;
+import l1j.server.server.model.item.CTreasureBox;
 import l1j.server.server.model.item.collection.loader.CollectionLoadManager;
+import l1j.server.server.model.item.drop.DropItemTable;
 import l1j.server.server.model.item.enchant.AccessoryEnchantCap;
 import l1j.server.server.model.item.enchant.CEnchantOptionDB;
-import l1j.server.server.model.character.teleport.CCharacterTeleport;
+import l1j.server.server.model.item.function.CHealingPotion;
+import l1j.server.server.model.item.pride.PrideLoadManager;
+import l1j.server.server.model.item.proc.CItemTriggerSkill;
+import l1j.server.server.model.item.teleport.designated.DesignatedTeleportLoader;
+import l1j.server.server.model.map.CWorldMap;
+import l1j.server.server.model.monsterbook.MonsterBookManager;
+import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.model.network.core.cs.packet.CDB;
 import l1j.server.server.model.network.core.cs.packet.CS_CharSelect;
 import l1j.server.server.model.network.core.cs.packet.CS_CommonClick;
+import l1j.server.server.model.network.core.cs.packet.NpcQuestScriptActions;
 import l1j.server.server.model.network.core.sc.packet.SC_Ability;
 import l1j.server.server.model.network.core.sc.packet.SC_Chainfo;
 import l1j.server.server.model.network.core.sc.packet.SC_CharAmount;
 import l1j.server.server.model.network.core.sc.packet.SC_CharTitle;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
+import l1j.server.server.model.network.core.sc.packet.SC_CommonNews;
 import l1j.server.server.model.network.core.sc.packet.SC_Disconnect;
+import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
+import l1j.server.server.model.network.core.sc.packet.SC_HPMeter;
+import l1j.server.server.model.network.core.sc.packet.SC_Invis;
+import l1j.server.server.model.network.core.sc.packet.SC_Lawful;
 import l1j.server.server.model.network.core.sc.packet.SC_LoginResult;
 import l1j.server.server.model.network.core.sc.packet.SC_MarkSee;
+import l1j.server.server.model.network.core.sc.packet.SC_MessageYN;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
+import l1j.server.server.model.network.core.sc.packet.SC_RemoveObject;
 import l1j.server.server.model.network.core.sc.packet.SC_Restart;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
+import l1j.server.server.model.network.core.sc.packet.SC_ShopSellList2;
 import l1j.server.server.model.network.core.sc.packet.SC_ShowHelp;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillIconGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_Weather;
+import l1j.server.server.model.network.core.sc.packet.SC_WhoAmount;
+import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
 import l1j.server.server.model.network.safe.CPacketFilter;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
+import l1j.server.server.model.npc.ai.CNPCAIManager;
+import l1j.server.server.model.npc.ai.CSuperPointManager;
+import l1j.server.server.model.npc.chat.NpcChatTable;
+import l1j.server.server.model.npc.dialog.NPCTalkDataTable;
+import l1j.server.server.model.npc.spawn.boss.CBossNpcMaker;
+import l1j.server.server.model.npc.spawn.group.MobGroupTable;
+import l1j.server.server.model.rank.CPledgeRanking;
 import l1j.server.server.model.rank.loader.RankLoadManager;
+import l1j.server.server.model.shop.NpcCashShopSpawnTable;
+import l1j.server.server.model.shop.NpcShopManager;
+import l1j.server.server.model.shop.ShopTable;
+import l1j.server.server.model.world.CWorldWork;
+import l1j.server.server.model.world.announcement.CAnnounceTimer;
+import l1j.server.server.model.world.announcement.CReservationAnnounceTimer;
+import l1j.server.server.model.world.door.CDoorDB;
+import l1j.server.server.model.world.event.bugrace.CBugRace;
+import l1j.server.server.model.world.instance.dungeon.gludio.CGludioDungeon;
 import l1j.server.server.model.world.instance.dungeon.time.loader.DungeonTimePotionLoader;
 import l1j.server.server.model.world.instance.dungeon.time.updator.DungeonTimeUpdator;
+import l1j.server.server.model.world.instance.dungeon.tower.DominanceDataLoader;
+import l1j.server.server.model.world.instance.raid.loader.RaidCompensatorLoader;
 import l1j.server.server.model.world.instance.raid.loader.RaidLoadManager;
+import l1j.server.server.model.world.residence.CAuctionTransaction;
+import l1j.server.server.model.world.residence.CHouse;
+import l1j.server.server.model.world.residence.HouseTable;
 import l1j.server.server.model.world.siege.CCastle;
 import l1j.server.server.model.world.siege.CCastleSiegeManager;
 import l1j.server.server.model.world.siege.War;
-import l1j.server.server.logd.CLogD;
+import l1j.server.server.model.world.town.CResidenceSettlement;
+import l1j.server.server.model.world.trap.CWorldTrap;
+import l1j.server.server.model.world.trap.CWorldTrapDB;
+import l1j.server.server.packets.Protocol.MainServer.Inventory.Proto.SC_WAREHOUSE_ITEM_LIST_NOTI;
+import l1j.server.server.packets.Protocol.MainServer.PlaySupport.PlaySupport2019;
+import l1j.server.server.packets.Protocol.MainServer.PlaySupport.PssConfig;
+import l1j.server.server.packets.Protocol.MainServer.Proto.CRecipeDB;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
+import l1j.server.server.packets.Protocol.MainServer.Proto.SC_ALCHEMY_DESIGN_ACK;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_CHAR_STAT;
+import l1j.server.server.packets.Protocol.MainServer.Proto.SC_CRAFT_LIST_ALL_ACK;
 import l1j.server.server.shared.EPcStatus;
 import l1j.server.server.shared.GameRandom;
+import l1j.server.server.shared.ObjectWrapper;
 import l1j.server.server.shared.command.CommandArgs;
 import l1j.server.server.shared.command.CommandTree;
-import l1j.server.server.model.world.residence.CHouse;
+import l1j.server.server.storage.CUserDb;
+import l1j.server.server.storage.CacheD;
 import l1j.server.server.templates.CItemConstInfo;
+import l1j.server.server.templates.CItemSetEntry;
 import l1j.server.server.templates.CNPCClassConst;
+import l1j.server.server.templates.CSkillData;
+import l1j.server.server.utils.CSpawnUtil;
 import l1j.server.server.utils.FullStater;
 import l1j.server.server.utils.GameUtils;
 import l1j.server.server.utils.IntRange;
-import l1j.server.server.utils.CSpawnUtil;
 import l1j.server.server.utils.SQLUtil;
 import l1j.server.server.utils.ServerMessage;
-import l1j.server.server.model.character.skill.CBuffUtil;
-import l1j.server.server.model.network.core.sc.packet.SC_WhoAmount;
-import l1j.server.server.model.character.skill.CSkillUse;
-import l1j.server.server.model.CLocation;
-
-import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
-import l1j.server.server.model.network.core.sc.packet.SC_Invis;
-import l1j.server.server.model.Instance.CClanJoin;
-import l1j.server.server.model.map.CWorldMap;
-import l1j.server.server.model.network.core.sc.packet.SC_RemoveObject;
-import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
-
-import l1j.server.server.model.world.trap.CWorldTrapDB;
-import l1j.server.server.packets.Protocol.MainServer.Inventory.Proto.SC_WAREHOUSE_ITEM_LIST_NOTI;
-import l1j.server.server.model.network.core.sc.packet.SC_MessageYN;
-
-import l1j.server.server.templates.CItemSetEntry;
-import l1j.server.server.model.world.trap.CWorldTrap;
-import l1j.server.server.model.character.skill.CSkillDB;
-import l1j.server.server.model.character.skill.acquire.CSkillMaster;
-import l1j.server.server.storage.mysql.CSkillAcquireStorage;
-import l1j.server.server.model.character.skill.passive.PassiveID;
-import l1j.server.server.model.character.skill.passive.PassiveInfo;
-import l1j.server.server.model.character.skill.passive.PassiveLoader;
-import l1j.server.server.model.network.core.sc.packet.SC_AddSkill;
-import l1j.server.server.templates.CSkillData;
-import l1j.server.server.datatables.NpcSpawnTable;
-import l1j.server.server.model.Instance.CShopKeeper;
 import l1j.server.server.utils.eKind;
-import l1j.server.server.model.character.post.PostUtil;
-
-import java.util.HashMap;
-import l1j.server.server.model.CNpcMaker;
-import l1j.server.server.shared.ObjectWrapper;
-import java.util.NoSuchElementException;
-
-import l1j.server.server.model.inventory.CUserInventory;
-import l1j.server.server.model.network.core.sc.packet.SC_Lawful;
-import l1j.server.server.model.shop.NpcShopManager;
-import l1j.server.server.model.world.town.CResidenceSettlement;
-
-import l1j.server.server.model.network.core.sc.packet.SC_ShopSellList2;
-import l1j.server.server.storage.CacheD;
-import l1j.server.server.packets.Protocol.MainServer.PlaySupport.PssConfig;
-import l1j.server.server.model.character.combat.attack.AttackSkillChanceConfig;
-import l1j.server.server.model.character.combat.attack.KeylinkBalanceConfig;
-import l1j.server.server.model.character.ItemSkill.Doll.MagicDollCombatConfig;
-import l1j.server.server.packets.Protocol.MainServer.PlaySupport.PlaySupport2019;
-import l1j.server.server.model.character.combat.arena.dogfight.history.DogFightTicketIdManager;
-import l1j.server.server.model.character.animation.CSpriteLevelBoundary;
-import l1j.server.server.model.character.animation.loader.CSpriteTimingTable;
-import l1j.server.server.model.character.action.listener.ActionListenerLinkageLoader;
-import l1j.server.server.model.character.action.listener.ActionListenerLoader;
-import l1j.server.server.model.item.teleport.designated.DesignatedTeleportLoader;
-import l1j.server.server.model.character.effect.action.loader.EffectModelLoader;
-import l1j.server.server.model.character.experience.amplifier.ExpAmplifierLoader;
-import l1j.server.server.model.character.fishing.CFishingDB;
-import l1j.server.server.model.item.proc.CItemTriggerSkill;
-import l1j.server.server.model.network.core.cs.packet.NpcQuestScriptActions;
-import l1j.server.server.model.character.combat.attack.CChaoticWeaponDamage;
-import l1j.server.server.model.world.instance.raid.loader.RaidCompensatorLoader;
-import l1j.server.server.model.world.announcement.CReservationAnnounceTimer;
-import l1j.server.server.model.item.pride.PrideLoadManager;
-import l1j.server.server.datatables.AdenShopTable;
-import l1j.server.server.datatables.AlchemyProbability;
-import l1j.server.server.datatables.CharactersGiftItemTable;
-import l1j.server.server.datatables.CraftProbability;
-import l1j.server.server.model.world.door.CDoorDB;
-import l1j.server.server.model.item.drop.DropItemTable;
-import l1j.server.server.datatables.IncreaseEinhasadMap;
-import l1j.server.server.datatables.NpcMarkTable;
-import l1j.server.server.datatables.MobSkillTable;
-import l1j.server.server.datatables.MonsterParalyzeDelay;
-import l1j.server.server.model.npc.dialog.NPCTalkDataTable;
-import l1j.server.server.datatables.NoDropItem;
-import l1j.server.server.datatables.NoShopAndWare;
-import l1j.server.server.model.shop.NpcCashShopSpawnTable;
-import l1j.server.server.model.npc.chat.NpcChatTable;
-import l1j.server.server.model.character.transform.CTransformDB;
-import l1j.server.server.datatables.ResolventTable;
-import l1j.server.server.datatables.UBTable;
-import l1j.server.server.datatables.UserProtectMonsterTable;
-import l1j.server.server.datatables.WeaponAddDamage;
-import l1j.server.server.model.Beginner;
-import l1j.server.server.model.Dungeon;
-import l1j.server.server.model.CSetting;
-import l1j.server.server.model.item.CTreasureBox;
-import l1j.server.server.model.item.function.CHealingPotion;
-import l1j.server.server.packets.Protocol.MainServer.Proto.SC_ALCHEMY_DESIGN_ACK;
-import l1j.server.server.packets.Protocol.MainServer.Proto.SC_CRAFT_LIST_ALL_ACK;
-import l1j.server.server.packets.Protocol.MainServer.Proto.CRecipeDB;
-import l1j.server.server.model.Instance.CSummon;
-import l1j.server.server.model.CParty;
-
-import l1j.server.server.model.network.core.sc.packet.SC_HPMeter;
-import gnu.trove.list.array.TLongArrayList;
-import l1j.server.server.model.world.announcement.CAnnounceTimer;
 
 public final class BuilderCmdHandler {
- 
+
 	private static Logger _log = Logger.getLogger(BuilderCmdHandler.class.getName());
 	private static final CommandTree DUNGEON_TIMER_COMMAND = createDungeonTimerCommand();
 
 	public List<CMonster> fieldbosslist = new ArrayList<CMonster>();
-
 
 	private BuilderCmdHandler() {}
 
@@ -241,12 +246,10 @@ public final class BuilderCmdHandler {
 
 	public boolean Stop = true;
 
-
 	public void handleCommandsWithoutPermission(User gm, String cmdLine) {
 		BuilderCmd2Handler(gm, cmdLine);
 	}
-	
-	
+
 	public void BuilderCmd2Handler(User gm, String cmdLine) {
 		if (gm == null || cmdLine == null) return;
 		final StringTokenizer tokens = new StringTokenizer(cmdLine);
@@ -272,7 +275,6 @@ public final class BuilderCmdHandler {
 			return;
 		}
 
-		// Do not put password/account-creation arguments into the command log.
 		final String canonical = entry.getName();
 		final boolean privateArguments = "암호변경".equals(canonical) || "계정추가".equals(canonical) || "실행".equals(canonical);
 		try {
@@ -280,7 +282,6 @@ public final class BuilderCmdHandler {
 					+ (privateArguments ? "[REDACTED]" : param));
 			entry.execute(gm, canonical, param);
 		} catch (RuntimeException failure) {
-			// Never run the second handler after an attempted command.
 			if (privateArguments) {
 				_log.warning("Builder command failed: " + canonical + " / " + failure.getClass().getSimpleName());
 			} else {
@@ -331,7 +332,6 @@ public final class BuilderCmdHandler {
 		}
 	}
 
-	// OFF BuilderCmdHandler: command name -> direct handler, registered once.
 	private final Map<String, BuilderCmdPairType> builderCmdMap = createBuilderCmdMap();
 
 	private Map<String, BuilderCmdPairType> createBuilderCmdMap() {
@@ -413,74 +413,57 @@ public final class BuilderCmdHandler {
 		registerDirect(loaded, "투견", (gm, cmd, param) -> {
 			DogFightCommandExecutor.do_execute(new CommandArgs().setOwner(gm).setParam(param));
 
-
 		});
 		registerDirect(loaded, "펫", (gm, cmd, param) -> {
 			CompanionCommandExecutor.exec(new CommandArgs().setOwner(gm).setParam(param));
-
 
 		});
 		registerDirect(loaded, "인형박스", (gm, cmd, param) -> {
 			AlchemyProbabilityBox.getInstance().execute(new CommandArgs().setOwner(gm).setParam(param));
 
-
 		});
 		registerDirect(loaded, "혈맹정보", (gm, cmd, param) -> {
 			searchclaner(gm, param);
-
 
 		});
 		registerDirect(loaded, "유저도움말", (gm, cmd, param) -> {
 			SC_ShowHelp.send(gm, 1);
 
-
 		});
 		registerDirect(loaded, "케릭검사", (gm, cmd, param) -> {
 			chainfo(gm, param);
-
-//		case "자동트리":
-//			gm.isAutoTreeple = true;
-//			break;
 
 		});
 		registerDirect(loaded, "케릭삭제", (gm, cmd, param) -> {
 			standBy77(gm, param);
 
-
 		});
 		registerDirect(loaded, "기운축복", (gm, cmd, param) -> {
 			Blessleaf(gm, param);
-
 
 		});
 		registerDirect(loaded, "무기인챈성공", (gm, cmd, param) -> {
 			EnchantWeaponSuccess(gm, param);
 
-
 		});
 		registerDirect(loaded, "방어인챈성공", (gm, cmd, param) -> {
 			EnchantArmorSuccess(gm, param);
-
 
 		});
 		registerDirect(loaded, "계정검사", (gm, cmd, param) -> {
 			AccountCheck(gm, param);
 
-
 		});
 		registerDirect(loaded, "계정확인", (gm, cmd, param) -> {
 			AccountCheck1(gm, param);
-
 
 		});
 		registerDirect(loaded, "보스", (gm, cmd, param) -> {
 			addEventBoss(gm, param);
 
-
 		});
 		registerDirect(loaded, "혈맹포인트", (gm, cmd, param) -> {
 			혈맹포인트(gm);
-
 
 		});
 		registerDirect(loaded, "던전", (gm, cmd, param) -> {
@@ -494,389 +477,288 @@ public final class BuilderCmdHandler {
 		registerDirect(loaded, "캡챠", (gm, cmd, param) -> {
 			CaptchaLoadManager.getInstance().execute(new CommandArgs().setOwner(gm).setParam(param));
 
-
 		});
 		registerDirect(loaded, "캐릭터상태", (gm, cmd, param) -> {
 			setCharacterInstanceStatus(new CommandArgs().setOwner(gm).setParam(param));
-
 
 		});
 		registerDirect(loaded, "배틀시스템", (gm, cmd, param) -> {
 			CombatLoadManager.getInstance().execute(new CommandArgs().setOwner(gm).setParam(param));
 
-
 		});
 		registerDirect(loaded, "북시스템", (gm, cmd, param) -> {
 			MonsterBookManager.getInstance().execute(new CommandArgs().setOwner(gm).setParam(param));
-
 
 		});
 		registerDirect(loaded, "출석체크", (gm, cmd, param) -> {
 			AttendanceLoadManager.getInstance().execute(new CommandArgs().setOwner(gm).setParam(param));
 
-
 		});
 		registerDirect(loaded, "강제리스", (gm, cmd, param) -> {
 			강제리스(gm, param);
-
 
 		});
 		registerDirect(loaded, "표기셋팅", (gm, cmd, param) -> {
 			setPresentationCode(gm, param);
 
-
 		});
 		registerDirect(loaded, "마법회피율", (gm, cmd, param) -> {
 			findMagicDodge(gm, param);
 
-
 		});
 		registerDirect(loaded, "오브젝트리스트", (gm, cmd, param) -> {
 			showObjectList(gm, param);
-
 
 		});
 		registerDirect(loaded, "오토선물", (gm, cmd, param) -> autoAllPresent(gm, param));
 		registerDirect(loaded, "보호모드", (gm, cmd, param) -> {
 			setProtectionMode(gm, param);
 
-
 		});
 		registerDirect(loaded, "전체채팅", (gm, cmd, param) -> {
 			전체채팅(gm, param);
-
 
 		});
 		registerDirect(loaded, "채팅차단", (gm, cmd, param) -> {
 			일반채팅(gm, param);
 
-
 		});
 		registerDirect(loaded, "넷세이프", (gm, cmd, param) -> {
 			CPacketFilter.commands(gm, param);
-
 
 		});
 		registerDirect(loaded, "킬차트", (gm, cmd, param) -> {
 			KdaLoadManager.commands(gm, param);
 
-
 		});
 		registerDirect(loaded, "워리스트", (gm, cmd, param) -> {
 			showWarList(gm);
-
 
 		});
 		registerDirect(loaded, "캐릭압류", (gm, cmd, param) -> {
 			setCharBlock(gm, param);
 
-
 		});
 		registerDirect(loaded, "캐릭압류해제", (gm, cmd, param) -> {
 			setCharBlockDelete(gm, param);
-
 
 		});
 		registerDirect(loaded, "/", (gm, cmd, param) -> {
 			showNextEffect(gm);
 
-
 		});
 		registerDirect(loaded, "이펙", (gm, cmd, param) -> {
 			showEffectInit(gm, param);
-
 
 		});
 		registerDirect(loaded, "혈마크", (gm, cmd, param) -> {
 			clanMark(gm, param);
 
-
 		});
 		registerDirect(loaded, "레이드", (gm, cmd, param) -> {
 			RaidLoadManager.commands(gm, param);
-
 
 		});
 		registerDirect(loaded, "구슬", (gm, cmd, param) -> {
 			CollectionLoadManager.commands(gm, param);
 
-
 		});
 		registerDirect(loaded, "구슬조회", (gm, cmd, param) -> {
 			CNeigeSaveChar.commands(gm, param);
-
 
 		});
 		registerDirect(loaded, "가라", (gm, cmd, param) -> {
 			nocall(gm, param);
 
-
 		});
 		registerDirect(loaded, "랭킹시스템", (gm, cmd, param) -> {
 			RankLoadManager.getInstance().execute(new CommandArgs().setOwner(gm).setParam(param));
-
 
 		});
 		registerDirect(loaded, "혈맹랭킹갱신", (gm, cmd, param) -> {
 			CPledgeRanking.getInstance().gmcommand();
 			gm.sendPackets("\\aA■ 혈맹레이드 랭킹이 갱신 되었습니다 ■");
 
-
 		});
 		registerDirect(loaded, "아이템", (gm, cmd, param) -> execute(gm, cmd, param));
 		registerDirect(loaded, "아데나", (gm, cmd, param) -> {
 			execute1(gm, param, param);
 
-
 		});
 		registerDirect(loaded, "이벤트", (gm, cmd, param) -> {
 			Event(gm, param);
-
 
 		});
 		registerDirect(loaded, "이벤트상점", (gm, cmd, param) -> {
 			CBossNpcMaker.handleShopAlarmCommand(gm, param);
 
-//		case "테스팅":
-//			gm.sendPackets(new RActionUI(RActionUI.EVENT_SYSTEM, 45752, true));
-//			break;
-
 		});
 		registerDirect(loaded, "잠재력조회", (gm, cmd, param) -> {
 			아아(gm, param);
-
 
 		});
 		registerDirect(loaded, "주변밴", (gm, cmd, param) -> {
 			LargeAreaBan(gm, param);
 
-
 		});
 		registerDirect(loaded, "광역밴", (gm, cmd, param) -> {
 			LargeAreaIPBan(gm, param);
-
 
 		});
 		registerDirect(loaded, "아지트지급", (gm, cmd, param) -> {
 			GiveHouse(gm, param);
 
-
 		});
 		registerDirect(loaded, "공성시작", (gm, cmd, param) -> {
 			castleWarStart(gm, param);
-
-//		case "수배테스트":
-//			hunt(gm, param);
-//			break;
-//		case "vip":
-//			vipsetting(gm, param);
-//			break;
 
 		});
 		registerDirect(loaded, "공성종료", (gm, cmd, param) -> {
 			castleWarExit(gm, param);
 
-//		case "메세지테스트":
-//			gm.sendPackets(new S_TestPacket(S_TestPacket.a));
-//			gm.sendPackets(new S_UserCommands20(1, gm));
-//			break;
-
 		});
 		registerDirect(loaded, "서버저장", (gm, cmd, param) -> {
 			serversave(gm);
-
 
 		});
 		registerDirect(loaded, "전체선물", (gm, cmd, param) -> {
 			allpresent(gm, param);
 
-
 		});
 		registerDirect(loaded, "압류해제", (gm, cmd, param) -> {
 			accountdel(gm, param);
-
 
 		});
 		registerDirect(loaded, "경험치복구", (gm, cmd, param) -> {
 			returnEXP(gm, param);
 
-
 		});
 		registerDirect(loaded, "오토루팅", (gm, cmd, param) -> {
 			autoloot(gm, param);
-
 
 		});
 		registerDirect(loaded, "페널티", (gm, cmd, param) -> {
 			ExpTable.expPenaltyReLoad();
 			gm.sendPackets("■ 페널티 리로드 완료 ■");
 
-
 		});
 		registerDirect(loaded, "잠재력", (gm, cmd, param) -> {
 			잠재력활성화(gm, param);
-
 
 		});
 		registerDirect(loaded, "라이트", (gm, cmd, param) -> {
 			maphack(gm, param);
 
-
 		});
 		registerDirect(loaded, "오픈대기", (gm, cmd, param) -> {
 			standBy(gm, param);
-
 
 		});
 		registerDirect(loaded, "스텟", (gm, cmd, param) -> {
 			fullstat(gm, param);
 
-
 		});
 		registerDirect(loaded, "상점검사", (gm, cmd, param) -> {
 			상점검사(gm);
-
 
 		});
 		registerDirect(loaded, "이팩트", (gm, cmd, param) -> {
 			effect(gm, param);
 
-
 		});
 		registerDirect(loaded, "유저인벤삭제", (gm, cmd, param) -> {
 			targetInventoryDelete(gm, param);
-
 
 		});
 		registerDirect(loaded, "계정추가", (gm, cmd, param) -> {
 			addaccount(gm, param);
 
-//		case "\uB9E4\uC785\uC800\uC7A5":
-//			addaccount1\u0028\u0067\u006D\u002C\u0070\u0061\u0072\u0061\u006D\u0029\u003B
-//			break;
-//		case "\uB9E4\uC785\uC9C0\uAE09":
-//			\u006D\u0065\u0065\u0070\u0035\u0035\u0028\u0067\u006D\u002C\u0070\u0061\u0072\u0061\u006D\u0029\u003B
-//			break;
-
 		});
 		registerDirect(loaded, "전체소환", (gm, cmd, param) -> {
 			allrecall(gm);
-
 
 		});
 		registerDirect(loaded, "맵인원", (gm, cmd, param) -> {
 			mapwho(gm, param);
 
-
 		});
 		registerDirect(loaded, "압류목록", (gm, cmd, param) -> {
 			search_banned(gm);
-
 
 		});
 		registerDirect(loaded, "암호변경", (gm, cmd, param) -> {
 			changePassword(gm, param);
 
-
 		});
 		registerDirect(loaded, "마을", (gm, cmd, param) -> {
 			unprison(gm, param);
-
 
 		});
 		registerDirect(loaded, "채금해제", (gm, cmd, param) -> {
 			chatx(gm, param);
 
-
 		});
 		registerDirect(loaded, "텔렉", (gm, cmd, param) -> {
 			tell(gm);
-
 
 		});
 		AddBuilderCmdAlias(loaded, "텔렉", ".");
 		registerDirect(loaded, "피케이", (gm, cmd, param) -> {
 			Pvp(gm, param);
 
-
 		});
 		registerDirect(loaded, "계정", (gm, cmd, param) -> {
 			account_Cha(gm, param);
-
 
 		});
 		registerDirect(loaded, "렙작", (gm, cmd, param) -> {
 			levelup2(gm, param);
 
-
 		});
 		registerDirect(loaded, "상점추방", (gm, cmd, param) -> {
 			ShopKick(gm, param);
-
 
 		});
 		registerDirect(loaded, "인벤삭제", (gm, cmd, param) -> {
 			InventoryDelete(gm, param);
 
-
 		});
 		registerDirect(loaded, "아지트리로드", (gm, cmd, param) -> {
 			reloadHouse(gm, param);
-
 
 		});
 		registerDirect(loaded, "혈맹포인트선물", (gm, cmd, param) -> {
 			혈맹포인트선물(gm, param);
 
-
 		});
 		registerDirect(loaded, "혈맹포인트삭제", (gm, cmd, param) -> {
 			혈맹포인트삭제(gm, param);
-
 
 		});
 		registerDirect(loaded, "혈맹포인트조회", (gm, cmd, param) -> {
 			혈맹포인트조회(gm, param);
 
-//		case "공속체크":
-//			gm.AttackSpeedCheck2 = 1;
-//			gm.sendPackets("\\fY허수아비를 10회공격해주세요.");
-//			break;
-//		case "이속체크":
-//			gm.MoveSpeedCheck = 1;
-//			gm.sendPackets("\\fY한 방향으로 10회무빙해주세요.");
-//			break;
-//		case "마법체크":
-//			gm.magicSpeedCheck = 1;
-//			gm.sendPackets("\\fY원하는마법을 10회사용해주세요.");
-//			break;
-
 		});
 		registerDirect(loaded, "이미지삭제", (gm, cmd, param) -> {
 			this.get_delete_gfx(gm);
-
 
 		});
 		registerDirect(loaded, "버경확인", (gm, cmd, param) -> {
 			bug_race_check(gm);
 
-
 		});
 		registerDirect(loaded, "버경조작", (gm, cmd, param) -> {
 			bug_race_rate(gm, param);
 
-
 		});
 		registerDirect(loaded, "보스알림", (gm, cmd, param) -> {
 			spawnNotifyOnOff(gm, param);
-
 
 		});
 		registerDirect(loaded, "타입", (gm, cmd, param) -> {
 			int type = Integer.parseInt(param);
 			gm.sendPackets("\\aA요리타입 : " + type);
 			SC_PacketBox.send(gm, 53, type, 1800);
-
 
 		});
 		registerDirect(loaded, "전체버프", (gm, cmd, param) -> {
@@ -889,7 +771,6 @@ public final class BuilderCmdHandler {
 				SC_ChatPacket.sendDirect(gm, gm, " 1:풀업 2:축복  3:흑사 4:코마");
 				SC_ChatPacket.sendDirect(gm, gm, "----------------------------------------------------");
 			}
-
 
 		});
 		registerDirect(loaded, "리로드몬스폰", (gm, cmd, param) -> {
@@ -904,8 +785,6 @@ public final class BuilderCmdHandler {
 			} catch (Exception e) {
 				gm.sendPackets(".리로드몬스폰 (맵아이디)");
 			}
-
-
 
 		});
 		registerDirect(loaded, "성혈조작", (gm, cmd, param) -> {
@@ -926,7 +805,6 @@ public final class BuilderCmdHandler {
 				gm.sendPackets("켄트1,오크2,윈다3,기란4,하이5,웰던6,아덴7,디아드8");
 			}
 
-
 		});
 		registerDirect(loaded, "상점리로드", (gm, cmd, param) -> {
 			try {
@@ -937,7 +815,6 @@ public final class BuilderCmdHandler {
 			} catch (Exception e) {
 				gm.sendPackets(".상점리로드 엔피씨ID");
 			}
-
 
 		});
 		registerDirect(loaded, "혈가입", (gm, cmd, param) -> {
@@ -963,11 +840,10 @@ public final class BuilderCmdHandler {
 					return;
 				}
 
-				try(var shared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
+				try(var shared=new CAsyncSendConstBuffer(
 SC_ServerMessage.nativeWriter(94,pc.getName()),Integer.MIN_VALUE,Integer.MAX_VALUE)) {
 for (User clanMembers : clan.getOnlineClanMember()) {
-					l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(shared,clanMembers);
-					// \f1%0이 혈맹의 일원으로서 받아들여졌습니다.
+					CSharedBroadcast.sendRecipient(shared,clanMembers);
 				}
 }
 				pc.setClanid(clan.getClanId());
@@ -978,15 +854,13 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 				SC_CharTitle.send(pc, pc.getId(), "");
 				SC_CharTitle.broadcast(pc, pc.getId(), "");
 				clan.addClanMember(pc.getName(), pc.getClanRank(), pc.getId());
-				pc.save(); // DB에 캐릭터 정보를 기입한다
+				pc.save();
 				SC_PacketBox.send(pc, pc, SC_PacketBox.PLEDGE_REFRESH_PLUS);
-				SC_ServerMessage.send(pc, 95, clanname); // \f1%0 혈맹에
-																	// 가입했습니다.
+				SC_ServerMessage.send(pc, 95, clanname);
 				pc.TeleportToLocation(pc.getX(), pc.getY(), pc.getMapId(), pc.getHeading(), 169, false, true);
 			} catch (Exception e) {
 				gm.sendPackets(".혈가입 [캐릭명] [혈맹이름] 입력");
 			}
-
 
 		});
 		registerDirect(loaded, "혈탈퇴", (gm, cmd, param) -> {
@@ -1000,7 +874,7 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 				}
 				CPledge clan = pc.getClan();
 				User clanMember[] = clan.getOnlineClanMember();
-				l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendWrittenArrayBestEffort(
+				CSharedBroadcast.sendWrittenArrayBestEffort(
                         clanMember,
                         SC_ServerMessage.nativeWriter(ServerMessage.LEAVE_CLAN, param, clan.getClanName(), null));
 				pc.ClearPlayerClanData(clan);
@@ -1010,10 +884,8 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 				gm.sendPackets(".혈탈퇴 [캐릭명] 입력");
 			}
 
-
 		});
 		registerDirect(loaded, "h", (gm, cmd, param) -> showHelp(gm, param));
-		// OFF command spellings; each alias shares the exact existing permission/handler.
 		AddBuilderCmdAlias(loaded, "누구", "who");
 		AddBuilderCmdAlias(loaded, "위치", "show_loc");
 		AddBuilderCmdAlias(loaded, "불투명", "visible");
@@ -1099,29 +971,9 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 		}
 	}
 
-
 	public static Random getRnd() {
 		return GameRandom.current();
 	}
-
-
-	/*
-	 * private void showCastleWarTime(User pc, String param) {
-	 * L1Castle[] castles = WarTimeController.getInstance().getCastleArray();
-	 * Calendar[] startTime =
-	 * WarTimeController.getInstance().getWarStartTimeArray(); Calendar[]
-	 * endTime = WarTimeController.getInstance().getWarEndTimeArray();
-	 * SimpleDateFormat formatter = new SimpleDateFormat("yyyy-MM-dd HH:mm");
-	 * try { StringTokenizer tok = new StringTokenizer(param); String name =
-	 * tok.nextToken(); for (int i = 0; i < castles.length; i++) { L1Castle
-	 * castle = castles[i]; if (castle.getName().startsWith(name)) {
-	 * pc.sendPackets(String.format("%s: %s ~ %s", castle.getName(),
-	 * formatter.format(startTime[i].getTime()),
-	 * formatter.format(endTime[i].getTime())))); } } Calendar cal =
-	 * Calendar.getInstance(); pc.sendPackets(String.format( "서버시간: %s",
-	 * formatter.format(cal.getTime())))); } catch (Exception e) {
-	 * pc.sendPackets(".공성시간 (켄트,오크,윈다,기란,하이,드워,아덴,디아)")); } }
-	 */
 
 	private void maphack(User gm, String param) {
 		try {
@@ -1144,7 +996,6 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 			return min;
 		return GameRandom.next(min, max);
 	}
-	// TODO GM 커멘드 추가
 	private void showHelp(User gm, String filter) {
 		final int access = gm.getAccessLevel();
 		if (access != Config.GMCODE && access != Config.SUB_GMCODE) return;
@@ -1172,7 +1023,6 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 		if (columns != 0) SC_SystemMessage.send(gm, line.toString());
 		SC_SystemMessage.send(gm, "[GM] " + count + "개 명령어");
 	}
-
 
 	private void autoloot(User gm, String param) {
 		try {
@@ -1243,9 +1093,8 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 			IpTable iptable = IpTable.getInstance();
 			pc.sendPackets("----------------------------------------------------");
 			for (User player : CWorld.getInstance().getVisiblePlayer(pc, range)) {
-				Account.ban(player.getAccountName(), reason); // 계정을 BAN시킨다.
-				iptable.banIp(player.getNetConnection().getIp()); // BAN 리스트에
-				// IP를 추가한다.
+				Account.ban(player.getAccountName(), reason);
+				iptable.banIp(player.getNetConnection().getIp());
 				pc.sendPackets(player.getName() + ", (" + player.getAccountName() + ")");
 				GameServer.disconnectChar(player);
 				count++;
@@ -1290,7 +1139,6 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 		} catch (RuntimeException e) { SC_SystemMessage.send(pc, ".아이템 [이름/ID] [수량] [강화] [속성]"); }
 	}
 
-
 	public static void 할파스의신의(User gm, String param) {
 		final var triggers = gm.getEquipment().getItemTriggerSkills();
 		if (triggers == null || triggers.divineItemObjectId() == 0) {
@@ -1320,25 +1168,25 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 				CWorld.getInstance().broadcastServerMessage("곧이어 (" + time + ") 시간 동안 기란 마을에 출현 합니다.");
 
 			} else if (event.equalsIgnoreCase("특급용사1")) {
-				CSpawnUtil.Gmspawn(526, 33447, 32793, (short) 4, 5, time * 60 * 60 * 1000);// 기란
+				CSpawnUtil.Gmspawn(526, 33447, 32793, (short) 4, 5, time * 60 * 60 * 1000);
 
 				SC_PacketBox.send(gm, SC_PacketBox.GREEN_MESSAGE, "특급 용사 이벤트(1) 가 시작되었습니다. 곧이어 (" + time + ") 시간 동안 기란 마을에 출현 합니다.");
 				CWorld.getInstance().broadcastServerMessage("곧이어 (" + time + ") 시간 동안 기란 마을에 출현 합니다.");
 
 			} else if (event.equalsIgnoreCase("특급용사2")) {
-				CSpawnUtil.Gmspawn(529, 33445, 32791, (short) 4, 5, time * 60 * 60 * 1000);// 기란
+				CSpawnUtil.Gmspawn(529, 33445, 32791, (short) 4, 5, time * 60 * 60 * 1000);
 
 				SC_PacketBox.send(gm, SC_PacketBox.GREEN_MESSAGE, "특급 용사 이벤트(2) 가 시작되었습니다. 곧이어 (" + time + ") 시간 동안 기란 마을에 출현 합니다.");
 				CWorld.getInstance().broadcastServerMessage("곧이어 (" + time + ") 시간 동안 기란 마을에 출현 합니다.");
 
 			} else if (event.equalsIgnoreCase("특급용사3")) {
-				CSpawnUtil.Gmspawn(530, 33449, 32795, (short) 4, 5, time * 60 * 60 * 1000);// 기란
+				CSpawnUtil.Gmspawn(530, 33449, 32795, (short) 4, 5, time * 60 * 60 * 1000);
 
 				SC_PacketBox.send(gm, SC_PacketBox.GREEN_MESSAGE, "특급 용사 이벤트(3) 가 시작되었습니다. 곧이어 (" + time + ") 시간 동안 기란 마을에 출현 합니다.");
 				CWorld.getInstance().broadcastServerMessage("곧이어 (" + time + ") 시간 동안 기란 마을에 출현 합니다.");
 
 			} else if (event.equalsIgnoreCase("특급용사4")) {
-				CSpawnUtil.Gmspawn(531, 33444, 32797, (short) 4, 5, time * 60 * 60 * 1000);// 기란
+				CSpawnUtil.Gmspawn(531, 33444, 32797, (short) 4, 5, time * 60 * 60 * 1000);
 
 				SC_PacketBox.send(gm, SC_PacketBox.GREEN_MESSAGE, "특급 용사 이벤트(4) 가 시작되었습니다. 곧이어 (" + time + ") 시간 동안 기란 마을에 출현 합니다.");
 				CWorld.getInstance().broadcastServerMessage("곧이어 (" + time + ") 시간 동안 기란 마을에 출현 합니다.");
@@ -1349,7 +1197,6 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 		}
 	}
 
-	
 	private void LargeAreaIPBan(User pc, String param) {
 		try {
 			StringTokenizer st = new StringTokenizer(param);
@@ -1366,8 +1213,7 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 
 				IpTable iptable = IpTable.getInstance();
 				pc.sendPackets("----------------------------------------------------");
-				Account.ban(player.getAccountName(), SC_LoginResult.BANNED_REASON_NOMANNER); // 계정을
-																							// BAN시킨다.
+				Account.ban(player.getAccountName(), SC_LoginResult.BANNED_REASON_NOMANNER);
 				GameServer.disconnectChar(player);
 				for (int i = 1; i <= 255; i++) {
 					iptable.banIp(banIpArr[0] + "." + banIpArr[1] + "." + banIpArr[2] + "." + i);
@@ -1381,9 +1227,8 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 		}
 	}
 
-
 	private void 강제리스(User pc, String cmd) {
-		
+
 		try {
 			StringTokenizer tok = new StringTokenizer(cmd);
 			String name = tok.nextToken();
@@ -1395,7 +1240,7 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 				pc.sendPackets(String.format("%s 님을 찾을 수 없습니다.", name));
 				return;
 			}
-			
+
 			CUserSocket clnt = target.getNetConnection();
 			clnt.kick();
 			CS_CharSelect.restartProcess(target);
@@ -1403,47 +1248,30 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 			SC_CharAmount.send(clnt, acc.countCharacters(), acc.getCharSlot());
 			if(acc.countCharacters() > 0)
 				CS_CommonClick.sendCharPacks(clnt);
-		
-			
+
 		} catch (Exception e) {
 			pc.sendPackets(".강제리스 [캐릭터명])");
-			
+
 		}
-		
-		
-		
+
 	}
-//	public void execute(User gm, String cmdName) {
-//		운영자텔레포트(gm);
-//	}
-//	public static void 운영자텔레포트(User gm) {
-//		ArrayList<String> result = new ArrayList<String>();
-//		gm.sendPackets(new SC_NPCTalkReturn(gm.getId(), "GMt", (String[]) result.toArray(new String[result.size()])));
-//	}
-//	
-	
 
 	private void serversave(User pc) {
-		Saveserver();// 서버세이브 메소드 선언
+		Saveserver();
 		pc.sendPackets("서버저장이 완료되었습니다.");
 	}
 
-	/** 서버저장* */
 	private void Saveserver() {
-		/** 전체플레이어를 호출* */
 		Collection<User> list = null;
 		list = CWorld.getInstance().getAllPlayers();
 		for (User player : list) {
 			if (player == null)
 				continue;
 			try {
-				/** 피씨저장해주고* */
 				player.save();
-				/** 인벤도 저장하고* */
 				player.saveInventory();
 
 			} catch (Exception ex) {
-				/** 예외 인벤저장* */
 				player.saveInventory();
 				System.out.println("저장 명령어 에러(인벤만 저장함): " + ex);
 			}
@@ -1462,15 +1290,15 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 			      CHouse pobyhouse = HouseTable.getInstance().getHouseTable(pobyhouseid);
 			      if (pobyhouseid != 0 && pobyhouse == null) return;
                   final int expectedHouse = TargetClan.getHouseId();
-                  try (l1j.server.server.model.inventory.CInventoryTransaction tx =
-                          l1j.server.server.model.inventory.CInventoryTransaction.begin(gm,
-                              l1j.server.server.model.world.residence.CAuctionTransaction.ORDER_KEY)) {
+                  try (CInventoryTransaction tx =
+                          CInventoryTransaction.begin(gm,
+                              CAuctionTransaction.ORDER_KEY)) {
                       tx.requireTables("clan_data");
                       tx.sql(con -> {
-                          try (java.sql.PreparedStatement ps = con.prepareStatement(
+                          try (PreparedStatement ps = con.prepareStatement(
                                   "UPDATE clan_data SET hashouse=? WHERE clan_id=? AND hashouse=?")) {
                               ps.setInt(1,pobyhouseid);ps.setInt(2,TargetClan.getClanId());ps.setInt(3,expectedHouse);
-                              if(ps.executeUpdate()!=1)throw new java.sql.SQLException("GM house assignment changed");
+                              if(ps.executeUpdate()!=1)throw new SQLException("GM house assignment changed");
                           }
                       });
                       tx.commit(() -> {
@@ -1529,21 +1357,14 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 			gm.sendPackets(".공성종료 [성이름두글자]");
 		}
 	}
-	
+
 	private void 혈맹포인트(User gm) {
-//		if (!(gm.getClanRank() == 9 || gm.getClanRank() == 10))  { 
-//		gm.sendPackets(new SC_SystemMessage("군주 또는 수호기사만 조회가 가능합니다."));
-//	      return;
-//	}
 	if (gm.getClanid() != 0) {
 		SC_SystemMessage.send(gm, "\\f:현재 혈맹포인트: ["+gm.getClan().getWarPoint()+"]");
 		} else {
 			SC_SystemMessage.send(gm, "혈맹에 가입되어 있지 않아 조회할 수 없습니다.");
 		}
 }
-
-	
-	
 
 	private void effect(User pc, String param) {
 		try {
@@ -1578,12 +1399,11 @@ for (User clanMembers : clan.getOnlineClanMember()) {
         return -1;
     }
 
-
 	private void 상점검사(User gm) {
         try (var rows = CDefinitionScript.open("shop")) {
-            final var raw = new java.util.LinkedHashMap<Integer, Integer>();
-            final var unit = new java.util.HashMap<Integer, Integer>();
-            final var buy = new java.util.HashMap<Integer, Integer>();
+            final var raw = new LinkedHashMap<Integer, Integer>();
+            final var unit = new HashMap<Integer, Integer>();
+            final var buy = new HashMap<Integer, Integer>();
             while (rows.next()) {
                 int id = rows.getInt("item_id"), sell = rows.getInt("selling_price");
                 int purchase = rows.getInt("purchasing_price");
@@ -1630,7 +1450,6 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 		}
 	}
 
-
 	private void standBy(User gm, String param) {
 		try {
 			StringTokenizer st = new StringTokenizer(param);
@@ -1651,14 +1470,11 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 				CWorldWork.execute(new Runnable() {
 					@Override
 					public void run() {
-						// Config.load();
 						Config.STANDBY_SERVER = false;
-
 
 						CWorld.getInstance().broadcastServerMessage("\\aH정상적으로 서버가 오픈되었습니다. 기다려주신 여러분들께 진심으로 감사합니다.");
 
 						SC_PacketBox.broadcastGreen("정상적으로 서버가 오픈되었습니다. 기다려주신 여러분들께 진심으로 감사합니다.");
-					//	grn.clear();
 					}
 				});
 			}
@@ -1668,15 +1484,13 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 		}
 	}
 
-
 	private void nocall(User gm, String param) {
 		try {
 			StringTokenizer tokenizer = new StringTokenizer(param);
 			String pcName = tokenizer.nextToken();
-			User target = null; // q
+			User target = null;
 			target = CWorld.getInstance().getPlayer(pcName);
-			if (target != null) { // 타겟
-				// true);
+			if (target != null) {
 				target.TeleportToLocation(33437, 32812, 4, target.getHeading(), 169, true, true);
 			} else {
 				gm.sendPackets("접속중이지 않는 유저 ID 입니다.");
@@ -1686,45 +1500,34 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 		}
 	}
 
-	
-
-	
-	
 	private void 아아(User gm, String param) {
-		
-		
+
 		int SearchCount = 0;
-		
-		
+
 		StringTokenizer st = new StringTokenizer(param);
 		String char_name = st.nextToken();
 		User target = CWorld.getInstance().getPlayer(char_name);
 		try {
 		if (target != null) {
 			for (CItem item : target.getInventory().getItems()) {
-			
-			
+
 		if (item.get_item_level() > 0) {
-			
-		
-		
+
 		gm.sendPackets("\\f:"+item.getName()+" "+itemlevel(item));
 		SearchCount++;
-	
-		
-		
+
 		}
 		}
-		
+
 		gm.sendPackets("\\f:------------------------------------");
 		gm.sendPackets("\\f:* 캐릭명: ["+target.getName()+"]  -  [ "+SearchCount +" ]개의 잠재력인형 보유");
 		} else {
 			gm.sendPackets("올바른 캐릭명을 입력해주세요.");
 		}
 		} catch (Exception e) {
-			
+
 		}
-		
+
 	}
 	private void unprison(User pc, String param) {
 		try {
@@ -1822,37 +1625,30 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 		}
 	}
 
-
-
-	
 	private void 혈맹포인트조회(User gm, String param) {
 		try {
 			StringTokenizer st = new StringTokenizer(param);
 			String char_name = st.nextToken();
 			User target = CWorld.getInstance().getPlayer(char_name);
-			
-				
+
 			if (target != null) {
 				if (target.getClanid() != 0) {
 					gm.sendPackets("\\f:"+target.getName() + "님의 혈맹이름 : "+target.getClanname());
 					gm.sendPackets("\\f:현재 혈맹포인트: "+target.getClan().getWarPoint());
-				
+
 				} else {
 					gm.sendPackets(target.getName() + "님은 혈맹에 속해있지 않습니다.");
 				}
 			} else {
 				gm.sendPackets("존재하지 않는 유저 입니다.");
 		}
-	
-		
-			
+
 		} catch (Exception e) {
 			gm.sendPackets(".혈맹포인트조회 캐릭명");
 		}
 	}
 
 	private void 혈맹포인트선물(User gm, String param) {
-		// TODO 자동 생성된 메소드 스텁
 		try {
 			StringTokenizer st = new StringTokenizer(param);
 			String 이름 = st.nextToken();
@@ -1883,7 +1679,6 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 		}
 	}
 	private void 혈맹포인트삭제(User gm, String param) {
-		// TODO 자동 생성된 메소드 스텁
 		try {
 			StringTokenizer st = new StringTokenizer(param);
 			String 이름 = st.nextToken();
@@ -1913,7 +1708,7 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 			gm.sendPackets(".혈맹포인트삭제 캐릭명 포인트갯수");
 		}
 	}
-	
+
 	private void allrecall(User gm) {
 		try {
 			for (User pc : CWorld.getInstance().getAllPlayers()) {
@@ -1925,7 +1720,6 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 			gm.sendPackets(".전체소환 커맨드 에러");
 		}
 	}
-
 
 	private void recallnow(User gm, User target) {
 		try {
@@ -1965,8 +1759,7 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 	private void 잠재력활성화(User gm, String param) {
 		int count = 0;
 		int ccount = 0;
-		
-		
+
 		try {
 			StringTokenizer st = new StringTokenizer(param);
 			String status = st.nextToken();
@@ -1984,7 +1777,7 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 					}
 				}
 				Config.잠재력활성화 = true;
-				
+
 				SC_SystemMessage.send(gm, "잠재력이 활성화되어 옵션들이 리프레쉬되어야 하기 때문에");
 				SC_SystemMessage.send(gm, "["+count+"]개의 소환된 인형들을 비소환시켰습니다.");
 				SC_SystemMessage.send(gm, "잠재력옵션표기는 리스 후에 표기됩니다.");
@@ -2002,14 +1795,14 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 					}
 				}
 				Config.잠재력활성화 = false;
-				
+
 				SC_SystemMessage.send(gm, "잠재력이 비활성화되어 옵션들이 리프레쉬되어야 하기 때문에");
 				SC_SystemMessage.send(gm, "["+count+"]개의 소환된 인형들을 비소환시켰습니다.");
 				SC_SystemMessage.send(gm, "잠재력옵션표기는 리스 후에 없어집니다.");
 			}
 		} catch (Exception eee) {
 			SC_SystemMessage.send(gm, ".잠재력 [켬/끔] 으로 입력하세요.");
-			
+
 		}
 	}
 
@@ -2035,9 +1828,9 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 	private static boolean isDisitAlpha(String str) {
 		boolean check = true;
 		for (int i = 0; i < str.length(); i++) {
-			if (!Character.isDigit(str.charAt(i)) // 숫자가 아니라면
-					&& !Character.isUpperCase(str.charAt(i)) // 대문자가 아니라면
-					&& !Character.isLowerCase(str.charAt(i))) { // 소문자가 아니라면
+			if (!Character.isDigit(str.charAt(i))
+					&& !Character.isUpperCase(str.charAt(i))
+					&& !Character.isLowerCase(str.charAt(i))) {
 				check = false;
 				break;
 			}
@@ -2054,7 +1847,6 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 		}
 	}
 
-	// 인벤삭제
 	private void InventoryDelete(User pc, String param) {
 		if (!"확인".equals(param)) { SC_SystemMessage.send(pc, ".인벤삭제 확인 (미착용 아이템만)"); return; }
 		builderDelete(pc, pc, 0, 0, true);
@@ -2069,7 +1861,6 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 		} catch (RuntimeException e) { SC_SystemMessage.send(gm, ".유저인벤삭제 [접속 캐릭명] 확인 (미착용 아이템만)"); }
 	}
 	private void mapwho(User gm, String param) {
-		// TODO 자동 생성된 메소드 스텁
 		try {
 			StringTokenizer st = new StringTokenizer(param);
 			int i = 0;
@@ -2170,7 +1961,7 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 		PreparedStatement pstm = null;
 
 		ResultSet rs = null;
-	
+
 		int itemcount = 0;
 		String account = null;
 		try {
@@ -2189,13 +1980,13 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 			}
 			 int count = (int) ((itemcount*7) *((Config.\uC9C0\uAE09\uC728*\u0031\u002E0)\u002F\u003100)) ;
 
-			if (gm.getAccountName().equalsIgnoreCase(account)) {				
+			if (gm.getAccountName().equalsIgnoreCase(account)) {
 				gm.getInventory().CreateOrAddItem(400254, count*7);
 				AccountSettlementTable.deleteMeepByLogin(login);
 				gm.sendPackets("증표 1개당 7억->"+Config.지급율+" % = 총지급율" );
 				gm.sendPackets(\u0022\uC9C0\uAE09\uC728 \u003A \u0022 \u002B \u0043\u006F\u006E\u0066\u0069\u0067\u002E\uC9C0\uAE09\uC728 \u002B \u0022 \u0025\u0022);
 				gm.sendPackets(\u0022\uC815\uC0C1 \uC9C0\uAE09 \uB418\uC5C8\uC2B5\uB2C8\uB2E4\u002E\u0022+\u0022\uBCF4\uC720\uB7C9 \u003A \u0022\u002B\u0069\u0074\u0065\u006D\u0063\u006F\u0075\u006Et \u002B \u0022 \u002F \uC9C0\uAE09\uB7C9 \u003A \u0022+\u0063\u006F\u0075\u006E\u0074);
-			
+
 			} else {
 				gm.sendPackets("\uC544\uC774\uB514\uAC00 \uB2E4\uB985\uB2C8\uB2E4\u002E");
 			}
@@ -2206,7 +1997,6 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 			SQLUtil.close(rs, pstm, con);
 		}
 	}
-
 
 	private void allpresent(User gm, String param) {
 		try {
@@ -2254,8 +2044,6 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 		}
 	}
 
-	// .계정 -----------------------------------------------------------------
-	// 같은계정에 있는 캐릭 검사
 	private void account_Cha(User gm, String param) {
 		try {
 			StringTokenizer tok = new StringTokenizer(param);
@@ -2266,11 +2054,6 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 		}
 	}
 
-
-	
-	
-	
-	
 	private void account_Cha2(User gm, String name) {
 		try (Connection con = DatabaseFactory.getInstance().getConnection();
 			 PreparedStatement ps = con.prepareStatement("SELECT c.char_name,c.level,c.clanname,c.OnlineStatus,c.Type,c.account_name FROM characters c JOIN characters selected ON c.account_name=selected.account_name WHERE selected.char_name=?")) {
@@ -2284,8 +2067,6 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 			}
 		} catch (SQLException e) { SC_SystemMessage.send(gm, "계정 조회 실패"); }
 	}
-
-	// .계정 -----------------------------------------------------------------
 
 	private void Pvp(User gm, String param) {
 		try {
@@ -2430,7 +2211,7 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 		PreparedStatement statement = null;
 		PreparedStatement pstm = null;
 		ResultSet rs = null;
-		java.sql.Connection con = null;
+		Connection con = null;
 		try {
 			String login = null;
 			String quiz = null;
@@ -2462,7 +2243,7 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 		PreparedStatement statement = null;
 		PreparedStatement pstm = null;
 		ResultSet rs = null;
-		java.sql.Connection con = null;
+		Connection con = null;
 		try {
 			String login = null;
 			String quiz = null;
@@ -2490,7 +2271,6 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 		}
 		return false;
 	}
-
 
 	private void findMagicDodge(User gm, String param) {
 		User pc = CWorld.getInstance().getPlayer(param);
@@ -2527,10 +2307,6 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 			gm.sendPackets(effNum + "으로 초기화 되었습니다.");
 		}
 	}
-
-
-
-
 
 	private void showWarList(User gm) {
 		try {
@@ -2647,7 +2423,7 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 		return true;
 	}
 
-	public static boolean 일반채팅 = true; 
+	public static boolean 일반채팅 = true;
 	public static boolean 유저명령어 = false;
 	private void 일반채팅(User gm, String param) {
 		try {
@@ -2666,7 +2442,6 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 		}
 	}
 
-
 	public static boolean 전체채팅 = true;
 
 	private void 전체채팅(User gm, String param) {
@@ -2683,10 +2458,6 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 		}
 	}
 	public static boolean IS_PROTECTION = false;
-	
-
-	
-
 
 	private void setProtectionMode(User gm, String param) {
 		try {
@@ -2706,7 +2477,6 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 	}
 		}
 
-	// 커멘드 새로추가
 	private void AccountCheck(User pc, String param) {
 		try {
 			StringTokenizer st = new StringTokenizer(param);
@@ -2727,7 +2497,6 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 		}
 	}
 	private void addEventBoss(User gm, String param) {
-		// TODO 자동 생성된 메소드 스텁
 		try {
 			StringTokenizer st = new StringTokenizer(param);
 			String BossName = st.nextToken();
@@ -2764,17 +2533,6 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 			SC_SystemMessage.send(gm, ".보스 [보스이름] ex<커츠/데스나이트/피닉스/마령군왕라이아/사신그림리퍼/공포의안타라스");
 		}
 	}
-
-	/*
-	 * private void setMaxLevel(User gm, String param){ try{ String[]
-	 * arr = param.split(" "); if(arr[0].equalsIgnoreCase("설정")){ int i =
-	 * Integer.parseInt(arr[1]); Config.MAX_LEVEL = i; Config.MAX_LEVEL_EXP =
-	 * ExpTable.getExpByLevel(i) + 5; }else if(arr[0].equalsIgnoreCase("확인")){
-	 * }else throw new Exception(); gm.sendPackets(String.format(
-	 * "현재 설정된 최대 레벨 : %d(exp : %d)", Config.MAX_LEVEL, Config.MAX_LEVEL_EXP)));
-	 * }catch(Exception e){ gm.sendPackets(".최대레벨 [확인]")); gm.sendPackets(
-	 * ".최대레벨 [설정] [레벨]")); } }
-	 */
 
 	public void setPresentationCode(User gm, String param) {
 		try {
@@ -2835,7 +2593,7 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 						}
 						pc.initialize_dungeon_progress();
 						pc.sendPackets("모든 던전 시간이 초기화 되었습니다.");
-						pc.sendPackets("[NOTICE] All dungeon timers have been reset."); // [19fix-20 영문 병기]
+						pc.sendPackets("[NOTICE] All dungeon timers have been reset.");
 						args.notify(String.format("%s의 모든 던전 시간을 초기화 했습니다.", character_name));
 					}
 				})
@@ -3354,7 +3112,6 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 		}
 		return ggg;
 	}
-	// TODO 중개 거래 게시판
 
     private void standBy77(User gm, String param) {
         final String name = param == null ? "" : param.strip();
@@ -3501,10 +3258,6 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 		}
 	}
 
-	
-	
-
-	// General Builder commands, directly invoked without per-command instances.
 	private static void BuilderCmd_patrol(User pc, String cmdName, String arg) {
         final int page;
         try {
@@ -3567,7 +3320,7 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 			if (tg != null) {
 				tg.setSkillEffect(CSkillId.STATUS_CHAT_PROHIBITED, time * 60 * 1000);
 				SC_SkillIconGFX.send(tg, 36, time * 60);
-				SC_ServerMessage.send(tg, 286, String.valueOf(time)); // \f3게임에 적합하지 않는 행동이기 (위해)때문에, 향후%0분간 채팅을 금지합니다.
+				SC_ServerMessage.send(tg, 286, String.valueOf(time));
 				SC_SystemMessage.broadcast(name + " 캐릭터 "+ String.valueOf(time) + "분간 채팅금지 (사유: " + reason + ")");
 			} else {
 				SC_SystemMessage.send(pc, "해당 캐릭터 미접속.");
@@ -3580,7 +3333,7 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 	private static void BuilderCmd_change_weather(User pc, String cmdName, String arg) {
 		try {
 			StringTokenizer tok = new StringTokenizer(arg);
-			
+
 			int weather = Integer.parseInt(tok.nextToken());
 			CWorld.getInstance(). setWeather(weather);
 			SC_Weather.broadcastAll(weather);
@@ -3592,8 +3345,8 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 	private static void BuilderCmd_who(User pc, String cmdName, String arg) {
 		try {
 			Collection<User> players = CWorld.getInstance().getAllPlayers();
-			int robotcount = 0; // 무인
-			int playercount = 0; 
+			int robotcount = 0;
+			int playercount = 0;
 			int AutoShopUser = 0;
 			for (User each : players) {
 				if(each.isNoPlayerCK() || each.isNoPlayerck2())
@@ -3612,8 +3365,6 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 			SC_ChatPacket.sendDirect(pc, pc, "\\aH[유저] 총인원수: " + playercount);
 			SC_ChatPacket.sendDirect(pc, pc, "\\aJ[무인상점] : " + AutoShopUser);
 
-			
-			// 온라인의 플레이어 리스트를 표시
 			if (arg.equalsIgnoreCase("전체")) {
 				StringBuffer gmList = new StringBuffer();
 				StringBuffer playList = new StringBuffer();
@@ -3722,8 +3473,6 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 			t.printStackTrace();
 		}
 	}
-
-
 
 	private static void BuilderCmd_gm_room(User pc, String cmdName, String arg) {
 		try {
@@ -3883,7 +3632,6 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 					SC_SystemMessage.send(pc, "\\aA19.수호탑 20.수호탑 21.수호탑 22.수호탑 23.수호탑");
 					SC_SystemMessage.send(pc, "\\f:24.해섬 25.베히모 26.실베리아 27.테베 28.피라미드");
 					SC_SystemMessage.send(pc, "\\f:29.피라미드 30.피닉스 31.데몬 32.기감4층 33.마족방");
-					//pc.sendPackets(new SC_SystemMessage("\\aD34.안타 35.파푸 36.린드 37.발라 38.구파푸 39.버모스"));
 					SC_SystemMessage.send(pc, "\\f:40.정무 41.고라스 42.섬던2층 43.고대무덤 44.오땅");
 					SC_SystemMessage.send(pc, "\\f:45.라던2층 46.라던3층 47.라던4층 48.선박 49.심해");
 					SC_SystemMessage.send(pc, "\\f:50.제브레퀴 51~59.균열 60.악마영토 61.기르타스");
@@ -3892,7 +3640,6 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 					SC_SystemMessage.send(pc, "\\aA69.후원문의1 70.후원문의2");
 					return;
 				}
-//						.getMapId(), 5, true);
 				pc.TeleportToLocation(loc.getX(), loc.getY(), loc.getMapId(), 5, 169, false, false);
 			}
 			if (i > 0 && i < 33) {
@@ -3909,20 +3656,20 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 			String				name	= st.nextToken();
 			if(name == null || name.equalsIgnoreCase(""))
 				throw new Exception("");
-			
+
 			int reason = SC_LoginResult.banServerCodes.get(Integer.parseInt(st.nextToken()));
-			
+
 			User target = CWorld.getInstance().getPlayer(name);
 			if (target == null) {
 				target = CUserDb.getInstance().GetUser(name);
 			}
 
-			if (target != null) { // 어카운트를 BAN 한다
+			if (target != null) {
 				final CUserSocket clnt = target.getNetConnection();
 				Account.ban(target.getAccountName(), reason);
 				SC_SystemMessage.send(pc, target.getName() + " 를 계정압류 하였습니다.");
 				SC_Disconnect.send(target);
-				
+
 				if (target.getOnlineStatus() == 1) {
 					SC_Disconnect.send(target);
 				}
@@ -3967,10 +3714,7 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 	private static void BuilderCmd_recall(User pc, String cmdName, String arg) {
 		try {
 			Collection<User> targets = null;
-			
-			
-			
-			
+
 			if (arg.equalsIgnoreCase("소환")) {
 				targets = CWorld.getInstance().getAllPlayers();
 			} else {
@@ -3983,28 +3727,25 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 				targets.add(tg);
 			}
 
-			try(var shared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
+			try(var shared=new CAsyncSendConstBuffer(
        SC_SystemMessage.nativeWriter("\\f:운영자님께서 당신을 소환 하였습니다."),Integer.MIN_VALUE,Integer.MAX_VALUE)) {
 for (User target : targets) {
-				
 
-				
-				
-				if (target.isPrivateShop() || target.isAutoClanjoin() /*|| target.isAutoFish()*/) {
+				if (target.isPrivateShop() || target.isAutoClanjoin() ) {
 					SC_SystemMessage.send(pc, target.getName() + " 님은 상점모드 or 무인가입 중 입니다.");
 					return;
 				}
 				if (pc.getMapId() == 5554) {
 					SC_Ability.send(target, 3, true);
 				}
-				
+
 				CLocation loc = CCharacterTeleport.summonPosition(pc, 1);
 				target.TeleportToLocation(loc.getX(), loc.getY(), loc.getMapId(), target.getHeading(), 169, true, true);
 				SC_SystemMessage.send(pc, "\\f:캐릭터: ["+target.getName()+"]님을 소환하였습니다. ");
-				l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(shared,target);
+				CSharedBroadcast.sendRecipient(shared,target);
 			}
 }
-			
+
 		} catch (Exception e) {
 			SC_SystemMessage.send(pc, cmdName + ".소환 캐릭터명 으로 입력해 주세요.]");
 		}
@@ -4017,8 +3758,8 @@ for (User target : targets) {
 			if (target != null) {
 				SC_SystemMessage.send(pc, (new StringBuilder()).append(target.getName()).append(" 를 추방 했습니다. ").toString());
 				CClanJoin.ban_user(target);
-				target.getNetConnection().kick();	//만일의 경우를 대비
-				target.getNetConnection().close();	//만일의 경우를 대비
+				target.getNetConnection().kick();
+				target.getNetConnection().close();
 				SC_Disconnect.send(target);
 			} else {
 				SC_SystemMessage.send(pc, "그러한 이름의 캐릭터는 월드내에는 존재하지 않습니다. ");
@@ -4030,7 +3771,7 @@ for (User target : targets) {
 
 	private static void BuilderCmd_show_loc(User pc, String cmdName, String arg) {
 		try {
-			
+
 			int locx = pc.getX();
 			int locy = pc.getY();
 			short mapid = pc.getMapId();
@@ -4038,7 +3779,6 @@ for (User target : targets) {
 			int g2 = CWorldMap.getInstance().getMap(mapid).getTestTile(locx, locy);
 			String msg = String.format("좌표 (%d, %d, %d) %d %d, %s", locx, locy, mapid, gab, g2, String.valueOf(CWorldMap.getInstance().getMap(mapid).isPassable(locx, locy)));
 			SC_SystemMessage.send(pc, msg);
-			//pc.sendPackets(new SC_SystemMessage("타일번호: "+pc.getMap().getOriginalTile(locx, locy)));
 			System.out.println(msg);
 		} catch (Exception e) {
 			e.printStackTrace();
@@ -4118,9 +3858,6 @@ for (User target : targets) {
 
 			if (target != null) {
 
-				 
-				 
-//						. getMapId(), 5, false);
 				pc.TeleportToLocation(target.getX(), target.getY(), target.getMapId(), 5, 169, false, false);
 			} else {
 				SC_SystemMessage.send(pc, (new StringBuilder())
@@ -4155,9 +3892,6 @@ for (User target : targets) {
 		}
 	}
 
-
-
-
 	private static void BuilderCmd_level(User pc, String cmdName, String poby) {
 	    try {
 	      StringTokenizer token = new StringTokenizer(poby);
@@ -4166,7 +3900,6 @@ for (User target : targets) {
 
 	      User target = CWorld.getInstance().getPlayer(name);
 	      if (target == null) {
-//	        pc.sendPackets(new SC_ServerMessage(73, new String[] { name }));
 	    	SC_SystemMessage.send(pc, "해당 아이가 없습니다.");
 	        return;
 	      }
@@ -4226,7 +3959,7 @@ for (User target : targets) {
 			int _sprid = Integer.parseInt(st.nextToken(), 10);
 			int count = Integer.parseInt(st.nextToken(), 10);
 			for (int i = 0; i < count; i++) {
-				try {					
+				try {
 					Thread.sleep(1000);
 					int num = _sprid + i;
 					SC_PacketBox.send(pc, SC_PacketBox.BUFFICON, _sprid + i, 10000, true, pc);
@@ -4248,7 +3981,7 @@ for (User target : targets) {
 			int count = Integer.parseInt(st.nextToken(), 10);
 			int loc_x = pc.getX();
 			int loc_y = pc.getY();
-			
+
 			for (int i = 0; i < count; i++) {
 				CNPCClassConst npcTemplate = CObjectDB.GetNPC(45001);
 				if (npcTemplate != null) {
@@ -4257,7 +3990,7 @@ for (User target : targets) {
 					npc.setCurrentSprite(gfxid + i);
 					npc.setNameId("" + (gfxid + i) + "");
 					npc.setMap(pc.getMapId());
-					
+
 					int k = i % 5;
 					if (k == 0 && i > 0) {
 						loc_x -= 2;
@@ -4265,15 +3998,13 @@ for (User target : targets) {
 					}
 					npc.setX(loc_x + k * 2);
 					npc.setY(loc_y + k * 2);
-					
-//					npc.setX(pc.getX() + i * 2);
-//					npc.setY(pc.getY() + i * 2);
+
 					npc.setHomeX(npc.getX());
 					npc.setHomeY(npc.getY());
 					npc.setHeading(5);
 					npc.setStatus(0);
 					CWorld.getInstance().storeAndEnterWorld(npc);
-					
+
 					BuilderCmdHandler.getInstance().add_list(npc);
 				}
 			}
@@ -4321,10 +4052,10 @@ for (User target : targets) {
 			int _sprid = Integer.parseInt(st.nextToken(), 10);
 			int count = Integer.parseInt(st.nextToken(), 10);
 			for (int i = 0; i < count; i++) {
-				try {					
+				try {
 					Thread.sleep(1000);
 					int num = _sprid + i;
-					SC_PacketBox.send(pc, SC_PacketBox.UNLIMITED_ICON1, _sprid+i, true);//무제한패킷
+					SC_PacketBox.send(pc, SC_PacketBox.UNLIMITED_ICON1, _sprid+i, true);
 					SC_SystemMessage.send(pc, "무제한 아이콘 : "+num+" 번.");
 				} catch (Exception exception) {
 					break;
@@ -4341,7 +4072,6 @@ for (User target : targets) {
 			StringTokenizer st = new StringTokenizer(arg);
 			String name = st.nextToken();
 			int time = Integer.parseInt(st.nextToken());
-//			String reason = st.nextToken();
 
 			User tg = CWorld.getInstance(). getPlayer(name);
 
@@ -4349,7 +4079,6 @@ for (User target : targets) {
 				tg.setSkillEffect(CSkillId.STATUS_CHAT_PROHIBITED, time * 60 * 1000);
 				SC_SkillIconGFX.send(tg, 36, time * 60);
 				SC_SystemMessage.send(pc, name + " 채팅금지 : "+ String.valueOf(time) + "분 적용완료.");
-//				tg.sendPackets(new SC_ServerMessage(286, String.valueOf(time))); // \f3게임에 적합하지 않는 행동이기 (위해)때문에, 향후%0분간 채팅을 금지합니다.
 			} else {
 				SC_SystemMessage.send(pc, "해당 캐릭터 미접속.");
 			}
@@ -4391,20 +4120,15 @@ for (User target : targets) {
 	private static void BuilderCmd_ress(User pc, String cmdName, String arg) {
 		try {
 			int objid = pc.getId();
-			//pc.sendPackets(new S_SkillSound(objid, 759));
-			//pc.broadcastPacket(new S_SkillSound(objid, 759));
-			try(var askShared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
+			try(var askShared=new CAsyncSendConstBuffer(
 SC_MessageYN.nativeWriter(322,""),Integer.MIN_VALUE,Integer.MAX_VALUE)) {
 for (User tg : CWorld.getInstance(). getVisiblePlayer(pc)) {
 				if (tg.getCurrentHp() == 0 && tg.isDead()) {
-					//tg.sendPackets(new SC_SystemMessage("GM이 부활을 해주었습니다. "));
 					SC_SkillSound.broadcast(tg, tg.getId(), 3944);
 					SC_SkillSound.send(tg, tg.getId(), 3944);
-					// 축복된 부활 스크롤과 같은 효과
 					tg.setTempID(objid);
-					l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(askShared,tg); // 또 부활하고 싶습니까? (Y/N)
+					CSharedBroadcast.sendRecipient(askShared,tg);
 				} else {
-					//tg.sendPackets(new SC_SystemMessage("GM이 HP,MP를 회복해주었습니다."));
 					SC_SkillSound.broadcast(tg, tg.getId(), 832);
 					SC_SkillSound.send(tg, tg.getId(), 832);
 					tg.setCurrentHp(tg.getMaxHp());
@@ -4454,7 +4178,7 @@ for (User tg : CWorld.getInstance(). getVisiblePlayer(pc)) {
 	private static void BuilderCmd_thread(User pc, String cmdName, String arg) {
 		try {
 			Thread[] th = new Thread[Thread.activeCount()];
-			Thread.enumerate(th); 
+			Thread.enumerate(th);
 			for(int i=0; i<th.length; i++){
 			SC_SystemMessage.send(pc, "["+i+"] 사용 쓰레드 : [" + th[i]+"]");
 			}
@@ -4488,13 +4212,13 @@ for (User tg : CWorld.getInstance(). getVisiblePlayer(pc)) {
       if (type.equals("몬스터")) {
         if (spawn.equals("배치")) {
           CNpcMakerDB.reload();
- 
+
           SC_PacketBox.broadcastGreen("[긴급공지] 월드전체 몬스터가 재배치 되었습니다.");
         } else if (spawn.equals("삭제")) {
           for (CNPC npc : CWorld.getInstance().getAllNpc()) {
                  if (npc instanceof CMonster mon) {
         			 mon.setRespawn(false);
-        			 mon.re();   
+                     mon.re();
         		 }
           }
           SC_PacketBox.broadcastGreen("[긴급공지] 월드전체 몬스터가 삭제 되었습니다.");
@@ -4513,14 +4237,13 @@ for (User tg : CWorld.getInstance(). getVisiblePlayer(pc)) {
 	        			  merchent.deleteMe();
                     }
                   }
-         
 
           SC_PacketBox.broadcastGreen("[긴급공지] 월드전체 NPC가 삭제 되었습니다.");
         } else {
           throw new Exception();
         }
       }
-      else throw new Exception(); 
+      else throw new Exception();
     }
     catch (IllegalStateException failure)
     {
@@ -4554,13 +4277,12 @@ for (User tg : CWorld.getInstance(). getVisiblePlayer(pc)) {
 
 			CMonster mob = (CMonster) obj;
 
-			// 이미 죽었거나 삭제 중인 객체는 제외
 			if (mob.isDead() || mob.getCurrentHp() <= 0) {
 				continue;
 			}
 
 			try {
-				mob.receiveDamage(pc, mob.getCurrentHp());		
+				mob.receiveDamage(pc, mob.getCurrentHp());
 
 			} catch (Exception e) {
 				e.printStackTrace();
@@ -4574,9 +4296,9 @@ for (User tg : CWorld.getInstance(). getVisiblePlayer(pc)) {
 			String name = st.nextToken();
 			User target = CWorld.getInstance(). getPlayer(name);
 			if (target == null) {
-				SC_ServerMessage.send(pc, 73, name); // \f1%0은 게임을 하고 있지 않습니다.
+				SC_ServerMessage.send(pc, 73, name);
 				return;
-			}		
+			}
 			if (!pc.isGm() && pc.getId() != target.getId()) {
 				SC_ChatPacket.sendDirect(pc, pc, ".정보 명령어는 본인 캐릭터만 조회할 수 있습니다.");
 				return;
@@ -4628,31 +4350,31 @@ for (User tg : CWorld.getInstance(). getVisiblePlayer(pc)) {
 			SC_SystemMessage.send(pc, "\\aD[ " + target.getName() + " ] 직업:" + typeName + ", 혈맹:" + target.getClanname());
 			if (!target.isNoPlayerCK() && pc.isGm()) {
 				SC_SystemMessage.send(pc, "\\aD계정: " + target.getAccountName() + " / " + Account.load(target.getAccountName()).get_Password() + "   IP: " + target.getNetConnection().getIp());
-			}	
+			}
 			SC_SystemMessage.send(pc, "\\aD--------------------------------------------------");
-			SC_SystemMessage.send(pc, "\\aL* Lv: " + lv +" (" + per + "%)" + "   방어: " + target.getAc() + "   마방: " + target.GetMDefendBySkill());  // 원본 target.getResistance().getMr()
+			SC_SystemMessage.send(pc, "\\aL* Lv: " + lv +" (" + per + "%)" + "   방어: " + target.getAc() + "   마방: " + target.GetMDefendBySkill());
 			int hpr = target.getHpr();
 			int mpr = target.getMpr();
 			SC_ChatPacket.sendDirect(pc, pc, "* 피: " + target.getCurrentHp() + '/' + target.getMaxHp() + " (틱: " + hpr + ')' + "   엠: " + target.getCurrentMp() + '/' + target.getMaxMp() + " (틱: " + mpr + ')');
 			SC_ChatPacket.sendDirect(pc, pc, "* 힘: " + target.GetTotalStatStr() + "  " + "덱: " + target.GetTotalStatDex() + "   "
 					+ "콘: " + target.GetTotalStatCon() + "   " + "인: " + target.GetTotalStatInt() + "   "
 					+ "위: " + target.GetTotalStatWis() + "   " + "카: " + target.GetTotalStatCha());
-			SC_ChatPacket.sendDirect(pc, pc, "* 불: " + target.GetFireResist() + "  물: " + target.GetWaterResist() + "  바람: " + target.GetWindResist() + "  땅: " + target.GetEarthResist());		
-			
-			SC_ChatPacket.sendDirect(pc, pc, String.format("* 기술내성:%d 정령내성:%d 용언내성:%d 공포내성:%d 전체내성:%d", 
-					target.GetSpecialResistance(eKind.ABILITY), 
-					target.GetSpecialResistance(eKind.SPIRIT), 
-					target.GetSpecialResistance(eKind.DRAGON_SPELL), 
+			SC_ChatPacket.sendDirect(pc, pc, "* 불: " + target.GetFireResist() + "  물: " + target.GetWaterResist() + "  바람: " + target.GetWindResist() + "  땅: " + target.GetEarthResist());
+
+			SC_ChatPacket.sendDirect(pc, pc, String.format("* 기술내성:%d 정령내성:%d 용언내성:%d 공포내성:%d 전체내성:%d",
+					target.GetSpecialResistance(eKind.ABILITY),
+					target.GetSpecialResistance(eKind.SPIRIT),
+					target.GetSpecialResistance(eKind.DRAGON_SPELL),
 					target.GetSpecialResistance(eKind.FEAR),
-					target.GetSpecialResistance(eKind.ALL))); 
-			
-			SC_ChatPacket.sendDirect(pc, pc, String.format("* 기술적중:%d 정령적중:%d 용언적중:%d 공포적중:%d 전체적중:%d", 
-					target.GetSpecialPierce(eKind.ABILITY), 
-					target.GetSpecialPierce(eKind.SPIRIT), 
-					target.GetSpecialPierce(eKind.DRAGON_SPELL), 
+					target.GetSpecialResistance(eKind.ALL)));
+
+			SC_ChatPacket.sendDirect(pc, pc, String.format("* 기술적중:%d 정령적중:%d 용언적중:%d 공포적중:%d 전체적중:%d",
+					target.GetSpecialPierce(eKind.ABILITY),
+					target.GetSpecialPierce(eKind.SPIRIT),
+					target.GetSpecialPierce(eKind.DRAGON_SPELL),
 					target.GetSpecialPierce(eKind.FEAR),
-					target.GetSpecialPierce(eKind.ALL))); 
-			
+					target.GetSpecialPierce(eKind.ALL)));
+
 			SC_ChatPacket.sendDirect(pc, pc, "* 추타: " + target.GetPAttackBonus(false)
 					+ "  공성: " + (int) target.GetPHitBonus(false)
 					+ "  활타: " + target.GetPAttackBonus(true)
@@ -4662,10 +4384,10 @@ for (User tg : CWorld.getInstance(). getVisiblePlayer(pc)) {
 			SC_ChatPacket.sendDirect(pc, pc, "* 원거리치명타: " + target.get_missile_critical_rate() + " * 마법치명타: " + target.getBaseMagicCritical());
 			SC_ChatPacket.sendDirect(pc, pc, "* 대미지리덕션무시: " + target.getDamageReductionIgnore());
 			SC_ChatPacket.sendDirect(pc, pc, "* PVP대미지: " + target.GetPvpDamage() +  " * PVP대미지감소: " + target.GetPvpDamageReduction());
-			SC_SystemMessage.send(pc, "* HP: (" + target.getCurrentHp() + '/' + target.getMaxHp() + ") (HPr: " + hpr + ')' 
+			SC_SystemMessage.send(pc, "* HP: (" + target.getCurrentHp() + '/' + target.getMaxHp() + ") (HPr: " + hpr + ')'
 					+ " / MP: (" + target.getCurrentMp() + '/' + target.getMaxMp() + ") (MPr: " + mpr + ')');
-SC_SystemMessage.send(pc, "\\aDBASE:(S: " + target.GetOriginalStatStr() + " / " + "D: " + target.GetOriginalStatDex() + " / " 
-                        + "C: " + target.GetOriginalStatCon() + " / " + "I: " + target.GetOriginalStatInt() + " / " 
+SC_SystemMessage.send(pc, "\\aDBASE:(S: " + target.GetOriginalStatStr() + " / " + "D: " + target.GetOriginalStatDex() + " / "
+                        + "C: " + target.GetOriginalStatCon() + " / " + "I: " + target.GetOriginalStatInt() + " / "
                         + "W: " + target.GetOriginalStatWis() + " / " + "C: " + target.GetOriginalStatCha() + ')');
 SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "D: " + target.GetTotalStatDex() + " / "
 						+ "C: " + target.GetTotalStatCon() + " / " + "I: " + target.GetTotalStatInt() + " / "
@@ -4710,7 +4432,7 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 				builderOnItemOwner(pc, target, () -> {
 					int rows = 0;
                     final Iterable<CItem> checkedItems = equipment
-                            ? java.util.Arrays.asList(target.getInventory().GetItemsByKinds(1, 2))
+                            ? Arrays.asList(target.getInventory().GetItemsByKinds(1, 2))
                             : target.getInventory().getItemSnapshot();
                     for (CItem item : checkedItems) {
 						builderReply(pc, gmSocket, gmStamp, "고유번호 " + item.getId() + " / "
@@ -4723,7 +4445,6 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 				});
 				return;
 			}
-			// Read committed DB rows only; never create an object or force a save to inspect.
 			final String sql = inventory
 				? "SELECT i.id,i.item_id,i.enchantlvl,i.is_equipped,i.count,i.item_name,i.bless,i.attr_enchantlvl FROM character_items i JOIN characters c ON i.char_id=c.objid WHERE c.char_name=?"
 				: "SELECT i.id,i.item_id,i.enchantlvl,0,i.count,i.item_name,i.bless,i.attr_enchantlvl FROM "
@@ -4753,8 +4474,6 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 	}
 	private static String BuilderFormatInvenItem(int itemid, int enchant, int equip, int count, String itemname, int bless, int attr){
 		StringBuilder name = new StringBuilder();
-		// +9 축복받은 실프의 흑왕도 (착용)		
-		// 인챈
 		if (enchant > 0) {
 			name.append("+" + enchant + " ");
 		} else if (enchant == 0) {
@@ -4762,14 +4481,12 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 		} else if (enchant < 0) {
 			name.append(String.valueOf(enchant) + " ");
 		}
-		// 축복
 		switch (bless) {
 		case 0:name.append("축복받은 ");break;
-		case 1:name.append("");break;		
+		case 1:name.append("");break;
 		case 2:name.append("저주받은 ");break;
 		default: break;
 		}
-		// 속성
 		switch(attr){
 		case 1:
 			name.append("화령:1단 ");
@@ -4834,9 +4551,7 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 		default:
 			break;
 		}
-		// 이름
 		name.append(itemname + " ");
-		// 착용여부
 		if (equip == 1){
 			name.append("(착용)");
 		}
@@ -4844,7 +4559,6 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 		case 129:name.append("[봉인]");break;
 		default: break;
 		}
-		// 카운트
 		if (count > 1){
 			name.append("(" + count + ")");
 		}
@@ -4863,7 +4577,7 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 		} catch (Exception e) { SC_SystemMessage.send(pc, ".계정정보 [캐릭명]"); }
 	}
 
-	private static final Map<Integer, Integer> BUILDER_SPAWN_CURSOR = new java.util.concurrent.ConcurrentHashMap<>();
+	private static final Map<Integer, Integer> BUILDER_SPAWN_CURSOR = new ConcurrentHashMap<>();
 
 	private static void BuilderCmd_to_spawn(User pc, String cmdName, String arg) {
 		try {
@@ -4901,31 +4615,21 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 			String				sname	= st.nextToken();
 			if(sname == null || sname.equalsIgnoreCase(""))
 				throw new Exception("");
-			
+
 			Integer reason = SC_LoginResult.banServerCodes.get(Integer.parseInt(st.nextToken()));
 			if(reason == null)
 				throw new Exception("");
-			
+
 			User target = CWorld.getInstance().getPlayer(sname);
-//			if (target == null) {
-//				target = CUserDb.getInstance().GetUser(arg);
-//			}
 
 			if (target != null) {
 				IpTable ip = IpTable.getInstance();
 
-				Account.ban(target.getAccountName(), reason); // 계정을 BAN시킨다.
+				Account.ban(target.getAccountName(), reason);
 				ip.rangeBanIp(target.getNetConnection().getHostname());
-				SC_SystemMessage.send(pc, target.getName() + "[" + pc.getNetConnection() + "] 를 광역추방 했습니다.");						
+				SC_SystemMessage.send(pc, target.getName() + "[" + pc.getNetConnection() + "] 를 광역추방 했습니다.");
 				CWorld.getInstance().removeObject(target);
 
-				/*target.getNetConnection().kick();
-				target.getNetConnection().close();
-				target.logout();	
-				SC_Disconnect.send(target);*/
-//				if (target.getOnlineStatus() == 1) {
-//					SC_Disconnect.send(target);
-//				}
 			} else {
 				final ObjectWrapper<String> wrapper = new ObjectWrapper<String>();
 				wrapper.value = "";
@@ -4941,10 +4645,10 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 					DatabaseFactory.logOperationFailure(BuilderCmdHandler.class, "BuilderCmd_range_kick", failure);
 				}
 				if(GameUtils.isNullOrEmpty(wrapper.value)){
-					SC_SystemMessage.send(pc, String.format("%s은(는) 존재하지 않는 캐릭터명입니다.", sname));					
+					SC_SystemMessage.send(pc, String.format("%s은(는) 존재하지 않는 캐릭터명입니다.", sname));
 				}else{
 					IpTable ip = IpTable.getInstance();
-					Account.ban(wrapper.value, reason); // 계정을 BAN시킨다.
+					Account.ban(wrapper.value, reason);
 					Integer[] octet = Account.loadAccountAddress(wrapper.value);
 					StringBuilder sb = new StringBuilder(256);
 					sb.append(sname).append("을 광역 추방했습니다.(").append(wrapper.value);
@@ -4965,8 +4669,6 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 		SC_SystemMessage.send(pc, "실행 중인 게임 서버의 DB 초기화는 금지됩니다. 서버 종료 후 백업된 DB에서 작업하십시오.");
 	}
 
-
-
 	private static void BuilderSpawnError(User pc, String cmdName) {
 		String errorMsg = cmdName + " npcid|name [수] [범위] 라고 입력해 주세요. ";
 		SC_SystemMessage.send(pc, errorMsg);
@@ -4981,8 +4683,6 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 		}
 		return npcid;
 	}
-
-
 
 	private static void BuilderCmd_spawn_npc(User pc, String cmdName, String arg) {
 		try {
@@ -5003,10 +4703,9 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 				SC_SystemMessage.send(pc, "해당 NPC가 발견되지 않습니다.");
 				return;
 			}
-			
+
 			for (int i = 0; i < count; i++) {
 				CSpawnUtil.spawnAndGet(pc, npcid, randomrange, 0);
-				//CSpawnUtil.spawn(pc, npcid, randomrange, 0);
 			}
 
 			String msg = String.format("%s(%d) (%d) 를 소환했습니다. (범위:%d)", npc
@@ -5021,7 +4720,6 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 			SC_SystemMessage.send(pc, cmdName + " 내부 에러입니다.");
 		}
 	}
-
 
 	private static int starterItemId(User pc) {
 		if (pc.isKnight() || pc.isCrown() || pc.isDragonknight()) return 35;
@@ -5047,12 +4745,12 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 			newPc.setName(name);
 			newPc.setHighLevel(1);
 			newPc.setExp(0);
-			newPc.addBaseMaxHp((short)2000);//14
-			newPc.setCurrentHp(2000);//14
+			newPc.addBaseMaxHp((short)2000);
+			newPc.setCurrentHp(2000);
 			newPc.setDead(false);
 			newPc.setStatus(0);
 			newPc.addBaseMaxMp((short)2);
-			newPc.setCurrentMp(2);			
+			newPc.setCurrentMp(2);
 			newPc.SetOriginalStatStr(16);
 			newPc.SetStatStr(16);
 			newPc.SetOriginalStatCon(16);
@@ -5066,43 +4764,43 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 			newPc.SetOriginalStatWis(11);
 			newPc.SetStatWis(11);
 			int ran = GameRandom.nextInt(120);
-			if (ran >= 0 && ran < 15) { // 15 남기사가 15프로
+			if (ran >= 0 && ran < 15) {
 				newPc.setClassId(61);
 				newPc.setCurrentSprite(61);
 				newPc.setType(61);
-			} else if (ran >= 15 && ran < 20){ // 5// 여캐릭은 무조건 5프로 왜냐 프리섭은 여캐릭은 거의 안함.
+			} else if (ran >= 15 && ran < 20){
 				newPc.setClassId(48);
 				newPc.setCurrentSprite(48);
 				newPc.setType(48);
-			} else if (ran >= 20 && ran < 30){ // 10
+			} else if (ran >= 20 && ran < 30){
 				newPc.setClassId(138);
 				newPc.setCurrentSprite(138);
 				newPc.setType(138);
-			} else if (ran >= 30 && ran < 35){ // 5
+			} else if (ran >= 30 && ran < 35){
 				newPc.setClassId(37);
 				newPc.setCurrentSprite(37);
 				newPc.setType(37);
-			} else if (ran >= 35 && ran < 45){ // 10
+			} else if (ran >= 35 && ran < 45){
 				newPc.setClassId(734);
 				newPc.setCurrentSprite(734);
 				newPc.setType(734);
-			} else if (ran >= 45 && ran < 50){ // 5
+			} else if (ran >= 45 && ran < 50){
 				newPc.setClassId(1186);
 				newPc.setCurrentSprite(1186);
 				newPc.setType(1186);
-			} else if (ran >= 50 && ran < 60){// 10
+			} else if (ran >= 50 && ran < 60){
 				newPc.setClassId(2786);
 				newPc.setCurrentSprite(2786);
 				newPc.setType(2786);
-			} else if (ran >= 60 && ran < 65){ // 5
+			} else if (ran >= 60 && ran < 65){
 				newPc.setClassId(2796);
 				newPc.setCurrentSprite(2796);
 				newPc.setType(2796);
-			} else if (ran >= 65 && ran < 75){ // 10
+			} else if (ran >= 65 && ran < 75){
 				newPc.setClassId(6658);
 				newPc.setCurrentSprite(6658);
 				newPc.setType(6658);
-			} else if (ran >= 75 && ran < 80){// 5
+			} else if (ran >= 75 && ran < 80){
 				newPc.setClassId(6661);
 				newPc.setCurrentSprite(6661);
 				newPc.setType(6661);
@@ -5122,7 +4820,7 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 				newPc.setClassId(12494);
 				newPc.setCurrentSprite(12494);
 				newPc.setType(12494);
-			}	
+			}
 
 			newPc.setCurrentWeapon(0);
 			newPc.setHeading(pc.getHeading());
@@ -5213,7 +4911,6 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 			CSpawnUtil.spawn(pc, npcId, 0, 0);
 			msg = new StringBuilder().append(template.get_name()).append(" (" + npcId + ") ").append("를 추가했습니다. ").toString();
 		} catch (Exception e) {
-		//	_log.log(Level.SEVERE, "", e);
 			msg = cmdName + " [몹,엔] [NPCID] 라고 입력해 주세요. ";
 		} finally {
 			if (msg != null) {
@@ -5224,11 +4921,11 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 
 	private static void BuilderCmd_ban_ip(User pc, String cmdName, String arg) {
 		try {
-			
-			StringTokenizer stringtokenizer = new StringTokenizer(arg);// IP를 지정
-			String s1 = stringtokenizer.nextToken();// add/del를 지정(하지 않아도 OK)
+
+			StringTokenizer stringtokenizer = new StringTokenizer(arg);
+			String s1 = stringtokenizer.nextToken();
 			String s2 = null;
-			
+
 			try {
 				s2 = stringtokenizer.nextToken();
 			} catch (Exception e) {		}
@@ -5244,15 +4941,15 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 			}
 
 			if ("추가". equals(s2) && ! isBanned) {
-				iptable.banIp(s1); // BAN 리스트에 IP를 더한다
+				iptable.banIp(s1);
 				String msg = new StringBuilder(). append("IP : ").append(s1).append(" 를 BAN IP에 등록했습니다. ").toString();
 				SC_SystemMessage.send(pc, msg);
 			} else if ("삭제". equals(s2) && isBanned) {
-				if (iptable.liftBanIp(s1)) { // BAN 리스트로부터 IP를 삭제한다
+				if (iptable.liftBanIp(s1)) {
 					String msg = new StringBuilder().append("IP : ").append(s1).append(" 를 BAN IP로부터 삭제했습니다. ").toString();
 					SC_SystemMessage.send(pc, msg);
 				}
-			} else { // BAN의 확인
+			} else {
 				if (isBanned) {
 					String msg = new StringBuilder(). append("IP : "). append(s1).append(" 는 BAN IP에 등록되어 있습니다. "). toString();
 					SC_SystemMessage.send(pc, msg);
@@ -5280,7 +4977,7 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 			User tg = CWorld.getInstance(). getPlayer(name);
 
 			if (tg == null) {
-				SC_ServerMessage.send(pc, 73, name); // \f1%0은 게임을 하고 있지 않습니다.
+				SC_ServerMessage.send(pc, 73, name);
 			} else {
 				try {
 					tg.Transform(polyid, 604800, TransformType.GM, false);
@@ -5317,7 +5014,7 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 			target = CWorld.getInstance(). getPlayer(char_name);
 
 			if (target == null) {
-				SC_ServerMessage.send(pc, 73, char_name); // \f1%0은 게임을 하고 있지 않습니다.
+				SC_ServerMessage.send(pc, 73, char_name);
 				return;
 			}
 
@@ -5367,7 +5064,7 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 					return;
 				}
 				if (!param.equalsIgnoreCase("지엠"))
-					target.save(); // DB에 캐릭터 정보를 기입한다
+					target.save();
 			}
 			SC_OwnCharStatus.send(target);
 			target.RenewStat();
@@ -5446,13 +5143,12 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
                 : "마을 정산을 예약할 수 없습니다. 진행 중이거나 이미 처리된 기간입니다.");
     }
 
-	private static final Map<Integer, String> BUILDER_FAVORITES = new java.util.concurrent.ConcurrentHashMap<>();
+	private static final Map<Integer, String> BUILDER_FAVORITES = new ConcurrentHashMap<>();
 
 	private static void BuilderCmd_favorite(User pc, String cmdName, String arg) {
 		try {
 			String faviCom = BUILDER_FAVORITES.getOrDefault(pc.getId(), "");
 			if (arg.startsWith("셋팅")) {
-				// 커멘드의 등록
 				StringTokenizer st = new StringTokenizer(arg);
 				st.nextToken();
 				if (!st.hasMoreTokens()) {
@@ -5460,7 +5156,7 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 					return;
 				}
 				StringBuilder cmd = new StringBuilder();
-				String temp = st.nextToken(); // 커멘드 타입
+				String temp = st.nextToken();
 				final BuilderCmdPairType saved = getInstance().findBuilderCommand(temp);
 				if (saved == null || !hasBuilderPermission(pc.getAccessLevel(), saved) || "실행".equals(saved.getName()) || "암호변경".equals(saved.getName()) || "계정추가".equals(saved.getName())) {
 					SC_SystemMessage.send(pc, "등록할 수 없는 명령어입니다.");
@@ -5527,7 +5223,6 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 			tok = null;
 			nameid = null;
 		} catch (Exception e) {
-		//	_log.log(Level.SEVERE, "", e);
 			SC_SystemMessage.send(pc, cmdName + "[NPCID] [시간(분)] ");
 		}
 	}
@@ -5548,7 +5243,7 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 			CWorld.getInstance().storeAndEnterWorld(npc);
 
 			npc.refreshLight();
-			npc.startChat(CNPC.CHAT_TIMING_APPEARANCE); // 채팅 개시
+			npc.startChat(CNPC.CHAT_TIMING_APPEARANCE);
 			if (0 < timeMinToDelete) {
 				npc.startTimedDelete(timeMinToDelete);
 			}
@@ -5563,21 +5258,20 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
     private static final String[] BUILDER_SEARCH_DESCRIPTIONS = {"name_id","name_id","name_id","note","id","note"};
     private record BuilderSearchRow(String id, String name, String description, int bless) {}
 
-    // GM-only search. Read the same editable definition columns, not the persistent item table.
-    private static java.util.List<BuilderSearchRow> builderSearch(int type, String pattern) throws SQLException {
+    private static List<BuilderSearchRow> builderSearch(int type, String pattern) throws SQLException {
         final StringBuilder regex = new StringBuilder();
         for (int i = 0; i < pattern.length(); i++) {
             char ch = pattern.charAt(i);
             if (ch == '%' ) regex.append(".*");
             else if (ch == '_') regex.append('.');
             else if (ch == '\\' && i + 1 < pattern.length())
-                regex.append(java.util.regex.Pattern.quote(String.valueOf(pattern.charAt(++i))));
-            else regex.append(java.util.regex.Pattern.quote(String.valueOf(ch)));
+                regex.append(Pattern.quote(String.valueOf(pattern.charAt(++i))));
+            else regex.append(Pattern.quote(String.valueOf(ch)));
         }
-        final var matcher = java.util.regex.Pattern.compile(regex.toString(),
-                java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.UNICODE_CASE
-                        | java.util.regex.Pattern.DOTALL).matcher("");
-        final var matches = new java.util.ArrayList<BuilderSearchRow>();
+        final var matcher = Pattern.compile(regex.toString(),
+                Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
+                        | Pattern.DOTALL).matcher("");
+        final var matches = new ArrayList<BuilderSearchRow>();
         try (var rows = CDefinitionScript.open(BUILDER_SEARCH_TABLES[type])) {
             while (rows.next()) {
                 final String name = rows.getString("name");
@@ -5588,8 +5282,6 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
         }
         return matches;
     }
-
-
 
 	private static void BuilderCmd_search_shop(User pc, String cmdName, String arg) {
         if (pc == null || arg == null) return;
@@ -5658,7 +5350,7 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
         }
     }
 
-	private static void reloadDefinition(User gm, String label, java.util.function.BooleanSupplier action) {
+	private static void reloadDefinition(User gm, String label, BooleanSupplier action) {
         final CUserSocket session = gm.getNetConnection();
         if (session == null || !session.isCurrentCharacter(gm)) return;
         if (!CWorldWork.tryExecute(() -> {
@@ -5677,7 +5369,7 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
     }
 
     private static void BuilderCmd_reload_tables(User gm, String cmdName, String arg) {
-        arg = arg == null ? "" : arg.trim();		
+        arg = arg == null ? "" : arg.trim();
         if (arg.equalsIgnoreCase("npcai") || arg.equals("엔피시아이") || arg.equals("엔피씨AI")) {
             reloadDefinition(gm, "NPC 행동 정의", () -> CNPCAIManager.LoadNPCAI() >= 0);
             return;
@@ -5693,7 +5385,7 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
                 SC_SystemMessage.send(gm, "PSS 설정 적용: 하루 " + (updated.dailySeconds() / 60)
                         + "분, 매일 " + updated.resetTimeText()
                         + "(한국 시간) 초기화. 실행 중인 PSS는 계속 유지됩니다.");
-            } catch (java.io.IOException | IllegalArgumentException e) {
+            } catch (IOException | IllegalArgumentException e) {
                 SC_SystemMessage.send(gm, "PSS 설정 로딩 실패: " + e.getMessage());
             }
             return;
@@ -5703,7 +5395,7 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
             try {
                 MagicDollCombatConfig.reload();
                 SC_SystemMessage.send(gm, "마법인형 발동 설정 적용 완료 (script/MagicDollProc.properties)");
-            } catch (java.io.IOException | IllegalArgumentException ex) {
+            } catch (IOException | IllegalArgumentException ex) {
                 SC_SystemMessage.send(gm, "마법인형 발동 설정 리로드 실패: " + ex.getMessage()
                         + " (이전 설정 유지)");
             }
@@ -5714,7 +5406,7 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
             try {
                 KeylinkBalanceConfig.reload();
                 SC_SystemMessage.send(gm, "키링크 방어자 계수 PC 8종 및 NPC 적용 완료 (script/KeylinkBalance.properties)");
-            } catch (java.io.IOException | IllegalArgumentException ex) {
+            } catch (IOException | IllegalArgumentException ex) {
                 SC_SystemMessage.send(gm, "키링크 밸런스 리로드 실패: " + ex.getMessage()
                         + " (이전 설정 유지)");
             }
@@ -5724,7 +5416,7 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
             try {
                 AttackSkillChanceConfig.reload();
                 SC_SystemMessage.send(gm, "스킬 발동 확률 설정 적용 완료 (script/SkillChance.properties)");
-            } catch (java.io.IOException | IllegalArgumentException ex) {
+            } catch (IOException | IllegalArgumentException ex) {
                 SC_SystemMessage.send(gm, "스킬 발동 확률 리로드 실패: " + ex.getMessage()
                         + " (이전 설정 유지)");
             }
@@ -5737,10 +5429,7 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
             } catch (RuntimeException failure) {
                 gm.sendPackets("droplist 리로드 실패: 이전 데이터 유지");
             }
-	//	} else if (arg.equalsIgnoreCase("오림주문서")) {	
-		//	L1OrimScrollEnchant.reload();
-		//	gm.sendPackets("오림 장신구 강화주문서 정보가 리로드 되었습니다.");
- 
+
 		} else if (arg.equalsIgnoreCase("창고이용")) {
             reloadDefinition(gm, "상점·창고 금지", () -> { NoShopAndWare.getInstance().reload(); return true; });
         }else if (arg.equalsIgnoreCase("노드랍")) {
@@ -5769,16 +5458,16 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 				gm.sendPackets("getback_restart 테이블이 리로드 되었습니다.");
 		 } else if (arg.equalsIgnoreCase("용드랍")) {
 			 RaidCompensatorLoader.reload();
-			gm.sendPackets("mjraid_compensators 테이블이 리로드 되었습니다.");	
+			gm.sendPackets("mjraid_compensators 테이블이 리로드 되었습니다.");
 		 } else if(arg.equalsIgnoreCase("버경")){
 			CBugRace.load_config();
-			gm.sendPackets("bug_race.properties가 리로드 되었습니다.");	
+			gm.sendPackets("bug_race.properties가 리로드 되었습니다.");
 		} else if(arg.equalsIgnoreCase("커스시간")){
 			MonsterParalyzeDelay.reload();
-			gm.sendPackets("monster_paralyze 테이블이 리로드 되었습니다.");				
+			gm.sendPackets("monster_paralyze 테이블이 리로드 되었습니다.");
 		}else if(arg.equalsIgnoreCase("자존심")){
 			PrideLoadManager.reload();
-			gm.sendPackets("pride_items 테이블/price_system.properties이 리로드 되었습니다.");			
+			gm.sendPackets("pride_items 테이블/price_system.properties이 리로드 되었습니다.");
 		} else if(arg.equalsIgnoreCase("맵아인")){
 			IncreaseEinhasadMap.reload();
 			gm.sendPackets("increase_einhasad_map 테이블이 리로드 되었습니다.");
@@ -5798,7 +5487,7 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
                         : "액션 리스너 리로드에 실패했습니다. 기존 설정을 유지합니다."));
             })) gm.sendPackets("액션 리스너 리로드를 시작하지 못했습니다.");
 		} else if(arg.equalsIgnoreCase("공지")){
-            gm.sendPackets(l1j.server.server.model.network.core.sc.packet.SC_CommonNews.reloadNotices()
+            gm.sendPackets(SC_CommonNews.reloadNotices()
                     ? "공지 스크립트 리로드 완료" : "공지 리로드 실패. 기존 설정 유지");
 		} else if(arg.equalsIgnoreCase("자동공지")){
 			gm.sendPackets(CAnnounceTimer.getInstance().reload()
@@ -5816,7 +5505,7 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 			gm.sendPackets(CRecipeDB.reload() ? "craftinfo.dat가 리로드 되었습니다."
 					: "craftinfo.dat를 리로드하지 못했습니다. 서버 로그를 확인하세요.");
 		} else if(arg.equalsIgnoreCase("인형인포")){
-			SC_ALCHEMY_DESIGN_ACK.load(); 
+			SC_ALCHEMY_DESIGN_ACK.load();
 			gm.sendPackets("alchemyinfo.dat가 리로드 되었습니다.");
 		} else if(arg.equalsIgnoreCase("제작엔피씨")){
             reloadDefinition(gm, "제작 NPC", SC_CRAFT_LIST_ALL_ACK::buildNpcCaches);
@@ -5830,8 +5519,8 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
                     CItemTriggerSkill.reload();
                     result = "방어구 발동 스크립트를 리로드했습니다.";
                 } catch (RuntimeException invalid) {
-                    java.util.logging.Logger.getLogger(BuilderCmdHandler.class.getName())
-                            .log(java.util.logging.Level.WARNING, "Armor trigger script reload failed", invalid);
+                    Logger.getLogger(BuilderCmdHandler.class.getName())
+                            .log(Level.WARNING, "Armor trigger script reload failed", invalid);
                     result = "방어구 발동 리로드에 실패했습니다. 기존 설정을 유지합니다.";
                 }
                 final String message = result;
@@ -5845,8 +5534,8 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
                     CChaoticWeaponDamage.reload();
                     result = "성향 무기 스크립트를 리로드했습니다.";
                 } catch (RuntimeException invalid) {
-                    java.util.logging.Logger.getLogger(BuilderCmdHandler.class.getName())
-                            .log(java.util.logging.Level.WARNING, "Chaotic weapon script reload failed", invalid);
+                    Logger.getLogger(BuilderCmdHandler.class.getName())
+                            .log(Level.WARNING, "Chaotic weapon script reload failed", invalid);
                     result = "성향 무기 리로드에 실패했습니다. 기존 설정을 유지합니다.";
                 }
                 final String message = result;
@@ -5869,7 +5558,7 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 		} else if(arg.equalsIgnoreCase("엔피씨마크")){
 			NpcMarkTable.reload();
 			gm.sendPackets("NpcMark 테이블이 리로드 되었습니다.");
-		} else if (arg.equalsIgnoreCase("엔피씨액션")) { 
+		} else if (arg.equalsIgnoreCase("엔피씨액션")) {
 			NPCTalkDataTable.reload();
 			gm.sendPackets("NpcAction 테이블이 리로드 되었습니다.");
 		} else if (arg.equalsIgnoreCase("엔피씨")) {
@@ -5900,7 +5589,7 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
                                 : "변신 정의 리로드에 실패했습니다. 기존 정의를 유지합니다.");
                     });
                 });
-            } catch (java.util.concurrent.RejectedExecutionException rejected) {
+            } catch (RejectedExecutionException rejected) {
                 SC_SystemMessage.send(gm, "변신 정의 리로드 요청을 처리하지 못했습니다.");
             }
 		} else if (arg.equalsIgnoreCase("용해제1")) {
@@ -5917,7 +5606,7 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 		} else if (arg.equalsIgnoreCase("물약회복")) {
 			CHealingPotion.reload();
 			gm.sendPackets("HealingPotion.xml 파일이 리로드 되었습니다.");
-		} else if (arg.equalsIgnoreCase("컨피그")) {			
+		} else if (arg.equalsIgnoreCase("컨피그")) {
 			Config.load();
 			gm.sendPackets("config 폴더에 파일이 리로드 되었습니다.");
 		} else if (arg.equalsIgnoreCase("스킬")) {
@@ -5932,18 +5621,18 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
                         }
                     });
                 });
-            } catch (java.util.concurrent.RejectedExecutionException rejected) {
+            } catch (RejectedExecutionException rejected) {
                 SC_SystemMessage.send(gm, "Skill 테이블 리로드 요청을 처리하지 못했습니다.");
             }
 		} else if (arg.equalsIgnoreCase("몹스킬")) {
 			MobSkillTable.reload();
 			gm.sendPackets("mobskill 테이블이 리로드 되었습니다.");
-		} else if (arg.equalsIgnoreCase("엔피씨액션")) { 
+		} else if (arg.equalsIgnoreCase("엔피씨액션")) {
 			NPCTalkDataTable.reload();
 			gm.sendPackets("NpcAction 테이블이 리로드 되었습니다.");
 		} else if (arg.equalsIgnoreCase("영자상점")) {
 			NpcShopManager.getInstance().reloadAndApply();
-			gm.sendPackets("영자상점 테이블이 리로드 되었습니다.");	
+			gm.sendPackets("영자상점 테이블이 리로드 되었습니다.");
 		}else if (arg.equalsIgnoreCase("레벨퀘스트")) {
 			CharactersGiftItemTable.reload();
 			gm.sendPackets("characters_levelup_item 테이블이 리로드 되었습니다.");
@@ -5988,17 +5677,14 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 				gm.sendPackets("리로드: 공성 데이터 로드에 실패했습니다. 서버 로그를 확인하세요.");
 			}
 		} else if (arg.equalsIgnoreCase("스폰리스트")){
-			
-			gm.sendPackets("[.엔피씨다운 몬스터 배치or삭제]를 이용하시길 바랍니다.");	
-//		} else if (arg.equalsIgnoreCase("엔스폰리스트")){
-//			NpcSpawnTable.getInstance().reload();
-//			gm.sendPackets("리로드: spawnlist_npc 테이블 리로드 되었습니다.");	
+
+			gm.sendPackets("[.엔피씨다운 몬스터 배치or삭제]를 이용하시길 바랍니다.");
 		} else if (arg.equalsIgnoreCase("엔스폰리스트")){
-			
-			gm.sendPackets("[.엔피씨다운 엔피씨 배치or삭제]를 이용하시길 바랍니다.");	
+
+			gm.sendPackets("[.엔피씨다운 엔피씨 배치or삭제]를 이용하시길 바랍니다.");
 		} else if (arg.equalsIgnoreCase("엔캐샵스폰리스트")){
 			NpcCashShopSpawnTable.reload();
-			gm.sendPackets("리로드: spawnlist_npc_cash_shop 테이블이 리로드 되었습니다.");	
+			gm.sendPackets("리로드: spawnlist_npc_cash_shop 테이블이 리로드 되었습니다.");
 		} else if (arg.equalsIgnoreCase("엔피씨채팅")){
 			gm.sendPackets(NpcChatTable.reload()
                     ? "리로드: npcchat 테이블이 리로드 되었습니다."
@@ -6012,10 +5698,7 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 					: "리로드: 문 데이터 로드에 실패했습니다. 기존 문 상태를 유지합니다."))) {
 				gm.sendPackets("리로드: 작업량이 많습니다. 잠시 후 다시 시도해 주세요.");
 			}
-//		} else if (arg.equalsIgnoreCase("벨런스")){
-//			gm.sendPackets("리로드: character_balance 테이블이 리로드 되었습니다.");
 		} else if (arg.equalsIgnoreCase("비기너")){
-		//} else if (arg.equalsIgnoreCase("신규지급템")){
 			Beginner.reload();
 			gm.sendPackets("초보 지급·기억 장소 스크립트 리로드 완료");
 		} else if (arg.equalsIgnoreCase("오토드랍")){
@@ -6033,14 +5716,6 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 					: "리로드: armor_set 로드에 실패했습니다. 기존 세트 효과를 유지합니다."))) {
 				gm.sendPackets("리로드: 작업량이 많습니다. 잠시 후 다시 시도해 주세요.");
 			}
-//		} else if (arg.equalsIgnoreCase("이벤트알람")) {
-//			try {
-//				CWorld.getInstance().broadcastPacketToAll(new SC_SystemMessage("\\f:보스알람시간이 재정비되었습니다." ));
-//				CWorld.getInstance().broadcastPacketToAll(new SC_SystemMessage("\\f:리스 후 보스알람시간표기가 리로드됩니다." ));
-//				
-//			} catch (Exception e) {
-//				e.printStackTrace();
-//			}
 		} else if (arg.equalsIgnoreCase("지배보스")) {
 			if (!CWorldWork.tryExecute(() -> {
 				boolean applied = DominanceDataLoader.Reload();
@@ -6053,31 +5728,31 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 			})) gm.sendPackets("보스 일정 리로드 요청을 처리할 수 없습니다.");
 		} else if (arg.equalsIgnoreCase("답장")) {
 			gm.sendPackets(reloadLetterTemplates() ? "편지 양식 스크립트 리로드 완료" : "편지 양식 리로드 실패. 기존 설정 유지");
-		} else if(arg.equalsIgnoreCase("마법딜")){			
+		} else if(arg.equalsIgnoreCase("마법딜")){
 			gm.sendPackets(CSpriteTimingTable.getInstance().reloadSpellDelayInformation()
 					? "MagicDelay 테이블을 리로드했습니다." : "MagicDelay 리로드 실패. 이전 값을 유지합니다.");
 		} else if(arg.equalsIgnoreCase("광역마법")){
             reloadDefinition(gm, "광역마법", EffectModelLoader::reloadNow);
         } else if (arg.equalsIgnoreCase("맵")) {
-            reloadDefinition(gm, "맵 이름·드롭률·스폰 배율", () -> { l1j.server.server.datatables.MapsTable.reload(); return true; });
+            reloadDefinition(gm, "맵 이름·드롭률·스폰 배율", () -> { MapsTable.reload(); return true; });
         } else if (arg.equalsIgnoreCase("랜덤던전")) {
-            reloadDefinition(gm, "랜덤 던전", () -> { l1j.server.server.model.DungeonRandom.reload(); return true; });
+            reloadDefinition(gm, "랜덤 던전", () -> { DungeonRandom.reload(); return true; });
         } else if (arg.equalsIgnoreCase("유저텔레포트")) {
-            reloadDefinition(gm, "유저 텔레포트", () -> { l1j.server.server.datatables.MapUserTeleportTable.reload(); return true; });
+            reloadDefinition(gm, "유저 텔레포트", () -> { MapUserTeleportTable.reload(); return true; });
         } else if (arg.equalsIgnoreCase("몹그룹")) {
-            reloadDefinition(gm, "몬스터 그룹", () -> { l1j.server.server.model.npc.spawn.group.MobGroupTable.reload(); return true; });
+            reloadDefinition(gm, "몬스터 그룹", () -> { MobGroupTable.reload(); return true; });
         } else if (arg.equalsIgnoreCase("혈맹버프")) {
-            reloadDefinition(gm, "혈맹 버프", l1j.server.server.datatables.ClanBuffTable::reload);
+            reloadDefinition(gm, "혈맹 버프", ClanBuffTable::reload);
         } else if (arg.equalsIgnoreCase("거래금지")) {
-            reloadDefinition(gm, "거래 금지", () -> { l1j.server.server.datatables.NoTradable.getInstance().reload(); return true; });
+            reloadDefinition(gm, "거래 금지", () -> { NoTradable.getInstance().reload(); return true; });
         } else if (arg.equalsIgnoreCase("마법방어")) {
             reloadDefinition(gm, "마법 방어", () -> { GameUtils.loadSpellDef(); return true; });
         } else if (arg.equalsIgnoreCase("글루디오")) {
-            reloadDefinition(gm, "글루디오 던전 스폰", () -> l1j.server.server.model.world.instance.dungeon.gludio.CGludioDungeon.getInstance().reloadSpawns());
+            reloadDefinition(gm, "글루디오 던전 스폰", () -> CGludioDungeon.getInstance().reloadSpawns());
         } else if (arg.equalsIgnoreCase("펫분류") || arg.equalsIgnoreCase("펫속성") || arg.equalsIgnoreCase("펫클래스")) {
-            reloadDefinition(gm, "펫 클래스·분류·속성(재소환 후 적용)", () -> { l1j.server.server.model.character.companion.basic.classinfo.CompanionClassInfo.do_load(); return true; });
+            reloadDefinition(gm, "펫 클래스·분류·속성(재소환 후 적용)", () -> { CompanionClassInfo.do_load(); return true; });
         } else if (arg.equalsIgnoreCase("펫클래스스킬")) {
-            reloadDefinition(gm, "펫 클래스별 스킬", () -> { l1j.server.server.model.character.companion.basic.skills.CompanionClassSkillInfo.do_load(); return true; });
+            reloadDefinition(gm, "펫 클래스별 스킬", () -> { CompanionClassSkillInfo.do_load(); return true; });
         } else if(arg.equalsIgnoreCase("신규보호몬스터")){
 			UserProtectMonsterTable.getInstance().reload();
 			gm.sendPackets("신규보호몬스터 테이블이 리로드 되었습니다.");
@@ -6104,7 +5779,7 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 			gm.sendPackets("영자상점 .영자상점물품 .무기인챈정보 .방어구인챈정보");
 			gm.sendPackets("악세인챈정보 .웨폰데미지 .스킬확률 .키링크밸런스");
 			gm.sendPackets(".리로드 npcai / .리로드 순찰경로");
-		}		
+		}
 	}
 
 	private static void BuilderCmd_buff_by_id(
@@ -6174,9 +5849,6 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 				return;
 			}
 
-			/*
-			 * "나"는 Collection 만들 필요 없음.
-			 */
 			if (selfOnly) {
 				BuilderCastBuff(
 						pc,
@@ -6206,7 +5878,6 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 							+ " [전체, 나] [스킬아이디] [시간] 라고 입력해 주세요. ");
 		}
 	}
-
 
 	private static void BuilderCastBuff(
 			User target,
@@ -6269,7 +5940,7 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 				GameServer.getInstance(). abortShutdown();
 				return;
 			}
-			
+
 			int sec = Math.max(5, Integer.parseInt(arg));
 			GameServer.getInstance(). shutdownWithCountdown(sec);
 		} catch (Exception e) {
@@ -6373,20 +6044,10 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 		}
 	}
 
-
-	
-
-	
-
-	
-
-
 	static private String BuilderQueryCClass( String ip )
 	{
 		return ip.substring(0, ip.lastIndexOf('.'));
 	}
-
-
 
 	private static void BuilderCmd_query_character(User pc, String cmdName, String arg) {
 		try
@@ -6396,41 +6057,41 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 			if (target != null) {
 				long totalAdena = 0;
 				CUserSocket client = target.getNetConnection();
-				
+
 				if (client == null)
 				{
 					SC_SystemMessage.send(pc, "접속중이지 않은 캐릭터에 대해 조회할 수 없습니다.");
 					return;
 				}
-				
+
 				String cClass = BuilderQueryCClass(client.getIp());
 
 				Collection<User> pcs = CWorld.getInstance().getAllPlayers();
 
 				for (User otherPc : pcs) {
-					
+
 					if (otherPc.getNetConnection() != null)
 					{
 						String otherPcIp = otherPc.getNetConnection().getIp();
-						
+
 						if(cClass.equals(BuilderQueryCClass(otherPcIp)))
 						{
 							totalAdena += BuilderQueryPrintInfo(pc, otherPc, otherPcIp);
 						}
 					}
 				}
-				
+
 				SC_SystemMessage.send(pc, "모든 계정내의 아데나 총합계는 [" + totalAdena + "] 입니다.");
-				
+
 			} else {
 				SC_SystemMessage.send(pc, "그러한 이름의 캐릭터는 월드내에는 존재하지 않습니다. ");
 			}
-			
+
 		} catch (Exception e) {
 			SC_SystemMessage.send(pc, cmdName + " [캐릭터명] 으로 입력해 주세요. ");
 		}
 	}
-	
+
 	private static long BuilderQueryPrintInfo(User master, User pc, String ip)
 	{
 		Connection conn = null;
@@ -6454,7 +6115,7 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 			SQLUtil.close(pstm);
 			SQLUtil.close(conn);
 		}
-		
+
 		try {
 
 			conn = DatabaseFactory.getInstance().getConnection();
@@ -6471,9 +6132,9 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 			SQLUtil.close(pstm);
 			SQLUtil.close(conn);
 		}
-	
+
 		SC_SystemMessage.send(master, ip + "에서 [" + pc.getName() + "]가 현재 접속중이며 계정 창고 아데나는 [" + storageAdena + "] 캐릭 내 아데나 총 합은 [" + characterAdena + "] 입니다.");
-		
+
 		return storageAdena + characterAdena;
 	}
 
@@ -6487,12 +6148,12 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 				int y = pc.getY() + 2;
 				short map = pc.getMapId();
 				User[] players = party.getMembers();
-				try(var shared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
+				try(var shared=new CAsyncSendConstBuffer(
        SC_SystemMessage.nativeWriter("메티스님께서 소환하였습니다."),Integer.MIN_VALUE,Integer.MAX_VALUE)) {
 for (User pc2 : players) {
 					try {
 						pc2.TeleportToLocation(x, y, map, 5, 169, true, false);
-						l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(shared,pc2);
+						CSharedBroadcast.sendRecipient(shared,pc2);
 					} catch (Exception e) {
 						_log.log(Level.SEVERE, "", e);
 					}
@@ -6512,11 +6173,6 @@ for (User pc2 : players) {
 			String name = st.nextToken();
 			int letter_id = Integer.parseInt(st.nextToken());
 
-		/*	if (!pc.getName().equalsIgnoreCase("메티스") && !pc.getName().equalsIgnoreCase("카시오페아") && !pc.getName().equalsIgnoreCase("미소피아") && !pc.getName().equalsIgnoreCase("운영자")) {
-				SC_SystemMessage.send(pc, "운영자가 성립되지 않았습니다.");
-				return;
-			}*/
-			
 			if(name != null){
 				BuilderLetter_WritePrivateMail(pc, name, letter_id);
 			}
@@ -6524,15 +6180,14 @@ for (User pc2 : players) {
 			SC_SystemMessage.send(pc, cmdName + " [캐릭터명] [번호] 입력해 주세요.");
 		}
 	}
-	/** 개인편지 자동으로 보내기 **/
 	private record LetterTemplate(String subject, String content) {}
-    private static volatile java.util.Map<Integer, LetterTemplate> letterDefinitions;
+    private static volatile Map<Integer, LetterTemplate> letterDefinitions;
 
     private static synchronized boolean reloadLetterTemplates() {
-        var loaded = new java.util.HashMap<Integer, LetterTemplate>();
+        var loaded = new HashMap<Integer, LetterTemplate>();
         try (var rows = CDefinitionScript.open("letter_command")) {
             while (rows.next()) loaded.put(rows.getInt("id"), new LetterTemplate(rows.getString("subject"), rows.getString("content")));
-            letterDefinitions = java.util.Map.copyOf(loaded);
+            letterDefinitions = Map.copyOf(loaded);
             return true;
         } catch (Exception e) {
             _log.log(Level.WARNING, "Letter template reload failed", e);
@@ -6540,11 +6195,11 @@ for (User pc2 : players) {
         }
     }
 
-    private static java.util.Map<Integer, LetterTemplate> letterTemplates() {
+    private static Map<Integer, LetterTemplate> letterTemplates() {
         var current = letterDefinitions;
         if (current != null) return current;
         synchronized (BuilderCmdHandler.class) {
-            if (letterDefinitions == null && !reloadLetterTemplates()) return java.util.Map.of();
+            if (letterDefinitions == null && !reloadLetterTemplates()) return Map.of();
             return letterDefinitions;
         }
     }
@@ -6555,10 +6210,10 @@ for (User pc2 : players) {
             SC_SystemMessage.send(sender, "편지를 받을 캐릭터를 찾을 수 없습니다.");
             return;
         }
-        final l1j.server.server.model.network.core.connection.CUserSocket session=sender.getNetConnection();
+        final CUserSocket session=sender.getNetConnection();
         final int stamp=sender.getSessionStamp();
         final String senderName=sender.getName();
-        l1j.server.server.storage.CacheD.getInstance().submitDbJobOrdered(sender.getId(),()->{
+        CacheD.getInstance().submitDbJobOrdered(sender.getId(),()->{
             if(session==null || !session.isConnected() || session.getActiveChar()!=sender
                     || sender.getSessionStamp()!=stamp)return;
             try {
@@ -6570,7 +6225,7 @@ for (User pc2 : players) {
                         senderName,receiverName,receiverId,0,subject,content,sender,()->{
                             SC_SystemMessage.send(sender,receiverName+"님께 편지를 보냈습니다.");
                             if(CWorld.getInstance().findObject(receiverId) instanceof User target)
-                                l1j.server.server.model.network.thread.CIOThreadCallback.getInstance()
+                                CIOThreadCallback.getInstance()
                                 .completeWarehouseMove(target,target.getSessionStamp(),
                                     ()->BuilderLetter_sendMessageToReceiver(target,sender,0,50),failure->{});
                         });
@@ -6586,7 +6241,7 @@ for (User pc2 : players) {
 		if (receiver != null && receiver.getOnlineStatus() != 0) {
 			BuilderLetter_LetterList(receiver, type, MAILBOX_SIZE);
 			SC_SkillSound.send(receiver, receiver.getId(), 1091);
-			SC_ServerMessage.send(receiver, 428); // 편지가 도착했습니다.
+			SC_ServerMessage.send(receiver, 428);
 			PostUtil.SendList(sender, type, MAILBOX_SIZE);
 			return;
 		}
@@ -6595,12 +6250,6 @@ for (User pc2 : players) {
 	private static void BuilderCmd_level_present(User pc, String cmdName, String arg) {
 		SC_SystemMessage.send(pc, "렙선물은 오프라인 창고 원자 처리 검증 전까지 중지합니다. .전체선물 또는 .선물을 이용하십시오.");
 	}
-
-
-
-
-
-
 
 	private static void BuilderCmd_impact_npc(User pc, String cmdName, String arg) {
 		BuilderSpawnImpact(pc, true, arg);
@@ -6614,7 +6263,7 @@ for (User pc2 : players) {
 		private User _pc = null;
 		private int _sprid;
 		private int _count;
-		
+
 		public BuilderSkillGfxTask(User pc, int sprid, int count) {
 			_pc = pc;
 			_sprid = sprid;
@@ -6640,17 +6289,16 @@ for (User pc2 : players) {
 		}
 
 	}
-	
 
 	private static void BuilderCmd_skill_gfx(User pc, String cmdName, String arg) {
 		try {
 			StringTokenizer st = new StringTokenizer(arg);
 			int sprid = Integer.parseInt(st.nextToken(), 10);
 			int count = Integer.parseInt(st.nextToken(), 10);
-			
+
 			BuilderSkillGfxTask spr = new BuilderSkillGfxTask(pc, sprid, count);
 			CWorldWork.execute(spr);
-			
+
 		} catch (Exception e) {
 			SC_SystemMessage.send(pc, cmdName + " [castgfx] 라고 입력해 주세요. ");
 		}
@@ -6662,11 +6310,11 @@ for (User pc2 : players) {
 			String				sname	= st.nextToken();
 			if(sname == null || sname.equalsIgnoreCase(""))
 				throw new Exception("");
-			
+
 			Integer reason = SC_LoginResult.banServerCodes.get(Integer.parseInt(st.nextToken()));
 			if(reason == null)
 				throw new Exception("");
-			
+
 			User target = CWorld.getInstance().getPlayer(sname);
 			IpTable iptable = IpTable.getInstance();
 			if (target != null) {
@@ -6674,14 +6322,13 @@ for (User pc2 : players) {
 					SC_SystemMessage.send(pc, "운영자는 벤처리 되지않습니다.");
 					return;
 				}
-				Account.ban(target.getAccountName(), reason); // 계정을 BAN시킨다.
-				
+				Account.ban(target.getAccountName(), reason);
+
 				if(!iptable.isBannedIp(target.getNetConnection().getIp()))
-					iptable.banIp(target.getNetConnection().getIp()); // BAN 리스트에IP를 추가한다.
+					iptable.banIp(target.getNetConnection().getIp());
 				else
 					SC_SystemMessage.send(pc, " 이미등록된 아이피 : " + target.getNetConnection().getIp());
 				SC_SystemMessage.send(pc, (new StringBuilder()).append(target.getName()).append(" 를 영구 추방 했습니다. ").toString());
-				
 
 			} else {
 				String name = BuilderPowerKickLoadCharacter(sname);
@@ -6695,7 +6342,7 @@ for (User pc2 : players) {
 						else
 							SC_SystemMessage.send(pc, name + " 이미등록된 아이피 : " + nc);
 					}
-					
+
 					SC_SystemMessage.send(pc, name + " 를 계정압류 하였습니다.");
 				}
 			}
@@ -6705,8 +6352,6 @@ for (User pc2 : players) {
 		}
 	}
 
-
-	
 	private static String BuilderPowerKickLoadCharacter(String charName) {
 		Connection con = null;
 		PreparedStatement pstm = null;
@@ -6736,7 +6381,7 @@ for (User pc2 : players) {
 		private User _pc = null;
 		private int _sprid;
 		private int _count;
-		
+
 		public BuilderEffectGfxTask(User pc, int sprid, int count) {
 			_pc = pc;
 			_sprid = sprid;
@@ -6746,14 +6391,14 @@ for (User pc2 : players) {
 		@Override
 		public void run() {
 			for (int i = _sprid; i <= _count; i++) {
-				try {				
-					
-				if(BuilderCmdHandler.getInstance().Stop){				
+				try {
+
+				if(BuilderCmdHandler.getInstance().Stop){
 					SC_SystemMessage.send(_pc, "이펙트 번호: "+i+"");
-					SC_SkillSound.send(_pc, _pc.getId(), i);			
+					SC_SkillSound.send(_pc, _pc.getId(), i);
 					Thread.sleep(1000);
 				}else{
-					break;	
+					break;
 				}
 				} catch (Exception exception) {
 					break;
@@ -6761,7 +6406,6 @@ for (User pc2 : players) {
 			}
 		}
 	}
-	
 
 	private static void BuilderCmd_skill_effect(User pc, String cmdName, String arg) {
 		try {
@@ -6775,8 +6419,6 @@ for (User pc2 : players) {
 		}
 	}
 
-
-
 	private static void BuilderCmd_hp_bar(
 			User pc,
 			String cmdName,
@@ -6788,16 +6430,8 @@ for (User pc2 : players) {
 					CSkillId.GMSTATUS_HPBAR,
 					0);
 
-			/*
-			 * HP BAR 전용 300ms wheel task 시작.
-			 * 일반 PC에는 task 자체가 존재하지 않는다.
-			 */
 			CIOThreadCallback.getInstance().startHpBar(pc);
 
-			/*
-			 * 켜는 순간에는 다음 300ms를 기다리지 않고
-			 * 현재 화면의 HP BAR를 즉시 한 번 보낸다.
-			 */
 			for (CWorldObject obj : pc.getKnownObjects()) {
 				if (User.isHpBarTarget(obj)) {
 					SC_HPMeter.send(pc, (CCreature) obj);
@@ -6806,19 +6440,11 @@ for (User pc2 : players) {
 
 		} else if (arg.equalsIgnoreCase("끔")) {
 
-			/*
-			 * 먼저 recurring task를 끊는다.
-			 * 이후 HP BAR 제거 패킷을 보낸 뒤
-			 * 다음 tick에서 다시 살아나는 것을 막는다.
-			 */
 			CIOThreadCallback.getInstance().stopHpBar(pc);
 
 			pc.removeSkillEffect(
 					CSkillId.GMSTATUS_HPBAR);
 
-			/*
-			 * 현재 클라이언트에 남아 있는 HP BAR 즉시 삭제.
-			 */
 			for (CWorldObject obj : pc.getKnownObjects()) {
 				if (User.isHpBarTarget(obj)) {
 					SC_HPMeter.send(pc, obj.getId(), 0xFF, 0xFF);
@@ -6831,9 +6457,6 @@ for (User pc2 : players) {
 		}
 	}
 
-
-
-	// Both display commands use the same action lookup and timer callback.
 	private static void BuilderSpawnImpact(User pc, boolean attack, String arg) {
 		try {
 			StringTokenizer st = new StringTokenizer(arg);
@@ -6952,8 +6575,8 @@ for (User pc2 : players) {
 					target.getName() + ": 요청 실패 또는 인벤토리 처리 중입니다.");
 		});
 	}
-	private static l1j.server.server.model.inventory.CInventoryTransaction builderItemTransaction(User target) {
-		return l1j.server.server.model.inventory.CInventoryTransaction.begin(target,
+	private static CInventoryTransaction builderItemTransaction(User target) {
+		return CInventoryTransaction.begin(target,
 				CacheD.accountOrderKey("$builder-item", target.getId()));
 	}
 	private static void builderValidateGrant(CItemConstInfo template, int count, int enchant, int attribute, int bless) {
@@ -6963,7 +6586,7 @@ for (User pc2 : players) {
 				|| !AccessoryEnchantCap.canCreate(template.getItemId(), enchant)
 				|| (bless != 0 && bless != 129)) throw new IllegalArgumentException("Invalid GM item grant");
 	}
-	private static void builderStageGrant(l1j.server.server.model.inventory.CInventoryTransaction tx,
+	private static void builderStageGrant(CInventoryTransaction tx,
 			CItemConstInfo template, int count, int enchant, int attribute, int bless) {
 		builderValidateGrant(template, count, enchant, attribute, bless);
 		final CItem image = new CItem(template, count);

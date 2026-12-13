@@ -1,10 +1,11 @@
+// 개인 순위와 순위별 버프 등급을 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.classinfo.EClassesType;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.network.core.connection.CUserSocket;
@@ -12,9 +13,6 @@ import l1j.server.server.model.rank.buff.RankBuff;
 import l1j.server.server.model.rank.loader.RankLoadManager;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Ranker.Ranker;
 
-/**
- * SC_TOP_RANKER_NOTI (0x0089) — 개인 랭킹 상태 + 랭킹 버프
- */
 public class SC_TOP_RANKER_NOTI extends ProtoPacket implements Comparable<SC_TOP_RANKER_NOTI> {
 
     private static final double _expError = 0.05D;
@@ -24,10 +22,8 @@ public class SC_TOP_RANKER_NOTI extends ProtoPacket implements Comparable<SC_TOP
         return diff < ((double)e2 * _expError);
     }
 
-    /** 순위 → 버프등급 매핑 (인덱스=순위, 값=버프레벨) */
     private static final int[] _rank2RankLevel;
 
-    /** 버프레벨 → 스킬ID (인덱스=버프레벨) */
     private static final int[] RANK_BUFF_SKILLS;
 
     static{
@@ -54,7 +50,7 @@ public class SC_TOP_RANKER_NOTI extends ProtoPacket implements Comparable<SC_TOP
         RANK_BUFF_SKILLS[7] = CSkillId.RANK_BUFF_7;
         RANK_BUFF_SKILLS[8] = CSkillId.RANK_BUFF_8;
         RANK_BUFF_SKILLS[9] = CSkillId.RANK_BUFF_9;
-        
+
     }
 
     private static void setRange(int[] arr, int from, int to, int level){
@@ -62,7 +58,6 @@ public class SC_TOP_RANKER_NOTI extends ProtoPacket implements Comparable<SC_TOP
             arr[i] = level;
     }
 
-    /** 캐릭이 현재 보유중인 랭킹버프 스킬 레벨 (없으면 0) */
     private static int heldRankBuffLevel(User pc){
         for(int lv = 1; lv <= 9; lv++){
             if(pc.hasSkillEffect(RANK_BUFF_SKILLS[lv]))
@@ -79,11 +74,10 @@ public class SC_TOP_RANKER_NOTI extends ProtoPacket implements Comparable<SC_TOP
         return 0;
     }
 
-    // ── 데이터 ──
     private int _objectId;
     private volatile User _characterInstance;
     private volatile int _exp;
-    private volatile int _level = Integer.MAX_VALUE; // existing blank rows fill unused client slots
+    private volatile int _level = Integer.MAX_VALUE;
     private int _rankExp;
     private volatile int _class;
     private Ranker _total_ranker;
@@ -93,11 +87,8 @@ public class SC_TOP_RANKER_NOTI extends ProtoPacket implements Comparable<SC_TOP
     private boolean _almost_upper_class;
     private boolean _almost_lower_class;
 
-    // ── has 플래그 ──
     private boolean _hasTotalRanker, _hasClassRanker;
     private boolean _hasUpperTotal, _hasLowerTotal, _hasUpperClass, _hasLowerClass;
-
-    // ────────────── 팩토리 ──────────────
 
     public static SC_TOP_RANKER_NOTI newInstance(User pc){
         SC_TOP_RANKER_NOTI noti = newInstance();
@@ -174,16 +165,6 @@ public class SC_TOP_RANKER_NOTI extends ProtoPacket implements Comparable<SC_TOP
         return new SC_TOP_RANKER_NOTI();
     }
 
-    // ────────────── 버프 정합화 (단일 진입점) ──────────────
-
-    /**
-     * rating 기준으로 캐릭터의 랭킹버프/스탯 상태를 정합화.
-     * 접속/재접속/주기갱신 어디서 불려도 항상 같은 결과.
-     *   rating == 보유스킬  → 무시 (정합)
-     *   rating != 보유스킬  → 틀린 것 제거 후 올바른 것 부여
-     * rating == 0 → 버프가 있으면 제거만. rating이 나중에 부여되면
-     *              다음 syncBuff에서 자동 부여된다.
-     */
     public void syncBuff(){
         User pc = _characterInstance;
         if(pc == null)
@@ -198,31 +179,26 @@ public class SC_TOP_RANKER_NOTI extends ProtoPacket implements Comparable<SC_TOP
         int classGfx = EClassesType.fromGfx(pc.getClassId()).toInt();
 
         if(held != 0)
-            RankBuff.remove(pc, held, classId, classGfx);   
+            RankBuff.remove(pc, held, classId, classGfx);
         if(currentRating != 0)
             RankBuff.apply(pc, currentRating, classId, classGfx);
     }
 
-    /** 주기갱신 — 기존 호출부 호환 */
     public void buff(){
         if(!RankLoadManager.MRK_SYS_ISON)
             return;
         syncBuff();
     }
 
-    /** 접속 — 기존 호출부 호환 */
     public void onBuff(){
         syncBuff();
     }
 
-    /** 명시적 해제 — rating 0 처리 후 정합화 */
     public void offBuff(){
         _total_ranker.set_rating(0);
         _class_ranker.set_rating(0);
         syncBuff();
     }
-
-    // ────────────── 랭킹 갱신 로직 ──────────────
 
     public boolean isInRank(){
         final User pc = _characterInstance;
@@ -291,8 +267,6 @@ public class SC_TOP_RANKER_NOTI extends ProtoPacket implements Comparable<SC_TOP
         _almost_lower_class = false;
     }
 
-    // ────────────── getter/setter ──────────────
-
     public int get_objectId(){ return _objectId; }
     public void set_objectId(int val){ _objectId = val; }
 
@@ -302,7 +276,6 @@ public class SC_TOP_RANKER_NOTI extends ProtoPacket implements Comparable<SC_TOP
             OnLogout(_characterInstance);
             return;
         }
-        // Share the session check with OnLogout's lock so a late refresh cannot reattach it.
         if (pc.isLogoutStarted()) return;
         _level = pc.getLevel();
         _exp = pc.getExp();
@@ -311,7 +284,6 @@ public class SC_TOP_RANKER_NOTI extends ProtoPacket implements Comparable<SC_TOP
     }
 
     public synchronized void OnLogout(User pc) {
-        // A delayed logout for an earlier session cannot detach its replacement.
         if (pc == null || _characterInstance != pc) return;
         _exp = pc.getExp();
         _level = pc.getLevel();
@@ -354,14 +326,11 @@ public class SC_TOP_RANKER_NOTI extends ProtoPacket implements Comparable<SC_TOP
     public boolean get_almost_lower_class(){ return _almost_lower_class; }
     public void set_almost_lower_class(boolean val){ _hasLowerClass = true; _almost_lower_class = val; }
 
-    // ────────────── 직렬화 ──────────────
-
     @Override
     public int msgId() { return ProtoMsg.SC_TOP_RANKER_NOTI; }
 
     @Override
     protected void body(ProtoWriter w) {
-        // Object ID, session, experience and class are server metadata, not wire fields.
         writeFields(w, 0, null, 0, 0, _total_ranker, _class_ranker,
                 _almost_upper_total, _almost_lower_total, _almost_upper_class, _almost_lower_class,
                 _hasTotalRanker, _hasClassRanker, _hasUpperTotal, _hasLowerTotal, _hasUpperClass, _hasLowerClass);
@@ -372,8 +341,6 @@ public class SC_TOP_RANKER_NOTI extends ProtoPacket implements Comparable<SC_TOP
         return Integer.compare(o.get_exp(), get_exp());
     }
 
-
-    /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(
             ProtoWriter w, int _objectId, User _characterInstance, int _exp, int _class, Ranker _total_ranker,
             Ranker _class_ranker, boolean _almost_upper_total, boolean _almost_lower_total, boolean _almost_upper_class,

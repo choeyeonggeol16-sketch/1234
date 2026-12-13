@@ -1,10 +1,11 @@
+// 확장 메시지의 전송 버퍼를 준비하고 작성을 마치면 전송한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
+import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 
 public final class Proto {
 
@@ -15,7 +16,6 @@ public final class Proto {
 		pc.sendPackets(packet);
 	}
 
-    /** Begin an ordinary pooled direct frame; maxWireBytes includes its 2-byte header. */
     public static ProtoWriter begin(User pc, int messageId, int maxWireBytes) {
         return pc == null ? null : begin(pc.getNetConnection(), messageId, maxWireBytes);
     }
@@ -40,7 +40,6 @@ public final class Proto {
         }
     }
 
-    /** Finish the protobuf trailer before transferring this lease to the FIFO. */
     public static boolean commit(ProtoWriter writer) {
         if (writer == null || writer.directFrame == null) return false;
         final CUserSocket connection = writer.directConnection;
@@ -56,7 +55,6 @@ public final class Proto {
         }
     }
 
-    /** Safe in a caller's finally, including after commit or a rejected commit. */
     public static void abort(ProtoWriter writer) {
         if (writer == null || writer.directFrame == null) return;
         final CUserSocket connection = writer.directConnection;
@@ -69,7 +67,6 @@ public final class Proto {
         return (int) Math.max(7L, Math.min(65535L, bytes));
     }
 
-    /** The caller may retain the body for persistence. Copy it into the owned SEND frame once. */
     public static boolean sendBody(User pc, int messageId, byte[] body) {
         if (pc == null || body == null || body.length > 65535 - 7) return false;
         final ProtoWriter writer = begin(pc, messageId, body.length + 7);
@@ -86,7 +83,6 @@ public final class Proto {
         return pc != null && sendRaw(pc.getNetConnection(), encoded);
     }
 
-    /** Cached bytes already include opcode/message ID/trailer; no Raw wrapper. */
     public static boolean sendRaw(CUserSocket client, byte[] encoded) {
         if (encoded == null || encoded.length == 0 || encoded.length > 65533
                 || client == null || !client.isConnected()) return false;

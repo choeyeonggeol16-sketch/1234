@@ -1,13 +1,9 @@
+// 업적 달성 조건별 진행도를 담는다.
 package l1j.server.server.packets.Protocol.MainServer.Proto.MonsterBook;
 
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoReader;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
 
-/**
- * CriteriaProgress — 도감 기준 진행도 (구 generated 대체: 도메인 + 서브메시지 코덱)
- * wire: [1]=criteria_id uint32, [2]=quantity uint64
- * 사용처: SC_CRITERIA_UPDATE_NOTI, SC_ADD_CRITERIA_PROGRESS_BATCH, UserCard(DB blob)
- */
 public final class CriteriaProgress {
     public static CriteriaProgress newInstance(int criteriaId){
         CriteriaProgress p = new CriteriaProgress();
@@ -41,7 +37,6 @@ public final class CriteriaProgress {
         return _quantity;
     }
 
-    // ── 서브메시지 코덱 ──
     public void saveBody(ProtoWriter w){
         if(_hasCriteriaId)
             w.uint32(1, _criteriaId);
@@ -49,7 +44,6 @@ public final class CriteriaProgress {
             w.uint64(2, _quantity);
     }
 
-    /** 구로 저장된 DB blob도 그대로 읽힘 (protobuf 표준) */
     public static CriteriaProgress loadFrom(ProtoReader r){
         CriteriaProgress p = new CriteriaProgress();
         while(!r.isAtEnd()){

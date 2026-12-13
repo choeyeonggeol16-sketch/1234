@@ -1,7 +1,8 @@
+// 혈맹 가입 요청을 처리한다.
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.server.model.CReplyChecker;
 import l1j.server.server.model.CPledge;
+import l1j.server.server.model.CReplyChecker;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
@@ -52,9 +53,6 @@ public final class CS_JoinPledge {
             return;
         }
 
-        /*
-         * 상대방이 군주 또는 수호기사인지 확인.
-         */
         if (!target.isCrown()
                 && target.getClanRank()
                         != CPledge.수호) {
@@ -84,9 +82,6 @@ public final class CS_JoinPledge {
             return;
         }
 
-        /*
-         * 이미 혈맹 가입 상태인 경우.
-         */
         final int playerClanId =
                 player.getClanid();
 
@@ -126,8 +121,6 @@ public final class CS_JoinPledge {
             }
         }
 
-        // Reserve the request before the ordered DB read; the owner callback
-        // decides automatic/manual admission only after revalidating both PCs.
         if (!CReplyChecker.AttachReplyChecker(player, target, clan)) {
             SC_SystemMessage.send(player, "혈맹 가입 승인 대기 중이거나 요청할 수 없는 상태입니다.");
         }

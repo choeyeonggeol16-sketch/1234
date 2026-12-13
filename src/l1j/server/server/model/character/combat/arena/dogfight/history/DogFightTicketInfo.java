@@ -1,3 +1,4 @@
+// 투견 경기 코너별 투표권 수량과 명칭을 보관한다.
 package l1j.server.server.model.character.combat.arena.dogfight.history;
 
 import l1j.server.server.model.character.combat.arena.dogfight.DogFightSettings;
@@ -12,7 +13,7 @@ public class DogFightTicketInfo {
     private String m_corner_name;
     private volatile int m_ticket_count;
     private volatile double m_dividend;
-    private volatile long m_price; 
+    private volatile long m_price;
     private CItemConstInfo m_template;
     private double m_win_rate;
     private DogFightTicketInfo(){}
@@ -68,11 +69,6 @@ public class DogFightTicketInfo {
         return this;
     }
 
-    /**
-     * 배당 = 총풀 / 이 코너 풀 (패리뮈추엘).
-     * 계산값이 LIMIT_DIVIDEND 초과 시에만 상한 적용 
-     * → 지급액은 항상 총풀 이하 → 집 구조적으로 적자 불가능.
-     */
     public void update_ticket_dividend(int total_price){
     	long price = m_price;
     	if(price <= 0){
@@ -81,7 +77,7 @@ public class DogFightTicketInfo {
     	}
     	double calculated = (double)total_price / (double)price;
     	if(calculated > DogFightSettings.LIMIT_DIVIDEND){
-    		calculated = DogFightSettings.LIMIT_DIVIDEND; 
+            calculated = DogFightSettings.LIMIT_DIVIDEND;
     	}
     	m_dividend = calculated;
     }

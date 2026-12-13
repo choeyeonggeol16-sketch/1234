@@ -1,8 +1,8 @@
+// 제작 데이터를 읽어 항목별로 등록한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto.Craft;
 
 import l1j.server.server.packets.Protocol.MainServer.Proto.CRecipeDB;
 
-/** Existing entry point for callers that load the pack's craftinfo.dat. */
 public final class CraftLoader {
     private CraftLoader() {}
 

@@ -1,13 +1,16 @@
+// 혈맹별 순위를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
 
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
-import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
-import java.io.IOException;
-import java.util.ArrayList;
-import java.util.List;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.rank.CPledgeRanking.RankData;
 import l1j.server.server.utils.BinaryOutputStream;
 
@@ -31,7 +34,7 @@ public final class SC_RankingClan {
                 final BinaryOutputStream os = new BinaryOutputStream();
                 try {
                     final String name = data.getClanName();
-                    final java.util.Date date = data.getDate();
+                    final Date date = data.getDate();
                     os.writeC(0x08);
                     os.writeBit(data.getCurrentR());
                     os.writeC(0x10);

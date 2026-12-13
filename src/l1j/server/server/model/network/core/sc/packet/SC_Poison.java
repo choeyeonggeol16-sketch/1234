@@ -1,8 +1,9 @@
+// 대상에게 적용된 중독 상태를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CCreature;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -39,7 +40,7 @@ public static boolean send(CUserSocket client, int objectId, int type) {
     }
 
     public static void broadcast(CCreature anchor, int objectId, int type) {
-        if (anchor == null) return; 
+        if (anchor == null) return;
         if(type < 0 || type > 2)return;
         CSharedBroadcast.sendFormatted(
                 anchor, CSharedBroadcast.FORMAT_POISON,
@@ -47,7 +48,7 @@ public static boolean send(CUserSocket client, int objectId, int type) {
     }
 
     public static void broadcastFast(CCreature anchor, int objectId, int type) {
-        if (anchor == null) return; 
+        if (anchor == null) return;
         if(type < 0 || type > 2)return;
         CSharedBroadcast.sendFormatted(
                 anchor, CSharedBroadcast.FORMAT_POISON,

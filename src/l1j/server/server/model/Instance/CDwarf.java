@@ -1,46 +1,22 @@
-/*
- * This program is free software; you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation; either version 2, or (at your option)
- * any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA
- * 02111-1307, USA.
- *
- * http://www.gnu.org/copyleft/gpl.html
- */
+// 창고지기와 대화할 때 이용할 수 있는 창고 메뉴를 안내한다. (GPL 2 이상, 무보증. src/NOTICE.txt 참조)
 package l1j.server.server.model.Instance;
-
-import l1j.server.server.model.character.action.CAttackAction;
 
 import java.util.logging.Logger;
 
-import l1j.server.server.model.npc.dialog.NPCTalkDataTable;
-import l1j.server.server.model.npc.dialog.CNpcTalkData;
+import l1j.server.server.model.character.action.CAttackAction;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
+import l1j.server.server.model.npc.dialog.CNpcTalkData;
+import l1j.server.server.model.npc.dialog.NPCTalkDataTable;
 import l1j.server.server.templates.CNPCClassConst;
 
 public class CDwarf extends CNPC {
-	/**
-	 * 
-	 */
 	private static final long serialVersionUID = 1L;
 
 	private static Logger _log = Logger.getLogger(CDwarf.class
 			.getName());
 
-	/**
-	 * @param template
-	 */
 	public CDwarf(CNPCClassConst template) {
 		super(template);
 	}
@@ -53,8 +29,6 @@ public class CDwarf extends CNPC {
 	@Override
 	public void onTalkAction(User pc) {
 		int objid = getId();
-
-
 
 		CNpcTalkData talking = NPCTalkDataTable.getInstance().getTemplate(getNpcTemplate().get_npcId());
 		int npcId = getNpcTemplate().get_npcId();
@@ -71,11 +45,7 @@ public class CDwarf extends CNPC {
 				SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, "\\aA시간제 아이템\\f3을 착용해제 후 창고 이용이 가능합니다.");
 				htmlid = "";
 			}
-			
-			
-			
-			
-			
+
 			if (htmlid != null) {
 				SC_NPCTalkReturn.send(pc, objid, htmlid);
 			} else {
@@ -86,11 +56,8 @@ public class CDwarf extends CNPC {
 				}
 			}
 
-
-
 		}
 	}
-
 
 	@Override
 	public void onFinalAction(User pc, String Action) {
@@ -102,7 +69,7 @@ public class CDwarf extends CNPC {
 
 			if (pc.getClanname().equalsIgnoreCase(" ")) {
 				_log.finest("pc isnt in a pledge");
-				SC_ServerMessage.send(pc, 
+				SC_ServerMessage.send(pc,
 						(SC_ServerMessage.NO_PLEDGE), Action);
 			} else {
 				_log.finest("pc is in a pledge");

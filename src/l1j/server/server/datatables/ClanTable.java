@@ -1,31 +1,32 @@
+// 혈맹 정보를 불러오고 변경 사항을 저장한다.
 package l1j.server.server.datatables;
 
+import gnu.trove.map.TIntObjectMap;
+import gnu.trove.map.hash.TIntObjectHashMap;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.util.function.Consumer;
-import l1j.server.server.model.inventory.CInventoryTransaction;
-import l1j.server.server.shared.GameRandom;
-import l1j.server.server.storage.cached.CTransaction;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-
-import gnu.trove.map.TIntObjectMap;
-import gnu.trove.map.hash.TIntObjectHashMap;
 
 import l1j.server.Config;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.IdFactory;
+import l1j.server.server.model.CCastleLocation;
 import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.CCastleLocation;
 import l1j.server.server.model.Instance.CManager;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.inventory.warehouse.ClanWarehouse;
 import l1j.server.server.model.inventory.warehouse.WarehouseManager;
+import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.shared.GameRandom;
 import l1j.server.server.storage.CacheD;
+import l1j.server.server.storage.cached.CTransaction;
 
 public class ClanTable {
 	private static final Logger _log = Logger.getLogger(ClanTable.class.getName());
@@ -33,13 +34,11 @@ public class ClanTable {
 	private static final Object BLESSING_RELOAD = new Object();
 	private volatile boolean worldPublished;
 
-	// [최적화] Trove4j Primitive Int Map 적용 (Integer 박싱 비용 소멸)
 	private final TIntObjectMap<CPledge> _clans = new TIntObjectHashMap<CPledge>(64);
-//	private final TIntObjectMap<CPledge> _redknights = new TIntObjectHashMap<CPledge>(8);
-	
+
 	public static final String CLAN_TUTORIAL_ANN = "자동탈퇴레벨: "+Config.신규혈맹보호레벨;
 	public static final int CLAN_TUTORIAL_EMB = Config.신규혈맹엠블런;
-	
+
 	public static ClanTable getInstance() {
         ClanTable instance = _instance;
         if (instance != null) return instance;
@@ -50,12 +49,10 @@ public class ClanTable {
         return instance;
 	}
 
-	
 	private ClanTable() {
 		this(true);
 	}
 
-	// A reload candidate must never alter the live world before its roster SQL reads complete.
 	private ClanTable(boolean publish) {
 		loadClansAndMembers();
 		if (publish) {
@@ -72,19 +69,15 @@ public class ClanTable {
 		worldPublished = true;
 	}
 
-	/**
-	 * 혈맹 데이터와 캐릭터(혈맹원)조회를 통합하거나 효율적으로 처리하여 N+1 쿼리 부하 최소화
-	 */
 	private void loadClansAndMembers() {
 		String clanSql = "SELECT * FROM clan_data ORDER BY clan_id";
 		String memberSql = "SELECT char_name, ClanRank, objid, ClanID FROM characters WHERE ClanID > 0";
 
 		try (Connection con = DatabaseFactory.getInstance().getConnection()) {
-			
-			//  혈맹 데이터 로드
+
 			try (PreparedStatement pstm = con.prepareStatement(clanSql);
 				 ResultSet rs = pstm.executeQuery()) {
-				
+
 				while (rs.next()) {
 					CPledge clan = new CPledge();
 					int clan_id = rs.getInt(1);
@@ -97,12 +90,12 @@ public class ClanTable {
 					clan.setHouseId(rs.getInt(6));
 					clan.setAlliance(rs.getInt(7));
 					clan.setClanBirthDay(rs.getTimestamp(8));
-					
+
 					String botStr = rs.getString(9);
 					clan.setBot(botStr != null && botStr.equalsIgnoreCase("true"));
 					clan.setBotStyle(rs.getInt(10));
 					clan.setBotLevel(rs.getInt(11));
-					
+
 					clan.setOnlineMaxUser(rs.getInt(12));
 					clan.setAnnouncement(rs.getString(13));
 					clan.setEmblemId(rs.getInt(14));
@@ -112,24 +105,23 @@ public class ClanTable {
 					clan.setBuffTime(rs.getInt("attack"), rs.getInt("defence"), rs.getInt("pvpattack"), rs.getInt("pvpdefence"));
 					clan.setRankTime(rs.getInt("ranktime"));
 					clan.setRankDate(rs.getTimestamp("rankdate"));
-					
+
 					clan.setJoinPolicy(new CPledge.JoinPolicy(rs.getInt("join_setting"),
 							rs.getInt("join_type"), rs.getString("join_password")));
 					clan.setWarPoint(rs.getInt("War_point"));
-					
+
 					clan.setEinhasadBlessBuff(rs.getInt("EinhasadBlessBuff"));
 					clan.setBuffFirst(rs.getInt("Buff_List1"));
 					clan.setBuffSecond(rs.getInt("Buff_List2"));
 					clan.setBuffThird(rs.getInt("Buff_List3"));
-					
+
 					_clans.put(clan_id, clan);
 				}
 			}
 
-			//  혈맹원 데이터 일괄 로드
 			try (PreparedStatement pstm = con.prepareStatement(memberSql);
 				 ResultSet rs = pstm.executeQuery()) {
-				
+
 				while (rs.next()) {
 					int clanId = rs.getInt("ClanID");
 					CPledge clan = _clans.get(clanId);
@@ -152,7 +144,6 @@ public class ClanTable {
 
     public record PledgeMember(String name, int rank, int level, String notes, int type) {}
 
-    /** The active character owner supplies live values when it publishes the roster. */
     public static TIntObjectMap<PledgeMember> readPledgeMembers(int clanId) throws SQLException {
         final var members = new TIntObjectHashMap<PledgeMember>();
         try (Connection con = DatabaseFactory.getInstance().getConnection();
@@ -172,15 +163,14 @@ public class ClanTable {
         return members;
     }
 
-
 	public CPledge createTutorialClan(){
 		CManager manager = CManager.getInstance();
-		
+
 		if(manager.getClanid() != 0){
 			System.out.println("이미 생성된 신규 혈맹이 있습니다.");
 			return null;
 		}
-		
+
 		CPledge clan = CWorld.getInstance().findClan(Config.신규혈맹이름);
 		if(clan != null){
 			manager.setClanid(clan.getClanId());
@@ -189,7 +179,7 @@ public class ClanTable {
 			clan.addClanMember(manager.getName(), manager.getClanRank(), manager.getId());
 			return clan;
 		}
-		
+
 		clan = new CPledge();
 		clan.setClanId(IdFactory.getInstance().nextId());
 		clan.setClanName(Config.신규혈맹이름);
@@ -208,12 +198,11 @@ public class ClanTable {
 		clan.setJoinSetting(1);
 		clan.setJoinType(1);
 		clan.setBot(false);
-		
+
 		try (Connection con = DatabaseFactory.getInstance().getConnection()) {
             insertLegacyClanRow(con, clan, true);
         } catch (SQLException e) {
 			_log.log(Level.SEVERE, "ClanTable createTutorialClan Error", e);
-            // A failed or uncertain INSERT must never publish a memory-only clan.
             return null;
 		}
 
@@ -226,10 +215,7 @@ public class ClanTable {
 		clan.addClanMember(manager.getName(), manager.getClanRank(), manager.getId());
 		return clan;
 	}
-	
-    /** Paid clan creation: the leader row, clan row and 10k adena debit share
-     * one CacheD receipt. The CIO owner publishes the clan after COMMIT only.
-     */
+
     public void createClanPaid(User player, String clanName, Consumer<CPledge> committed) {
         if (player == null || clanName == null || clanName.isEmpty() || player.getClanid() != 0
                 || !player.isCrown() || player.isGhost()) return;
@@ -284,7 +270,7 @@ public class ClanTable {
                         throw new SQLException("Founder clan before-image changed");
                 }
             });
-            tx.onFailure(() -> l1j.server.server.model.network.core.sc.packet.SC_SystemMessage.send(
+            tx.onFailure(() -> SC_SystemMessage.send(
                     player, "혈맹 창설을 완료하지 못했습니다. 다시 시도해 주세요."));
             tx.commitAfterInventoryRelease(() -> {
                 if (ClanTable.getInstance() != this || player.getClanid() != 0
@@ -300,12 +286,11 @@ public class ClanTable {
             });
         } catch (RuntimeException e) {
             _log.log(Level.WARNING, "Clan creation receipt not admitted: " + clanName, e);
-            l1j.server.server.model.network.core.sc.packet.SC_SystemMessage.send(
+            SC_SystemMessage.send(
                     player, "혈맹 창설을 시작하지 못했습니다.");
         }
     }
 
-    /** Caller owns the JDBC transaction; NEVER commit a partial clan insert. */
     private static void insertClanRow(Connection con, CPledge clan) throws SQLException {
         try (PreparedStatement ps = con.prepareStatement(
                 "INSERT INTO clan_data SET clan_id=?, clan_name=?, leader_id=?, leader_name=?, "
@@ -364,12 +349,11 @@ public class ClanTable {
 		clan.setJoinSetting(1);
 		clan.setJoinType(1);
 		clan.setBot(isBot);
-		
+
 		try (Connection con = DatabaseFactory.getInstance().getConnection()) {
             insertLegacyClanRow(con, clan, false);
         } catch (SQLException e) {
 			_log.log(Level.SEVERE, "ClanTable createClan Error", e);
-            // A failed or uncertain INSERT must never publish a memory-only clan.
             return null;
 		}
 
@@ -387,8 +371,7 @@ public class ClanTable {
 		}
 		return clan;
 	}
-	
-    /** Legacy creation uses zeroed persisted emblem/bless fields. Tutorial omits bot. */
+
     private static void insertLegacyClanRow(Connection con, CPledge clan, boolean tutorial) throws SQLException {
         final String sql = "INSERT INTO clan_data SET clan_id=?, clan_name=?, leader_id=?, leader_name=?, hascastle=?, hashouse=?, alliance=?, clan_birthday=?, max_online_user=?, announcement=?, emblem_id=?, emblem_status=?,clan_exp=?,bless=?,bless_count=?,attack=?,defence=?,pvpattack=?,pvpdefence=?,join_setting=?,join_type=?,"
                 + (tutorial ? "" : "bot=?,")
@@ -430,7 +413,6 @@ public class ClanTable {
 		return createClan(player, clan_name, false);
 	}
 
-	/** Additive, guarded update shared by item receipts and independent clan rewards. */
 	private static void applyWarPointSql(Connection con, int clanId, String clanName, int delta)
 			throws SQLException {
 		if (delta == 0 || clanId <= 0 || clanName == null)
@@ -451,7 +433,6 @@ public class ClanTable {
 		}
 	}
 
-	/** Include points in the same durable receipt as item consumption and rewards. */
 	public static void stageWarPointDelta(CInventoryTransaction tx, CPledge clan, int delta) {
 		if (clan == null || clan.isWarPointUncertain() || delta == 0)
 			throw new IllegalStateException("Clan point owner unavailable or uncertain");
@@ -461,10 +442,6 @@ public class ClanTable {
 		tx.sql(con -> applyWarPointSql(con, id, name, delta));
 	}
 
-	/** Non-item credits/debits: existing CacheD ordered worker and durable receipt.
-	 * No game-thread JDBC, no pre-commit memory mutation and no retry after uncertain COMMIT.
-	 * The result callback must publish packets only, never mutate game-owner state.
-	 */
 	public static boolean changeWarPoint(CPledge clan, int delta, Consumer<Boolean> result) {
 		if (clan == null || clan.getClanId() <= 0 || clan.isWarPointUncertain() || delta == 0) return false;
 		final int clanId = clan.getClanId();
@@ -507,7 +484,7 @@ public class ClanTable {
 			_log.log(Level.WARNING, "Clan point notification failed", failure);
 		}
 	}
-	
+
     public static void updateOnlineUser(CPledge clan) {
         final int clanId = clan.getClanId();
         final String name = clan.getClanName();
@@ -528,12 +505,9 @@ public class ClanTable {
                 }
             });
         } catch (RuntimeException failure) {
-            // A count is derived metadata; it must never abort a committed
-            // roster publication. A later membership/session update refreshes it.
             _log.log(Level.WARNING, "Clan member count admission failed: " + clanId, failure);
         }
     }
-
 
 	public void updateClan(CPledge clan) {
         updateClan(clan,null);
@@ -577,12 +551,11 @@ public class ClanTable {
 		clan.setBot(true);
 		clan.setBotStyle(style);
 
-
 		String sql = "INSERT INTO clan_data SET clan_id=?, clan_name=?, leader_id=?, leader_name=?, hascastle=?, hashouse=?, bot=?, bot_style=?";
 
 		try (Connection con = DatabaseFactory.getInstance().getConnection();
 			 PreparedStatement pstm = con.prepareStatement(sql)) {
-			
+
 			pstm.setInt(1, clan.getClanId());
 			pstm.setString(2, clan.getClanName());
 			pstm.setInt(3, clan.getLeaderId());
@@ -604,15 +577,8 @@ public class ClanTable {
         player.setClanname(clan.getClanName());
 	}
 
-    /**
-     * Disband a clan as one durable change. Member rows and clan_data must
-     * never commit separately: a failed clan DELETE must leave the member
-     * association intact for retry/recovery.
-     */
     public void deleteClanWithMembers(CPledge clan) {
         if (clan == null) return;
-        // A disband must not silently destroy an occupied/pending pledge vault.
-        // A matching DB row is also checked under the same SQL transaction.
         final ClanWarehouse vault = WarehouseManager.getInstance().getClanWarehouse(clan.getClanName());
         if (vault == null) throw new IllegalStateException("Clan warehouse unavailable");
         final int lane = vault.transferOrderKey();
@@ -633,14 +599,10 @@ public class ClanTable {
                 catch (SQLException rollbackFailure) { failure.addSuppressed(rollbackFailure); }
                 throw failure;
             } finally {
-                // Never reset auto-commit after a failed rollback: doing so
-                // could commit an uncertain partial transaction on a pooled connection.
                 if (committed || rolledBack) {
                     try { con.setAutoCommit(true); }
                     catch (SQLException resetFailure) {
                         if (!committed) throw resetFailure;
-                        // COMMIT already succeeded; reporting a disband failure here
-                        // would leave a durable deletion with a live world clan.
                         _log.log(Level.WARNING, "Committed clan disband: connection reset failed", resetFailure);
                     }
                 }
@@ -652,15 +614,12 @@ public class ClanTable {
         forgetCommittedClanMerge(clan);
     }
 
-    /** Stage the membership and pledge deletion inside one existing CacheD receipt. */
     public static void stageDeletePledge(CacheD.WarehouseMove tx, CPledge clan, int[] expectedIds) {
         tx.stageWarehouseSql(con -> applyDeletePledgeSql(con, clan, expectedIds));
     }
 
     private static void applyDeletePledgeSql(Connection con, CPledge clan, int[] expectedIds)
             throws SQLException {
-        // MyISAM or a missing table cannot provide the advertised
-        // all-or-nothing disband semantics. Refuse before any mutation.
         CTransaction.requireTransactionalTables(con,
                 "characters", "clan_data", "clan_warehouse");
         try (PreparedStatement current = con.prepareStatement(
@@ -681,8 +640,6 @@ public class ClanTable {
                 if (rs.next()) throw new SQLException("Clan disband vault not empty");
             }
         }
-        // A concurrent admission/merge must not introduce a member whose
-        // CacheD save lane was not reserved by the dismissal.
         if (expectedIds != null) {
             try (PreparedStatement ps = con.prepareStatement(
                     "SELECT objid FROM characters WHERE ClanID=? ORDER BY objid FOR UPDATE")) {
@@ -714,7 +671,6 @@ public class ClanTable {
         }
     }
 
-    /** All member owner replays succeeded; the DB row is already gone. */
     public void forgetCommittedClanDisband(CPledge clan, ClanWarehouse vault) {
         if (_clans.get(clan.getClanId()) != clan)
             throw new IllegalStateException("Stale committed pledge dismissal");
@@ -744,8 +700,6 @@ public class ClanTable {
         final WarehouseManager manager = WarehouseManager.getInstance();
         final ClanWarehouse vault = manager.getClanWarehouse(clan.getClanName());
         synchronized (vault) {
-            // Preserve legacy deletion but prevent a pending cold SELECT
-            // from publishing into a deleted pledge after this cleanup.
             vault.deleteAllItems();
             vault.clearItems();
             CWorld.getInstance().removeClan(clan);
@@ -756,10 +710,6 @@ public class ClanTable {
         manager.retireDisbandedClanWarehouse(clan.getClanName(), vault);
     }
 
-    /** Memory-only retirement for a source pledge already removed in the
-     * same durable CacheD transaction as its complete member transfer.
-     * Never delete its warehouse rows again outside that transaction.
-     */
     public void forgetCommittedClanMerge(CPledge clan) {
         if (clan == null || _clans.get(clan.getClanId()) != clan) {
             throw new IllegalStateException("Stale source pledge after merge commit");
@@ -782,15 +732,14 @@ public class ClanTable {
 	public CPledge getTemplate(int clan_id) {
 		return _clans.get(clan_id);
 	}
-	
+
 	public CPledge getRedKnight(int castleId){
-		return null; //_redknights.get(castleId);
+		return null;
 	}
 
 	public static synchronized void reload() {
         synchronized (BLESSING_RELOAD) {
             synchronized (CPledgeCrestDB.class) {
-                // A failed/partial clan load never replaces the live cache or table.
                 ClanTable candidate = new ClanTable(false);
                 final CWorld world = CWorld.getInstance();
                 for (CPledge clan : candidate._clans.valueCollection()) {
@@ -816,14 +765,13 @@ public class ClanTable {
 			if (match != null && _clans.get(match.getClanId()) == match && !world.hasDuplicateClanNames(clan_name))
 				return match;
 		}
-		// Detached reloads and ambiguous rows retain the table's original traversal order.
 		for (CPledge clan : _clans.valueCollection()) {
 			if (clan != null && clan_name.equalsIgnoreCase(clan.getClanName()))
 				return clan;
 		}
 		return null;
 	}
-	
+
 	public CPledge findCastleClan(int castleId){
 		if (worldPublished && castleId >= CCastleLocation.KENT_CASTLE_ID
 				&& castleId <= CCastleLocation.DIAD_CASTLE_ID) {
@@ -841,7 +789,7 @@ public class ClanTable {
 	}
 
 	public void updateRankDate(int clanid, Timestamp time) {
-		try (Connection con = DatabaseFactory.getInstance().getConnection(); 
+		try (Connection con = DatabaseFactory.getInstance().getConnection();
 			 PreparedStatement pstm = con.prepareStatement("UPDATE clan_data SET rankdate = ? WHERE clan_id = ?")) {
 			pstm.setTimestamp(1, time);
 			pstm.setInt(2, clanid);
@@ -851,9 +799,8 @@ public class ClanTable {
 		}
 	}
 
-
 	public void updateRankTime(int clanid, int time) {
-		try (Connection con = DatabaseFactory.getInstance().getConnection(); 
+		try (Connection con = DatabaseFactory.getInstance().getConnection();
 			 PreparedStatement pstm = con.prepareStatement("UPDATE clan_data SET ranktime = ? WHERE clan_id = ?")) {
 			pstm.setInt(1, time);
 			pstm.setInt(2, clanid);
@@ -873,11 +820,10 @@ public class ClanTable {
 		} catch (SQLException e) {
 			throw new IllegalStateException("Clan points save",e);
 		}
-	
+
         });
     }
 
-	/** The CacheD clan lane owns this call. Retry is safe even if the first commit acknowledgement was lost. */
 	public static boolean persistBlessingExpiry(CWorld world, CPledge clan, int clanId, int bless, long generation) {
 		synchronized (BLESSING_RELOAD) {
 			if (world.getClan(clanId) != clan || !clan.matchesBlessingExpiry(clanId, bless, generation)) return false;
@@ -905,7 +851,6 @@ public class ClanTable {
 		};
 	}
 
-	/** Called after world ticks and owner callbacks drain on graceful shutdown. */
 	public static void checkpointActiveBlessings(CWorld world, CacheD cache) {
 		for (CPledge clan : world.getActiveClanBlessings()) {
 			final int id = clan.getClanId();
@@ -930,7 +875,6 @@ public class ClanTable {
 		}
 	}
 
-    /** Called on the ordered clan CacheD lane. A missing password preserves its stored value. */
     public static CPledge.JoinPolicy writeJoinPolicy(int clanId, int setting, int type, String password) throws SQLException {
         final CPledge.JoinPolicy[] saved = new CPledge.JoinPolicy[1];
         CTransaction.persistEconomy(GameRandom.receiptId(), clanId, 0, new CTransaction.Mutation[] {
@@ -951,7 +895,6 @@ public class ClanTable {
         return saved[0];
     }
 
-    /** Reconcile a lost acknowledgement using a fresh connection and a current read. */
     public static CPledge.JoinPolicy recoverJoinPolicy(int clanId) throws SQLException {
         final CPledge.JoinPolicy[] saved = new CPledge.JoinPolicy[1];
         CTransaction.persistEconomy(GameRandom.receiptId(), clanId, 0, new CTransaction.Mutation[] {

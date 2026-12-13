@@ -1,3 +1,4 @@
+// 서버 실행에 필요한 구성 요소를 초기화한다.
 package l1j.server;
 
 import java.io.BufferedInputStream;
@@ -9,21 +10,21 @@ import java.io.InputStream;
 import java.io.PrintStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
-import java.sql.SQLException;
+import java.util.concurrent.TimeUnit;
 import java.util.logging.LogManager;
+
+import l1j.server.diagnostics.CCrashReport;
 import l1j.server.server.GameServer;
 import l1j.server.server.appcenter.AppCenterService;
-import l1j.server.server.model.network.core.connection.CIOBufferPool;
-import l1j.server.server.model.network.thread.CIOThreadCallback;
-import l1j.server.server.model.network.core.config.CIOConfig;
 import l1j.server.server.logd.CLogD;
+import l1j.server.server.model.network.core.config.CIOConfig;
+import l1j.server.server.model.network.core.connection.CIOBufferPool;
+import l1j.server.server.model.network.core.connection.CIOServer;
+import l1j.server.server.model.network.thread.CIOThreadCallback;
+import l1j.server.server.packets.Protocol.MainServer.PlaySupport.window.PlaySupportWindow;
 
-/**
- * l1j-jp의 서버를 기동한다.
- */
 public class Server {
 
-    /** 로그 설정 파일의 폴더. */
     private static final String LOG_PROP =
             "./config/log.properties";
 
@@ -45,14 +46,13 @@ public class Server {
         return uniqueInstance;
     }
 
-    private static volatile l1j.server.server.model.network.core.connection.CIOServer gameListener;
+    private static volatile CIOServer gameListener;
 
     public static boolean isJavaNetworkTransport() {
         final var listener = gameListener;
         return listener != null && listener.isJavaTransport();
     }
 
-    /** Counts: all retained sockets, authenticated sockets, entering accounts, duplicate denials. */
     public static long[] networkAccountRegistryDiagnostics(){
         final var listener=gameListener;return listener==null?new long[4]:listener.accountRegistryDiagnostics();
     }
@@ -85,7 +85,6 @@ public class Server {
         final var listener=gameListener;return listener==null?0:listener.findEnteringAccount(accountId);
     }
 
-
     public static synchronized boolean startLoginServer() {
         if (gameListener != null) {
             return false;
@@ -100,25 +99,19 @@ public class Server {
             }
             final int connectionCapacity = Math.min(65535,
                     maxOnline + Math.max(256, maxOnline >>> 3));
-            // A socket can own an in-flight SEND and queued
-            // SEND leases at the same time. One global lease per possible
-            // connection rejects valid burst traffic. Bitmap slots are bounded;
-            // direct buffers themselves still allocate only on first use.
             final int sendSlots = (int) Math.min(65535L,
                     (long) connectionCapacity * SEND_LEASES_PER_CONNECTION);
             final int largeSlots = Math.min(connectionCapacity, 256);
             final int largeRecvSlots = Math.min(connectionCapacity, 512);
-            // Java accepts on one owner. Leave room for a login burst while that
-            // owner is also servicing established sockets and game timers.
             final int backlog = Math.max(64, Math.min(connectionCapacity, MAX_ACCEPT_BACKLOG));
             final CIOConfig config = new CIOConfig(address);
             final CIOThreadCallback scheduler = CIOThreadCallback.getInstance();
             final int owners = scheduler.bindNetworkIngress(config);
             final CIOBufferPool pool = new CIOBufferPool(connectionCapacity,
                     sendSlots, largeRecvSlots, largeSlots, owners);
-            gameListener = new l1j.server.server.model.network.core.connection.CIOServer(address, connectionCapacity,
+            gameListener = new CIOServer(address, connectionCapacity,
                     owners, backlog, pool, scheduler, config);
-            l1j.server.server.packets.Protocol.MainServer.PlaySupport.window.PlaySupportWindow.startIndependent();
+            PlaySupportWindow.startIndependent();
             System.out.println("네트워크 서버 연결이 완료되었습니다.");
             return true;
         } catch (Exception e) {
@@ -127,11 +120,10 @@ public class Server {
         }
     }
 
-    private static long networkShutdownDeadlineNs; // guarded by Server.class
+    private static long networkShutdownDeadlineNs;
 
-    /** One deadline across accept stop, Selector owner drain, and Java await. */
     public static void stopNewConnections() {
-        final l1j.server.server.model.network.core.connection.CIOServer listener;
+        final CIOServer listener;
         final long deadline;
         synchronized (Server.class) {
             listener = gameListener;
@@ -144,7 +136,7 @@ public class Server {
         listener.stopAccepting();
         try {
             final long remaining = Math.max(0L, deadline - System.nanoTime());
-            if (!listener.awaitAcceptStopped(remaining, java.util.concurrent.TimeUnit.NANOSECONDS))
+            if (!listener.awaitAcceptStopped(remaining, TimeUnit.NANOSECONDS))
                 throw new IllegalStateException("CIO accept shutdown exceeded 30 seconds");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -153,7 +145,7 @@ public class Server {
     }
 
     public static void stopLoginServer() {
-        final l1j.server.server.model.network.core.connection.CIOServer listener;
+        final CIOServer listener;
         final long recordedDeadline;
         synchronized (Server.class) {
             listener = gameListener;
@@ -162,9 +154,9 @@ public class Server {
         }
         final long deadline = recordedDeadline != 0L ? recordedDeadline : System.nanoTime() + 30_000_000_000L;
         try {
-            listener.close(Math.max(0L, deadline - System.nanoTime()), java.util.concurrent.TimeUnit.NANOSECONDS);
+            listener.close(Math.max(0L, deadline - System.nanoTime()), TimeUnit.NANOSECONDS);
             if (!listener.awaitTermination(Math.max(0L, deadline - System.nanoTime()),
-                    java.util.concurrent.TimeUnit.NANOSECONDS))
+                    TimeUnit.NANOSECONDS))
                 throw new IllegalStateException("CIO shutdown: transport owners still active");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -176,7 +168,6 @@ public class Server {
                         gameListener = null;
                         networkShutdownDeadlineNs = 0L;
                     } else if (networkShutdownDeadlineNs == recordedDeadline) {
-                        // A retry gets a fresh budget once this attempt has returned.
                         networkShutdownDeadlineNs = 0L;
                     }
                 }
@@ -255,13 +246,6 @@ public class Server {
         }
     }
 
-    /**
-     * 서버 메인.
-     *
-     * @param args 커멘드 라인 인수
-     * @throws SQLException
-     * @throws Exception
-     */
     public Server() {
         initLogManager();
         initDBFactory();
@@ -269,7 +253,7 @@ public class Server {
     }
 
     public static boolean startGameServer() {
-        l1j.server.diagnostics.CCrashReport.Init();
+        CCrashReport.Init();
         try {
             GameServer
                     .getInstance()
@@ -280,7 +264,7 @@ public class Server {
             return true;
 
         } catch (Exception e) {
-            l1j.server.diagnostics.CCrashReport.OnException(Thread.currentThread(), e);
+            CCrashReport.OnException(Thread.currentThread(), e);
             e.printStackTrace();
             return false;
         }
@@ -312,7 +296,6 @@ public class Server {
         }
 
         try {
-            // Config.load();
         } catch (Exception e) {
             System.exit(0);
         }

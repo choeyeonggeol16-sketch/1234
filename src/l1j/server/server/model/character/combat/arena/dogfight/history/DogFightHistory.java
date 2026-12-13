@@ -1,6 +1,6 @@
+// 투견 경기 회차를 부여하고 경기 기록을 관리한다.
 package l1j.server.server.model.character.combat.arena.dogfight.history;
 
-import l1j.server.server.model.shop.NpcShopView;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
@@ -10,19 +10,20 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.DatabaseFactory;
-import l1j.server.server.model.character.combat.arena.dogfight.DogFightSettings;
-import l1j.server.server.model.character.combat.arena.dogfight.game.DogFightGameManager;
 import l1j.server.server.logd.CLogD;
-import l1j.server.server.model.character.combat.arena.dogfight.instance.CDogFightFighter;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.combat.arena.dogfight.DogFightSettings;
+import l1j.server.server.model.character.combat.arena.dogfight.game.DogFightGameManager;
+import l1j.server.server.model.character.combat.arena.dogfight.instance.CDogFightFighter;
 import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.network.core.sc.packet.SC_DogFightBoard;
 import l1j.server.server.model.network.core.sc.packet.SC_DogFightBuyList;
 import l1j.server.server.model.network.core.sc.packet.SC_DogFightSellList;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.network.core.sc.packet.SC_NoSell;
+import l1j.server.server.model.shop.NpcShopView;
 import l1j.server.server.shared.KeyValuePair;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.templates.CItemConstInfo;
@@ -30,7 +31,6 @@ import l1j.server.server.templates.CItemConstInfo;
 public class DogFightHistory {
     private static final Logger _log = Logger.getLogger(DogFightHistory.class.getName());
 
-    /** 패킷 한 번에 처리할 최대 페어/슬롯 수 */
     private static final int MAX_PACKET_SLOTS = 64;
 
     private static volatile DogFightHistory m_instance;
@@ -123,7 +123,6 @@ public class DogFightHistory {
         return m_current_manager != null && m_current_manager.is_run();
     }
 
-    /**★ 현재 진행 중 회차의 티켓인지 — 판매 삭제 방지용 */
     private boolean is_current_round_ticket(int item_id){
         DogFightHistoryInfo info = m_current_history_info;
         if(info == null)
@@ -145,7 +144,6 @@ public class DogFightHistory {
             int item_id = item.getItemId();
             if(!DogFightTicketIdManager.getInstance().is_ticket_item_id(item_id))
                 continue;
-            //  진행 중 회차 티켓은 판매 목록에서 제외 — 0원 삭제 피해 방지
             if(is_current_round_ticket(item_id))
                 continue;
 
@@ -162,7 +160,6 @@ public class DogFightHistory {
     }
 
     public void update_game(){
-        // 로컬 캡처 — 처리 중 다른 스레드가 null로 바꿔도 안전
         final DogFightHistoryInfo info = m_current_history_info;
         if(info == null)
             return;
@@ -199,7 +196,6 @@ public class DogFightHistory {
         } catch (RuntimeException e) {
             _log.log(Level.SEVERE, "[DogFight] CacheD 기록 요청 실패 - 회차: " + gameNumber, e);
         } finally {
-            //  DB 실패와 무관하게 당첨 티켓 판매 정보는 등록 — DB만 터져도 유저 티켓이 죽지 않게
             m_winners_item_id.put(info.get_winner_item_id(), info.get_winner_dividend(), info.get_ticket_price());
             m_current_history_info = null;
             info.ReleaseTickets();
@@ -267,12 +263,10 @@ public class DogFightHistory {
         if(param1 == null || param2 == null || size <= 0 || param1.length < size || param2.length < size){
             return;
         }
-        //  size 검증 — 클라 값이라 무조건 상한, 할당 전에 체크
         if(size <= 0 || size > MAX_PACKET_SLOTS){
             return;
         }
 
-        // Flat, bounded snapshots; publish only after the existing payout succeeds.
         int[] logValues = null;
         String[] logNames = null;
         int logCount = 0;
@@ -300,7 +294,6 @@ public class DogFightHistory {
                             pc.getName(), item.getName()));
                     return;
                 }
-                //  진행 중 회차 티켓 차단 — 0원에 삭제되는 피해 방지
                 if(is_current_round_ticket(item.getItemId())){
                     pc.sendPackets("진행 중인 회차의 티켓은 판매할 수 없습니다.");
                     return;
@@ -319,11 +312,10 @@ public class DogFightHistory {
                 total_price += price;
                 final boolean capped = total_price > Integer.MAX_VALUE;
                 if(capped){
-                    // 지급 가능한 만큼만 받고 차단
                     _log.warning(String.format("%s님 투견 티켓 판매 아데나 상한 도달. (총액: %d)", pc.getName(), total_price));
                 }
                 if(price <= 0)
-                    continue; // 낙첨 티켓 무상 회수 — 로그 없음
+                    continue;
 
                 final int credited = capped ? (int)(Integer.MAX_VALUE - (total_price - price)) : price;
                 if(credited > 0){
@@ -341,7 +333,6 @@ public class DogFightHistory {
                 if(capped) break;
             }
         } finally {
-            // ★루프 도중 예외가 나도 이미 삭제된 티켓만큼은 반드시 지급
             if(total_price > 0){
                 final CItem payout = pc.getInventory().CreateOrAddItem(CItemId.ADENA,
                         (int)Math.min(total_price, Integer.MAX_VALUE));
@@ -380,7 +371,7 @@ public class DogFightHistory {
         for(int i = 0; i < size; ++i){
             KeyValuePair<Integer, Integer> pair = new KeyValuePair<Integer, Integer>();
             pair.key = param1[i];
-            pair.value = (int)param2[i];  
+            pair.value = (int)param2[i];
 
             if(pair.value <= 0) {
                 break;

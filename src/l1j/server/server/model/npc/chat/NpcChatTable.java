@@ -1,19 +1,18 @@
+// NPC별 대사 설정을 불러오고 시각이 바뀌면 발화 일정을 갱신한다.
 package l1j.server.server.model.npc.chat;
 
-import l1j.server.server.model.item.CDefinitionScript;
-
+import gnu.trove.map.hash.TIntObjectHashMap;
 import java.sql.SQLException;
 import java.time.ZoneId;
 import java.util.TimeZone;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import gnu.trove.map.hash.TIntObjectHashMap;
 import l1j.server.Config;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.item.CDefinitionScript;
 
-/** Published definitions are immutable. Reload only notifies affected NPC template buckets. */
 public final class NpcChatTable {
     private static final Logger LOG = Logger.getLogger(NpcChatTable.class.getName());
     private static volatile NpcChatTable instance;
@@ -42,7 +41,6 @@ public final class NpcChatTable {
         }
     }
 
-    /** World publication must not trigger an implicit database load. */
     public static NpcChatTable current() { return instance; }
 
     public static synchronized boolean reload() {
@@ -67,7 +65,6 @@ public final class NpcChatTable {
         return true;
     }
 
-    /** Uses the existing time service only when it observes a wall-clock correction. */
     public static void onWallClockAdjusted() {
         final NpcChatTable snapshot = instance;
         if (snapshot == null) return;

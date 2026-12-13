@@ -1,3 +1,4 @@
+// 연금 상자에서 나올 보상의 확률을 관리한다.
 package l1j.server.server.datatables;
 
 import java.io.BufferedInputStream;
@@ -40,14 +41,14 @@ public class AlchemyProbabilityBox implements Command{
 	private AlchemyProbabilityBox(){
 		initialize();
 	}
-	
+
 	public void shuffleList(int alchemyId){
 		ArrayList<Integer> list = m_probability_boxes.get(alchemyId - 1);
 		ArrayList<Integer> new_list = new ArrayList<Integer>(list);
 		GameRandom.shuffle(new_list);
 		m_probability_boxes.set(alchemyId - 1, new_list);
 	}
-	
+
 	public void shuffleList(){
 		try{
 			for(int i=1; i<=6; ++i)
@@ -56,18 +57,16 @@ public class AlchemyProbabilityBox implements Command{
 			e.printStackTrace();
 		}
 	}
-	
+
 	public void initialize_index(int alchemyId){
 		m_boxes_index[alchemyId - 1] = 0;
 	}
-	
+
 	public void initialize_index(){
 		for(int i=1; i<=6; ++i)
-			initialize_index(i);		
+			initialize_index(i);
 	}
-	
-	// 그렇게 예민하게 동기화 될 필요가 없으므로 별도로 동기화 하지 않음.
-	// 중복이 나와도 무난한 시스템.
+
 	public int nextCurrentAlchemyId(int alchemyId){
 		int index = m_boxes_index[alchemyId - 1];
 		ArrayList<Integer> list = m_probability_boxes.get(alchemyId - 1);
@@ -75,7 +74,7 @@ public class AlchemyProbabilityBox implements Command{
 		m_boxes_index[alchemyId - 1] = index >= list.size() ? 0 : index + 1;
 		return result;
 	}
-	
+
 	private void initialize(){
 		_commands = createCommand();
 		m_probability_boxes = new ArrayList<ArrayList<Integer>>(6);
@@ -91,7 +90,7 @@ public class AlchemyProbabilityBox implements Command{
 			}
 		}
 	}
-	
+
 	private ArrayList<Integer> loadProbabilityBox(int alchemyLevel) throws UnsupportedEncodingException{
 		String path = String.format("config/AlchemyBox%d.txt", alchemyLevel);
 		byte[] buff = readFile(path);
@@ -99,7 +98,7 @@ public class AlchemyProbabilityBox implements Command{
 			System.out.println(String.format("%s가 없거나 읽는데 문제가 발생했습니다.", path));
 			return null;
 		}
-		
+
 		String boxesMessage = new String(buff, "MS949");
 		String[] boxesInfo = boxesMessage.split("\r\n");
 		int count = boxesInfo.length;
@@ -108,7 +107,7 @@ public class AlchemyProbabilityBox implements Command{
 			String info = boxesInfo[i]
 					.trim()
 					.replace(",", "");
-			
+
 			if(isNullOrEmpty(info))
 				continue;
 			try{
@@ -120,14 +119,14 @@ public class AlchemyProbabilityBox implements Command{
 		}
 		if(list == null || list.size() <= 0)
 			return null;
-		
+
 		return list;
 	}
-	
+
 	private static boolean isNullOrEmpty(String s){
 		return s == null || s.equals("");
 	}
-	
+
 	private byte[] readFile(String path){
 		FileInputStream 	fs = null;
 		BufferedInputStream is = null;
@@ -146,7 +145,7 @@ public class AlchemyProbabilityBox implements Command{
 					fs = null;
 				}catch(Exception e){}
 			}
-			
+
 			if(is != null){
 				try{
 					is.close();
@@ -167,7 +166,7 @@ public class AlchemyProbabilityBox implements Command{
 	public void execute(CommandArgs args) {
 		_commands.execute(args, new StringBuilder(256).append(_commands.to_operation()));
 	}
-	
+
 	private CommandTree createCommand(){
 		return new CommandTree(".인형박스", "[리로드][인덱스초기화][섞기]", null)
 				.add_command(new CommandTree("리로드", "", null){
@@ -191,6 +190,6 @@ public class AlchemyProbabilityBox implements Command{
 						args.notify("인형 확률 박스를 섞었습니다.");
 					}
 				});
-		
+
 	}
 }

@@ -1,10 +1,10 @@
+// 펫 사냥터별 설정을 불러와 제공한다.
 package l1j.server.server.model.character.companion.basic.huntingground;
 
 import java.sql.SQLException;
 import java.util.HashMap;
 
 import l1j.server.server.model.item.CDefinitionScript;
-
 
 public class CompanionHuntingGround {
 	private static volatile HashMap<Integer, CompanionHuntingGround> m_hunting_grounds;
@@ -20,25 +20,25 @@ public class CompanionHuntingGround {
 		}
 		m_hunting_grounds = hunting_grounds;
 	}
-	
+
 	public static CompanionHuntingGround get_hunting_ground(int map_id){
 		return m_hunting_grounds.get(map_id);
 	}
-	
+
 	private static CompanionHuntingGround newInstance(CDefinitionScript.Rows rs) throws SQLException{
 		return newInstance()
 				.set_map_id(rs.getInt("map_id"))
 				.set_magnification_by_exp((double)rs.getInt("magnification_by_exp") * 0.01);
 	}
-	
+
 	private static CompanionHuntingGround newInstance(){
 		return new CompanionHuntingGround();
 	}
-	
+
 	private int m_map_id;
 	private double m_magnification_by_exp;
 	private CompanionHuntingGround(){}
-	
+
 	public CompanionHuntingGround set_map_id(int map_id){
 		m_map_id = map_id;
 		return this;

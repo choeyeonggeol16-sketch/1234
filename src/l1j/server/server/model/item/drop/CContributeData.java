@@ -1,24 +1,24 @@
+// 전투 기여도에 따라 경험치와 전리품을 분배한다.
 package l1j.server.server.model.item.drop;
-
-import l1j.server.server.model.HateInfoList;
 
 import java.util.Arrays;
 import java.util.List;
+
 import l1j.server.Config;
-import l1j.server.server.model.npc.spawn.boss.CBossNpcMakerDB;
-import l1j.server.server.model.CParty;
 import l1j.server.server.model.CCreature;
-import l1j.server.server.model.Instance.CPet;
-import l1j.server.server.model.Instance.CNPC;
-import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.model.network.thread.CIOThreadCallback;
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.Instance.CSummon;
+import l1j.server.server.model.CParty;
+import l1j.server.server.model.HateInfoList;
 import l1j.server.server.model.Instance.CEffect;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.CPet;
+import l1j.server.server.model.Instance.CSummon;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.item.Exp.CalcExp;
+import l1j.server.server.model.network.thread.CIOThreadCallback;
+import l1j.server.server.model.npc.spawn.boss.CBossNpcMakerDB;
 import l1j.server.server.types.Point;
 
-/** Shared per-death contribution data. Only the temporary routing phase retains a PC reference. */
 public final class CContributeData {
     private static final long SECOND = 1_000_000_000L;
     private static final int[] EMPTY_IDS = new int[0];
@@ -30,7 +30,7 @@ public final class CContributeData {
     private final boolean hasRouteCandidates;
     private int offlinePrimaryId;
     private User routePrimaryOwner;
-    private int[] routeContributors; // used only during synchronous death routing
+    private int[] routeContributors;
 
     private CContributeData(long greatest, int[] allowed, boolean boss,
             boolean hasRouteCandidates, User primaryOwner, int offlinePrimaryId, int[] routeContributors) {
@@ -43,8 +43,6 @@ public final class CContributeData {
         extensionSeconds = boss ? 300 : 0;
     }
 
-    /** Monster XP phase. Keep its original hate metric, owner rules and effect
-     * fallback; item rights use actual damage and are sampled later. */
     public static User DistributeExperience(CNPC victim, CCreature lastAttacker) {
         if (lastAttacker == null) return null;
         User pc = GetUserOrMaster(lastAttacker);
@@ -84,8 +82,6 @@ public final class CContributeData {
         User primaryOwner = null;
         int offlinePrimaryId = 0;
         boolean hasRouteCandidates = false;
-        // Routing can be requested without damage credit. Allocate each lane
-        // only once an eligible contributor for that lane actually appears.
         long[] contributions = null;
         long greatest = 0, bestDamage = 0;
         int allowedCount = 0;
@@ -128,7 +124,6 @@ public final class CContributeData {
             final long group = party == null ? Integer.toUnsignedLong(ownerId) : -party.GetLootIdentity();
             if (group == 0) continue;
             if (contributions == null) {
-                // At most one new group per row. Reserve slack for large fights.
                 contributions = new long[Math.multiplyExact(2, n + (n >>> 3))];
                 allowed = new int[n];
             }
@@ -141,8 +136,6 @@ public final class CContributeData {
                     allowedCount = ArrangePartyContribute(members, party, victim, allowed, allowedCount);
                 }
             }
-            // Only positive damage reaches this point, so the leader can be
-            // maintained incrementally. Equal totals use RKern's signed group ID.
             contributions[slot + 1] += amount;
             long total = contributions[slot + 1];
             if (total > bestDamage || (total == bestDamage && group < greatest)) {
@@ -162,8 +155,6 @@ public final class CContributeData {
                 hasRouteCandidates, primaryOwner, offlinePrimaryId, routes);
     }
 
-    // Temporary [group, damage] pairs. Positive IDs identify players, negative
-    // IDs identify parties. Zero is never eligible and denotes an unused pair.
     private static int contributionSlot(long[] table, long group) {
         int hash = Long.hashCode(group) * 0x9e3779b9;
         int slot = 2 * (((hash ^ (hash >>> 16)) & Integer.MAX_VALUE) % (table.length / 2));
@@ -211,8 +202,6 @@ public final class CContributeData {
                 <= Config.PARTY_LOOT_RANGE;
     }
 
-    /** Common one-attacker kill: no temporary group/totals arrays. Preserve
-     * route eligibility, owner eligibility and party membership checks. */
     private static CContributeData DistributeSingle(CNPC victim,
             HateInfoList.Snapshot snapshot, boolean includeDamage) {
         final Object row = snapshot.GetDropActor(0);
@@ -265,7 +254,6 @@ public final class CContributeData {
     public int GetOfflinePrimaryId() { return offlinePrimaryId; }
 
     public User GetPrimaryOwner(User fallback) {
-        // Ground rights stay with the previous contributor while its session is closed.
         if (offlinePrimaryId != 0) return null;
         return routePrimaryOwner != null ? routePrimaryOwner : fallback;
     }
@@ -275,7 +263,6 @@ public final class CContributeData {
         return ids != null && Arrays.binarySearch(ids, id) >= 0;
     }
 
-    /** Ground items require only the immutable permission IDs after routing. */
     public void FinishRouting() {
         routeContributors = null;
         routePrimaryOwner = null;
@@ -309,8 +296,6 @@ public final class CContributeData {
         return start != 0L && now - start > (extensionSeconds + 15L) * SECOND;
     }
 
-    /** Only ground items arm a timer. One token identifies this death even
-     * when the item is split or re-published after a failed transfer. */
     public void AddTimer(CItem item) {
         final long start = droppedTick;
         if (start == 0L) return;
@@ -324,9 +309,6 @@ public final class CContributeData {
                 if (dropTimerToken == 0) dropTimerToken = CIOThreadCallback.nextItemTimerToken();
             }
         }
-        // The permission window includes the exact final nanosecond.
-        // Shutdown may refuse this cleanup. Pickup and merging still check
-        // time directly, so timer admission never decides loot eligibility.
         CIOThreadCallback.getInstance().scheduleItemTimer(item, CItem.TIMER_CONTRIBUTE_EXPIRE,
                 dropTimerToken, remaining / 1_000_000L + 1L);
     }
@@ -337,8 +319,6 @@ public final class CContributeData {
 
     public void TimerExpired(CItem item, int token) {
         if (!IsTimerCurrent(token) || item.GetContributeData() != this) return;
-        // Recheck against monotonic time. If the wheel woke early, schedule
-        // only the remainder of the original window.
         AddTimer(item);
     }
 

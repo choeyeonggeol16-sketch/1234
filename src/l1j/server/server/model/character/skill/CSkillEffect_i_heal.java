@@ -1,15 +1,15 @@
+// 회복 마법과 생명력 흡수 효과의 회복량을 적용한다.
 package l1j.server.server.model.character.skill;
 
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.server.model.HealFormula;
 import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.HealFormula;
 import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 
-/** Instant HP healing routed through the existing target-owned HP commit. */
 public final class CSkillEffect_i_heal {
     private static final Logger LOG = Logger.getLogger(CSkillEffect_i_heal.class.getName());
     private CSkillEffect_i_heal() {}
@@ -18,36 +18,29 @@ public final class CSkillEffect_i_heal {
         return skillId == CSkillId.CHILL_TOUCH || skillId == CSkillId.VAMPIRIC_TOUCH;
     }
 
-    /** Session/life identity for a recovery that can cross a controller boundary. */
     public static long drainLifeOf(CCreature caster) {
         final long life = User.focusWaveLifeOf(caster);
         return caster instanceof User pc
                 ? ((long) pc.getSessionStamp() << 32) | (life & 0xFFFFFFFFL) : life;
     }
 
-    /** Preserve the old 50% rule, capped by the actual HP debit and the spell's own damage. */
     public static void creditSpellDrain(CCreature caster, CCreature victim,
             int spellDamage, int appliedHpLoss, long expectedLife) {
         final int amount = Math.min(spellDamage, appliedHpLoss) / 2;
         if (amount <= 0 || caster == victim || !canReceiveDrain(caster, expectedLife)) return;
         try {
             if (caster instanceof User pc) {
-                // Return through the existing caster controller; it rechecks life
-                // and session before committing the recovery, including overflow.
                 pc.getCreatureController().OnSpellHpRecovery(pc, victim, amount, expectedLife);
             } else {
                 applySpellHpRecovery(caster, amount, expectedLife);
             }
         } catch (RuntimeException failure) {
-            // A notification failure must not interrupt the victim's death settlement.
             LOG.log(Level.WARNING, "Spell HP drain recovery failed: caster=" + caster.getId(), failure);
         }
     }
 
     public static void applySpellHpRecovery(CCreature caster, int amount, long expectedLife) {
         if (amount <= 0 || !canReceiveDrain(caster, expectedLife)) return;
-        // Existing atomic HP update clamps max HP and cannot resurrect zero HP.
-        // Preserve the old drain behavior; do not apply ordinary heal multipliers.
         caster.healHp(amount);
     }
 
@@ -67,7 +60,6 @@ public final class CSkillEffect_i_heal {
         return Math.clamp(amount, 0, HealFormula.MAX_HEAL);
     }
 
-    /** Signed damage for the skill pipeline. Healing is represented by a negative value. */
     public static int damageDelta(CSkillDB definitions, CCreature caster, CCreature target,
             int skillId, int leverage) {
         int damage = -calculate(definitions, caster, target, skillId, leverage);

@@ -1,3 +1,4 @@
+// 화면 상단에 표시할 메시지를 전송한다.
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.model.Instance.User;
@@ -39,6 +40,5 @@ public final class SC_TopMessage {
             b.put((byte)0).put((byte)0).put((byte)0);
         });
     }
-
 
 }

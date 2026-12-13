@@ -1,15 +1,16 @@
+// 봉인 해제 주문서를 소모하고 아이템의 봉인 상태를 갱신한다.
 package l1j.server.server.model.item.function;
 
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import l1j.server.server.model.inventory.CInventoryTransaction;
+
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
-/** One receipt for the seal scroll debit and target blessing state change. */
 public final class SealRemovalScrolls {
     private static final Logger LOG = Logger.getLogger(SealRemovalScrolls.class.getName());
 
@@ -17,8 +18,6 @@ public final class SealRemovalScrolls {
 
     public static void use(User pc, CItem itemInstance,
             CItem otherItemInstance, int itemId) {
-                    // The scroll and the target must be the actual live inventory
-                    // instances, not stale handles or objects from another player.
                     if (!SpecialEnchantScrolls.isOwnedScrollTarget(
                             pc, itemInstance, otherItemInstance)) {
                         SC_ServerMessage.send(pc, 79);
@@ -32,14 +31,12 @@ public final class SealRemovalScrolls {
                         return;
                     }
                     final int newBless = sealing ? oldBless + 128 : oldBless - 128;
-                    try (l1j.server.server.model.inventory.CInventoryTransaction tx =
-                            l1j.server.server.model.inventory.CInventoryTransaction.begin(pc, otherItemInstance.getId())) {
+                    try (CInventoryTransaction tx =
+                            CInventoryTransaction.begin(pc, otherItemInstance.getId())) {
                         if (!tx.debit(itemInstance, 1)) {
                             SC_ServerMessage.send(pc, 79);
                             return;
                         }
-                        // The source scroll and target blessing are one durable
-                        // receipt-backed DB transaction, including equipped targets.
                         tx.changeBless(otherItemInstance, newBless);
                         tx.requireTables("character_items");
                         tx.onFailure(() -> SC_SystemMessage.send(pc,

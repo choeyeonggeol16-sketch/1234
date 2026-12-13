@@ -1,18 +1,18 @@
+// 문으로 구현된 상자와 알을 열 때 보상을 추첨해 지급한다.
 package l1j.server.server.model.world.door;
 
 import java.sql.SQLException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.storage.CacheD;
 
-/** Stages a special door's key and reward in the existing inventory receipt. */
 final class DoorUse {
     private static final Logger LOG = Logger.getLogger(DoorUse.class.getName());
     private static final int[] CHEST_ROLLS = {15, 29, 49, 59, 64, 69, 72, 75, 78, 80};
@@ -34,7 +34,6 @@ final class DoorUse {
                         pc.getInventory().saveItem(item, CUserInventory.COL_SAVE_ALL);
                 }
             }
-            // The door lane also fences other users if CacheD cannot determine the outcome.
             final int doorLane = CacheD.accountOrderKey("door-use:" + door.getMapId() + "/", door.getDoorId());
             try (var transaction = CInventoryTransaction.begin(pc, doorLane)) {
                 if (key != 0 && !transaction.debit(key, 1)) return;

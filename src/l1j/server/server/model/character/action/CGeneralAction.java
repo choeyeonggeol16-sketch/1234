@@ -1,29 +1,27 @@
+// 막대 사용 시 충전을 소모하고 대상에게 효과를 보낸다.
 package l1j.server.server.model.character.action;
 
 import l1j.server.server.model.AreaBasedRule;
+import l1j.server.server.model.CCreature;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CCreature;
-import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.inventory.CUserInventory;
-import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.animation.EActionCodes;
 import l1j.server.server.model.character.combat.attack.AttackSkillChanceConfig;
 import l1j.server.server.model.character.combat.titan.TitanProcEngine;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.character.skill.core.CounterMagicService;
+import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_EffectLocation;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_UseAttackSkill;
-import l1j.server.server.shared.GameRandom;
 import l1j.server.server.shared.CObjectType;
+import l1j.server.server.shared.GameRandom;
 import l1j.server.server.utils.GameUtils;
 
-/**
- * 현재는 기존 wand action을 GeneralActionType 하나로 수용한다.
- */
 public final class CGeneralAction extends CNewAction {
 
     public static final int TYPE_WAND = 1;
@@ -132,7 +130,6 @@ public final class CGeneralAction extends CNewAction {
                 dmg += GameRandom.next(5);
             }
 
-            // Ebony lightning applies damage directly, outside the ordinary spell path.
             final boolean blockedByTitan = !countered && ebony
                     && TitanProcEngine.tryProc(owner, targetPc, TitanProcEngine.Mode.MAGIC,
                             AttackSkillChanceConfig.get().titanMagicChance());

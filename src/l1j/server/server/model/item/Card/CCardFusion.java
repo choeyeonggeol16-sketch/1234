@@ -1,3 +1,4 @@
+// 변신 카드 합성 화면의 재료 선택과 취소를 처리한다.
 package l1j.server.server.model.item.Card;
 
 import java.util.ArrayList;
@@ -10,7 +11,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.shared.GameRandom;
 
-/** Card IDs are contiguous within each client menu. Reward draws have their own order. */
 public enum CCardFusion {
     HERO(2, 1, "2007hallo2",
             new Card(Filter.ALL, 176, 875640315, "[영웅]천상의 기사"),
@@ -166,7 +166,6 @@ public enum CCardFusion {
     }
 
     public boolean select(User pc, int id) {
-        // Legend 124..134 have count text and manual selection only, with no menu icon.
         if (id < first || id > (this == LEGEND ? 134 : first + cards.length - 1)) return false;
         Account acc = pc.getAccount();
         if (acc.getTransformCard(id) < 2) return true;
@@ -235,15 +234,12 @@ public enum CCardFusion {
         if (this == MYTH) {
             int count = acc.getTransformCard(211);
             args.add(face(211, sex).icon(count >= 2));
-            // The result page checks for zero separately before reading the displayed count.
             if (result != null) count = acc.getTransformCard(211) == 0 ? 0 : acc.getTransformCard(211);
             args.add(countText(count));
         }
         SC_NPCTalkReturn.sendList(pc, pc.getId(), html, args);
     }
 
-    // Selection and some collection pages snapshot counts once. Other pages read icons and
-    // texts in two separate passes. Keep the same reads without per-page getter tables.
     private void appendRows(List<String> args, Account acc, int sex, boolean fusion, int snapshotSize) {
         int rows = this == MYTH ? 10 : cards.length;
         int[] snapshot = snapshotSize == 0 ? null : new int[snapshotSize];

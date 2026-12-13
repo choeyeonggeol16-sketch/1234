@@ -1,23 +1,27 @@
+// 아이템 정의 파일의 항목을 읽고 수정한 내용을 저장한다.
 package l1j.server.server.model.item;
 
 import java.io.BufferedReader;
-import java.io.IOException;
 import java.io.BufferedWriter;
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.math.BigDecimal;
+import java.nio.file.StandardOpenOption;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** Editable UTF-8 table definitions. SQL is not executed; rows are temporary loader input. */
 public final class CDefinitionScript {
     private CDefinitionScript() {}
 
@@ -50,7 +54,6 @@ public final class CDefinitionScript {
             String column = columns[i].toLowerCase(Locale.ROOT);
             if (column.isEmpty() || indexes.put(column, i) != null)
                 throw new IOException(source + ": invalid or duplicate column " + columns[i]);
-            // Loaders often use the original mixed-case spelling on every row.
             if (!column.equals(columns[i])) indexes.put(columns[i], i);
         }
         String keyLine = reader.readLine();
@@ -64,8 +67,6 @@ public final class CDefinitionScript {
             if (index == null || !keyColumns.add(index)) throw new IOException(source + ": invalid primary key");
             keyIndexes[i] = index;
         }
-        // Every row in this file uses the same key shape. Keep the decoded
-        // strings as-is so "01" and "1" remain distinct primary keys.
         HashSet<Object> seen = keys.length == 0 ? null : new HashSet<>();
         ArrayList<String[]> values = new ArrayList<>();
         String line;
@@ -94,8 +95,6 @@ public final class CDefinitionScript {
         return new Rows(source, indexes, columns, keys, values, displayHeader);
     }
 
-    // Each row owns its slots. Reuse immutable text only when the raw field is
-    // identical to the preceding value, with no dictionary retained by the cursor.
     private static String[] readFields(String line, int width, String[] previous,
                                        String source, int lineNo) throws IOException {
         String[] fields = new String[width];
@@ -119,16 +118,12 @@ public final class CDefinitionScript {
             }
             start = end + 1;
         }
-        // Validate width before decoding, as for split("\t", -1), including trailing empties.
         if (escaped) {
             for (int i = 0; i < width; i++) fields[i] = decode(fields[i], source, lineNo);
         }
         return fields;
     }
 
-
-    // Administrative changes are infrequent. Serialize file replacement, validate
-    // the complete candidate first, and publish with one atomic rename.
     private static Path editablePath(Rows rows) throws SQLException {
         Path path = Path.of(rows.source).toAbsolutePath().normalize();
         if (!Files.isRegularFile(path)) throw new SQLException("Install external script before editing: " + rows.source);
@@ -164,7 +159,7 @@ public final class CDefinitionScript {
                  Rows verified = parse(temp.toString(), reader)) {
                 if (verified.rows.size() != rows.rows.size()) throw new IOException("Definition row count mismatch");
             }
-            try (var channel = java.nio.channels.FileChannel.open(temp, java.nio.file.StandardOpenOption.WRITE)) {
+            try (var channel = FileChannel.open(temp, StandardOpenOption.WRITE)) {
                 channel.force(true);
             }
             Files.move(temp, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
@@ -217,8 +212,6 @@ public final class CDefinitionScript {
         row[rows.index(column) - 1] = value == null ? null : value.toString();
     }
 
-    // The sequence file preserves the DB's high-water mark, including deleted
-    // IDs. Reserve before writing the spawn; an interrupted write only leaves a gap.
     private static int reserveSpawnId(Rows rows) throws SQLException {
         final Path path = editablePath(rows);
         final Path sequence = path.resolveSibling(path.getFileName().toString() + ".next-id");
@@ -231,7 +224,7 @@ public final class CDefinitionScript {
             if (next > Integer.MAX_VALUE || next <= 0L) throw new SQLException("Spawn definition ID space exhausted");
             temp = Files.createTempFile(path.getParent(), ".spawn-sequence-", ".tmp");
             Files.writeString(temp, Long.toString(next + 1L), StandardCharsets.US_ASCII);
-            try (var channel = java.nio.channels.FileChannel.open(temp, java.nio.file.StandardOpenOption.WRITE)) {
+            try (var channel = FileChannel.open(temp, StandardOpenOption.WRITE)) {
                 channel.force(true);
             }
             Files.move(temp, sequence, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
@@ -248,7 +241,7 @@ public final class CDefinitionScript {
         if (!(table.equals("spawnlist") || table.equals("spawnlist_npc"))) throw new SQLException("Not a spawn definition");
         try (Rows rows = open(table)) {
             String[] row = new String[rows.width];
-            java.util.Arrays.fill(row, "0");
+            Arrays.fill(row, "0");
             put(rows, row, "location", "");
             if (table.equals("spawnlist")) put(rows, row, "respawn_screen", 1);
             for (Map.Entry<String, ?> value : values.entrySet()) {
@@ -297,7 +290,6 @@ public final class CDefinitionScript {
         return out.toString();
     }
 
-    /** Typed column access only. The loader retains ownership of the cursor. */
     public interface Row {
         int getInt(String column) throws SQLException;
         long getLong(String column) throws SQLException;
@@ -320,7 +312,6 @@ public final class CDefinitionScript {
         public String getString(String column) throws SQLException { return result.getString(column); }
     }
 
-    /** A short-lived cursor, not a JDBC adapter. The caller retains its native data structure. */
     public static final class Rows implements AutoCloseable, Row {
         private final String source;
         private final Map<String, Integer> columns;
@@ -359,8 +350,6 @@ public final class CDefinitionScript {
             if (rows == null) throw new SQLException(source + ": closed definition");
             position = -1; wasNull = false;
         }
-        /** Numeric ordering is explicit for former ORDER BY queries. */
-        /** Former ORDER BY npc_id, action_name, opened_hour/minute/second. */
         public void orderByEventTime() throws SQLException {
             if (rows == null || position != -1) throw new SQLException(source + ": invalid sort state");
             final int npc = index("npc_id") - 1, action = index("action_name") - 1;
@@ -404,8 +393,6 @@ public final class CDefinitionScript {
             return new SQLException(source + ":" + (position + (displayHeader == null ? 3 : 4)) + " invalid value in column " + c + ": " + s, error);
         }
         private static long parseIntegral(String value) {
-            // Up to 18 decimal digits always fit in a signed long. Let the
-            // original conversion handle signs alone, fractions and overflow.
             boolean negative = value.startsWith("-");
             int start = negative || value.startsWith("+") ? 1 : 0;
             int digits = value.length() - start;
@@ -418,7 +405,7 @@ public final class CDefinitionScript {
                     if (i == value.length() - 1) return negative ? -number : number;
                 }
             }
-            return new BigDecimal(value).setScale(0, java.math.RoundingMode.DOWN).longValueExact();
+            return new BigDecimal(value).setScale(0, RoundingMode.DOWN).longValueExact();
         }
 
         private long integral(int column, long min, long max) throws SQLException {

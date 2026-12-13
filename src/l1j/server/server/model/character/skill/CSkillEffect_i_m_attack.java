@@ -1,19 +1,36 @@
+// 마법 공격의 기본 피해와 치명타를 계산한다.
 package l1j.server.server.model.character.skill;
 
-import static l1j.server.server.model.character.skill.CSkillId.*;
+import static l1j.server.server.model.character.skill.CSkillId.ABSOLUTE_BARRIER;
+import static l1j.server.server.model.character.skill.CSkillId.EARTH_BIND;
+import static l1j.server.server.model.character.skill.CSkillId.FIRE_WALL;
+import static l1j.server.server.model.character.skill.CSkillId.ICE_LANCE;
+import static l1j.server.server.model.character.skill.CSkillId.IMMUNE_TO_HARM;
+import static l1j.server.server.model.character.skill.CSkillId.MAJESTY;
+import static l1j.server.server.model.character.skill.CSkillId.MOB_BASILL;
+import static l1j.server.server.model.character.skill.CSkillId.MOB_COCA;
+import static l1j.server.server.model.character.skill.CSkillId.PAP_FIVEPEARLBUFF;
+import static l1j.server.server.model.character.skill.CSkillId.PAP_MAGICALPEARLBUFF;
+import static l1j.server.server.model.character.skill.CSkillId.REDUCTION_ARMOR;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_HOLY_MITHRIL_POWDER;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_HOLY_WATER;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_HOLY_WATER_OF_EVA;
+import static l1j.server.server.model.character.skill.CSkillId.잠재력pvp마법감소1;
+import static l1j.server.server.model.character.skill.CSkillId.잠재력pvp마법감소2;
+import static l1j.server.server.model.character.skill.CSkillId.잠재력pvp마법감소3;
+import static l1j.server.server.model.character.skill.CSkillId.잠재력이뮨무시;
 
 import l1j.server.Config;
-import l1j.server.server.model.Instance.CNPC;
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.Instance.CSummon;
 import l1j.server.server.model.CCastleLocation;
 import l1j.server.server.model.CCreature;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.CSummon;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.SpellDamageFormula;
 import l1j.server.server.model.world.siege.CCastleSiegeManager;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.templates.CSkillData;
 
-/** Instant spell damage calculation and recipient-specific final modifiers. */
 public final class CSkillEffect_i_m_attack {
     private CSkillEffect_i_m_attack() {}
 
@@ -24,7 +41,6 @@ public final class CSkillEffect_i_m_attack {
         return Math.clamp(damage, 0, Integer.MAX_VALUE);
     }
 
-    /** Weapon magic uses the same character critical stats as ordinary spells. */
     public static int characterMagicCriticalChance(User pc) {
         return Math.clamp((long) characterMagicCriticalBase(pc, pc.GetStatMCriticalProb())
                 + pc.get_magic_critical_rate(), 0, 100);
@@ -68,18 +84,13 @@ public final class CSkillEffect_i_m_attack {
             boolean critical, boolean disintegrate) {
         final long hitWithoutInt = (long) caster.getBaseMagicHitByLevelClass()
                 + caster.getBaseMagicHitUp() + caster.getMagicHit();
-        // NC NPC templates already define MB + ML as their base SP. Include it
-        // in spell damage once; retain the legacy bonus-SP formula otherwise.
         final var npcTemplate = caster instanceof CNPC npc ? npc.getNpcTemplate() : null;
         final long damageSp = (long) caster.GetStatSp()
                 - (npcTemplate != null && npcTemplate.hasNcMagicStats() ? 0L : caster.GetStatBaseSp());
         final long weightedSp = damageSp * spWeightPercent / 100L;
-        // Magic hit offsets MR in coefficient B.
         final boolean npcElemental = !(target instanceof User) && isElemental(element);
         final int elementRate = npcElemental ? npcElementDamageRate(target, element) : 100;
         if (elementRate == 0) return 0;
-        // Preserve neutral NPC balance and apply susceptibility to the attack
-        // coefficient, before MR and flat magic damage. Zero remains immune.
         final int a100 = npcElemental
                 ? SpellDamageFormula.spellNpcElementCoefficientA100(caster.GetTotalStatInt(), weightedSp, elementRate)
                 : SpellDamageFormula.spellCoefficientA100(caster.GetTotalStatInt(), weightedSp,

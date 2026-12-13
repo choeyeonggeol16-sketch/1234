@@ -1,30 +1,22 @@
+// 파티 관리 요청을 처리한다.
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import l1j.server.server.model.CParty;
+import l1j.server.server.model.CReplyChecker;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoReader;
-import l1j.server.server.model.CReplyChecker;
 
-/**
- * CS_PARTY_CONTROL (0x033C)
- * 와이어:
- *   1 control_type        enum   (varint)  [required]
- *   2 target_object_id    uint32 (varint)
- *   3 target_user_name    string (MS949)
- *   4 target_mark         int32  (varint)
- */
 public final class CS_PARTY_CONTROL_REQ {
     private CS_PARTY_CONTROL_REQ() {}
 
     public enum ePartyControlType {
-        Command_InvatePartyNormalById(0, 0),	// 대상 클릭 초대 (자동분배 X)
-        Command_InvatePratyRandomById(1, 1),	// 대상 클릭 초대 (자동분배 O)
+        Command_InvatePartyNormalById(0, 0),
+        Command_InvatePratyRandomById(1, 1),
         Command_InvateChatParty(2, 0),
         Command_TransforLeader(3, 0),
-        Command_InvatePartyNormal(4, 0),		// /초대 (자동분배 X)
-        Command_InvatePartyRandom(5, 1),		// /초대 (자동분배 O)
+        Command_InvatePartyNormal(4, 0),
+        Command_InvatePartyRandom(5, 1),
         Command_TransforMark(6, 0),
         Command_KickUser(7, 0);
 
@@ -54,7 +46,6 @@ public final class CS_PARTY_CONTROL_REQ {
     }
 
     public static void handleRequest(CUserSocket client,  ProtoReader r) {
-        // ── 파싱 ──
         int controlTypeVal = -1;
         int targetObjectId = 0;
         String targetUserName = null;
@@ -77,15 +68,13 @@ public final class CS_PARTY_CONTROL_REQ {
             System.out.println("[CS_PARTY_CONTROL_REQ] parse fail: " + e);
             return;
         }
-        // control_type은 required — 없으면 드랍 
         if (controlTypeVal < 0) return;
         ePartyControlType type = ePartyControlType.fromInt(controlTypeVal);
-        if (type == null) return;	// 알 수 없는 enum값
+        if (type == null) return;
 
         User pc = client.getActiveChar();
         if (pc == null) return;
 
-        // 이름 필드 누락 대비 — getPlayer(null) 방지
         User target = targetUserName == null ? null : CWorld.getInstance().getPlayer(targetUserName);
 
         try {
@@ -113,7 +102,7 @@ public final class CS_PARTY_CONTROL_REQ {
                 CParty party = pc.getParty();
                 if (party != null) {
                     if (!party.isLeader(pc)) {
-                        pc.sendPackets(416);	// 파티의 리더만을 초대할 수 있습니다.
+                        pc.sendPackets(416);
                         return;
                     }
                 }
@@ -124,7 +113,7 @@ public final class CS_PARTY_CONTROL_REQ {
                 break;
             }
             case Command_InvateChatParty: {
-            	
+
                 if (pc.getMapId() == 621 || !pc.is_world()) {
                     pc.sendPackets("해당 맵에서는 파티 기능을 사용 할 수 없습니다.");
                     return;

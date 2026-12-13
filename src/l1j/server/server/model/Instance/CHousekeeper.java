@@ -1,44 +1,20 @@
-/*
- * This program is free software; you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation; either version 2, or (at your option)
- * any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA
- * 02111-1307, USA.
- *
- * http://www.gnu.org/copyleft/gpl.html
- */
+// 집사와의 대화와 플레이어가 선택한 관리 메뉴를 처리한다. (GPL 2 이상, 무보증. src/NOTICE.txt 참조)
 package l1j.server.server.model.Instance;
 
-import l1j.server.server.model.character.action.CAttackAction;
-
-import l1j.server.server.model.world.residence.HouseTable;
-import l1j.server.server.model.npc.dialog.NPCTalkDataTable;
 import l1j.server.server.model.CPledge;
-import l1j.server.server.model.npc.dialog.CNpcTalkData;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.character.action.CAttackAction;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
+import l1j.server.server.model.npc.dialog.CNpcTalkData;
+import l1j.server.server.model.npc.dialog.NPCTalkDataTable;
 import l1j.server.server.model.world.residence.CHouse;
+import l1j.server.server.model.world.residence.HouseTable;
 import l1j.server.server.templates.CNPCClassConst;
 
 public class CHousekeeper extends CNPC {
-	/**
-	 * 
-	 */
 	private static final long serialVersionUID = 1L;
 
-	/**
-	 * @param template
-	 */
 	public CHousekeeper(CNPCClassConst template) {
 		super(template);
 	}
@@ -68,7 +44,7 @@ public class CHousekeeper extends CNPC {
 						SC_ChatPacket.sendDirect(pc, pc, "현재 아지트는 사용되지않습니다");
 						return;
 					}
-					
+
 					if (npcid == house.getKeeperId()) {
 						isOwner = true;
 					}

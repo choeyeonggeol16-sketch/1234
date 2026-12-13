@@ -1,3 +1,4 @@
+// 비동기 소켓의 송수신을 처리한다.
 package l1j.server.server.model.network.core.connection;
 
 import java.lang.invoke.MethodHandles;
@@ -7,14 +8,11 @@ import java.nio.ByteBuffer;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+
 import l1j.server.server.model.network.core.transport.selector.CSelectorTransport;
 import l1j.server.server.model.network.core.transport.selector.CSelectorTransport.Connection;
 import l1j.server.server.model.network.core.transport.selector.CSelectorTransport.OwnerCommand;
 
-/** Transport identity, owner handoff, READ pump and raw buffer lifetime.
- * The subclass retains packet framing, SEND serialization and session policy.
- * All state is inherited by the existing socket object; no delegate is allocated.
- */
 public abstract class CIOSocket extends CExecutionSerializerFast implements AutoCloseable, CSelectorTransport.RawEndpoint {
     private static final Logger LOG = Logger.getLogger(CUserSocket.class.getName());
     final Connection peer;
@@ -38,7 +36,7 @@ public abstract class CIOSocket extends CExecutionSerializerFast implements Auto
     volatile boolean _readReleased;
     volatile boolean _readPending;
     boolean _readYielded;
-    boolean javaReadScheduled; // guarded by _stateLock
+    boolean javaReadScheduled;
 
     private static final OwnerCommand READ_PUMP = new OwnerCommand() {
         @Override public void run(Connection peer) { ((CIOSocket) peer.rawEndpoint()).runReadPump(); }
@@ -50,9 +48,7 @@ public abstract class CIOSocket extends CExecutionSerializerFast implements Auto
     };
     static final int SINGLE_WRITE = 1;
     static final int GATHER_WRITE = 2;
-    // The serializer keeps the active SEND lease alive while this handoff is pending.
     private volatile int queuedTransportWrite;
-
 
     static final VarHandle CLOSED, TRANSPORT_WRITE, READ_KICK, READ_EVENT, READ_ACTIVE, CLOSING;
     static {
@@ -89,13 +85,11 @@ public abstract class CIOSocket extends CExecutionSerializerFast implements Auto
     long transportId() { return id; }
     InetSocketAddress transportAddress() { return peer.remoteAddress(); }
 
-
     final boolean requestTransportDeadline(long delayMs) {
         if (!isOpen() || delayMs < 0 || delayMs > Integer.MAX_VALUE) return false;
         if (peer.isOwnerThread()) return peer.scheduleRawDeadline(delayMs);
         return peer.submit(connection -> connection.scheduleRawDeadline(delayMs), false);
     }
-
 
     final boolean isTransportReadPending() { return _readPending; }
 
@@ -110,25 +104,16 @@ public abstract class CIOSocket extends CExecutionSerializerFast implements Auto
 
         final int event = bytes < 0 || bytes > CIOBufferPool.LARGE_BYTES
                 ? 1 : bytes + 2;
-        // A single READ is outstanding per socket. With an idle pump there
-        // cannot be a preceding unretired READ completion. Claim its existing
-        // ownership token and consume this event directly: no mailbox CAS,
-        // mailbox exchange, or second ownership atomic on the common path.
-        // If postRead() completed inline while the pump was active, use the
-        // old mailbox + kick path to trampoline without recursion.
         if (READ_KICK.compareAndSet(this, 0, 1)) {
             drainReadPump(1, event);
             return;
         }
         if (!READ_EVENT.compareAndSet(this, 0, event)) {
-            // An already-published completion cannot be overwritten by a
-            // second callback; the first one must still release its READ lease.
             close();
             return;
         }
         kickRead();
     }
-
 
     final void submitTransportWrite(int kind) {
         if (!isOpen()) {
@@ -162,14 +147,11 @@ public abstract class CIOSocket extends CExecutionSerializerFast implements Auto
         }
     }
 
-
     public String getRemoteAddress() { return _remoteAddress; }
     public int affinityShard() { return _affinityShard; }
 
-
     public boolean isTransportOwnerThread() { return peer.isOwnerThread(); }
 
-    /** Exactly one pending read per socket. */
     public void startRead() {
         try {
             _stateLock.lock(); try {
@@ -188,17 +170,11 @@ public abstract class CIOSocket extends CExecutionSerializerFast implements Auto
                 }
             } finally { _stateLock.unlock(); }
         } finally {
-            // close() may reenter under the state lock on pool failure.
             if (_closed != 0) kickWrite();
         }
         kickRead();
     }
 
-    /**
-     * Only one thread may touch the compacting READ ByteBuffer at a time.
-     * Synchronous completed() callbacks are trampolined without recursion.
-     * Cross-thread SEND acknowledgements may race with the NIO completion.
-     */
     final void kickRead() {
         if (!peer.isOwnerThread()) {
             if (_closed == 0) scheduleJavaRead();
@@ -212,11 +188,8 @@ public abstract class CIOSocket extends CExecutionSerializerFast implements Auto
         drainReadPump(1, 0);
     }
 
-    /** Called with READ_KICK ownership; firstEvent is an unposted completion. */
     final void drainReadPump(int missed, int firstEvent) {
         do {
-            // The callback may be invoked inline, even before channel.read()
-            // returns. Only this pump retires an outstanding READ operation.
             final int event;
             if (firstEvent != 0) {
                 event = firstEvent;
@@ -237,17 +210,11 @@ public abstract class CIOSocket extends CExecutionSerializerFast implements Auto
             }
             if (_closed == 0 && _closing == 0 && !_readPending && !_sendReadPaused) {
                 try {
-                    // Only one short, fully buffered frame may borrow an idle
-                    // WRITE token. The READ pump still owns framing and read()
-                    // registration. Queued SEND reservations retain original FIFO.
                     final boolean fused = tryOwnReadWritePass();
                     boolean accepted;
                     try {
                         accepted = fused ? onReadSingleCompleteFrame() : OnRead();
                     } finally {
-                        // Dispatch releases the borrowed SEND token before any
-                        // game handler executes. If decode/filtering exited before
-                        // dispatch, the READ pump must still release that token.
                         if (fused && _readSocketOwnerActive)
                             releaseFusedReadSendOwner();
                     }
@@ -267,7 +234,6 @@ public abstract class CIOSocket extends CExecutionSerializerFast implements Auto
         finishReadIfClosed();
     }
 
-
     final void postRead() {
         if (_closed != 0 || _closing != 0) return;
         final ByteBuffer recv = _reading.buffer();
@@ -275,7 +241,6 @@ public abstract class CIOSocket extends CExecutionSerializerFast implements Auto
             close();
             return;
         }
-        // Set before the call: async I/O may invoke completed() synchronously.
         _readPending = true;
 
         try {
@@ -286,7 +251,6 @@ public abstract class CIOSocket extends CExecutionSerializerFast implements Auto
         }
     }
 
-    /** Release the READ lease on close only after the last completion. */
     final void finishReadIfClosed() {
         if ((_closed != 0) && !_readPending && _readKick == 0) {
             _stateLock.lock(); try {
@@ -294,7 +258,6 @@ public abstract class CIOSocket extends CExecutionSerializerFast implements Auto
             } finally { _stateLock.unlock(); }
         }
     }
-
 
     final void scheduleJavaRead() {
         _stateLock.lock();
@@ -335,9 +298,6 @@ public abstract class CIOSocket extends CExecutionSerializerFast implements Auto
             _reading = null;
             try { if (recv != null) _pool.release(recv); }
             catch (Throwable failure) { releaseFailure = failure; }
-            // CIOBufferEx.release() retires its owned slot even if a Native
-            // cleanup throws. Keeping _readReleased=false after clearing
-            // _reading would permanently block close-complete notification.
             _readReleased = true;
         } finally {
             _stateLock.unlock();
@@ -346,11 +306,10 @@ public abstract class CIOSocket extends CExecutionSerializerFast implements Auto
             try { LOG.log(Level.WARNING,
                     "[CIO READ] lease release failed remote=" + _remoteAddress,
                     releaseFailure); }
-            catch (Throwable ignored) { /* must still close */ }
+            catch (Throwable ignored) { }
             if (_closed == 0) close();
         }
     }
-
 
     public boolean isOpen() {
         return _closed == 0 && peer.isOpen();

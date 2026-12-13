@@ -1,12 +1,13 @@
+// 보스 출현 일정을 불러오고 예정된 시각에 보스를 배치한다.
 package l1j.server.server.model.npc.spawn.boss;
 
 import java.sql.SQLException;
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
-import java.util.List;
-import java.util.HashMap;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -14,11 +15,10 @@ import l1j.server.Config;
 import l1j.server.server.ActionCodes;
 import l1j.server.server.IdFactory;
 import l1j.server.server.datatables.CObjectDB;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.CWorld;
-import l1j.server.server.model.world.instance.dungeon.tower.bosscontroller.CDominanceSpawn;
 import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CUserSocket;
@@ -27,15 +27,13 @@ import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.npc.spawn.boss.CNpcRespawnStore.Entry;
+import l1j.server.server.model.world.CWorldWork;
 import l1j.server.server.model.world.event.CEvent;
 import l1j.server.server.model.world.event.CEventManager;
 import l1j.server.server.model.world.event.CEventTimer;
-import l1j.server.server.model.world.CWorldWork;
+import l1j.server.server.model.world.instance.dungeon.tower.bosscontroller.CDominanceSpawn;
 import l1j.server.server.shared.GameRandom;
 
-/**
- * 보스 스폰 컨트롤러.
- */
 public final class CBossNpcMaker {
 
     private static final Logger _log = Logger.getLogger(CBossNpcMaker.class.getName());
@@ -113,7 +111,6 @@ public final class CBossNpcMaker {
         CSharedBroadcast.sendWrittenAllGmsBestEffort(SC_SystemMessage.nativeWriter(msg));
     }
 
-    // 1 여왕개미 2 샌드 웜 3 공성전 4는안뜸
     private static final int EVENT_BOSS_TYPE = 1;
 
     private static final class BossEvent {
@@ -143,12 +140,9 @@ public final class CBossNpcMaker {
         }
     }
 
-    // Sequence and complete snapshots share this short registry monitor.
-    // Never hold it while acquiring a session monitor or sending a packet.
     private static final Map<Integer, BossEvent> BOSS_EVENTS = new HashMap<>();
     private static long bossEventSequence;
 
-    // Enable only after the running 2019 client confirms that it displays the two rows.
     private static volatile boolean shopAlarmsEnabled;
     private static volatile SC_ActionUI.ShopEntry adenShop = new SC_ActionUI.ShopEntry(
             SC_ActionUI.EVENT_ADEN_SHOP, "아덴 상점", null);
@@ -234,11 +228,6 @@ public final class CBossNpcMaker {
         }
     }
 
-    /**
-     * Do not republish boss rows already admitted to this character session.
-     * A null snapshot denotes login: capture it under the session monitor
-     * so an overlapping spawn cannot fall between initialization and publication.
-     */
     private static void sendPendingBossEvents(User pc, List<BossEvent> snapshot,
             SC_ActionUI.ShopEntry aden, SC_ActionUI.ShopEntry general) {
         if (pc == null) return;
@@ -249,7 +238,7 @@ public final class CBossNpcMaker {
             final boolean login = snapshot == null;
             long watermark = session.bossAlarmWatermark();
             if (watermark < 0) {
-                if (!login) return; // Login will obtain the complete current registry.
+                if (!login) return;
                 watermark = 0L;
                 session.setBossAlarmWatermark(watermark);
             }
@@ -266,7 +255,6 @@ public final class CBossNpcMaker {
                 delivered = Math.max(delivered, event.sequence);
             }
             if (!login && pending == null && aden == null && general == null) return;
-            // Record delivery only after the exact session's SEND admission.
             if (SC_ActionUI.sendEvents(session, pc, SC_ActionUI.EVENT_SYSTEM, pending, aden, general)) {
                 session.setBossAlarmWatermark(delivered);
             }
@@ -355,7 +343,6 @@ public final class CBossNpcMaker {
     static boolean placeBoss(CMonster npc, int x, int y, int range) {
         final var map = npc.getMap();
         npc.SetPos(x, y);
-        // Fixed definitions may deliberately stand on a non-walkable tile.
         if (range == 0) return map.isInMap(x, y);
         if (range < 0) return false;
         for (int i = 0; i < 50; i++) {
@@ -380,8 +367,6 @@ public final class CBossNpcMaker {
         } catch (RuntimeException cleanup) {
             failure.addSuppressed(cleanup);
         }
-        // Entry installs the ID before regeneration and visibility; an exception
-        // from entry or from normal NPC cleanup can leave that identity installed.
         try {
             if (world.findObject(npc.getId()) == npc) world.leaveAndRemoveObject(npc);
         } catch (RuntimeException cleanup) {

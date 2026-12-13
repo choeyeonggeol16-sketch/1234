@@ -1,5 +1,7 @@
+// 세트 장비의 구성과 착용 효과를 불러와 아이템별로 연결한다.
 package l1j.server.server.model.inventory;
 
+import gnu.trove.map.hash.TIntObjectHashMap;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -7,7 +9,6 @@ import java.util.StringTokenizer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import gnu.trove.map.hash.TIntObjectHashMap;
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
@@ -15,12 +16,10 @@ import l1j.server.server.model.item.ItemStat;
 import l1j.server.server.templates.CArmorSet;
 import l1j.server.server.utils.ItemPresentOutStream;
 
-/** Shared set definition. A player's active sets are owned by CUserEquipment. */
 public final class CSetItem {
     private static final Logger LOG = Logger.getLogger(CSetItem.class.getName());
     private static final CSetItem[] NO_RELATED_SETS = {};
 
-    /** Eagerly finish the existing shared set-definition initialization. */
     public static void PostLoad() {
         currentDefinitions();
     }
@@ -160,7 +159,6 @@ public final class CSetItem {
             group = new ArrayList<>(1);
             index.put(itemId, group);
         } else if (group.getLast() == set) {
-            // A row may repeat a member ID or name that member as its main item.
             return;
         }
         group.add(set);
@@ -205,7 +203,6 @@ public final class CSetItem {
 
         pc.AddStatBonuses(sign * str, sign * dex, sign * con, sign * intelligence, sign * wis,
                 sign * cha, mr != 0 || spellPower != 0);
-        // A set can alter defenses without reaching the DEX notification.
         if (dex == 0 && (ac | water | earth | wind | fire) != 0) EquipmentEnchantOptions.sendArmorClass(pc);
     }
 

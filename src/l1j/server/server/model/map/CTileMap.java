@@ -1,12 +1,14 @@
+// 타일별 지형과 문, 장애물 상태를 반영해 이동과 시야를 판정한다.
 package l1j.server.server.model.map;
 
+import gnu.trove.map.hash.TLongIntHashMap;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemoryLayout;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
-import gnu.trove.map.hash.TLongIntHashMap;
+
 import l1j.server.server.types.Point;
 
 @SuppressWarnings("preview")
@@ -24,7 +26,6 @@ public class CTileMap extends CMap {
 	private int _mapWidth;
 	private int _mapHeight;
 
-	// Publish tile changes directly to movement readers without a lock or a slice allocation.
 	private static final VarHandle DOOR_TILE = MemoryLayout.sequenceLayout(Integer.MAX_VALUE, ValueLayout.JAVA_BYTE)
 			.varHandle(MemoryLayout.PathElement.sequenceElement());
 	private volatile MemorySegment _closedDoorCache;
@@ -42,7 +43,7 @@ public class CTileMap extends CMap {
 	private boolean _isUsableItem;
 	private boolean _isUsableSkill;
 	private boolean _is_ruler;
-	private static final byte BITFLAG_IS_IMPASSABLE = (byte) 128; // 1000 0000
+	private static final byte BITFLAG_IS_IMPASSABLE = (byte) 128;
 
 	protected CTileMap() { _terrain = null; }
 
@@ -77,10 +78,6 @@ public class CTileMap extends CMap {
 		_is_ruler = isRuler;
 	}
 
-	/**
-	 * CachedMapReader용 평탄 타일 생성자.
-	 * flatMap의 배치는 기존 byte[x][y]를 x-major로 평탄화한 순서다.
-	 */
 	public CTileMap(int mapId, byte[] flatMap, int mapWidth, int mapHeight,
 			int worldTopLeftX, int worldTopLeftY,
 			boolean underwater, boolean markable,
@@ -128,7 +125,7 @@ public class CTileMap extends CMap {
 		_worldBottomRightY = map._worldBottomRightY;
 	}
 
-	public CTileMap clone(int id){//레이드
+	public CTileMap clone(int id){
 		CTileMap map = new CTileMap(this);
 		map._mapId = id;
 		map._isUnderwater = _isUnderwater;
@@ -160,7 +157,6 @@ public class CTileMap extends CMap {
 	}
 
 	private Passability forkPassability() {
-		// A pristine fork linearizes at the first read; it needs no lock.
 		if (_passability == null) return null;
 		synchronized (this) {
 			final Passability snapshot = _passability;
@@ -178,7 +174,6 @@ public class CTileMap extends CMap {
 	}
 
 	private int accessEdgeTile(int x, int y) {
-		// Preserve virtual tile access for custom map subclasses.
 		if (getClass() != CTileMap.class) return accessTile(x, y);
 		if (!isInMap(x, y)) return 0;
 		return _terrain.tiles.get(ValueLayout.JAVA_BYTE, tileOffset(x - _worldTopLeftX, y - _worldTopLeftY));
@@ -188,7 +183,6 @@ public class CTileMap extends CMap {
 		return accessEdgeTile(x, y) & (~BITFLAG_IS_IMPASSABLE);
 	}
 
-	/** Returns an independent x-major copy of the effective map. */
 	public synchronized byte[][] getRawTiles() {
 		final byte[][] raw = new byte[_mapWidth][_mapHeight];
 		for (int ix = 0; ix < _mapWidth; ix++) {
@@ -200,7 +194,6 @@ public class CTileMap extends CMap {
 		return raw;
 	}
 
-	/** Writes the same effective bytes in the cache's x-major layout. */
 	public synchronized void copyRawTilesTo(byte[] dst) {
 		final int total = Math.multiplyExact(_mapWidth, _mapHeight);
 		if (dst == null || dst.length < total) {
@@ -212,7 +205,7 @@ public class CTileMap extends CMap {
 	}
 
 	@Override
-	public CTileMap copyMap(int newMapId){//임시 추가
+	public CTileMap copyMap(int newMapId){
 		return clone(newMapId);
 	}
 
@@ -238,7 +231,6 @@ public class CTileMap extends CMap {
 
 	@Override
 	public int getHeight() {
-		// TODO Auto-generated method stub
 		return _worldBottomRightY - _worldTopLeftY + 1;
 	}
 
@@ -328,7 +320,7 @@ public class CTileMap extends CMap {
 		default:break;
 		}
 
-		return false;		
+		return false;
 	}
 
 	@Override
@@ -389,7 +381,6 @@ public class CTileMap extends CMap {
 		if (!isInMap(x, y)) return;
 		final long offset = tileOffset(x - _worldTopLeftX, y - _worldTopLeftY);
 		final boolean baseBlocked = (_terrain.tiles.get(ValueLayout.JAVA_BYTE, offset) & BIT_IMPASSABLE) != 0;
-		// XOR represents both blocking an open tile and opening a blocked tile.
 		final boolean flip = baseBlocked == isPassable;
 		Passability state = _passability;
 		if (state == null) {
@@ -404,7 +395,6 @@ public class CTileMap extends CMap {
 		}
 		_passability = state.withFlip(offset, flip);
 	}
-
 
 	@Override
 	public boolean isSafetyZone(Point pt) {
@@ -566,7 +556,7 @@ public class CTileMap extends CMap {
 	@Override
 	public String toString(Point pt) {
 		return "" + getOriginalTile(pt.getX(), pt.getY());
-	} 
+	}
 	@Override
 	public void setId(int mapId) {
 		_mapId = mapId;
@@ -688,7 +678,6 @@ public class CTileMap extends CMap {
 			counts.put(tile, delta);
 			final MemorySegment door = Arena.ofAuto().allocate((long) _mapWidth * _mapHeight, 1);
 			rawDoorLocal(door, tile, true);
-			// Publish only after the count and the first blocked tile are ready.
 			closedDoorCounts = counts;
 			_closedDoorCache = door;
 			bumpDoorVersion();
@@ -705,7 +694,7 @@ public class CTileMap extends CMap {
 		}
 	}
 
-	private static final int BIT_IMPASSABLE = 0x80; // 128
+	private static final int BIT_IMPASSABLE = 0x80;
 
 	@Override
 	public boolean isRayTraceable(
@@ -772,12 +761,6 @@ public class CTileMap extends CMap {
 	            return false;
 	        }
 
-	        /*
-	         * 닫힌 문:
-	         * 중간에 있는 문은 공격선을 막는다.
-	         * 단, 최종 목적지 자체가 문이면 문을 공격할 수 있어야 하므로
-	         * 마지막 타일의 closed-door는 허용한다.
-	         */
 	        final boolean finalStep =
 	                x == targetX && y == targetY;
 
@@ -802,10 +785,6 @@ public class CTileMap extends CMap {
 	            heading = stepY > 0 ? 5 : 7;
 	        }
 
-	        /*
-	         * 공격 LOS는 이동 비트(0x01 / 0x02)가 아니라
-	         * 기존 Lineage arrow 비트(0x04 / 0x08)를 사용한다.
-	         */
 	        if (!isArrowStepPassableRaw(
 	                raw,
 	                ix1,
@@ -823,14 +802,6 @@ public class CTileMap extends CMap {
 	    return false;
 	}
 
-
-	/**
-	 * isArrowPassable(x, y, heading)의 타일 비트 판정을
-	 * door 체크 없이 그대로 수행한다.
-	 *
-	 * door는 isRayTraceable()에서 따로 처리한다.
-	 * 그래야 중간 문은 차단하면서 최종 목적지인 문 자체는 공격 가능하다.
-	 */
 	private static boolean isArrowStepPassableRaw(
 	        final MemorySegment raw,
 	        final int ix1,
@@ -853,10 +824,10 @@ public class CTileMap extends CMap {
 
 	    switch (heading) {
 
-	    case 0: // N
+	    case 0:
 	        return (tile1 & 0x08) != 0;
 
-	    case 1: { // NE
+	    case 1: {
 	        final int iyN = iy1 - 1;
 	        final int ixE = ix1 + 1;
 
@@ -878,10 +849,10 @@ public class CTileMap extends CMap {
 	                || (tileE & 0x08) != 0;
 	    }
 
-	    case 2: // E
+	    case 2:
 	        return (tile1 & 0x04) != 0;
 
-	    case 3: { // SE
+	    case 3: {
 	        final int iyS = iy1 + 1;
 
 	        if (iyS >= h) {
@@ -896,17 +867,17 @@ public class CTileMap extends CMap {
 	        return (tileS & 0x04) != 0;
 	    }
 
-	    case 4: // S
+	    case 4:
 	        return (tile2 & 0x08) != 0;
 
-	    case 5: // SW
+	    case 5:
 	        return (tile2 & 0x04) != 0
 	                || (tile2 & 0x08) != 0;
 
-	    case 6: // W
+	    case 6:
 	        return (tile2 & 0x04) != 0;
 
-	    case 7: { // NW
+	    case 7: {
 	        final int ixW = ix1 - 1;
 
 	        if (ixW < 0) {
@@ -929,21 +900,17 @@ public class CTileMap extends CMap {
 	private static final int[] DX8 = { 0, 1, 1, 1, 0, -1, -1, -1 };
 	private static final int[] DY8 = { -1, -1, 0, 1, 1, 1, 0, -1 };
 
-
 	@Override
 	public boolean isMovePassableGeo(int x, int y, int heading) {
 		if ((heading & ~7) != 0) return false;
 
-		// 시작점은 보통 무조건 맵 안이지만, 꼬인 좌표 방지
 		if (!isInMap(x, y)) return false;
 
 		final int nx = x + DX8[heading];
 		final int ny = y + DY8[heading];
 
-		// isInMap 특수룰(맵4) 포함
 		if (!isInMap(nx, ny)) return false;
 
-		// 로컬 캐시
 		final MemorySegment raw = _terrain.tiles;
 		final int w = _mapWidth;
 		final int h = _mapHeight;
@@ -955,19 +922,15 @@ public class CTileMap extends CMap {
 		final int ix2 = nx - offX;
 		final int iy2 = ny - offY;
 
-		// bounds (비트 OR로 음수 빠른 체크)
 		if ((ix1 | iy1 | ix2 | iy2) < 0) return false;
 		if (ix1 >= w || ix2 >= w || iy1 >= h || iy2 >= h) return false;
 
-		// 1) 문 닫힘 차단(목적지)
 		final MemorySegment door = _closedDoorCache;
 		if (door != null && rawDoorLocal(door, ix2, iy2)) return false;
 
-		// 2) 목적지 벽 차단
 		final int tile2 = effectiveTile(raw, _passability, (long) ix2 * h + iy2) & 0xFF;
 		if ((tile2 & 0x80) != 0) return false;
 
-		// 3) 방향 비트 로직
 		final int tile1 = raw.get(ValueLayout.JAVA_BYTE, (long) ix1 * h + iy1) & 0xFF;
 
 		switch (heading) {
@@ -980,7 +943,6 @@ public class CTileMap extends CMap {
 		case 6:
 			return (tile2 & 0x01) == 0x01;
 		case 1: {
-			// (x, y-1) and (x+1, y)
 			final int ix3 = ix1;
 			final int iy3 = iy1 - 1;
 			final int ix4 = ix1 + 1;
@@ -993,7 +955,6 @@ public class CTileMap extends CMap {
 					|| (((tile1 & 0x01) == 0x01) && ((tile4 & 0x02) == 0x02));
 		}
 		case 3: {
-			// (x, y+1)
 			final int iy3 = iy1 + 1;
 			if (iy3 >= h) return false;
 			final int tile3 = raw.get(ValueLayout.JAVA_BYTE, (long) ix1 * h + iy3) & 0xFF;
@@ -1002,7 +963,6 @@ public class CTileMap extends CMap {
 					|| (((tile1 & 0x01) == 0x01) && ((tile2 & 0x02) == 0x02));
 		}
 		case 5: {
-			// (x, y+1) and (x-1, y)
 			final int iy3 = iy1 + 1;
 			final int ix4 = ix1 - 1;
 
@@ -1014,7 +974,6 @@ public class CTileMap extends CMap {
 					|| (((tile2 & 0x02) == 0x02) && ((tile4 & 0x01) == 0x01));
 		}
 		case 7: {
-			// (x-1, y)
 			final int ix3 = ix1 - 1;
 			if (ix3 < 0) return false;
 			final int tile3 = raw.get(ValueLayout.JAVA_BYTE, (long) ix3 * h + iy1) & 0xFF;
@@ -1026,7 +985,6 @@ public class CTileMap extends CMap {
 			return false;
 		}
 	}
-
 
 	@Override
 	public boolean isMovePassableGeoNpc(int x, int y, int heading) {
@@ -1053,7 +1011,6 @@ public class CTileMap extends CMap {
 		if ((ix1 | iy1 | ix2 | iy2) < 0) return false;
 		if (ix1 >= w || ix2 >= w || iy1 >= h || iy2 >= h) return false;
 
-		// 목적지 문/벽 차단
 		if (door != null && rawDoorLocal(door, ix2, iy2)) return false;
 
 		final int tile2 = effectiveTile(raw, passability, (long) ix2 * h + iy2) & 0xFF;
@@ -1062,34 +1019,31 @@ public class CTileMap extends CMap {
 		final int tile1 = raw.get(ValueLayout.JAVA_BYTE, (long) ix1 * h + iy1) & 0xFF;
 
 		switch (heading) {
-		case 0:  return (tile1 & 0x02) == 0x02; // N
-		case 2:  return (tile1 & 0x01) == 0x01; // E
-		case 4:  return (tile2 & 0x02) == 0x02; // S
-		case 6:  return (tile2 & 0x01) == 0x01; // W
+		case 0:  return (tile1 & 0x02) == 0x02;
+		case 2:  return (tile1 & 0x01) == 0x01;
+		case 4:  return (tile2 & 0x02) == 0x02;
+		case 6:  return (tile2 & 0x01) == 0x01;
 
-		// ----- 대각: 2개의 L자 후보 중 하나라도 성립하면 true -----
-		case 1: { // NE: (x, y-1)=N tile, (x+1, y)=E tile
-			final int ixN = ix1,     iyN = iy1 - 1;   // (x, y-1)
-			final int ixE = ix1 + 1, iyE = iy1;       // (x+1, y)
+		case 1: {
+			final int ixN = ix1,     iyN = iy1 - 1;
+			final int ixE = ix1 + 1, iyE = iy1;
 			if (iyN < 0 || ixE >= w) return false;
 
-			// 후보 A: N -> E
 			boolean a = false;
-			if ((tile1 & 0x02) != 0) { // 북 이동 비트
+			if ((tile1 & 0x02) != 0) {
 				if (door == null || !rawDoorLocal(door, ixN, iyN)) {
 					final int tileN = effectiveTile(raw, passability, (long) ixN * h + iyN) & 0xFF;
-					if ((tileN & BIT_IMPASSABLE) == 0 && (tileN & 0x01) != 0) { // N타일에서 E 가능
+					if ((tileN & BIT_IMPASSABLE) == 0 && (tileN & 0x01) != 0) {
 						a = true;
 					}
 				}
 			}
 
-			// 후보 B: E -> N
 			boolean b = false;
-			if ((tile1 & 0x01) != 0) { // 동 이동 비트
+			if ((tile1 & 0x01) != 0) {
 				if (door == null || !rawDoorLocal(door, ixE, iyE)) {
 					final int tileE = effectiveTile(raw, passability, (long) ixE * h + iyE) & 0xFF;
-					if ((tileE & BIT_IMPASSABLE) == 0 && (tileE & 0x02) != 0) { // E타일에서 N 가능(=0x02)
+					if ((tileE & BIT_IMPASSABLE) == 0 && (tileE & 0x02) != 0) {
 						b = true;
 					}
 				}
@@ -1098,29 +1052,24 @@ public class CTileMap extends CMap {
 			return a || b;
 		}
 
-		case 3: { // SE: (x, y+1)=S tile, (x+1, y)=E tile
-			final int ixS = ix1,     iyS = iy1 + 1;   // (x, y+1)
-			final int ixE = ix1 + 1, iyE = iy1;       // (x+1, y)
+		case 3: {
+			final int ixS = ix1,     iyS = iy1 + 1;
+			final int ixE = ix1 + 1, iyE = iy1;
 			if (iyS >= h || ixE >= w) return false;
 
-			// 후보 A: S -> E
 			boolean a = false;
-			// S는 1스텝에서 목적지 타일이 (x,y+1)라서 tileS의 0x02가 필요
 			if (door == null || !rawDoorLocal(door, ixS, iyS)) {
 				final int tileS = effectiveTile(raw, passability, (long) ixS * h + iyS) & 0xFF;
 				if ((tileS & BIT_IMPASSABLE) == 0 && (tileS & 0x02) != 0 && (tileS & 0x01) != 0) {
-					// tileS가 S(0x02)도 되고, 그 자리에서 E(0x01)도 되어야 함
 					a = true;
 				}
 			}
 
-			// 후보 B: E -> S
 			boolean b = false;
 			if ((tile1 & 0x01) != 0) {
 				if (door == null || !rawDoorLocal(door, ixE, iyE)) {
 					final int tileE = effectiveTile(raw, passability, (long) ixE * h + iyE) & 0xFF;
 					if ((tileE & BIT_IMPASSABLE) == 0 && (tile2 & 0x02) != 0) {
-						// E타일은 벽/문만 확인(중간 스텝), S는 최종 목적지 tile2의 0x02
 						b = true;
 					}
 				}
@@ -1129,14 +1078,13 @@ public class CTileMap extends CMap {
 			return a || b;
 		}
 
-		case 5: { // SW: (x, y+1)=S tile, (x-1, y)=W tile
-			final int ixS = ix1,     iyS = iy1 + 1;   // (x, y+1)
-			final int ixW = ix1 - 1, iyW = iy1;       // (x-1, y)
+		case 5: {
+			final int ixS = ix1,     iyS = iy1 + 1;
+			final int ixW = ix1 - 1, iyW = iy1;
 			if (iyS >= h || ixW < 0) return false;
 
-			// 후보 A: S -> W (중간: tileS, 마지막: tile2(목적지))
 			boolean a = false;
-			if ((tile2 & 0x01) != 0) { // W는 목적지(tile2) 0x01
+			if ((tile2 & 0x01) != 0) {
 				if (door == null || !rawDoorLocal(door, ixS, iyS)) {
 					final int tileS = effectiveTile(raw, passability, (long) ixS * h + iyS) & 0xFF;
 					if ((tileS & BIT_IMPASSABLE) == 0 && (tileS & 0x02) != 0) {
@@ -1145,7 +1093,6 @@ public class CTileMap extends CMap {
 				}
 			}
 
-			// 후보 B: W -> S (중간: tileW, 마지막: tile2)
 			boolean b = false;
 			if (door == null || !rawDoorLocal(door, ixW, iyW)) {
 				final int tileW = effectiveTile(raw, passability, (long) ixW * h + iyW) & 0xFF;
@@ -1157,12 +1104,11 @@ public class CTileMap extends CMap {
 			return a || b;
 		}
 
-		case 7: { // NW: (x, y-1)=N tile, (x-1, y)=W tile
-			final int ixN = ix1,     iyN = iy1 - 1;   // (x, y-1)
-			final int ixW = ix1 - 1, iyW = iy1;       // (x-1, y)
+		case 7: {
+			final int ixN = ix1,     iyN = iy1 - 1;
+			final int ixW = ix1 - 1, iyW = iy1;
 			if (iyN < 0 || ixW < 0) return false;
 
-			// 후보 A: N -> W (중간: tileN, 마지막: tile2)
 			boolean a = false;
 			if ((tile1 & 0x02) != 0 && (tile2 & 0x01) != 0) {
 				if (door == null || !rawDoorLocal(door, ixN, iyN)) {
@@ -1173,7 +1119,6 @@ public class CTileMap extends CMap {
 				}
 			}
 
-			// 후보 B: W -> N (중간: tileW가 0x03, 마지막: tile2는 문/벽 이미 통과)
 			boolean b = false;
 			if (door == null || !rawDoorLocal(door, ixW, iyW)) {
 				final int tileW = effectiveTile(raw, passability, (long) ixW * h + iyW) & 0xFF;
@@ -1190,13 +1135,11 @@ public class CTileMap extends CMap {
 		}
 	}
 
-
 	@Override
 	public CMap set_isRuler(boolean isRuler) {
 		_is_ruler = isRuler;
 		return this;
 	}
-	/** Map writers own the mutable state until a fork freezes it. */
 	private abstract static class Passability {
 		static final VarHandle WORD = MethodHandles.arrayElementVarHandle(long[].class);
 		volatile boolean shared;
@@ -1215,7 +1158,6 @@ public class CTileMap extends CMap {
 		}
 	}
 
-	/** A direct directory of dirty pages keeps sparse reads constant-time. */
 	private static final class SparsePassability extends Passability {
 		static final int PAGE_SHIFT = 10;
 		private static final VarHandle PAGE = MethodHandles.arrayElementVarHandle(PassabilityPage[].class);
@@ -1247,7 +1189,6 @@ public class CTileMap extends CMap {
 				page.set(offset, true);
 				++working.usedPages;
 				PAGE.setRelease(working.pages, index, page);
-				// Dense edits no longer benefit from a separate lookup per page.
 				if (wordCount <= Integer.MAX_VALUE - 8L && working.usedPages >= (pages.length + 1) / 2)
 					return working.toDense();
 			} else {

@@ -1,33 +1,34 @@
+// 바닥에 놓인 아이템의 습득 조건을 확인하고 파티 분배를 처리한다.
 package l1j.server.server.model.character.action;
 
+import it.unimi.dsi.fastutil.ints.IntArrayList;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import it.unimi.dsi.fastutil.ints.IntArrayList;
 import l1j.server.Config;
 import l1j.server.server.ActionCodes;
 import l1j.server.server.GameServer;
 import l1j.server.server.datatables.MapsTable;
+import l1j.server.server.logd.CLogD;
+import l1j.server.server.logd.CLogD.ItemActionType;
+import l1j.server.server.model.CParty;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CGroundInventory;
 import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.inventory.CTrade;
+import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.inventory.warehouse.Warehouse;
+import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
-import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.inventory.CGroundInventory;
-import l1j.server.server.model.CParty;
-import l1j.server.server.model.inventory.CUserInventory;
-import l1j.server.server.model.CWorld;
-import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.network.core.sc.packet.SC_AttackStatus;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.world.instance.raid.RaidObject;
 import l1j.server.server.model.world.instance.raid.RaidSpace;
-import l1j.server.server.logd.CLogD.ItemActionType;
-import l1j.server.server.logd.CLogD;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.utils.MessageUtil;
 
@@ -72,17 +73,11 @@ public final class CGetItemAction extends CNewAction {
         CTrade blockedTrade = null;
 
         try {
-            /*
-             * 클라이언트 amount는 신뢰하지 않는다.
-             * 잘못된 amount 때문에 정상 ground item을 삭제하면 안 된다.
-             */
             if (requestedAmount <= 0L) {
                 GameServer.disconnectChar(owner);
                 return true;
             }
 
-            // OFF User::GetItem: abort the pickup as well as the trade.
-            // Close outside the ground monitor; close may resync inventory.
             blockedTrade = owner.GetTrade();
             if (blockedTrade != null) return true;
 
@@ -121,8 +116,6 @@ public final class CGetItemAction extends CNewAction {
                     })) blockedTrade = owner.GetTrade();
                     return true;
                 }
-                // Prevent remote trade attachment during legacy/party pickup.
-                // Receipt pickup reserves its own gate.
                 if (!pickupInven.tryBeginEquipmentChange()) {
                     blockedTrade = owner.GetTrade();
                     return true;
@@ -142,10 +135,6 @@ public final class CGetItemAction extends CNewAction {
                 }
             }
 
-            /*
-             * source transfer가 실제 성공한 경우에만 애니메이션/레이드 통지/
-             * 전역 알림/로그를 발생시킨다.
-             */
             if (!picked) {
                 return true;
             }
@@ -159,7 +148,6 @@ public final class CGetItemAction extends CNewAction {
             final boolean disconnectOwner = disconnectAfterPickup;
             disconnectAfterPickup = false;
             clearTemp();
-            // Claim the socket close only after releasing the ground inventory.
             if (disconnectOwner) {
                 try { GameServer.disconnectChar(owner); }
                 catch (RuntimeException failure) { LOG.log(Level.WARNING, "Pickup disconnect failed", failure); }
@@ -173,9 +161,6 @@ public final class CGetItemAction extends CNewAction {
         return true;
     }
 
-    /**
-     * 반드시 pickupGInven monitor를 잡은 상태에서 호출한다.
-     */
     private boolean validatePickupLocked(
             User owner,
             int x,
@@ -199,10 +184,6 @@ public final class CGetItemAction extends CNewAction {
             return false;
         }
 
-        /*
-         * stale CItem 참조를 사용하지 않는다.
-         * 현재 ground inventory가 소유한 objectId를 lock 안에서 다시 조회한다.
-         */
         final CWorldObject obj = pickupGInven.GetByServerID(tId);
         if (!(obj instanceof CItem) || obj.getId() != tId) {
             return false;
@@ -215,15 +196,11 @@ public final class CGetItemAction extends CNewAction {
             return false;
         }
 
-        /* 서버에서 pickup 금지로 표시한 item은 direct packet으로도 획득 불가. */
         if (pickupItem.is_Not_PickUp_Item() || pickupItem.isGroundPickupPending()
                 || pickupItem.isGroundDropUnsettled()) {
             return false;
         }
 
-        /*
-         * 패킷 좌표가 아니라 실제 ground object 좌표/맵을 진실값으로 사용한다.
-         */
         if (pickupItem.getMapId() != owner.getMapId()
                 || pickupItem.getX() != x
                 || pickupItem.getY() != y) {
@@ -258,10 +235,6 @@ public final class CGetItemAction extends CNewAction {
 
         final long itemCount = pickupItem.getCount();
 
-        /*
-         * requestedAmount 오류와 서버 내부 itemCount 오류를 분리한다.
-         * 클라이언트가 0/음수를 보냈다는 이유로 정상 ground item을 지우지 않는다.
-         */
         if (itemCount <= 0L || itemCount > MAX_STACKABLE) {
             disconnectAfterPickup = true;
 
@@ -282,7 +255,6 @@ public final class CGetItemAction extends CNewAction {
                 return false;
             }
 
-            // Admission applies to each actual share, not the entire ground stack.
             if (partyAuto && pickupItem.getItemId() == CItemId.ADENA) return true;
 
             final CItem invItem =
@@ -319,8 +291,6 @@ public final class CGetItemAction extends CNewAction {
         final User[] members = party.getMembers();
         int reserved = 0;
         try {
-            // A temporary reservation conflict must not divert a member's share.
-            // These existing gates are non-blocking and reentrant in tradeItem.
             for (User member : members) {
                 if (!CheckRouteCond(member, owner, party)) continue;
                 if (member != owner && !member.getInventory().tryBeginEquipmentChange()) return false;
@@ -372,7 +342,6 @@ public final class CGetItemAction extends CNewAction {
         }
     }
 
-    // Stable partition: keep rejected entries at the end for gate release in finally.
     private int CheckRouteItemCond(User[] members, int size, int count) {
         int admitted = 0;
         for (int i = 0; i < size; i++) {
@@ -385,8 +354,6 @@ public final class CGetItemAction extends CNewAction {
     }
 
     private int CheckRouteAdenaCond(User[] members, int size, User owner, int total) {
-        // Removing a full recipient changes every remaining share. Recalculate
-        // before the first transfer, including the picker's indivisible remainder.
         while (size > 0) {
             final int each = total / size;
             final int remainder = total % size;
@@ -400,8 +367,6 @@ public final class CGetItemAction extends CNewAction {
                 members[i] = members[admitted];
                 members[admitted++] = member;
             }
-            // Keep the original picker admission rule. A rejected pickup must
-            // not silently award the entire ground stack to somebody else.
             if (!picker) return 0;
             if (admitted == size) return size;
             size = admitted;

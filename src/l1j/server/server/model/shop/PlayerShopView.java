@@ -1,3 +1,4 @@
+// 개인 상점에서 본 상품의 가격과 수량이 주문 시점에도 일치하는지 확인한다.
 package l1j.server.server.model.shop;
 
 import java.util.Arrays;
@@ -6,7 +7,6 @@ import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 
-/** The wire indices shown to one customer. Retains no shop or item objects. */
 public final class PlayerShopView {
     public static final int MAX_ROWS = 255;
     private static final int FIELDS = 4;
@@ -30,7 +30,6 @@ public final class PlayerShopView {
         rows = new int[Math.clamp(capacity, 1, MAX_ROWS) * FIELDS];
     }
 
-    /** Populated on the customer's CIO before publishing the view to the session. */
     public void add(int listingId, int customerItemId, int price, int count) {
         final int offset = size * FIELDS;
         if (size == MAX_ROWS) throw new IllegalStateException("Player shop view row limit");
