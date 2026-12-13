@@ -1,0 +1,82 @@
+trial 1 before effectLookup 1 threadNsPerUnit 12.65
+trial 1 before effectLookup 2 threadNsPerUnit 17.01
+trial 1 before effectLookup 8 threadNsPerUnit 43.45
+trial 1 before effectLookup 16 threadNsPerUnit 73.84
+trial 1 before effectLookup 32 threadNsPerUnit 137.47
+trial 1 before effectLookup 64 threadNsPerUnit 256.32
+trial 1 before party 8 threadNsPerUnit 113.48
+trial 1 before party 32 threadNsPerUnit 158.98
+trial 1 before party 128 threadNsPerUnit 406.98
+trial 1 after effectLookup 1 threadNsPerUnit 18.49
+trial 1 after effectLookup 2 threadNsPerUnit 40.17
+trial 1 after effectLookup 8 threadNsPerUnit 34.3
+trial 1 after effectLookup 16 threadNsPerUnit 68.46
+trial 1 after effectLookup 32 threadNsPerUnit 109.93
+trial 1 after effectLookup 64 threadNsPerUnit 197.09
+trial 1 after party 8 threadNsPerUnit 24.13
+trial 1 after party 32 threadNsPerUnit 24.98
+trial 1 after party 128 threadNsPerUnit 26.24
+trial 2 after effectLookup 1 threadNsPerUnit 19.61
+trial 2 after effectLookup 2 threadNsPerUnit 23.37
+trial 2 after effectLookup 8 threadNsPerUnit 37.56
+trial 2 after effectLookup 16 threadNsPerUnit 74.57
+trial 2 after effectLookup 32 threadNsPerUnit 104.02
+trial 2 after effectLookup 64 threadNsPerUnit 168.23
+trial 2 after party 8 threadNsPerUnit 23.38
+trial 2 after party 32 threadNsPerUnit 25.88
+trial 2 after party 128 threadNsPerUnit 38.14
+trial 2 before effectLookup 1 threadNsPerUnit 2.93
+trial 2 before effectLookup 2 threadNsPerUnit 3.73
+trial 2 before effectLookup 8 threadNsPerUnit 8.07
+trial 2 before effectLookup 16 threadNsPerUnit 13.89
+trial 2 before effectLookup 32 threadNsPerUnit 25.17
+trial 2 before effectLookup 64 threadNsPerUnit 48.58
+trial 2 before party 8 threadNsPerUnit 25.99
+trial 2 before party 32 threadNsPerUnit 34.48
+trial 2 before party 128 threadNsPerUnit 83.44
+trial 3 before effectLookup 1 threadNsPerUnit 5.21
+trial 3 before effectLookup 2 threadNsPerUnit 30.2
+trial 3 before effectLookup 8 threadNsPerUnit 39.85
+trial 3 before effectLookup 16 threadNsPerUnit 75.9
+trial 3 before effectLookup 32 threadNsPerUnit 202.81
+trial 3 before effectLookup 64 threadNsPerUnit 236.06
+trial 3 before party 8 threadNsPerUnit 100.19
+trial 3 before party 32 threadNsPerUnit 150.57
+trial 3 before party 128 threadNsPerUnit 400.31
+trial 3 after effectLookup 1 threadNsPerUnit 4.08
+trial 3 after effectLookup 2 threadNsPerUnit 4.57
+trial 3 after effectLookup 8 threadNsPerUnit 7.0
+trial 3 after effectLookup 16 threadNsPerUnit 16.16
+trial 3 after effectLookup 32 threadNsPerUnit 27.37
+trial 3 after effectLookup 64 threadNsPerUnit 41.2
+trial 3 after party 8 threadNsPerUnit 24.81
+trial 3 after party 32 threadNsPerUnit 24.53
+trial 3 after party 128 threadNsPerUnit 41.14
+trial 4 after effectLookup 1 threadNsPerUnit 30.08
+trial 4 after effectLookup 2 threadNsPerUnit 28.14
+trial 4 after effectLookup 8 threadNsPerUnit 39.98
+trial 4 after effectLookup 16 threadNsPerUnit 81.06
+trial 4 after effectLookup 32 threadNsPerUnit 113.51
+trial 4 after effectLookup 64 threadNsPerUnit 235.95
+trial 4 after party 8 threadNsPerUnit 106.41
+trial 4 after party 32 threadNsPerUnit 29.36
+trial 4 after party 128 threadNsPerUnit 137.53
+trial 4 before effectLookup 1 threadNsPerUnit 9.46
+trial 4 before effectLookup 2 threadNsPerUnit 21.84
+trial 4 before effectLookup 8 threadNsPerUnit 39.75
+trial 4 before effectLookup 16 threadNsPerUnit 73.56
+trial 4 before effectLookup 32 threadNsPerUnit 116.89
+trial 4 before effectLookup 64 threadNsPerUnit 49.15
+trial 4 before party 8 threadNsPerUnit 128.16
+trial 4 before party 32 threadNsPerUnit 174.45
+trial 4 before party 128 threadNsPerUnit 460.98
+MEDIAN effectLookup 1 before 7.33 after 19.05 ns/unit
+MEDIAN effectLookup 2 before 19.42 after 25.76 ns/unit
+MEDIAN effectLookup 8 before 39.8 after 35.93 ns/unit
+MEDIAN effectLookup 16 before 73.7 after 71.52 ns/unit
+MEDIAN effectLookup 32 before 127.18 after 106.98 ns/unit
+MEDIAN effectLookup 64 before 142.61 after 182.66 ns/unit
+MEDIAN party 8 before 106.84 after 24.47 ns/unit
+MEDIAN party 32 before 154.78 after 25.43 ns/unit
+MEDIAN party 128 before 403.65 after 39.64 ns/unit
+PASS sequential runs 16

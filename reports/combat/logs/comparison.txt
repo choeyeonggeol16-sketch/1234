@@ -1,0 +1,136 @@
+PASS before HateSlotsCheck
+PASS before EffectSlotsCheck
+PASS after HateSlotsCheck
+PASS after EffectSlotsCheck
+PASS before EffectCostCheck
+PASS after EffectCostCheck
+PASS after PartySlotsCheck
+PASS before PartySlotsCheck
+PASS after ContributeCheck
+PASS after DualTimerCheck
+PASS before ContributeCheck
+PASS after PetCapacityCheck
+PASS after SummonCallbackCheck
+PASS before DualTimerCheck
+PASS after SummonRecoveryCheck
+PASS before PetCapacityCheck
+PASS before SummonCallbackCheck
+PASS before SummonRecoveryCheck
+PASS after SummonTimerCheck
+PASS before SummonTimerCheck
+PASS before PetRelogCheck
+PASS after PetRelogCheck
+PASS before TargetSnapshotCheck
+PASS before DogRetirementCheck
+PASS after TargetSnapshotCheck
+PASS after DogRetirementCheck
+PASS before PetTriggerCheck
+PASS before PetLootCheck
+PASS after PetTriggerCheck
+PASS before PetRetirementCheck
+PASS after PetLootCheck
+PASS before PetOfflineCheck
+PASS after PetRetirementCheck
+PASS before SummonCheck
+PASS before OwnerRosterCheck
+PASS after PetOfflineCheck
+PASS before RosterMapCheck
+PASS after SummonCheck
+PASS before ActorFactoryCheck
+PASS before TowerCheck
+PASS after OwnerRosterCheck
+PASS after RosterMapCheck
+PASS before TriggerCheck
+PASS after ActorFactoryCheck
+PASS before CraftSlotCheck
+PASS after TowerCheck
+PASS before RegistryLiveCheck
+PASS before CellLiveCheck
+PASS after TriggerCheck
+PASS after CraftSlotCheck
+PASS before InventoryLiveCheck
+PASS after RegistryLiveCheck
+PASS before DelayLiveCheck
+PASS before KnownLiveCheck
+PASS after CellLiveCheck
+PASS before AiLiveCheck
+PASS before PathLiveCheck
+PASS after InventoryLiveCheck
+PASS before NpcTextCheck
+PASS after DelayLiveCheck
+PASS after KnownLiveCheck
+PASS before FieldsCheck
+PASS after AiLiveCheck
+PASS before MobSkillCheck
+PASS after PathLiveCheck
+PASS before PortalCheck
+PASS before ShopDataCheck
+PASS after NpcTextCheck
+PASS before DesireCheck
+PASS before ObjectDbCheck
+PASS before ItemStatsCheck
+PASS after FieldsCheck
+PASS after MobSkillCheck
+PASS after PortalCheck
+PASS before SpriteCheck
+PASS after ShopDataCheck
+PASS after DesireCheck
+PASS before TileCapacity
+PASS before BookIndexCheck
+PASS after ObjectDbCheck
+PASS before BookWireCheck
+PASS before AllDefinitions
+PASS after ItemStatsCheck
+PASS after SpriteCheck
+PASS before ScriptCheck
+PASS after TileCapacity
+PASS after BookIndexCheck
+PASS after BookWireCheck
+PASS after AllDefinitions
+PASS after ScriptCheck
+MATCH HateSlotsCheck
+MATCH EffectSlotsCheck
+MATCH EffectCostCheck
+MATCH PartySlotsCheck
+MATCH ContributeCheck
+MATCH DualTimerCheck
+MATCH PetCapacityCheck
+MATCH SummonCallbackCheck
+MATCH SummonRecoveryCheck
+MATCH SummonTimerCheck
+MATCH PetRelogCheck
+MATCH TargetSnapshotCheck
+MATCH DogRetirementCheck
+MATCH PetTriggerCheck
+MATCH PetLootCheck
+MATCH PetRetirementCheck
+MATCH PetOfflineCheck
+MATCH SummonCheck
+MATCH OwnerRosterCheck
+MATCH RosterMapCheck
+MATCH ActorFactoryCheck
+MATCH TowerCheck
+MATCH TriggerCheck
+MATCH CraftSlotCheck
+MATCH RegistryLiveCheck
+MATCH CellLiveCheck
+MATCH InventoryLiveCheck
+MATCH DelayLiveCheck
+MATCH KnownLiveCheck
+MATCH AiLiveCheck
+MATCH PathLiveCheck
+MATCH NpcTextCheck
+MATCH FieldsCheck
+MATCH MobSkillCheck
+MATCH PortalCheck
+MATCH ShopDataCheck
+MATCH DesireCheck
+MATCH ObjectDbCheck
+MATCH ItemStatsCheck
+MATCH SpriteCheck
+MATCH TileCapacity
+MATCH BookIndexCheck
+MATCH BookWireCheck
+MATCH AllDefinitions
+MATCH ScriptCheck
+PASS all 45 comparisons

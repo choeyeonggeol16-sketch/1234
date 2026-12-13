@@ -1,0 +1,67 @@
+== HateSlotsCheck ==
+OBSERVATION idle bytes=56 holder=56 arrays=0 lockBytes=0 includingLock=56
+OBSERVATION single bytes=136 holder=56 arrays=2 lockBytes=24 includingLock=160
+OBSERVATION pair bytes=216 holder=56 arrays=4 lockBytes=24 includingLock=240
+OBSERVATION reset bytes=56 holder=56 arrays=0 lockBytes=24 includingLock=80
+OBSERVATION awareSingle bytes=136 holder=56 arrays=2 lockBytes=24 includingLock=160
+OBSERVATION awarePair bytes=136 holder=56 arrays=2 lockBytes=24 includingLock=160
+OBSERVATION retiredSnapshot bytes=72 arrays=2
+PASS hate counters, purge, ties, ranking, reset, retired actor, 6 writers, 2000 operations SHA256=970461a76e546a2cdc3274bfb91b71a2c20355ea9bd762ecd5af4a90f88890e1
+
+== EffectSlotsCheck ==
+OBSERVATION effectStorage scenario=creature-0 bytes=176 arrays=3 body=88
+OBSERVATION effectStorage scenario=creature-1 bytes=176 arrays=3 body=88
+OBSERVATION effectStorage scenario=creature-2 bytes=176 arrays=3 body=88
+OBSERVATION effectStorage scenario=creature-3 bytes=176 arrays=3 body=88
+OBSERVATION effectStorage scenario=creature-8 bytes=176 arrays=3 body=88
+OBSERVATION effectStorage scenario=creature-9 bytes=304 arrays=3 body=88
+OBSERVATION effectStorage scenario=creature-17 bytes=560 arrays=3 body=88
+OBSERVATION effectStorage scenario=creature-cleared17 bytes=560 arrays=3 body=88
+OBSERVATION effectStorage scenario=player-0 bytes=176 arrays=3 body=88
+OBSERVATION effectStorage scenario=player-1 bytes=176 arrays=3 body=88
+OBSERVATION effectStorage scenario=player-2 bytes=176 arrays=3 body=88
+OBSERVATION effectStorage scenario=player-3 bytes=176 arrays=3 body=88
+OBSERVATION effectStorage scenario=player-8 bytes=176 arrays=3 body=88
+OBSERVATION effectStorage scenario=player-9 bytes=304 arrays=3 body=88
+OBSERVATION effectStorage scenario=player-17 bytes=560 arrays=3 body=88
+OBSERVATION effectStorage scenario=player-cleared17 bytes=560 arrays=3 body=88
+PASS player and creature, signed IDs, infinite and finite durations, masks, ward claims, source, snapshot and slot order
+OBSERVATION effectStorage scenario=creature-expired1 bytes=224 arrays=4 body=88
+OBSERVATION effectStorage scenario=creature-expired2 bytes=224 arrays=4 body=88
+OBSERVATION effectStorage scenario=creature-expired35 bytes=1344 arrays=4 body=88
+PASS heartbeat generations, phase and catch-up, safety pause, single, double and 35 expirations, ordered callbacks and recast
+PASS one writer, two readers, 6000 snapshots across growth and swap removal
+
+== EffectCostCheck ==
+OBSERVATION effectConstruction owner=CCreature effects=0 allocated=264
+OBSERVATION effectConstruction owner=User effects=0 allocated=264
+OBSERVATION effectConstruction owner=CCreature effects=1 allocated=264
+OBSERVATION effectConstruction owner=User effects=1 allocated=264
+OBSERVATION effectConstruction owner=CCreature effects=2 allocated=264
+OBSERVATION effectConstruction owner=User effects=2 allocated=264
+OBSERVATION effectConstruction owner=CCreature effects=3 allocated=264
+OBSERVATION effectConstruction owner=User effects=3 allocated=264
+OBSERVATION effectConstruction owner=CCreature effects=8 allocated=264
+OBSERVATION effectConstruction owner=User effects=8 allocated=264
+OBSERVATION effectConstruction owner=CCreature effects=9 allocated=568
+OBSERVATION effectConstruction owner=User effects=9 allocated=568
+OBSERVATION effectLookup effects=1 queries=262144 medianThreadCpuNs=5362789
+OBSERVATION effectLookup effects=2 queries=262144 medianThreadCpuNs=6316639
+OBSERVATION effectLookup effects=8 queries=262144 medianThreadCpuNs=12404103
+OBSERVATION effectLookup effects=16 queries=262144 medianThreadCpuNs=19108815
+OBSERVATION effectLookup effects=32 queries=262144 medianThreadCpuNs=37884465
+OBSERVATION effectLookup effects=64 queries=262144 medianThreadCpuNs=61966916
+PASS effect construction, growth and half-hit remaining-time lookup checksums
+
+== PartySlotsCheck ==
+OBSERVATION party members=8 scans=80000 medianThreadCpuNs=69956082 nsPerMember=109
+OBSERVATION party members=32 scans=20000 medianThreadCpuNs=98329317 nsPerMember=153
+OBSERVATION party members=128 scans=5000 medianThreadCpuNs=273915213 nsPerMember=427
+PASS party slots, marks, handover, shifts, rejoin, session, logout, eligibility, mid-scan change and override
+
+== ContributeCheck ==
+PASS contribution rights, routing, offline ties and pickup windows checks=20247 hash=150d341af1bad100
+OBSERVATION contributeParty1BytesPerCall=272
+OBSERVATION contributeSolo3BytesPerCall=264
+OBSERVATION contributeSolo64BytesPerCall=2200
+OBSERVATION contributeRoute64BytesPerCall=1944

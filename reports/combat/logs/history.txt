@@ -1,0 +1,7 @@
+before
+PASS CCreature operations=50000 high=175 digest=244ffe285cd78581
+PASS User operations=50000 high=175 digest=244ffe285cd78581
+after
+PASS CCreature operations=50000 high=175 digest=244ffe285cd78581
+PASS User operations=50000 high=175 digest=244ffe285cd78581
+MATCH 100000 effect operations per version
