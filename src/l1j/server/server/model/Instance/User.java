@@ -3696,10 +3696,7 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 	public void saveInventory() {
 		if (noPlayerCK || noPlayerck2)
 			return;
-		for (CItem item : getInventory().getItems()) {
-			if (item != null)
-				getInventory().saveItem(item, item.getRecordingColumns() != 0 ? CUserInventory.COL_SAVE_ALL : 0);
-		}
+		getInventory().SendSaveItemInfo();
 	}
 
     /** A temporarily deferred item is recaptured on the next autosave attempt. */
@@ -6872,8 +6869,11 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 	        if (doll != null) doll.deleteDoll(false);
 	    }
 
-        for (User viewer : CWorld.getInstance().getVisiblePlayerFast(this)) {
-            SendInvisibleInSight(viewer);
+        try (var neighbors = CWorld.getInstance().GetNeighborUsers(this, -1)) {
+            for (int index = 0; index < neighbors.size(); index++) {
+                final User viewer = neighbors.get(index);
+                SendInvisibleInSight(viewer);
+            }
         }
     }
 
@@ -6932,10 +6932,13 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 	            wire -> wire.put((byte) l1j.server.server.Opcodes.S_INVISIBLE)
 	                    .putInt(objectId).put((byte) 0),
 	            Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-	        for (User viewer : CWorld.getInstance().getVisiblePlayerFast(this)) {
-	            if (!SendInSight(viewer)) continue;
-	            l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipientBestEffort(sharedInvis, viewer);
-	        }
+            try (var neighbors = CWorld.getInstance().GetNeighborUsers(this, -1)) {
+                for (int index = 0; index < neighbors.size(); index++) {
+                    final User viewer = neighbors.get(index);
+                    if (!SendInSight(viewer)) continue;
+                    l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipientBestEffort(sharedInvis, viewer);
+                }
+            }
 	    }
 	}
 
@@ -6948,9 +6951,12 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
     }
 
     private void RefreshInvisibleInSight() {
-        for (User target : CWorld.getInstance().getVisiblePlayerFast(this)) {
-            if (target == null || !target.isInvisble() || target.IsSightAlly(this)) continue;
-            target.SendInvisibleInSight(this);
+        try (var neighbors = CWorld.getInstance().GetNeighborUsers(this, -1)) {
+            for (int index = 0; index < neighbors.size(); index++) {
+                final User target = neighbors.get(index);
+                if (target == null || !target.isInvisble() || target.IsSightAlly(this)) continue;
+                target.SendInvisibleInSight(this);
+            }
         }
     }
 

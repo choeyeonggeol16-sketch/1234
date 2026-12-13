@@ -75,11 +75,14 @@ final class PrimeSkillConsumable {
                  var castleNotice = new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
                     SC_SystemMessage.nativeWriter("공성존의 프라임 효과가 적용되었습니다."),
                     Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-                for (User recipient : CWorld.getInstance().getVisiblePlayer(pc, 20)) {
-                    if (recipient == pc || recipient.getClanid() != pc.getClanid()) continue;
-                    if (!submitPrime(recipient, pc, skillId, tierId)) continue;
-                    l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(
-                            castle ? castleNotice : ordinaryNotice, recipient);
+                try (var neighbors = CWorld.getInstance().GetNeighborUsers(pc, 20)) {
+                    for (int index = 0; index < neighbors.size(); index++) {
+                        final User recipient = neighbors.get(index);
+                        if (recipient == pc || recipient.getClanid() != pc.getClanid()) continue;
+                        if (!submitPrime(recipient, pc, skillId, tierId)) continue;
+                        l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(
+                                castle ? castleNotice : ordinaryNotice, recipient);
+                    }
                 }
             }
         });

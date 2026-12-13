@@ -570,11 +570,14 @@ public final class CS_Craft {
 					CSharedBroadcast.sendRecipientBestEffort(chatShared, pc);
 				}
 
-				for (User listener : CWorld.getInstance().getVisiblePlayerFast(pc)) {
-					if (canReceiveLocalChat(listener, pc)) {
-						CSharedBroadcast.sendRecipientBestEffort(chatShared, listener);
-					}
-				}
+                try (var neighbors = CWorld.getInstance().GetNeighborUsers(pc, -1)) {
+                    for (int index = 0; index < neighbors.size(); index++) {
+                        final User listener = neighbors.get(index);
+                        if (canReceiveLocalChat(listener, pc)) {
+                            CSharedBroadcast.sendRecipientBestEffort(chatShared, listener);
+                        }
+                    }
+                }
 			}
 
 			if (chatBytes != null && !chatText.isEmpty()) echoDoppelgangerChat(pc, chatText, chatType);

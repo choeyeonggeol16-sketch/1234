@@ -796,6 +796,20 @@ public class CUserInventory extends CInventory {
     private static final long ALL_ITEM_SAVE_COLUMNS = (1L << 18) - 1L;
     private static final int AUTOSAVE_BATCH_SIZE = 8;
 
+    /** Full save, including logout. A rejected row must not prevent later admissions. */
+    public void SendSaveItemInfo() {
+        RuntimeException firstFailure = null;
+        for (CItem item : getItems()) {
+            try {
+                if (item == null || item.getRecordingColumns() == 0) continue;
+                CacheD.getInstance().saveInventoryItem(_items, _owner, item, ALL_ITEM_SAVE_COLUMNS);
+            } catch (RuntimeException failure) {
+                if (firstFailure == null) firstFailure = failure;
+            }
+        }
+        if (firstFailure != null) throw firstFailure;
+    }
+
     public boolean SendSaveItemInfo(long sessionEpoch) {
         if (CItemList.AUDIT_PERSISTENCE) return auditAndSaveDirtyItems(sessionEpoch);
         final CItem[] candidates = _items.dirtyPersistenceCandidates();

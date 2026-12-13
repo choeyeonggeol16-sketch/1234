@@ -298,49 +298,51 @@ public final class CSkillAction2 {
 
         boolean usePoly = false;
 
-        for (User pc :
-                CWorld.getInstance().getVisiblePlayer(attacker)) {
-
-            if (pc == null || pc.isDead()) {
-                continue;
-            }
-
-            if (pc.isGhost()) {
-                continue;
-            }
-
-            if (!attacker.glanceCheck(pc.getX(), pc.getY())) {
-                continue;
-            }
-
-            final int npcId =
-                    attacker.getNpcTemplate().get_npcId();
-
-            if (npcId == 81082) {
-                pc.getInventory().takeoffEquip(945);
-            }
-
-            pc.Transform(polyId,
-                    1800,
-                    TransformType.NPC,
-                    false);
-
-            usePoly = true;
-        }
-
-        if (usePoly) {
-            for (User pc :
-                    CWorld.getInstance().getVisiblePlayer(attacker)) {
-
-                if (pc == null) {
+        try (var neighbors = CWorld.getInstance().GetNeighborUsers(attacker, -1)) {
+            for (int index = 0; index < neighbors.size(); index++) {
+                final User pc = neighbors.get(index);
+                if (pc == null || pc.isDead()) {
                     continue;
                 }
 
-                SC_SkillSound.send(pc, pc.getId(), 230);
+                if (pc.isGhost()) {
+                    continue;
+                }
 
-                SC_SkillSound.broadcast(pc, pc.getId(), 230);
+                if (!attacker.glanceCheck(pc.getX(), pc.getY())) {
+                    continue;
+                }
 
-                break;
+                final int npcId =
+                        attacker.getNpcTemplate().get_npcId();
+
+                if (npcId == 81082) {
+                    pc.getInventory().takeoffEquip(945);
+                }
+
+                pc.Transform(polyId,
+                        1800,
+                        TransformType.NPC,
+                        false);
+
+                usePoly = true;
+            }
+        }
+
+        if (usePoly) {
+            try (var neighbors = CWorld.getInstance().GetNeighborUsers(attacker, -1)) {
+                for (int index = 0; index < neighbors.size(); index++) {
+                    final User pc = neighbors.get(index);
+                    if (pc == null) {
+                        continue;
+                    }
+
+                    SC_SkillSound.send(pc, pc.getId(), 230);
+
+                    SC_SkillSound.broadcast(pc, pc.getId(), 230);
+
+                    break;
+                }
             }
 
             SC_DoActionGFX.broadcast(

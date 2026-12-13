@@ -104,9 +104,12 @@ public class CFollower extends CNPC {
 		target.deleteMe();
 
 		CWorld.getInstance().storeAndEnterWorld(this);
-		for (User pc : CWorld.getInstance().getRecognizePlayer(this)) {
-			onPerceive(pc);
-		}
+        try (var neighbors = CWorld.getInstance().GetRecognizeUsers(this)) {
+            for (int index = 0; index < neighbors.size(); index++) {
+                final User pc = neighbors.get(index);
+                onPerceive(pc);
+            }
+        }
 
 		master.addFollower(this);
 		startAI();

@@ -1047,76 +1047,108 @@ public final class CWorld {
     }
 
     private static final class VisibleScratch {
-        @SuppressWarnings("unchecked")
-        ArrayList<User>[] lists = (ArrayList<User>[]) new ArrayList<?>[4];
-        int[] retainedLimits = new int[lists.length];
+        CNeighborUsers[] levels = new CNeighborUsers[4];
         int depth;
+
+        CNeighborUsers acquire(int limit) {
+            if (depth == levels.length) levels = Arrays.copyOf(levels, depth << 1);
+            CNeighborUsers users = levels[depth];
+            if (users == null) levels[depth] = users = new CNeighborUsers();
+            users.limit = limit;
+            ++depth;
+            return users;
+        }
+
+        CNeighborUsers current() {
+            if (depth == 0) throw new IllegalStateException("No active AOI snapshot");
+            return levels[depth - 1];
+        }
+
+        void release(CNeighborUsers users) {
+            if (current() != users) throw new IllegalStateException("AOI snapshot release out of order");
+            --depth;
+            boolean oversized = users.players.size() > users.limit;
+            users.players.clear();
+            if (oversized) users.players = new ArrayList<>();
+        }
     }
 
     private static final ThreadLocal<VisibleScratch> VISIBLE_SCRATCH =
             ThreadLocal.withInitial(VisibleScratch::new);
 
     /**
-     * Borrow a thread-confined AOI snapshot for a synchronous broadcast.
-     * Always pair with releaseVisiblePlayerFast() in finally. Nested
-     * broadcasts use distinct lists, and each worker reuses its own lists.
+     * Synchronous, thread-local view. Use try-with-resources and never retain
+     * the view past close. Reentrant broadcasts use another stack level.
      */
+    public static final class CNeighborUsers implements AutoCloseable {
+        private ArrayList<User> players = new ArrayList<>();
+        private int limit;
+
+        private CNeighborUsers() {}
+
+        public int size() { return players.size(); }
+        public User get(int index) { return players.get(index); }
+
+        // Multiple anchors may reuse one inner list. Remember any oversized
+        // scan even when the last anchor has only a handful of recipients.
+        public void Collect(CWorldObject anchor, int radius) {
+            if (VISIBLE_SCRATCH.get().current() != this)
+                throw new IllegalStateException("AOI snapshot refill out of order");
+            if (players.size() > limit) limit = -1;
+            CWorld.getInstance().collectVisiblePlayers(anchor, radius, players);
+        }
+
+        @Override public void close() {
+            VISIBLE_SCRATCH.get().release(this);
+        }
+    }
+
+    /** Empty inner view for a sequence of neighbor queries. */
+    public CNeighborUsers GetNeighborUsers() {
+        return VISIBLE_SCRATCH.get().acquire(LocalWorldMap.RETAINED_SCAN_SIZE);
+    }
+
+    public CNeighborUsers GetRecognizeUsers(CWorldObject anchor) {
+        return GetNeighborUsers(anchor, Config.PC_RECOGNIZE_RANGE);
+    }
+
+    public CNeighborUsers GetNeighborUsers(CWorldObject anchor, int radius) {
+        CNeighborUsers users = GetNeighborUsers();
+        try {
+            collectVisiblePlayers(anchor, radius, users.players);
+            return users;
+        } catch (RuntimeException | Error failure) {
+            users.close();
+            throw failure;
+        }
+    }
+
+    /** Older synchronous callers return the list with releaseVisiblePlayerFast in finally. */
     public List<User> borrowVisiblePlayerFast(CWorldObject object) {
         return borrowVisiblePlayerFast(object, -1);
     }
 
     public List<User> borrowVisiblePlayerFast(CWorldObject object, int radius) {
-        return borrowBroadcastPlayers(object, radius, false);
+        return GetNeighborUsers(object, Math.max(-1, radius)).players;
     }
 
-    /** PC movement recipient lookup. Always release with releaseVisiblePlayerFast(). */
     public List<User> borrowMoveBroadcastPlayers(CWorldObject object) {
-        return borrowBroadcastPlayers(object, -1, true);
-    }
-
-    private List<User> borrowBroadcastPlayers(CWorldObject object, int radius, boolean movement) {
-        final VisibleScratch scratch = VISIBLE_SCRATCH.get();
-        final int depth = scratch.depth;
-        if (depth == scratch.lists.length) {
-            scratch.lists = Arrays.copyOf(scratch.lists, depth << 1);
-            scratch.retainedLimits = Arrays.copyOf(scratch.retainedLimits, depth << 1);
-        }
-        ArrayList<User> list = scratch.lists[depth];
-        if (list == null) {
-            list = new ArrayList<>(16);
-            scratch.lists[depth] = list;
-        }
-        scratch.retainedLimits[depth] = movement
-                ? LocalWorldMap.MOVE_BROADCAST_LIMIT : LocalWorldMap.RETAINED_SCAN_SIZE;
-        scratch.depth = depth + 1;
+        CNeighborUsers users = VISIBLE_SCRATCH.get().acquire(LocalWorldMap.MOVE_BROADCAST_LIMIT);
         try {
-            final LocalWorldMap grid = getClusterGrid();
-            if (movement) {
-                if (!grid.collectMoveBroadcastPlayers(object, list)) {
-                    grid.collectCanonicalMoveBroadcastPlayers(object, list);
-                }
-            } else {
-                grid.queryNearbyPlayers(object, radius, list);
-            }
-            return list;
+            if (!clusterGrid.collectMoveBroadcastPlayers(object, users.players))
+                clusterGrid.collectCanonicalMoveBroadcastPlayers(object, users.players);
+            return users.players;
         } catch (RuntimeException | Error failure) {
-            releaseVisiblePlayerFast(list);
+            users.close();
             throw failure;
         }
     }
 
     public void releaseVisiblePlayerFast(List<User> list) {
         final VisibleScratch scratch = VISIBLE_SCRATCH.get();
-        final int depth = scratch.depth - 1;
-        if (depth < 0 || scratch.lists[depth] != list) {
-            throw new IllegalStateException("AOI snapshot release out of order");
-        }
-        scratch.depth = depth;
-        // Do not retain exceptionally large AOI arrays for the worker lifetime.
-        if (list.size() > scratch.retainedLimits[depth]) {
-            scratch.lists[depth] = null;
-        }
-        list.clear();
+        final CNeighborUsers users = scratch.current();
+        if (users.players != list) throw new IllegalStateException("AOI snapshot release out of order");
+        scratch.release(users);
     }
 
     public List<User> getVisiblePlayerFast(CWorldObject object) {

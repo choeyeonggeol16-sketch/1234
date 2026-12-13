@@ -189,8 +189,11 @@ public final class CMagicDoll extends CWorldObject implements CIOThreadCallback.
 
     void activateDoll() {
         CWorld.getInstance().storeAndEnterWorld(this);
-        for (User pc : CWorld.getInstance().getRecognizePlayer(this)) {
-            if (!pc.knownsObject(this)) onPerceive(pc);
+        try (var neighbors = CWorld.getInstance().GetRecognizeUsers(this)) {
+            for (int index = 0; index < neighbors.size(); index++) {
+                final User pc = neighbors.get(index);
+                if (!pc.knownsObject(this)) onPerceive(pc);
+            }
         }
         master.addDoll(this);
         handleDollOption(1);

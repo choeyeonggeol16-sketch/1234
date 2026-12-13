@@ -443,20 +443,23 @@ public final class SkillUseHelper {
 
 		final CWorld world = CWorld.getInstance();
 
-		for (User tgt : world.getVisiblePlayer(pc)) {
-			if (tgt == null) continue;
+        try (var neighbors = world.GetNeighborUsers(pc, -1)) {
+            for (int index = 0; index < neighbors.size(); index++) {
+                final User tgt = neighbors.get(index);
+                if (tgt == null) continue;
 
-			if (tgt.getId() == pc.getId()) continue;
+                if (tgt.getId() == pc.getId()) continue;
 
-			if (!tgt.isGmInvis()
-					&& tgt.isInvisble()
-					&& !tgt.isGhost()) {
+                if (!tgt.isGmInvis()
+                        && tgt.isInvisble()
+                        && !tgt.isGhost()) {
 
-				unequipInvisItemsIfAny(tgt);
-				tgt.delInvis();
-				tgt.clearInvisDelay();
-			}
-		}
+                    unequipInvisItemsIfAny(tgt);
+                    tgt.delInvis();
+                    tgt.clearInvisDelay();
+                }
+            }
+        }
 
 		CWorldTrapDB.getInstance().OnDetected(pc);
 	}

@@ -137,13 +137,16 @@ public class CUltimateBattleSpawn implements Comparable<CUltimateBattleSpawn> {
 
 		CWorld.getInstance().storeAndEnterWorld(mob);
 
-		for (User pc : CWorld.getInstance().getRecognizePlayer(mob)) {
-		    if (pc == null || pc.knownsObject(mob)) continue;
-		    if (SC_WorldPutObject.get(pc.getNetConnection(), mob)) {
-		        pc.addKnownObject(mob);
-		        mob.addKnownObject(pc);
-		    }
-		}
+        try (var neighbors = CWorld.getInstance().GetRecognizeUsers(mob)) {
+            for (int index = 0; index < neighbors.size(); index++) {
+                final User pc = neighbors.get(index);
+                if (pc == null || pc.knownsObject(mob)) continue;
+                if (SC_WorldPutObject.get(pc.getNetConnection(), mob)) {
+                    pc.addKnownObject(mob);
+                    mob.addKnownObject(pc);
+                }
+            }
+        }
 		mob.onNpcAI();
 		mob.refreshLight();
 	}

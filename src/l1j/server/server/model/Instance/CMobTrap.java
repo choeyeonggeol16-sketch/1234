@@ -3,6 +3,7 @@ package l1j.server.server.model.Instance;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+import l1j.server.Config;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
@@ -77,20 +78,16 @@ public class CMobTrap extends CNPC {
 	}
 
 	private boolean onTrapAi() {
-		if (CWorld.getInstance().getRecognizePlayer(this).size() == 0) {
-			return true;
-		}
-		for (User pc : CWorld.getInstance().getVisiblePlayer(this, 0)) {
-			if (pc != null) {
-				int count = IntRange.random(1) + 3;// 불러낼수치
-				int[] moblist = { 7000056, 7000057, 7000058, 7000059, 7000060 };// 나올몹종류
-				for (int i = 0; i < count; i++) {
-				CSpawnUtil.spawn5(getX(), getY(), getMapId(), 5, moblist[IntRange.random(moblist.length)], 4,false);
-				}
-				deleteMe();
-				return true;
-			}
-		}
-		return false;
-	}
+        final var grid = CWorld.getInstance().getClusterGrid();
+        final int range = Config.PC_RECOGNIZE_RANGE;
+        if (range < -1 || !grid.hasNearbyPlayer(this, range)) return true;
+        if (!grid.hasNearbyPlayer(this, 0)) return false;
+        final int count = IntRange.random(1) + 3;
+        final int[] moblist = { 7000056, 7000057, 7000058, 7000059, 7000060 };
+        for (int i = 0; i < count; i++) {
+            CSpawnUtil.spawn5(getX(), getY(), getMapId(), 5, moblist[IntRange.random(moblist.length)], 4, false);
+        }
+        deleteMe();
+        return true;
+    }
 }

@@ -50,9 +50,12 @@ public class CEffectSpawn {
             if (!world.storeAndEnterWorldIfAbsent(effect)) return null;
             if (effect.isDestroyed() || world.findObject(effect.getId()) != effect) return null;
 
-            for (User pc : world.getVisiblePlayerFast(effect)) {
-                if (pc != null && !effect.isDestroyed()) {
-                    effect.onPerceive(pc);
+            try (var neighbors = world.GetNeighborUsers(effect, -1)) {
+                for (int index = 0; index < neighbors.size(); index++) {
+                    final User pc = neighbors.get(index);
+                    if (pc != null && !effect.isDestroyed()) {
+                        effect.onPerceive(pc);
+                    }
                 }
             }
 

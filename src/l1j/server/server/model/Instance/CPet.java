@@ -914,9 +914,12 @@ public class CPet extends CNPC{
         try (sharedPut;
              var sharedRemove = new CAsyncSendConstBuffer(
                      SC_RemoveObject.nativeWriter(getId()), Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-            for (User visible : CWorld.getInstance().getRecognizePlayer(this)) {
-                CSharedBroadcast.sendRecipientBestEffort(sharedRemove, visible);
-                CSharedBroadcast.sendRecipientBestEffort(sharedPut, visible);
+            try (var neighbors = CWorld.getInstance().GetRecognizeUsers(this)) {
+                for (int index = 0; index < neighbors.size(); index++) {
+                    final User visible = neighbors.get(index);
+                    CSharedBroadcast.sendRecipientBestEffort(sharedRemove, visible);
+                    CSharedBroadcast.sendRecipientBestEffort(sharedPut, visible);
+                }
             }
         } catch (RuntimeException noticeFailure) {
             COMPANION_LOG.log(Level.WARNING, "Companion rename visual notice failed", noticeFailure);
@@ -1025,8 +1028,11 @@ public class CPet extends CNPC{
     public void do_store_object(){
         if (!CWorld.getInstance().storeAndEnterWorldIfAbsent(this))
             throw new IllegalStateException("Companion object ID already in use: " + getId());
-        for (User pc : CWorld.getInstance().getRecognizePlayer(this)) {
-            onPerceive(pc);
+        try (var neighbors = CWorld.getInstance().GetRecognizeUsers(this)) {
+            for (int index = 0; index < neighbors.size(); index++) {
+                final User pc = neighbors.get(index);
+                onPerceive(pc);
+            }
         }
     }
     

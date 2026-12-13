@@ -360,9 +360,12 @@ public class CSpawnUtil {
         }
         try (var shared = new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
                 SC_DoActionGFX.nativeWriter(npc.getId(), action), Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-            for (User player : CWorld.getInstance().getVisiblePlayer(npc)) {
-                npc.onPerceive(player);
-                l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipientBestEffort(shared, player);
+            try (var neighbors = CWorld.getInstance().GetNeighborUsers(npc, -1)) {
+                for (int index = 0; index < neighbors.size(); index++) {
+                    final User player = neighbors.get(index);
+                    npc.onPerceive(player);
+                    l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipientBestEffort(shared, player);
+                }
             }
         } catch (RuntimeException failure) {
             _log.log(Level.WARNING, "NPC spawn/action visual send failed", failure);

@@ -23,6 +23,7 @@ import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 
 import l1j.server.server.model.character.post.PostUtil;
 import l1j.server.server.model.Instance.CItemList;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.storage.cached.CAccount;
@@ -2122,14 +2123,21 @@ public final class CacheD {
     }
 
     public void saveItem(CItem item, long mask) {
-        saveItem(item, mask, false);
+        saveItem(item, mask, false, null, null);
     }
 
     public void saveEquipmentState(CItem item) {
-        saveItem(item, 8L, true);
+        saveItem(item, 8L, true, null, null);
     }
 
-    private void saveItem(CItem item, long mask, boolean equipmentChange) {
+    /** Final inventory traversal, including items that moved after the snapshot. */
+    public void saveInventoryItem(CItemList inventory, User owner, CItem item, long mask) {
+        if (!inventory.isLinkedItem(item) || item._cha != owner) return;
+        saveItem(item, mask, false, inventory, owner);
+    }
+
+    private void saveItem(CItem item, long mask, boolean equipmentChange,
+            CItemList inventory, User expectedOwner) {
         if (WAREHOUSE_APPLY_CONTEXT.get() != null) return;
         WarehouseMove move = WAREHOUSE_MOVE_CONTEXT.get();
         if (move != null) {
@@ -2149,6 +2157,9 @@ public final class CacheD {
         }
         if (item == null || item.getId() <= 0 || mask == 0L) return;
         synchronized (lock) {
+            // A transfer can complete while waiting for this lock. Do not follow
+            // a detached item into the new inventory. No inventory monitor here.
+            if (inventory != null && (!inventory.isLinkedItem(item) || item._cha != expectedOwner)) return;
             if (!accepting) throw new RejectedExecutionException("CacheD is closed");
             if (deletingItemIds.contains(item.getId())) {
                 throw new RejectedExecutionException("Item is being deleted: " + item.getId());
@@ -2157,7 +2168,8 @@ public final class CacheD {
             if (ownerId <= 0)
                 throw new RejectedExecutionException("Item save owner is unknown: " + item.getId());
             checkItemSession(item);
-            if (item._cha != null && item._cha.getId() != ownerId)
+            if ((expectedOwner != null && expectedOwner.getId() != ownerId)
+                    || (item._cha != null && item._cha.getId() != ownerId))
                 throw new RejectedExecutionException("Stale transferred item object: " + item.getId());
             if (ownerApplyJobsByOwner.get(ownerId) != 0) {
                 if (equipmentChange)

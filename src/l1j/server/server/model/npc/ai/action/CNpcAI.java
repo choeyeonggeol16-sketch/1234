@@ -432,10 +432,12 @@ public final class CNpcAI {
                         nowMs);
             }
 
-            byte desire =
-                    CDesirePQ.isActive(monster)
-                            ? CDesirePQ.topState(monster, nowMs)
-                            : CDesirePQ.PS_IDLE;
+            final CDesirePQ queue = monster._desirePQ;
+            final int life = monster.npcEventEpoch();
+            byte desire = queue == null ? CDesirePQ.PS_IDLE : CDesirePQ.topState(monster, nowMs);
+            // Only a direct attack can use this decision. Skill rejection and item
+            // handling below may change the queue and must arbitrate again.
+            final boolean directAttack = desire == CDesirePQ.PS_ATTACK;
 
             /*
              * A skill desire may expire or lose its target after selection.
@@ -499,7 +501,9 @@ public final class CNpcAI {
             }
 
             if (desire == CDesirePQ.PS_ATTACK) {
-                target = CDesirePQ.topAttackTarget(monster, nowMs);
+                target = directAttack && life == monster.npcEventEpoch()
+                        ? queue.GetTopDesire(monster, target, nowMs)
+                        : CDesirePQ.topAttackTarget(monster, nowMs);
 
                 if (target == null) {
                     // L1 _target captured by the previous action.

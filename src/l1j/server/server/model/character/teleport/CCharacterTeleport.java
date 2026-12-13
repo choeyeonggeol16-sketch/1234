@@ -285,12 +285,15 @@ public final class CCharacterTeleport {
 
         // 주변 핑크네임 유저 확인
         CParty party = pc.getParty();
-        for (User visible : CWorld.getInstance().getVisiblePlayerFast(pc)) {
-            if (visible.IsGuilty()) {
-                SC_PinkName.send(pc, visible.getId(), visible.GetGuiltyRemainingTime());
-            }
-            if (party != null && party.isMember(visible)) {
-                party.refreshPartyMemberStatus(visible);
+        try (var neighbors = CWorld.getInstance().GetNeighborUsers(pc, -1)) {
+            for (int index = 0; index < neighbors.size(); index++) {
+                final User visible = neighbors.get(index);
+                if (visible.IsGuilty()) {
+                    SC_PinkName.send(pc, visible.getId(), visible.GetGuiltyRemainingTime());
+                }
+                if (party != null && party.isMember(visible)) {
+                    party.refreshPartyMemberStatus(visible);
+                }
             }
         }
     }
@@ -385,8 +388,12 @@ public final class CCharacterTeleport {
                         });
 
                     } else if (follower instanceof CSummon summon) {
-                        for (User viewer : world.getVisiblePlayerFast(summon))
-                            SC_WORLD_PUT_OBJECT_NOTI.sendNewInstance(viewer, summon, viewer);
+                        try (var neighbors = world.GetNeighborUsers(summon, -1)) {
+                            for (int index = 0; index < neighbors.size(); index++) {
+                                final User viewer = neighbors.get(index);
+                                SC_WORLD_PUT_OBJECT_NOTI.sendNewInstance(viewer, summon, viewer);
+                            }
+                        }
                     }
                     return;
                 }

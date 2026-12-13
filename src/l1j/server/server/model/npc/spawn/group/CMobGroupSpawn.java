@@ -147,7 +147,7 @@ public class CMobGroupSpawn {
 			if (isRespawnScreen) {
 				return true;
 			}
-			if (CWorld.getInstance().getVisiblePlayer(mob).size() == 0) {
+			if (!CWorld.getInstance().hasRecognizePlayerFast(mob)) {
 				return true;
 			}
 		}

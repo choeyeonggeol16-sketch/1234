@@ -1,12 +1,9 @@
 package l1j.server.server.model.network.core.sc.packet;
 
-import java.util.List;
-
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CCreature;
-import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast.NativeWireWriter;
@@ -72,23 +69,12 @@ public final class SC_NpcChatPacket {
     public static void broadcastCharacter(CCreature source, CCreature cha, String chat) {
         if (source == null || cha == null) return;
         final NativeWireWriter writer = nativeTextWriter(cha.getId(), 0, chat == null ? "" : chat);
-        if (writer != null) CSharedBroadcast.sendWrittenRecipientsBestEffort(
-                CWorld.getInstance().getVisiblePlayer(source), writer);
+        CSharedBroadcast.BroadcastToNeighbor(source, -1, writer);
     }
 
     public static void broadcastNpcFast(CCreature source, CNPC npc, String chat, int type) {
-        if (source == null) return;
-        final NativeWireWriter writer = nativeNpcWriter(npc, chat, type);
-        if (writer == null) return;
-        final CWorld world = CWorld.getInstance();
-        final List<User> visible = world.borrowVisiblePlayerFast(source);
-        try {
-            CSharedBroadcast.sendWrittenRecipientsBestEffort(visible, writer);
-        } finally {
-            world.releaseVisiblePlayerFast(visible);
-        }
+        broadcastNpc(source, npc, chat, type);
     }
-
 
     /** Preformat an NPC's message once for identical multi-recipient dialogue.
      * Reuses precisely the normal sendNpc() formatter, object ID and color.
@@ -126,15 +112,13 @@ public final class SC_NpcChatPacket {
     public static void broadcastNpc(CCreature source, CNPC npc, String chat, int type) {
         if (source == null) return;
         final NativeWireWriter writer = nativeNpcWriter(npc, chat, type);
-        if (writer != null) CSharedBroadcast.sendWrittenRecipientsBestEffort(
-                CWorld.getInstance().getVisiblePlayer(source), writer);
+        CSharedBroadcast.BroadcastToNeighbor(source, -1, writer);
     }
 
     public static void broadcastNpcWide(CCreature source, CNPC npc, String chat, int type) {
         if (source == null) return;
         final NativeWireWriter writer = nativeNpcWriter(npc, chat, type);
-        if (writer != null) CSharedBroadcast.sendWrittenRecipientsBestEffort(
-                CWorld.getInstance().getVisiblePlayer(source, 50), writer);
+        CSharedBroadcast.BroadcastToNeighbor(source, 50, writer);
     }
 
 }

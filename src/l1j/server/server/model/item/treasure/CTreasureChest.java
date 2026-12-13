@@ -159,8 +159,10 @@ public class CTreasureChest extends CWorldObject {
 
 	private void remove() {
         try(var shared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
-                SC_RemoveObject.nativeWriter(getId()),Integer.MIN_VALUE,Integer.MAX_VALUE)) {
-            for(User pc:CWorld.getInstance().getVisiblePlayer(this)) {
+                SC_RemoveObject.nativeWriter(getId()),Integer.MIN_VALUE,Integer.MAX_VALUE);
+            var viewers = CWorld.getInstance().GetNeighborUsers(this, -1)) {
+            for (int i = 0; i < viewers.size(); i++) {
+                final User pc = viewers.get(i);
                 if(pc==null)continue;
                 pc.removeKnownObject(this);
                 final var client=pc.getNetConnection();
@@ -174,7 +176,7 @@ public class CTreasureChest extends CWorldObject {
     }
 	private void showOpen(){
         l1j.server.server.model.network.core.broadcast.CSharedBroadcast
-                .sendWrittenRecipientsBestEffort(CWorld.getInstance().getVisiblePlayer(this),
+                .BroadcastToNeighbor(this, -1,
                         SC_DoActionGFX.nativeWriter(getId(), CHEST_OPEN));
     }
 

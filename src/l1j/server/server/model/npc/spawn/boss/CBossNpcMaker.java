@@ -395,9 +395,12 @@ public final class CBossNpcMaker {
         if (npcId == 900007 || npcId == 900015 || npcId == 900036 || npcId == 900219) {
             try (var action = new CAsyncSendConstBuffer(SC_DoActionGFX.nativeWriter(npc.getId(),
                     ActionCodes.ACTION_AxeWalk), Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-                for (User pc : CWorld.getInstance().getVisiblePlayerFast(npc)) {
-                    npc.onPerceive(pc);
-                    CSharedBroadcast.sendRecipientBestEffort(action, pc);
+                try (var neighbors = CWorld.getInstance().GetNeighborUsers(npc, -1)) {
+                    for (int index = 0; index < neighbors.size(); index++) {
+                        final User pc = neighbors.get(index);
+                        npc.onPerceive(pc);
+                        CSharedBroadcast.sendRecipientBestEffort(action, pc);
+                    }
                 }
             } catch (RuntimeException failure) {
                 _log.log(Level.WARNING, "NPC spawn/action visual send failed", failure);

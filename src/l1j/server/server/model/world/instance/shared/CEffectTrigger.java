@@ -23,9 +23,12 @@ public class CEffectTrigger extends CWorldObject{
 		trigger.setY(y);
 		trigger.setMap(map_id);
 		CWorld.getInstance().storeAndEnterWorld(trigger);
-		for (User pc : CWorld.getInstance().getRecognizePlayer(trigger)) {
-			trigger.onPerceive(pc);
-		}
+        try (var neighbors = CWorld.getInstance().GetRecognizeUsers(trigger)) {
+            for (int index = 0; index < neighbors.size(); index++) {
+                final User pc = neighbors.get(index);
+                trigger.onPerceive(pc);
+            }
+        }
 		return trigger;
 	}
 
@@ -104,10 +107,13 @@ public class CEffectTrigger extends CWorldObject{
         try (var shared = new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
                 SC_RemoveObject.nativeWriter(getId()),
                 Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-            for (User pc : CWorld.getInstance().getVisiblePlayer(this)) {
-                if (pc == null) continue;
-                pc.removeKnownObject(this);
-                CSharedBroadcast.sendRecipient(shared, pc);
+            try (var neighbors = CWorld.getInstance().GetNeighborUsers(this, -1)) {
+                for (int index = 0; index < neighbors.size(); index++) {
+                    final User pc = neighbors.get(index);
+                    if (pc == null) continue;
+                    pc.removeKnownObject(this);
+                    CSharedBroadcast.sendRecipient(shared, pc);
+                }
             }
         }
     }

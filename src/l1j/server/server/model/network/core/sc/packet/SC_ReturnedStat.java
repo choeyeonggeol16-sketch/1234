@@ -3,7 +3,6 @@ package l1j.server.server.model.network.core.sc.packet;
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CCreature;
-import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -224,8 +223,7 @@ short initHp = 0;
 
     public static void broadcastEmblem(CCreature source, int objId, int emblemId) {
         if (source == null) return;
-        CSharedBroadcast.sendWrittenRecipientsBestEffort(
-                CWorld.getInstance().getVisiblePlayer(source), b -> { b.put((byte)Opcodes.S_VOICE_CHAT).put((byte)0x3c).putInt(objId).putInt(emblemId); });
+        CSharedBroadcast.BroadcastToNeighbor(source, -1, b -> { b.put((byte)Opcodes.S_VOICE_CHAT).put((byte)0x3c).putInt(objId).putInt(emblemId); });
     }
 
 }

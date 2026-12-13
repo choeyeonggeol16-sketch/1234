@@ -107,12 +107,15 @@ public class CEffect extends CNPC {
             CWorld.getInstance().removeObject(this);
             try (var shared = new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
                     SC_RemoveObject.nativeWriter(getId()), Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-                for (User pc : CWorld.getInstance().getVisiblePlayerFast(this)) {
-                    if (pc == null) continue;
-                    pc.removeKnownObject(this);
-                    final var client = pc.getNetConnection();
-                    if (client != null && client.isConnected() && client.isClientConnected()) {
-                        shared.send(client, pc.getId());
+                try (var neighbors = CWorld.getInstance().GetNeighborUsers(this, -1)) {
+                    for (int index = 0; index < neighbors.size(); index++) {
+                        final User pc = neighbors.get(index);
+                        if (pc == null) continue;
+                        pc.removeKnownObject(this);
+                        final var client = pc.getNetConnection();
+                        if (client != null && client.isConnected() && client.isClientConnected()) {
+                            shared.send(client, pc.getId());
+                        }
                     }
                 }
             }

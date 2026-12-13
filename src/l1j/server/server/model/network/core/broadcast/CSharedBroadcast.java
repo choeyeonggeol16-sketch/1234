@@ -5,7 +5,6 @@ import java.nio.ByteBuffer;
 import java.nio.CharBuffer;
 import java.nio.charset.Charset;
 import java.nio.charset.CodingErrorAction;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Predicate;
@@ -224,27 +223,26 @@ public final class CSharedBroadcast {
 
     public static void sendWritten(CWorldObject anchor,NativeWireWriter writer,boolean fast,
             int radius,Predicate<User> filter) {
-        sendWritten(anchor, writer, fast, radius, filter, false);
+        sendWritten(anchor, writer, radius, filter, false);
     }
 
     public static void sendWrittenBestEffort(CWorldObject anchor, NativeWireWriter writer, boolean fast,
             int radius, Predicate<User> filter) {
-        sendWritten(anchor, writer, fast, radius, filter, true);
+        sendWritten(anchor, writer, radius, filter, true);
     }
 
-    private static void sendWritten(CWorldObject anchor, NativeWireWriter writer, boolean fast,
+    // Both legacy modes share the same neighbor query. No filter or encoder
+    // executes under a world cell lock.
+    private static void sendWritten(CWorldObject anchor, NativeWireWriter writer,
             int radius, Predicate<User> filter, boolean optional) {
-        if(anchor==null||writer==null)return;
+        if (anchor == null || writer == null) return;
         final CMap terrain = anchor.getMap();
-        final CWorld world=CWorld.getInstance();
-        final boolean borrowed=fast&&radius<0;
-        final List<User> recipients=borrowed
-                ? world.borrowVisiblePlayerFast(anchor)
-                : radius<0?world.getVisiblePlayer(anchor)
-                          :world.getVisiblePlayer(anchor,radius);
-        CAsyncSendConstBufferExceptSelf shared=null;
+        final int scopeRadius = Math.max(-1, radius);
+        final var recipients = CWorld.getInstance().GetNeighborUsers(anchor, scopeRadius);
+        CAsyncSendConstBufferExceptSelf shared = null;
         try {
-            for(User pc:recipients) {
+            for (int i = 0; i < recipients.size(); i++) {
+                final User pc = recipients.get(i);
                 final CUserSocket socket;
                 try {
                     if(!CTLMFilter.sameWorldOther(anchor,pc)
@@ -258,7 +256,7 @@ public final class CSharedBroadcast {
                 if(shared==null) {
                     shared = new CAsyncSendConstBufferExceptSelf(writer, anchor.getId(), Integer.MAX_VALUE);
                 }
-                try { shared.sendScoped(socket, pc, terrain, anchor, Math.max(-1, radius), null, optional); }
+                try { shared.sendScoped(socket, pc, terrain, anchor, scopeRadius, null, optional); }
                 catch (RuntimeException failure) {
                     if (!shared.hasFrozenSource()) {
                         if (!optional) throw failure;
@@ -272,7 +270,7 @@ public final class CSharedBroadcast {
             try {
                 if(shared!=null)shared.close();
             } finally {
-                if(borrowed)world.releaseVisiblePlayerFast(recipients);
+                recipients.close();
             }
         }
     }
@@ -517,56 +515,99 @@ public final class CSharedBroadcast {
         } finally { closeOptional(shared); }
     }
 
-    /** Keep explicit self-first, then the original visible list (duplicates
-     * included). Errors in one optional area visual only affect that viewer.
-     */
-    public static void sendWrittenSelfAndVisibleBestEffort(
-            CCreature anchor,NativeWireWriter writer) {
-        if(anchor==null||writer==null)return;
-        final CMap terrain = anchor.getMap();
-        CAsyncSendConstBuffer shared=null;
+    /** Identical unscoped notices to the original visible-player list. */
+    public static void BroadcastToNeighbor(CWorldObject anchor, int radius, NativeWireWriter writer) {
+        if (anchor == null || writer == null || radius < -1) return;
+        final CWorld world = CWorld.getInstance();
+        final List<User> users = world.borrowVisiblePlayerFast(anchor, radius);
         try {
-            if(anchor instanceof User pc)
-                shared=sendWrittenOptionalTo(shared,pc,writer,terrain,anchor,null);
-            for(User viewer:CWorld.getInstance().getVisiblePlayer(anchor))
-                shared=sendWrittenOptionalTo(shared,viewer,writer,terrain,anchor,null);
-        } catch(UnavailableOptionalSource invalid) {
-            // Broken source must not be regenerated for every viewer.
-        } catch(RuntimeException failure) {
-            logOptionalNoticeFailure(failure);
-        } finally { closeOptional(shared); }
+            sendWrittenRecipientsBestEffort(users, writer);
+        } finally {
+            world.releaseVisiblePlayerFast(users);
+        }
     }
 
-    /** Nested AOI visuals preserve original duplicates, filtering, and order.
-     * Receiver/eligibility errors must not abort a chest visual for all PCs.
-     */
-    public static void sendWrittenNestedVisibleBestEffort(
-            CWorldObject origin,NativeWireWriter writer) {
-        if(origin==null||writer==null)return;
-        final CMap terrain = origin.getMap();
-        final CWorld world=CWorld.getInstance();
-        CAsyncSendConstBuffer shared=null;
+    public static void sendWrittenSelfAndVisibleBestEffort(CCreature anchor, NativeWireWriter writer) {
+        sendSelfAndVisible(anchor, writer, true);
+    }
+
+    public static void sendWrittenSelfAndVisible(CCreature anchor, NativeWireWriter writer) {
+        sendSelfAndVisible(anchor, writer, false);
+    }
+
+    private static CAsyncSendConstBuffer sendNeighbor(CAsyncSendConstBuffer shared, User pc,
+            NativeWireWriter writer, CMap terrain, CWorldObject anchor, boolean optional) {
+        return optional ? sendWrittenOptionalTo(shared, pc, writer, terrain, anchor, null)
+                : sendWrittenTo(shared, pc, writer, terrain, anchor, null);
+    }
+
+    // A self-send can run the writer, so take the neighbor snapshot after it.
+    private static void sendSelfAndVisible(CCreature anchor, NativeWireWriter writer, boolean optional) {
+        if (anchor == null || writer == null) return;
+        final CMap terrain = anchor.getMap();
+        CAsyncSendConstBuffer shared = null;
         try {
-            final List<User> anchors = world.getVisiblePlayer(origin);
-            if (anchors.isEmpty()) return;
-            final List<User> recipients = new ArrayList<>(anchors.size());
-            for(User anchor:anchors) {
-                if (!isNestedAnchor(world, origin, anchor, terrain)) continue;
-                world.collectVisiblePlayers(anchor, -1, recipients);
-                for(User recipient:recipients) {
-                    try {
-                        if(!CTLMFilter.sameWorldOther(anchor,recipient))continue;
-                        shared=sendWrittenOptionalTo(shared,recipient,writer,terrain,anchor,null);
-                    } catch(UnavailableOptionalSource invalid) {
-                        return;
-                    } catch(RuntimeException failure) {
-                        logOptionalNoticeFailure(failure);
+            if (anchor instanceof User pc)
+                shared = sendNeighbor(shared, pc, writer, terrain, anchor, optional);
+            try (var viewers = CWorld.getInstance().GetNeighborUsers(anchor, -1)) {
+                for (int i = 0; i < viewers.size(); i++)
+                    shared = sendNeighbor(shared, viewers.get(i), writer, terrain, anchor, optional);
+            }
+        } catch (UnavailableOptionalSource invalid) {
+            if (!optional) throw invalid;
+        } catch (RuntimeException failure) {
+            if (!optional) throw failure;
+            logOptionalNoticeFailure(failure);
+        } finally {
+            if (optional) closeOptional(shared);
+            else if (shared != null) shared.close();
+        }
+    }
+
+    public static void sendWrittenNestedVisibleBestEffort(CWorldObject origin, NativeWireWriter writer) {
+        sendNestedVisible(origin, writer, true);
+    }
+
+    public static void sendWrittenNestedVisible(CWorldObject origin, NativeWireWriter writer) {
+        sendNestedVisible(origin, writer, false);
+    }
+
+    // Keep recipient order and repeats across anchors. Neither list is shared
+    // with a writer that re-enters the broadcast path.
+    private static void sendNestedVisible(CWorldObject origin, NativeWireWriter writer, boolean optional) {
+        if (origin == null || writer == null) return;
+        final CMap terrain = origin.getMap();
+        final CWorld world = CWorld.getInstance();
+        CAsyncSendConstBuffer shared = null;
+        try (var anchors = world.GetNeighborUsers(origin, -1)) {
+            if (anchors.size() == 0) return;
+            try (var recipients = world.GetNeighborUsers()) {
+                for (int i = 0; i < anchors.size(); i++) {
+                    User anchor = anchors.get(i);
+                    if (!isNestedAnchor(world, origin, anchor, terrain)) continue;
+                    recipients.Collect(anchor, -1);
+                    for (int j = 0; j < recipients.size(); j++) {
+                        User recipient = recipients.get(j);
+                        try {
+                            if (!CTLMFilter.sameWorldOther(anchor, recipient)) continue;
+                            shared = sendNeighbor(shared, recipient, writer, terrain, anchor, optional);
+                        } catch (UnavailableOptionalSource invalid) {
+                            if (!optional) throw invalid;
+                            return;
+                        } catch (RuntimeException failure) {
+                            if (!optional) throw failure;
+                            logOptionalNoticeFailure(failure);
+                        }
                     }
                 }
             }
-        } catch(RuntimeException failure) {
+        } catch (RuntimeException failure) {
+            if (!optional) throw failure;
             logOptionalNoticeFailure(failure);
-        } finally { closeOptional(shared); }
+        } finally {
+            if (optional) closeOptional(shared);
+            else if (shared != null) shared.close();
+        }
     }
 
     private static boolean isNestedAnchor(CWorld world, CWorldObject origin, User anchor, CMap terrain) {
@@ -750,21 +791,6 @@ public final class CSharedBroadcast {
         return shared;
     }
 
-    public static void sendWrittenSelfAndVisible(
-            CCreature anchor,NativeWireWriter writer) {
-        if(anchor==null||writer==null)return;
-        final CMap terrain = anchor.getMap();
-        CAsyncSendConstBuffer shared=null;
-        try {
-            if(anchor instanceof User pc)
-                shared=sendWrittenTo(shared,pc,writer,terrain,anchor,null);
-            for(User viewer:CWorld.getInstance().getVisiblePlayer(anchor))
-                shared=sendWrittenTo(shared,viewer,writer,terrain,anchor,null);
-        } finally {
-            if(shared!=null)shared.close();
-        }
-    }
-
     // Ground item AOI: do not make the item 'known' until SEND was admitted.
     // Preserve the visible-list borrow, all duplicate entries and recipient FIFO.
     public static int sendWrittenGroundItem(
@@ -879,23 +905,6 @@ public final class CSharedBroadcast {
         } finally { if(shared!=null)shared.close(); }
     }
 
-    /** Preserves original nested-visible iteration and repeated recipients. */
-    public static void sendWrittenNestedVisible(CWorldObject origin,NativeWireWriter writer) {
-        if(origin==null||writer==null)return;
-        final CWorld world=CWorld.getInstance();
-        final CMap terrain = origin.getMap();
-        CAsyncSendConstBuffer shared=null;
-        try {
-            for(User anchor:world.getVisiblePlayer(origin)) {
-                if (!isNestedAnchor(world, origin, anchor, terrain)) continue;
-                for(User recipient:world.getVisiblePlayer(anchor)) {
-                    if(!CTLMFilter.sameWorldOther(anchor,recipient))continue;
-                    shared=sendWrittenTo(shared,recipient,writer,terrain,anchor,null);
-                }
-            }
-        } finally { if(shared!=null)shared.close(); }
-    }
-
     /** Rare >16KiB area attack: freeze ONE immutable off-heap wire frame.
      * Source is copied into the existing direct CIO FIFO lease per socket;
      * no Java byte[] broadcaster, no worker, no duplicate-suppression.
@@ -910,8 +919,9 @@ public final class CSharedBroadcast {
         final CMap terrain = anchor.getMap();
         try (var shared = new CAsyncSendConstBuffer(writer, anchor.getId(), Integer.MAX_VALUE, length)) {
             if (anchor instanceof User pc) sendLargeTo(pc, shared, terrain, anchor);
-            for (User viewer : CWorld.getInstance().getVisiblePlayer(anchor))
-                sendLargeTo(viewer, shared, terrain, anchor);
+            try (var viewers = CWorld.getInstance().GetNeighborUsers(anchor, -1)) {
+                for (int i = 0; i < viewers.size(); i++) sendLargeTo(viewers.get(i), shared, terrain, anchor);
+            }
         }
     }
 
@@ -1024,8 +1034,9 @@ public final class CSharedBroadcast {
         try(var shared=openRaw(encoded)) {
             if(shared==null)return;
             sendRawVisibleRecipient(shared, self, terrain, self);
-            for(User pc:CWorld.getInstance().getVisiblePlayer(self))
-                sendRawVisibleRecipient(shared, pc, terrain, self);
+            try (var viewers = CWorld.getInstance().GetNeighborUsers(self, -1)) {
+                for (int i = 0; i < viewers.size(); i++) sendRawVisibleRecipient(shared, viewers.get(i), terrain, self);
+            }
         }
     }
 

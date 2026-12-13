@@ -1681,12 +1681,15 @@ public class CNPC extends CCreature {
         try {
             try (var sharedRemove = new CAsyncSendConstBuffer(
                     SC_RemoveObject.nativeWriter(getId()), Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-                for (User pc : CWorld.getInstance().getRecognizePlayer(this)) {
-                    if (pc == null) {
-                        continue;
+                try (var neighbors = CWorld.getInstance().GetRecognizeUsers(this)) {
+                    for (int index = 0; index < neighbors.size(); index++) {
+                        final User pc = neighbors.get(index);
+                        if (pc == null) {
+                            continue;
+                        }
+                        pc.removeKnownObject(this);
+                        CSharedBroadcast.sendRecipientBestEffort(sharedRemove, pc);
                     }
-                    pc.removeKnownObject(this);
-                    CSharedBroadcast.sendRecipientBestEffort(sharedRemove, pc);
                 }
             }
         } finally {
@@ -1715,40 +1718,41 @@ public class CNPC extends CCreature {
         }
         allTargetClear();
         
-        final List<User> players = CWorld.getInstance().getVisiblePlayerFast(this);
+        try (var players = CWorld.getInstance().GetNeighborUsers(this, -1)) {
+            CWorld.getInstance().leaveAndRemoveObject(this);
 
-        CWorld.getInstance().leaveAndRemoveObject(this);
-
-        try {
-            if (!players.isEmpty()) {
-                try (var shared = new CAsyncSendConstBuffer(
-                        SC_RemoveObject.nativeWriter(getId()), Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-                    for (User pc : players) {
-                        if (pc == null) continue;
-                        try {
-                            pc.removeKnownObject(this);
-                            final var client = pc.getNetConnection();
-                            if (client != null && client.isConnected() && client.isClientConnected()) {
-                                shared.send(client, pc.getId());
+            try {
+                if (players.size() != 0) {
+                    try (var shared = new CAsyncSendConstBuffer(
+                            SC_RemoveObject.nativeWriter(getId()), Integer.MIN_VALUE, Integer.MAX_VALUE)) {
+                        for (int index = 0; index < players.size(); index++) {
+                            User pc = players.get(index);
+                            if (pc == null) continue;
+                            try {
+                                pc.removeKnownObject(this);
+                                final var client = pc.getNetConnection();
+                                if (client != null && client.isConnected() && client.isClientConnected()) {
+                                    shared.send(client, pc.getId());
+                                }
+                            } catch (RuntimeException noticeFailure) {
+                                java.util.logging.Logger.getLogger(CNPC.class.getName()).log(
+                                        java.util.logging.Level.WARNING, "NPC removal recipient failed", noticeFailure);
                             }
-                        } catch (RuntimeException noticeFailure) {
-                            java.util.logging.Logger.getLogger(CNPC.class.getName()).log(
-                                    java.util.logging.Level.WARNING, "NPC removal recipient failed", noticeFailure);
                         }
                     }
                 }
-            }
-        } catch (RuntimeException noticeFailure) {
-            java.util.logging.Logger.getLogger(CNPC.class.getName()).log(
-                    java.util.logging.Level.WARNING, "NPC removal broadcast failed", noticeFailure);
-        } finally {
-            try {
-                removeAllKnownObjects();
+            } catch (RuntimeException noticeFailure) {
+                java.util.logging.Logger.getLogger(CNPC.class.getName()).log(
+                        java.util.logging.Level.WARNING, "NPC removal broadcast failed", noticeFailure);
             } finally {
                 try {
-                    CMobGroupInfo.onDelete(this);
+                    removeAllKnownObjects();
                 } finally {
-                    dispose();
+                    try {
+                        CMobGroupInfo.onDelete(this);
+                    } finally {
+                        dispose();
+                    }
                 }
             }
         }
@@ -2650,9 +2654,12 @@ public class CNPC extends CCreature {
         CopyFrom(npcTemplate);
         StartRegeneration();
         sendShape(getCurrentSpriteId());
-        for (User pc : CWorld.getInstance().getVisiblePlayerFast(this)) {
-            if (pc != null) {
-                onPerceive(pc);
+        try (var neighbors = CWorld.getInstance().GetNeighborUsers(this, -1)) {
+            for (int index = 0; index < neighbors.size(); index++) {
+                final User pc = neighbors.get(index);
+                if (pc != null) {
+                    onPerceive(pc);
+                }
             }
         }
     }
@@ -2962,21 +2969,17 @@ public class CNPC extends CCreature {
         _master = null;
 
         CWorld.getInstance().leaveAndRemoveObject(this);
-        List<User> players =
-                CWorld.getInstance().getRecognizePlayer(this);
-
-        if (players.size() > 0) {
-            try (var shared = new CAsyncSendConstBuffer(
-                    SC_RemoveObject.nativeWriter(getId()), Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-                for(User pc:players) {
-                    if(pc!=null) {
+        try (var players = CWorld.getInstance().GetRecognizeUsers(this)) {
+            if (players.size() > 0) {
+                try (var shared = new CAsyncSendConstBuffer(
+                        SC_RemoveObject.nativeWriter(getId()), Integer.MIN_VALUE, Integer.MAX_VALUE)) {
+                    for (int index = 0; index < players.size(); index++) {
+                        final User pc = players.get(index);
+                        if (pc == null) continue;
                         pc.removeKnownObject(this);
-                        final var client=pc.getNetConnection();
-                    if(client!=null && client.isConnected()) {
-                        final var socket=client;
-                        if(socket!=null && socket.isClientConnected())
-                            shared.send(socket,pc.getId());
-                    }
+                        final var client = pc.getNetConnection();
+                        if (client != null && client.isConnected() && client.isClientConnected())
+                            shared.send(client, pc.getId());
                     }
                 }
             }

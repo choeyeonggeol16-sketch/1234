@@ -1056,9 +1056,12 @@ for (User member : clan.getOnlineClanMember()) {
                 if (!pc.isItemTransferSession(session, stamp) || world.findObject(pc.getId()) != pc) return;
                 if (!IsCurrentSummon(world, sid, summon, pc)) continue;
                 pc.sendPetCtrlMenu(summon, true);
-                for (User visiblePc : world.getVisiblePlayer(summon)) {
-                    if (!pc.isItemTransferSession(session, stamp) || !IsCurrentSummon(world, sid, summon, pc)) break;
-                    SC_WORLD_PUT_OBJECT_NOTI.sendNewInstance(visiblePc, summon, visiblePc);
+                try (var neighbors = world.GetNeighborUsers(summon, -1)) {
+                    for (int index = 0; index < neighbors.size(); index++) {
+                        final User visiblePc = neighbors.get(index);
+                        if (!pc.isItemTransferSession(session, stamp) || !IsCurrentSummon(world, sid, summon, pc)) break;
+                        SC_WORLD_PUT_OBJECT_NOTI.sendNewInstance(visiblePc, summon, visiblePc);
+                    }
                 }
             } catch (RuntimeException failure) {
                 _log.log(Level.WARNING, "Summon login recovery failed for " + summon.getId(), failure);

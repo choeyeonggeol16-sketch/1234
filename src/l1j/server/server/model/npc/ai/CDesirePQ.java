@@ -820,6 +820,28 @@ public final class CDesirePQ {
         return topState(npc, nowMs) == PS_MOVE_AROUND;
     }
 
+    /**
+     * Resolve an ATTACK immediately after topState in the same AI decision.
+     * Only the current target of an unchanged, ordinary heap root qualifies.
+     * Recheck after the actor reads as well: they can invalidate the selection.
+     */
+    public CCreature GetTopDesire(CMonster npc, CCreature current, long nowMs) {
+        if (current != null && isCurrentAttack(npc, current)
+                && isAttackRunnable(npc, current) && isCurrentAttack(npc, current)) {
+            return current;
+        }
+        return topAttackTarget(npc, nowMs);
+    }
+
+    private boolean isCurrentAttack(CMonster npc, CCreature current) {
+        return npc != null && npc._desirePQ == this && npc.getTarget() == current
+                && !heapDirty && !immediatePresent && !activeImmediate
+                && cloakOriginal == null && getItemDesire == null
+                && !hasBlockedAttack(npc) && !npc.hasPendingHate()
+                && size > 0 && activeState == PS_ATTACK && activeTargetId == current.getId()
+                && stateAt(0) == PS_ATTACK && targetIdAt(0) == activeTargetId;
+    }
+
     public static CCreature topAttackTarget(
             final CMonster npc,
             final long nowMs) {

@@ -90,10 +90,13 @@ public class CSummon extends CNPC {
 		_tamed = false;
 
 		CWorld.getInstance().storeAndEnterWorld(this);
-		for (User pc : CWorld.getInstance().getRecognizePlayer(this)) {
-			if (pc != null)
-				onPerceive(pc);
-		}
+        try (var neighbors = CWorld.getInstance().GetRecognizeUsers(this)) {
+            for (int index = 0; index < neighbors.size(); index++) {
+                final User pc = neighbors.get(index);
+                if (pc != null)
+                    onPerceive(pc);
+            }
+        }
 		
 		master.addPet(this);
 		SC_ReturnedStat.sendPetParty(master, (master.getPetList().size() + 1) * 3, getId(), true);
@@ -166,10 +169,13 @@ public class CSummon extends CNPC {
 
 		target.deleteMe();
 		CWorld.getInstance().storeAndEnterWorld(this);
-		for (User pc : CWorld.getInstance().getRecognizePlayer(this)) {
-			if(pc != null)
-				onPerceive(pc);
-		}
+        try (var neighbors = CWorld.getInstance().GetRecognizeUsers(this)) {
+            for (int index = 0; index < neighbors.size(); index++) {
+                final User pc = neighbors.get(index);
+                if(pc != null)
+                    onPerceive(pc);
+            }
+        }
 		master.addPet(this);
 		SC_ReturnedStat.sendPetParty(master, (master.getPetList().size() + 1) * 3, getId(), true);
 
@@ -656,8 +662,11 @@ public class CSummon extends CNPC {
         final User owner = _master;
         if (owner == null) return true;
         if (!owner.isInWarArea()) return false;
-        for (User viewer : CWorld.getInstance().getVisiblePlayer(this)) {
-            SC_WORLD_PUT_OBJECT_NOTI.sendNewInstance(viewer, this, viewer);
+        try (var neighbors = CWorld.getInstance().GetNeighborUsers(this, -1)) {
+            for (int index = 0; index < neighbors.size(); index++) {
+                final User viewer = neighbors.get(index);
+                SC_WORLD_PUT_OBJECT_NOTI.sendNewInstance(viewer, this, viewer);
+            }
         }
         synchronized (this) {
             if (_master == owner) deleteMe();

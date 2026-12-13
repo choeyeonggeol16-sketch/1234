@@ -760,17 +760,18 @@ public class CCreature extends CWorldObject {
 	    setStatus(0);
 	    this.CancelTransform();
 
-	    for (User pc :
-	            CWorld.getInstance().getRecognizePlayer(this)) {
-
-	        if (pc == null) {
-	            continue;
-	        }
-	        pc.outOfSight(this);
-	        if (pc.canSeeObject(this)) {
-	            pc.inSight(this);
-	        }
-	    }
+        try (var neighbors = CWorld.getInstance().GetRecognizeUsers(this)) {
+            for (int index = 0; index < neighbors.size(); index++) {
+                final User pc = neighbors.get(index);
+                if (pc == null) {
+                    continue;
+                }
+                pc.outOfSight(this);
+                if (pc.canSeeObject(this)) {
+                    pc.inSight(this);
+                }
+            }
+        }
 	}
 
 	public int getCurrentHp() {

@@ -11,7 +11,7 @@ import java.util.logging.Logger;
 
 import gnu.trove.list.array.TIntArrayList;
 import gnu.trove.set.hash.TIntHashSet;
-import gnu.trove.map.hash.TIntObjectHashMap;
+import gnu.trove.map.hash.TIntIntHashMap;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.model.character.skill.CSkillInfo;
 import l1j.server.server.model.character.skill.SkillEffectContainer.ActiveSnapshot;
@@ -100,53 +100,84 @@ public class CharBuffTable {
 	};
 
     private static final int[] EMPTY_SNAPSHOT = new int[0];
-    private static final TIntObjectHashMap<TIntArrayList> SAVE_ORDER = new TIntObjectHashMap<>();
-
+    // One-based links preserve every configured occurrence in the save order.
+    private static final TIntIntHashMap SAVE_ORDER = new TIntIntHashMap(buffSkill.length);
+    private static final int[] NEXT = new int[buffSkill.length];
     static {
-        for (int index = 0; index < buffSkill.length; index++) {
-            final int skillId = buffSkill[index];
-            TIntArrayList positions = SAVE_ORDER.get(skillId);
-            if (positions == null) {
-                positions = new TIntArrayList(1);
-                SAVE_ORDER.put(skillId, positions);
-            }
-            positions.add(index);
-        }
+        for (int i = buffSkill.length - 1; i >= 0; i--) NEXT[i] = SAVE_ORDER.put(buffSkill[i], i + 1);
     }
+    private static final java.util.function.IntPredicate SAVED = SAVE_ORDER::containsKey;
+
+    // Packing starts after the revision-stable capture. No actor or returned row
+    // survives here, and no callbacks run while this worker's scratch is in use.
+    private static final class SaveSlots {
+        final int[] seconds = new int[buffSkill.length];
+        final long[] present = new long[(buffSkill.length + 63) >>> 6];
+    }
+    private static final ThreadLocal<SaveSlots> SAVE_SLOTS = ThreadLocal.withInitial(SaveSlots::new);
 
     static int[] GetInfectedSkillsToDBSave(User pc) {
-        return orderBuffRows(pc.snapshotSkillEffects(SAVE_ORDER::containsKey, SHAPE_CHANGE, POLY_RING_MASTER));
+        return orderBuffRows(pc.snapshotSkillEffects(SAVED, SHAPE_CHANGE, POLY_RING_MASTER));
     }
 
     static int[] orderBuffRows(ActiveSnapshot active) {
+        if (active.effects().length == 0) return EMPTY_SNAPSHOT;
+        // Logout recovery can run on a one-shot virtual thread.
+        if (Thread.currentThread().isVirtual()) return orderBySorting(active);
+        final var slots = SAVE_SLOTS.get();
+        Arrays.fill(slots.present, 0L);
         int size = 0;
         for (long effect : active.effects()) {
-            final TIntArrayList positions = SAVE_ORDER.get((int) (effect >>> 32));
-            if (positions != null) size += positions.size();
+            for (int link = SAVE_ORDER.get((int) (effect >>> 32)); link != 0; link = NEXT[link - 1]) {
+                final int index = link - 1;
+                final int word = index >>> 6;
+                final long bit = 1L << index;
+                if ((slots.present[word] & bit) != 0) return orderBySorting(active);
+                slots.present[word] |= bit;
+                slots.seconds[index] = (int) effect;
+                size++;
+            }
         }
         if (size == 0) return EMPTY_SNAPSHOT;
+        final int[] rows = new int[size * 3];
+        int position = 0;
+        for (int word = 0; word < slots.present.length; word++) {
+            for (long bits = slots.present[word]; bits != 0; bits &= bits - 1) {
+                final int index = (word << 6) + Long.numberOfTrailingZeros(bits);
+                writeRow(rows, position, active, buffSkill[index], slots.seconds[index]);
+                position += 3;
+            }
+        }
+        return rows;
+    }
+
+    // A live lifetime has one slot per ID. A supplied snapshot can contain
+    // repeated IDs, for which the existing wire order also sorts by duration.
+    private static int[] orderBySorting(ActiveSnapshot active) {
+        int size = 0;
+        for (long effect : active.effects())
+            for (int link = SAVE_ORDER.get((int) (effect >>> 32)); link != 0; link = NEXT[link - 1]) size++;
         final long[] ordered = new long[size];
         int position = 0;
         for (long effect : active.effects()) {
-            final TIntArrayList positions = SAVE_ORDER.get((int) (effect >>> 32));
-            if (positions == null) continue;
-            for (int i = 0; i < positions.size(); i++) {
-                ordered[position++] = ((long) positions.getQuick(i) << 32) | Integer.toUnsignedLong((int) effect);
+            for (int link = SAVE_ORDER.get((int) (effect >>> 32)); link != 0; link = NEXT[link - 1]) {
+                ordered[position++] = ((long) (link - 1) << 32) | Integer.toUnsignedLong((int) effect);
             }
         }
         Arrays.sort(ordered);
         final int[] rows = new int[size * 3];
-        position = 0;
-        for (long effect : ordered) {
-            final int skillId = buffSkill[(int) (effect >>> 32)];
-            rows[position++] = skillId;
-            rows[position++] = (int) effect;
-            // For Berserkers alone, poly_id stores the source variant, not a sprite.
-            rows[position++] = skillId == BERSERKERS
-                    ? (active.supportBerserkers() ? CSkillInfo.BERSERKERS_SUPPORT_VARIANT : 0)
-                    : (skillId == SHAPE_CHANGE || skillId == POLY_RING_MASTER) ? active.spriteId() : 0;
-        }
+        for (int i = 0; i < size; i++)
+            writeRow(rows, i * 3, active, buffSkill[(int) (ordered[i] >>> 32)], (int) ordered[i]);
         return rows;
+    }
+
+    private static void writeRow(int[] rows, int position, ActiveSnapshot active, int id, int seconds) {
+        rows[position] = id;
+        rows[position + 1] = seconds;
+        // For Berserkers alone, poly_id stores the source variant, not a sprite.
+        rows[position + 2] = id == BERSERKERS
+                ? (active.supportBerserkers() ? CSkillInfo.BERSERKERS_SUPPORT_VARIANT : 0)
+                : (id == SHAPE_CHANGE || id == POLY_RING_MASTER) ? active.spriteId() : 0;
     }
 
 	public static void DeleteBuff(User pc) {

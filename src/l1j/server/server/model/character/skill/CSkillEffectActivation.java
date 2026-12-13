@@ -557,15 +557,15 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 	    // =====================================================
 	    // 같은 혈맹원에게 트루타겟 표시
 	    // =====================================================
-	    for (User pc
-	            : CWorld.getInstance()
-	                    .getRecognizePlayer((CWorldObject) target)) {
+        try (var neighbors = CWorld.getInstance().GetRecognizeUsers((CWorldObject) target)) {
+            for (int index = 0; index < neighbors.size(); index++) {
+                final User pc = neighbors.get(index);
+                if (pri.getClanid() == pc.getClanid()) {
 
-	        if (pri.getClanid() == pc.getClanid()) {
-
-	            l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(targetShared,pc);
-	        }
-	    }
+                    l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(targetShared,pc);
+                }
+            }
+        }
 }
 
 	    // =====================================================

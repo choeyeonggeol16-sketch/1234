@@ -66,13 +66,16 @@ final class MassImmuneSkillConsumable {
              var rejected = new CAsyncSendConstBuffer(SC_SystemMessage.nativeWriter(
                         "\\fY같은 혈맹이 아니므로 매스 이뮨 투 함 미적용"),
                         Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-            for (User member : CWorld.getInstance().getVisiblePlayer(pc, 9)) {
-                if (!party.isMember(member)) {
-                    pc.sendPackets("\\fY파티 중인 혈맹원들이 없습니다.");
-                } else if (member.getClanid() != clanId) {
-                    CSharedBroadcast.sendRecipient(rejected, member);
-                } else if (CSkillEffectActivation.submitMassImmuneToHarm(pc, member, party)) {
-                    CSharedBroadcast.sendRecipient(applied, member);
+            try (var neighbors = CWorld.getInstance().GetNeighborUsers(pc, 9)) {
+                for (int index = 0; index < neighbors.size(); index++) {
+                    final User member = neighbors.get(index);
+                    if (!party.isMember(member)) {
+                        pc.sendPackets("\\fY파티 중인 혈맹원들이 없습니다.");
+                    } else if (member.getClanid() != clanId) {
+                        CSharedBroadcast.sendRecipient(rejected, member);
+                    } else if (CSkillEffectActivation.submitMassImmuneToHarm(pc, member, party)) {
+                        CSharedBroadcast.sendRecipient(applied, member);
+                    }
                 }
             }
         }
