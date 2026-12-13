@@ -69,6 +69,9 @@ public final class LocalWorldMap {
     private static final class CanonicalStripe {
         final StampedLock lock = new StampedLock();
         final TLongObjectHashMap<CellBucket> cells = new TLongObjectHashMap<>(64);
+        // Only touched under the stripe write lock. Published player snapshots
+        // own their arrays and never refer to the bucket itself.
+        CellBucket spare;
     }
 
     private final CanonicalStripe[] _canonical =
@@ -245,7 +248,7 @@ public final class LocalWorldMap {
 
     private static final class CellBucket {
 
-        private static final int OBJECT_INIT_CAPACITY = 8;
+        private static final int OBJECT_INIT_CAPACITY = 4;
         private static final int PLAYER_INIT_CAPACITY = 4;
 
         private CWorldObject[] _objects = new CWorldObject[OBJECT_INIT_CAPACITY];
@@ -577,7 +580,9 @@ public final class LocalWorldMap {
 
         CellBucket cell = stripe.cells.get(key);
         if (cell == null) {
-            cell = new CellBucket();
+            cell = stripe.spare;
+            if (cell == null) cell = new CellBucket();
+            else stripe.spare = null;
             stripe.cells.put(key, cell);
         }
         final int before = cell._playerRevision;
@@ -599,7 +604,18 @@ public final class LocalWorldMap {
         cell.removeUnsafe(obj);
         if (cell._playerRevision != before) publishMoveBroadcastCell(key, cell);
         if (cell.isEmptyUnsafe()) {
-            stripe.cells.remove(key);
+            // Trove may reallocate all three arrays on every last removal
+            // from a tiny table. Reset it in place once it is already small.
+            if (stripe.cells.size() == 1 && stripe.cells.capacity() <= 8) stripe.cells.clear();
+            else stripe.cells.remove(key);
+            // Removal nulls each vacated slot. Never retain a crowded cell's
+            // backing arrays, a player membership, or a published movement key.
+            if (stripe.spare == null && cell._objects.length <= 8 && cell._denseSlots == null
+                    && cell._players == null && cell._playerCount == 0 && cell._groundCount == 0
+                    && cell._moveBroadcastKey == null) {
+                cell._playerRevision = 0;
+                stripe.spare = cell;
+            }
         }
     }
 

@@ -92,10 +92,15 @@ public final class CDesirePQ {
     private int inlineTargetId;
     private float inlineValue = MOVE_AROUND_VALUE;
     private boolean inlineBoosted;
-    private byte[] states;
+
+    // Only ordinary PS_* values enter the heap. Its high bit travels with
+    // the action during swaps, removals and growth. The separate immediate
+    // slot still accepts the full byte supplied by addImmediateDesire.
+    private static final int BOOSTED = 0x80;
+    private static final int STATE_MASK = 0x7f;
+    private byte[] slotTags;
     private int[] targetIds;
     private float[] values;
-    private boolean[] boosted;
 
     // Flat optional payload: ordinary warrior ATTACK desires retain the
     // default 300 boost without allocating this array. Four ints per slot.
@@ -547,12 +552,12 @@ public final class CDesirePQ {
                     && levelDifference == 0) {
                 return;
             }
-            if (states == null) ensureCapacity(INITIAL_SIZE);
-            attackPayload = new int[states.length << 2];
+            if (slotTags == null) ensureCapacity(INITIAL_SIZE);
+            attackPayload = new int[slotTags.length << 2];
             // Existing ordinary ATTACK keys were represented without a
             // payload. Materialize their implicit default boost on demand.
             for (int i = 0; i < size; i++) {
-                if (states[i] == PS_ATTACK) {
+                if (stateAt(i) == PS_ATTACK) {
                     attackPayload[(i << 2) + 2] = DEFAULT_ATTACK_BOOST_BITS;
                 }
             }
@@ -699,9 +704,9 @@ public final class CDesirePQ {
             return true;
         }
 
-        if (pq.boosted != null && pq.boosted[index]) {
+        if (pq.isBoosted(index)) {
             pq.values[index] -= pq.boostFor(index);
-            pq.boosted[index] = false;
+            pq.slotTags[index] &= STATE_MASK;
             pq.heapDirty = true;
         }
         return true;
@@ -952,11 +957,11 @@ public final class CDesirePQ {
         if (index < 0) {
             return false;
         }
-        if (pq.states == null) return true;
+        if (pq.slotTags == null) return true;
 
         float priority = pq.values[index];
         for (int i = 0; i < pq.size; i++) {
-            if (i == index || pq.states[i] != PS_ATTACK) {
+            if (i == index || pq.stateAt(i) != PS_ATTACK) {
                 continue;
             }
             final CCreature other = resolveTarget(npc, pq.targetIds[i]);
@@ -1006,14 +1011,14 @@ public final class CDesirePQ {
         if (index < 0) {
             return false;
         }
-        if (pq.states == null) return true;
+        if (pq.slotTags == null) return true;
 
         float top =
                 -Float.MAX_VALUE;
 
         for (int i = 0; i < pq.size; i++) {
             if (i == index
-                    || pq.states[i] != PS_ATTACK) {
+                    || pq.stateAt(i) != PS_ATTACK) {
                 continue;
             }
 
@@ -1064,7 +1069,7 @@ public final class CDesirePQ {
             }
         }
 
-        if (pq.states == null) {
+        if (pq.slotTags == null) {
             if (pq.size == 0 || pq.inlineState != PS_ATTACK || pq.inlineTargetId == excludedTargetId) return null;
             final CCreature target = resolveTarget(npc, pq.inlineTargetId);
             return isAttackRunnable(npc, target) ? target : null;
@@ -1073,7 +1078,7 @@ public final class CDesirePQ {
         CCreature best = null;
         float bestValue = -Float.MAX_VALUE;
         for (int i = 0; i < pq.size; i++) {
-            if (pq.states[i] != PS_ATTACK
+            if (pq.stateAt(i) != PS_ATTACK
                     || pq.targetIds[i] == excludedTargetId
                     || pq.values[i] < bestValue) {
                 continue;
@@ -1228,7 +1233,7 @@ public final class CDesirePQ {
     }
 
     private void addKey(final byte state, final int targetId, final float value) {
-        if (states == null && size == 0) {
+        if (slotTags == null && size == 0) {
             inlineState = state;
             inlineTargetId = targetId;
             inlineValue = value;
@@ -1237,10 +1242,9 @@ public final class CDesirePQ {
         }
         ensureCapacity(size + 1);
 
-        states[size] = state;
+        slotTags[size] = state;
         targetIds[size] = targetId;
         values[size] = value;
-        if (boosted != null) boosted[size] = false;
         if (attackPayload != null) {
             final int pos = size << 2;
             attackPayload[pos] = attackPayload[pos + 1] = 0;
@@ -1288,10 +1292,9 @@ public final class CDesirePQ {
             ensureCapacity(size + 1);
             ensureSkillPayload();
             index = size++;
-            states[index] = PS_USE_SKILL;
+            slotTags[index] = PS_USE_SKILL;
             targetIds[index] = targetId;
             values[index] = value;
-            if (boosted != null) boosted[index] = false;
             skillIds[index] = skillId;
             skillFlags[index] = flags;
             skillBoosts[index] = boost;
@@ -1309,7 +1312,7 @@ public final class CDesirePQ {
             return -1;
         }
         for (int i = 0; i < size; i++) {
-            if (states[i] == PS_USE_SKILL
+            if (stateAt(i) == PS_USE_SKILL
                     && targetIds[i] == targetId
                     && skillIds[i] == skillId) {
                 return i;
@@ -1322,7 +1325,7 @@ public final class CDesirePQ {
         if (skillIds != null) {
             return;
         }
-        final int n = states.length;
+        final int n = slotTags.length;
         skillIds = new int[n];
         skillFlags = new int[n];
         skillBoosts = new float[n];
@@ -1414,10 +1417,10 @@ public final class CDesirePQ {
         if (size == 0) {
             return -1;
         }
-        if (states == null) return isRunnable(npc, inlineState, inlineTargetId) ? 0 : -1;
+        if (slotTags == null) return isRunnable(npc, inlineState, inlineTargetId) ? 0 : -1;
         makeHeapIfDirty();
 
-        if (isRunnable(npc, states[0], targetIds[0])) return 0;
+        if (isRunnable(npc, stateAt(0), targetIds[0])) return 0;
 
         // L1-specific body-block adapter: a temporarily unrunnable ATTACK
         // remains in the reference design heap. Search the rest only in this case;
@@ -1425,7 +1428,7 @@ public final class CDesirePQ {
         int top = -1;
         float topValue = -Float.MAX_VALUE;
         for (int i = 1; i < size; i++) {
-            if (!isRunnable(npc, states[i], targetIds[i])) continue;
+            if (!isRunnable(npc, stateAt(i), targetIds[i])) continue;
             if (top < 0 || values[i] > topValue) {
                 top = i;
                 topValue = values[i];
@@ -1467,20 +1470,15 @@ public final class CDesirePQ {
             if (!(values[child] > values[parent])) {
                 return;
             }
-            final byte state = states[parent];
-            states[parent] = states[child];
-            states[child] = state;
+            final byte tag = slotTags[parent];
+            slotTags[parent] = slotTags[child];
+            slotTags[child] = tag;
             final int target = targetIds[parent];
             targetIds[parent] = targetIds[child];
             targetIds[child] = target;
             final float value = values[parent];
             values[parent] = values[child];
             values[child] = value;
-            if (boosted != null) {
-                final boolean oldBoosted = boosted[parent];
-                boosted[parent] = boosted[child];
-                boosted[child] = oldBoosted;
-            }
             if (skillIds != null) {
                 swapSkillPayload(parent, child);
             }
@@ -1518,7 +1516,7 @@ public final class CDesirePQ {
 
         // Invalid ATTACK desires may be pruned before a targetRemove event.
         // Retire the exact target's reservation and blocked gate as well.
-        if (states == null) {
+        if (slotTags == null) {
             if (size != 0 && inlineState == PS_ATTACK
                     && !validActorTarget(npc, resolveTarget(npc, inlineTargetId))) {
                 final int invalidId = inlineTargetId;
@@ -1527,7 +1525,7 @@ public final class CDesirePQ {
             }
         } else {
             for (int i = size - 1; i >= 0; i--) {
-                if (states[i] != PS_ATTACK) continue;
+                if (stateAt(i) != PS_ATTACK) continue;
                 final int targetId = targetIds[i];
                 if (!validActorTarget(npc, resolveTarget(npc, targetId))) {
                     removeAt(i);
@@ -1543,9 +1541,9 @@ public final class CDesirePQ {
                         resolveTarget(npc, immediateTargetId))) {
             removeImmediate();
         }
-        if (states != null && npc != null) {
+        if (slotTags != null && npc != null) {
             for (int i = size - 1; i >= 0; i--) {
-                if (states[i] == PS_USE_SKILL && targetIds[i] != 0
+                if (stateAt(i) == PS_USE_SKILL && targetIds[i] != 0
                         && !validActorTarget(npc, resolveTarget(npc, targetIds[i]))) {
                     removeAt(i);
                 }
@@ -1604,7 +1602,7 @@ public final class CDesirePQ {
         // Retail checks the 5000ms gate and performs one Decay pass.
         lastDecayAt = nowMs;
 
-        if (states == null) {
+        if (slotTags == null) {
             if (size != 0) {
                 final float decay = decayFor(inlineState);
                 if (decay != 0.0f) {
@@ -1614,7 +1612,7 @@ public final class CDesirePQ {
             }
         } else {
             for (int i = size - 1; i >= 0; i--) {
-                final float decay = decayFor(states[i]);
+                final float decay = decayFor(stateAt(i));
 
                 if (decay == 0.0f) continue;
 
@@ -1663,11 +1661,11 @@ public final class CDesirePQ {
         if (immediatePresent && immediateState == state) {
             removeImmediate();
         }
-        if (states == null) {
+        if (slotTags == null) {
             if (size != 0 && inlineState == state) removeAt(0);
         } else {
             for (int i = size - 1; i >= 0; i--) {
-                if (states[i] == state) removeAt(i);
+                if (stateAt(i) == state) removeAt(i);
             }
         }
 
@@ -1685,7 +1683,7 @@ public final class CDesirePQ {
         int count = 0;
 
         for (int i = 0; i < size; i++) {
-            if (states[i] == state) {
+            if (stateAt(i) == state) {
                 count++;
             }
         }
@@ -1715,7 +1713,7 @@ public final class CDesirePQ {
         int n = 0;
 
         for (int i = 0; i < size; i++) {
-            if (states[i] != state) {
+            if (stateAt(i) != state) {
                 continue;
             }
 
@@ -1757,7 +1755,7 @@ public final class CDesirePQ {
         }
 
         final int last = --size;
-        if (states == null) {
+        if (slotTags == null) {
             inlineState = 0;
             inlineTargetId = 0;
             inlineValue = 0.0f;
@@ -1767,10 +1765,9 @@ public final class CDesirePQ {
         heapDirty = true;
 
         if (index != last) {
-            states[index] = states[last];
+            slotTags[index] = slotTags[last];
             targetIds[index] = targetIds[last];
             values[index] = values[last];
-            if (boosted != null) boosted[index] = boosted[last];
             if (skillIds != null) {
                 skillIds[index] = skillIds[last];
                 skillFlags[index] = skillFlags[last];
@@ -1794,21 +1791,20 @@ public final class CDesirePQ {
             skillBoosts[last] = 0.0f;
         }
 
-        states[last] = 0;
+        slotTags[last] = 0;
         targetIds[last] = 0;
         values[last] = 0.0f;
-        if (boosted != null) boosted[last] = false;
     }
 
     private int findKey(
             final byte state,
             final int targetId) {
 
-        if (states == null) {
+        if (slotTags == null) {
             return size != 0 && inlineState == state && inlineTargetId == targetId ? 0 : -1;
         }
         for (int i = 0; i < size; i++) {
-            if (states[i] == state
+            if (stateAt(i) == state
                     && targetIds[i] == targetId) {
                 return i;
             }
@@ -1817,20 +1813,24 @@ public final class CDesirePQ {
         return -1;
     }
 
+    private boolean isBoosted(final int index) {
+        return (slotTags[index] & BOOSTED) != 0;
+    }
+
     private byte stateAt(final int index) {
-        return states == null ? inlineState : states[index];
+        return slotTags == null ? inlineState : (byte) (slotTags[index] & STATE_MASK);
     }
 
     private int targetIdAt(final int index) {
-        return states == null ? inlineTargetId : targetIds[index];
+        return slotTags == null ? inlineTargetId : targetIds[index];
     }
 
     private float valueAt(final int index) {
-        return states == null ? inlineValue : values[index];
+        return slotTags == null ? inlineValue : values[index];
     }
 
     private void setValueAt(final int index, final float value) {
-        if (states == null) {
+        if (slotTags == null) {
             inlineValue = value;
         } else {
             values[index] = value;
@@ -1847,44 +1847,40 @@ public final class CDesirePQ {
     }
 
     private void ensureCapacity(final int wanted) {
-        if (states == null) {
+        if (slotTags == null) {
             final int capacity = Math.max(INITIAL_SIZE, wanted);
-            states = new byte[capacity];
+            slotTags = new byte[capacity];
             targetIds = new int[capacity];
             values = new float[capacity];
             if (size != 0) {
-                states[0] = inlineState;
+                slotTags[0] = inlineState;
                 targetIds[0] = inlineTargetId;
                 values[0] = inlineValue;
-                if (inlineBoosted) {
-                    boosted = new boolean[capacity];
-                    boosted[0] = true;
-                }
+                if (inlineBoosted) slotTags[0] |= BOOSTED;
             }
             return;
         }
-        if (wanted <= states.length) {
+        if (wanted <= slotTags.length) {
             return;
         }
 
-        int next = states.length << 1;
+        int next = slotTags.length << 1;
         if (next < wanted) {
             next = wanted;
         }
         // Retaining >50 entries is essential: DesirePqSize is not a cap.
 
-        final byte[] newStates = new byte[next];
+        final byte[] newTags = new byte[next];
         final int[] newTargets = new int[next];
         final float[] newValues = new float[next];
 
-        System.arraycopy(states, 0, newStates, 0, size);
+        System.arraycopy(slotTags, 0, newTags, 0, size);
         System.arraycopy(targetIds, 0, newTargets, 0, size);
         System.arraycopy(values, 0, newValues, 0, size);
 
-        states = newStates;
+        slotTags = newTags;
         targetIds = newTargets;
         values = newValues;
-        if (boosted != null) boosted = java.util.Arrays.copyOf(boosted, next);
         if (skillIds != null) {
             skillIds = java.util.Arrays.copyOf(skillIds, next);
             skillFlags = java.util.Arrays.copyOf(skillFlags, next);
@@ -1906,16 +1902,15 @@ public final class CDesirePQ {
         }
         final int index = pq.findKey(PS_ATTACK, capturedTarget.getId());
         if (index < 0) return;
-        if (pq.states == null) {
+        if (pq.slotTags == null) {
             if (!pq.inlineBoosted) {
                 pq.inlineBoosted = true;
                 pq.inlineValue += ATTACK_BOOST;
             }
             return;
         }
-        if (pq.boosted != null && pq.boosted[index]) return;
-        if (pq.boosted == null) pq.boosted = new boolean[pq.states.length];
-        pq.boosted[index] = true;
+        if (pq.isBoosted(index)) return;
+        pq.slotTags[index] |= BOOSTED;
         pq.values[index] += pq.boostFor(index);
         pq.heapDirty = true;
     }
@@ -1927,13 +1922,13 @@ public final class CDesirePQ {
     }
 
     private float boostFor(final int index) {
-        if (states[index] == PS_ATTACK) {
+        if (stateAt(index) == PS_ATTACK) {
             return attackPayload == null ? ATTACK_BOOST
                     : Float.intBitsToFloat(attackPayload[(index << 2) + 2]);
         }
         // Native CDesirePQ::_BoostUp/_BoostDown use each CDesire::boost,
         // not the warrior script's global UseSkill_BoostValue default.
-        if (states[index] == PS_USE_SKILL) {
+        if (stateAt(index) == PS_USE_SKILL) {
             return skillBoosts != null ? skillBoosts[index] : 0.0f;
         }
         return 0.0f;

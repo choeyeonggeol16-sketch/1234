@@ -71,7 +71,8 @@ public final class PathFinder {
     private final int[] bodyRouteSeen = new int[BODY_ROUTE_CELLS];
     private final short[] bodyRouteDistance = new short[BODY_ROUTE_CELLS];
     private final byte[] bodyRouteFirst = new byte[BODY_ROUTE_CELLS];
-    private final int[] bodyRouteQueue = new int[BODY_ROUTE_CELLS];
+    // Only local 41 x 41 grid indices (0..1680) go in the queue. World positions stay full width.
+    private final short[] bodyRouteQueue = new short[BODY_ROUTE_CELLS];
     private int bodyRouteEpoch;
     private int bodyRouteOriginX;
     private int bodyRouteOriginY;
@@ -203,7 +204,7 @@ public final class PathFinder {
         bodyRouteFirst[root] = -1;
         int read = 0;
         int write = 1;
-        bodyRouteQueue[0] = root;
+        bodyRouteQueue[0] = (short) root;
 
         final int favored = GameUtils.headingFromDelta(
                 Integer.compare(goalX, actor.getX()),
@@ -264,7 +265,7 @@ public final class PathFinder {
                         }
                     }
                 }
-                bodyRouteQueue[write++] = index;
+                bodyRouteQueue[write++] = (short) index;
             }
         }
     }
@@ -314,10 +315,15 @@ public final class PathFinder {
     private static final int ROUTE_TARGET_DRIFT = 4;
     private static final int ROUTE_ACTOR_DRIFT = 4;
 
-    private final long[] routeKey = new long[ROUTE_CACHE_SIZE];
-    private final long[] routeTargetAnchor = new long[ROUTE_CACHE_SIZE];
-    private final long[] routeWaypoint = new long[ROUTE_CACHE_SIZE];
-    private final long[] routeLastPos = new long[ROUTE_CACHE_SIZE];
+    // AstarProvider owns one finder per thread. Direct moves, cache misses and
+    // invalidation need no storage. Allocate each mode only on its first write.
+    private static final class FollowRoutes {
+        final long[] key = new long[ROUTE_CACHE_SIZE];
+        final long[] target = new long[ROUTE_CACHE_SIZE];
+        final long[] waypoint = new long[ROUTE_CACHE_SIZE];
+        final long[] last = new long[ROUTE_CACHE_SIZE];
+    }
+    private FollowRoutes followRoutes;
 
     /*
      * Native CMoveToTargetAction pathnode destination state.
@@ -326,8 +332,11 @@ public final class PathFinder {
      * PathNode destination until the mover reaches it; target motion does not
      * force a new PathFind.
      */
-    private final long[] nativeRouteKey = new long[ROUTE_CACHE_SIZE];
-    private final long[] nativeWaypoint = new long[ROUTE_CACHE_SIZE];
+    private static final class NativeRoutes {
+        final long[] key = new long[ROUTE_CACHE_SIZE];
+        final long[] waypoint = new long[ROUTE_CACHE_SIZE];
+    }
+    private NativeRoutes nativeRoutes;
 
     /*
      * One-time combat A* entry: 0 = not armed, 1 = pending first successful
@@ -866,7 +875,8 @@ public final class PathFinder {
 
         if (initialChaseActor[slot] != actorId
                 || initialChaseState[slot] != 1
-                || nativeRouteKey[slot] != routeKey(actorId, actor.getMapId())) {
+                || nativeRoutes == null
+                || nativeRoutes.key[slot] != routeKey(actorId, actor.getMapId())) {
             return false;
         }
 
@@ -899,11 +909,11 @@ public final class PathFinder {
         final int slot = routeSlot(actorId);
         final long key = routeKey(actorId, mapId);
 
-        if (routeKey[slot] == key) {
-            routeKey[slot] = 0L;
+        if (followRoutes != null && followRoutes.key[slot] == key) {
+            followRoutes.key[slot] = 0L;
         }
-        if (nativeRouteKey[slot] == key) {
-            nativeRouteKey[slot] = 0L;
+        if (nativeRoutes != null && nativeRoutes.key[slot] == key) {
+            nativeRoutes.key[slot] = 0L;
         }
     }
 
@@ -925,11 +935,11 @@ public final class PathFinder {
         final int slot = routeSlot(actorId);
         final long key = routeKey(actorId, mapId);
 
-        if (nativeRouteKey[slot] != key) {
+        if (nativeRoutes == null || nativeRoutes.key[slot] != key) {
             return PathNodeWorld.NO_PATH;
         }
 
-        final long waypoint = nativeWaypoint[slot];
+        final long waypoint = nativeRoutes.waypoint[slot];
         final int wx = PathNodeWorld.unpackX(waypoint);
         final int wy = PathNodeWorld.unpackY(waypoint);
 
@@ -938,7 +948,7 @@ public final class PathFinder {
          * collapses to the waypoint tile itself.
          */
         if (sx == wx && sy == wy) {
-            nativeRouteKey[slot] = 0L;
+            nativeRoutes.key[slot] = 0L;
             return PathNodeWorld.NO_PATH;
         }
 
@@ -957,9 +967,10 @@ public final class PathFinder {
 
         final int slot = routeSlot(actorId);
 
-        nativeRouteKey[slot] = 0L;
-        nativeWaypoint[slot] = waypoint;
-        nativeRouteKey[slot] = routeKey(actorId, mapId);
+        if (nativeRoutes == null) nativeRoutes = new NativeRoutes();
+        nativeRoutes.key[slot] = 0L;
+        nativeRoutes.waypoint[slot] = waypoint;
+        nativeRoutes.key[slot] = routeKey(actorId, mapId);
     }
 
     private void clearNativeWaypoint(
@@ -973,8 +984,8 @@ public final class PathFinder {
 
         final int slot = routeSlot(actorId);
 
-        if (nativeRouteKey[slot] == routeKey(actorId, mapId)) {
-            nativeRouteKey[slot] = 0L;
+        if (nativeRoutes != null && nativeRoutes.key[slot] == routeKey(actorId, mapId)) {
+            nativeRoutes.key[slot] = 0L;
         }
     }
 
@@ -999,11 +1010,11 @@ public final class PathFinder {
         final int slot = routeSlot(actorId);
         final long key = routeKey(actorId, mapId);
 
-        if (routeKey[slot] != key) {
+        if (followRoutes == null || followRoutes.key[slot] != key) {
             return PathNodeWorld.NO_PATH;
         }
 
-        final long anchor = routeTargetAnchor[slot];
+        final long anchor = followRoutes.target[slot];
 
         if (chebyshev(targetX, targetY, PathNodeWorld.unpackX(anchor), PathNodeWorld.unpackY(anchor)) > ROUTE_TARGET_DRIFT) {
             if (DEBUG_FLOW) {
@@ -1015,11 +1026,11 @@ public final class PathFinder {
                         + " target=" + targetX + "," + targetY
                         + " anchor=" + PathNodeWorld.unpackX(anchor) + "," + PathNodeWorld.unpackY(anchor));
             }
-            routeKey[slot] = 0L;
+            followRoutes.key[slot] = 0L;
             return PathNodeWorld.NO_PATH;
         }
 
-        final long last = routeLastPos[slot];
+        final long last = followRoutes.last[slot];
         final int lastX = PathNodeWorld.unpackX(last);
         final int lastY = PathNodeWorld.unpackY(last);
 
@@ -1033,11 +1044,11 @@ public final class PathFinder {
                         + " last=" + lastX + "," + lastY
                         + " target=" + targetX + "," + targetY);
             }
-            routeKey[slot] = 0L;
+            followRoutes.key[slot] = 0L;
             return PathNodeWorld.NO_PATH;
         }
 
-        final long waypoint = routeWaypoint[slot];
+        final long waypoint = followRoutes.waypoint[slot];
         final int wx = PathNodeWorld.unpackX(waypoint);
         final int wy = PathNodeWorld.unpackY(waypoint);
 
@@ -1050,7 +1061,7 @@ public final class PathFinder {
                         + " at=" + sx + "," + sy
                         + " target=" + targetX + "," + targetY);
             }
-            routeKey[slot] = 0L;
+            followRoutes.key[slot] = 0L;
             return PathNodeWorld.NO_PATH;
         }
 
@@ -1068,7 +1079,7 @@ public final class PathFinder {
          * or the actor actually jumps away.  projectedStraightHeading() still
          * validates every physical one-tile move before it is returned.
          */
-        routeLastPos[slot] = PathNodeWorld.pack(sx, sy);
+        followRoutes.last[slot] = PathNodeWorld.pack(sx, sy);
         return waypoint;
     }
 
@@ -1081,11 +1092,12 @@ public final class PathFinder {
 
         final int slot = routeSlot(actorId);
 
-        routeKey[slot] = 0L;
-        routeTargetAnchor[slot] = PathNodeWorld.pack(targetX, targetY);
-        routeWaypoint[slot] = waypoint;
-        routeLastPos[slot] = PathNodeWorld.pack(sx, sy);
-        routeKey[slot] = routeKey(actorId, mapId);
+        if (followRoutes == null) followRoutes = new FollowRoutes();
+        followRoutes.key[slot] = 0L;
+        followRoutes.target[slot] = PathNodeWorld.pack(targetX, targetY);
+        followRoutes.waypoint[slot] = waypoint;
+        followRoutes.last[slot] = PathNodeWorld.pack(sx, sy);
+        followRoutes.key[slot] = routeKey(actorId, mapId);
     }
 
 
@@ -1098,8 +1110,8 @@ public final class PathFinder {
 
         final int slot = routeSlot(actorId);
 
-        if (routeKey[slot] == routeKey(actorId, mapId)) {
-            routeKey[slot] = 0L;
+        if (followRoutes != null && followRoutes.key[slot] == routeKey(actorId, mapId)) {
+            followRoutes.key[slot] = 0L;
         }
     }
 

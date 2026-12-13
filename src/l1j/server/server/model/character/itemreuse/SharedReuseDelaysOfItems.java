@@ -9,9 +9,15 @@ import l1j.server.server.templates.CEtcItem;
 public final class SharedReuseDelaysOfItems {
     private static final long NANOS_PER_MILLI = 1_000_000L;
 
-    private int[] groups;
-    private long[] deadlines;
-    private int size;
+    // Store the 32-bit group and both halves of the 64-bit monotonic deadline
+    // together. Only complete records are exposed by the synchronized methods.
+    private static final int WORDS = 3;
+    private int[] entries;
+    private int usedWords;
+
+    private long deadline(int offset) {
+        return ((long) entries[offset + 1] << 32) | Integer.toUnsignedLong(entries[offset + 2]);
+    }
 
     /** Record reuse after the existing owner has completed the item use. */
     public void UseDelayShareItem(CItem item) {
@@ -30,44 +36,38 @@ public final class SharedReuseDelaysOfItems {
         if (group <= 0 || delayMillis <= 0) return false;
 
         // Walk backward so a moved entry has already been examined.
-        for (int i = size - 1; i >= 0; i--) {
-            if (deadlines[i] - now <= 0) {
+        for (int i = usedWords - WORDS; i >= 0; i -= WORDS) {
+            if (deadline(i) - now <= 0) {
                 removeAt(i);
-            } else if (groups[i] == group) {
+            } else if (entries[i] == group) {
                 return false;
             }
         }
 
-        if (groups == null) {
-            final int[] nextGroups = new int[2];
-            final long[] nextDeadlines = new long[2];
-            groups = nextGroups;
-            deadlines = nextDeadlines;
-        } else if (size == groups.length) {
-            final int capacity = size * 2;
-            final int[] nextGroups = Arrays.copyOf(groups, capacity);
-            final long[] nextDeadlines = Arrays.copyOf(deadlines, capacity);
-            groups = nextGroups;
-            deadlines = nextDeadlines;
+        if (entries == null) {
+            entries = new int[2 * WORDS];
+        } else if (usedWords == entries.length) {
+            entries = Arrays.copyOf(entries, usedWords * 2);
         }
-        groups[size] = group;
-        // delayMillis is an int, so this conversion fits in a signed long.
-        deadlines[size] = now + delayMillis * NANOS_PER_MILLI;
-        size++;
+        final long end = now + delayMillis * NANOS_PER_MILLI;
+        entries[usedWords] = group;
+        entries[usedWords + 1] = (int) (end >>> 32);
+        entries[usedWords + 2] = (int) end;
+        usedWords += WORDS;
         return true;
     }
 
     /** Remaining milliseconds rounded up so zero always means reusable. */
     public synchronized long GetReuseRemainTime(int group) {
-        if (size == 0 || group <= 0) return 0;
+        if (usedWords == 0 || group <= 0) return 0;
         return remainingAt(group, System.nanoTime());
     }
 
     long remainingAt(int group, long now) {
-        for (int i = 0; i < size; i++) {
-            if (groups[i] == group) {
+        for (int i = 0; i < usedWords; i += WORDS) {
+            if (entries[i] == group) {
                 // Subtraction works across nanoTime's signed wraparound.
-                final long remaining = deadlines[i] - now;
+                final long remaining = deadline(i) - now;
                 return remaining > 0 ? 1 + (remaining - 1) / NANOS_PER_MILLI : 0;
             }
         }
@@ -75,16 +75,12 @@ public final class SharedReuseDelaysOfItems {
     }
 
     public synchronized void RemoveReuseDelayAll() {
-        size = 0;
-        if (groups != null && groups.length > 8) {
-            groups = null;
-            deadlines = null;
-        }
+        usedWords = 0;
+        if (entries != null && entries.length > 8 * WORDS) entries = null;
     }
 
-    private void removeAt(int index) {
-        final int last = --size;
-        groups[index] = groups[last];
-        deadlines[index] = deadlines[last];
+    private void removeAt(int offset) {
+        usedWords -= WORDS;
+        if (offset != usedWords) System.arraycopy(entries, usedWords, entries, offset, WORDS);
     }
 }

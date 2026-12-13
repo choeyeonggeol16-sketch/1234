@@ -52,13 +52,40 @@ public final class CItemList extends AbstractList<CItem> implements Serializable
     private transient volatile UserInventoryState userState;
 
     private static final class UserInventoryState {
+        // Store a single changed ID inline. On the second ID, insert both
+        // into the original map in notification order and keep it until empty.
+        private CItem single;
+        private int singleId;
         TIntObjectHashMap<CItem> rows;
         long revision;
         CItem firstSelectedArrow;
         CItem firstSelectedSting;
 
+        void changed(CItem item) {
+            final int id = item.getId();
+            if (rows == null) {
+                if (single == null || singleId == id) {
+                    single = item;
+                    singleId = id;
+                    return;
+                }
+                rows = new TIntObjectHashMap<>();
+                rows.put(singleId, single);
+                single = null;
+            }
+            rows.put(id, item);
+        }
+
+        boolean contains(int id, CItem item) {
+            return rows == null ? singleId == id && single == item : rows.get(id) == item;
+        }
+
         void remove(int id, CItem item) {
-            if (rows == null || rows.get(id) != item) return;
+            if (!contains(id, item)) return;
+            if (rows == null) {
+                single = null;
+                return;
+            }
             rows.remove(id);
             if (rows.isEmpty()) rows = null;
         }
@@ -83,8 +110,7 @@ public final class CItemList extends AbstractList<CItem> implements Serializable
     synchronized void notePersistenceChange(CItem item) {
         final UserInventoryState candidates = userState;
         if (candidates == null || item.inventoryLinkOwner != this) return;
-        if (candidates.rows == null) candidates.rows = new TIntObjectHashMap<>();
-        candidates.rows.put(item.getId(), item);
+        candidates.changed(item);
         candidates.revision++;
     }
 
@@ -93,8 +119,11 @@ public final class CItemList extends AbstractList<CItem> implements Serializable
     }
 
     public synchronized CItem[] dirtyPersistenceCandidates() {
-        if (userState == null || userState.rows == null) return NO_CANDIDATES;
-        return userState.rows.values(new CItem[userState.rows.size()]);
+        final UserInventoryState candidates = userState;
+        if (candidates == null) return NO_CANDIDATES;
+        if (candidates.rows == null)
+            return candidates.single == null ? NO_CANDIDATES : new CItem[] { candidates.single };
+        return candidates.rows.values(new CItem[candidates.rows.size()]);
     }
 
     /** A clean image may retire only if no tracked mutation or SQL acknowledgement overlapped. */
@@ -105,7 +134,7 @@ public final class CItemList extends AbstractList<CItem> implements Serializable
             candidates.remove(item.getId(), item);
             return false;
         }
-        final boolean missed = candidates.rows == null || candidates.rows.get(item.getId()) != item;
+        final boolean missed = !candidates.contains(item.getId(), item);
         if (missed) notePersistenceChange(item);
         return missed && columns != 0;
     }
@@ -617,6 +646,7 @@ public final class CItemList extends AbstractList<CItem> implements Serializable
         if (userState != null) {
             userState.clearAmmunition();
             userState.rows = null;
+            userState.single = null;
             userState.revision++;
         }
         while (item != null) {
@@ -930,19 +960,31 @@ public final class CItemList extends AbstractList<CItem> implements Serializable
     private CItem[] selectKeys(ItemKey key, int[] ids, boolean unequipped) {
         if (ids.length == 0 || size == 0) return NO_ITEMS;
         if (ids.length == 1) return selectItems(key, ids[0], false, 0, unequipped);
-        final TIntHashSet seen = ids.length <= 4 ? null : new TIntHashSet(ids.length);
-        final var result = new ArrayList<CItem>();
+        final TIntHashSet seen = ids.length <= 8 ? null : new TIntHashSet(ids.length);
+        CItem[] result = NO_ITEMS;
+        int count = 0;
+        boolean ordered = true;
         for (int index = 0; index < ids.length; index++) {
             final int id = ids[index];
             if (seen == null ? earlierKey(ids, index) : !seen.add(id)) continue;
             final Object rows = lookup(key, id);
             int i = 0;
-            for (CItem item = candidate(rows, null, 0); item != null; item = candidate(rows, item, ++i))
-                if (key.of(item) == id && (!unequipped || !item.isEquipped())) result.add(item);
+            for (CItem item = candidate(rows, null, 0); item != null; item = candidate(rows, item, ++i)) {
+                if (key.of(item) != id || (unequipped && item.isEquipped())) continue;
+                if (count == result.length) {
+                    // A small group of IDs usually yields one row each. Larger
+                    // indexed groups already know how many candidates remain.
+                    int remaining = rows instanceof ItemIndex.Multiple group ? group.size - i : 1;
+                    long capacity = count == 0 ? Math.min(ids.length, 8) : 2L * count;
+                    capacity = Math.max(capacity, (long) count + remaining);
+                    result = Arrays.copyOf(result, (int) Math.min(size, capacity));
+                }
+                if (count > 0 && result[count - 1].inventoryOrder > item.inventoryOrder) ordered = false;
+                result[count++] = item;
+            }
         }
-        if (result.isEmpty()) return NO_ITEMS;
-        result.sort(INVENTORY_ORDER);
-        return result.toArray(CItem[]::new);
+        if (!ordered) Arrays.sort(result, 0, count, INVENTORY_ORDER);
+        return count == result.length ? result : Arrays.copyOf(result, count);
     }
 
     private static boolean earlierKey(int[] ids, int index) {
@@ -964,7 +1006,9 @@ public final class CItemList extends AbstractList<CItem> implements Serializable
                 firstMatch = item;
             } else {
                 if (result == null) {
-                    result = new CItem[Math.min(size, 4)];
+                    int capacity = !unequipped && !matchDesc && rows instanceof ItemIndex.Multiple group
+                            ? group.size : Math.min(size, 4);
+                    result = new CItem[capacity];
                     result[0] = firstMatch;
                 } else if (count == result.length) {
                     result = Arrays.copyOf(result, (int) Math.min((long) size, 2L * count));

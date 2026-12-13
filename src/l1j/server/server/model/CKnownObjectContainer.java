@@ -16,7 +16,8 @@ public final class CKnownObjectContainer {
     private static final int PLAYER_INDEX_BUILD_COUNT = 16;
     private static final int MIN_RETAINED_PLAYER_CAPACITY = 16;
     public static final CKnownObjectContainer CLOSED = new CKnownObjectContainer(true);
-    private int[] hashes;
+    // References themselves are the identity keys. Only re-read a stored
+    // object's stable identity hash when moving it to another slot.
     private CWorldObject[] table;
     private int[] playerPositions;
     private User[] players;
@@ -118,19 +119,19 @@ private CKnownObjectContainer(boolean closed) {
 }
 private void init() {
     if (table == null) {
-        hashes = new int[INITIAL_CAPACITY];
         table = new CWorldObject[INITIAL_CAPACITY];
     }
 }
+// For an initialized table, encode the first empty slot as its complement.
 private int locate(CWorldObject obj, int hash) {
     if (table == null) return -1;
     final int mask = table.length - 1;
     int slot = CObjectHash.mix32(hash) & mask;
     while (table[slot] != null) {
-        if (hashes[slot] == hash && table[slot] == obj) return slot;
+        if (table[slot] == obj) return slot;
         slot = (slot + 1) & mask;
     }
-return -1;
+    return ~slot;
 }
 public synchronized boolean contains(CWorldObject obj) {
     return obj != null && locate(obj, System.identityHashCode(obj)) >= 0;
@@ -145,13 +146,14 @@ public synchronized boolean add(CWorldObject obj) {
     if (closed || obj == null) return false;
     init();
     final int hash = System.identityHashCode(obj);
-    if (locate(obj, hash) >= 0) return false;
-    if ((count + 1) * 3 >= table.length * 2) resize(table.length << 1);
-    final int mask = table.length - 1;
-    int slot = CObjectHash.mix32(hash) & mask;
-    while (table[slot] != null) slot = (slot + 1) & mask;
+    int found = locate(obj, hash);
+    if (found >= 0) return false;
+    if ((count + 1) * 3 >= table.length * 2) {
+        resize(table.length << 1);
+        found = locate(obj, hash);
+    }
+    final int slot = ~found;
     table[slot] = obj;
-    hashes[slot] = hash;
     ++count;
     objectSnapshot = NO_OBJECTS;
     objectsDirty = true;
@@ -191,20 +193,16 @@ private int findPlayer(CWorldObject obj) {
 }
 private void resize(int capacity) {
     final CWorldObject[] old = table;
-    final int[] oldHashes = hashes;
     final int[] oldPositions = playerPositions;
     table = new CWorldObject[capacity];
-    hashes = new int[capacity];
     playerPositions = oldPositions == null ? null : new int[capacity];
     final int mask = capacity - 1;
     for (int i = 0; i < old.length; i++) {
         final CWorldObject obj = old[i];
         if (obj == null) continue;
-        final int hash = oldHashes[i];
-        int slot = CObjectHash.mix32(hash) & mask;
+        int slot = CObjectHash.mix32(System.identityHashCode(obj)) & mask;
         while (table[slot] != null) slot = (slot + 1) & mask;
         table[slot] = obj;
-        hashes[slot] = hash;
         if (playerPositions != null) playerPositions[slot] = oldPositions[i];
     }
 }
@@ -231,30 +229,11 @@ public synchronized boolean remove(CWorldObject obj) {
         playerSnapshot = NO_PLAYERS;
         playersDirty = true;
     }
-final int mask = table.length - 1;
-table[slot] = null;
-hashes[slot] = 0;
-if (playerPositions != null) playerPositions[slot] = 0;
-int scan = (slot + 1) & mask;
-while (table[scan] != null) {
-    final CWorldObject moved = table[scan];
-    final int hash = hashes[scan];
-    final int playerIndex = playerPositions == null ? 0 : playerPositions[scan];
-    table[scan] = null;
-    hashes[scan] = 0;
-    if (playerPositions != null) playerPositions[scan] = 0;
-    int destination = CObjectHash.mix32(hash) & mask;
-    while (table[destination] != null) destination = (destination + 1) & mask;
-    table[destination] = moved;
-    hashes[destination] = hash;
-    if (playerPositions != null) playerPositions[destination] = playerIndex;
-    scan = (scan + 1) & mask;
-}
+    removeSlot(slot);
 --count;
 objectSnapshot = NO_OBJECTS;
 objectsDirty = true;
 if (count == 0) {
-    hashes = null;
     table = null;
     playerPositions = null;
     players = null;
@@ -267,9 +246,24 @@ if (count == 0) {
 }
 return true;
 }
+private void removeSlot(int hole) {
+    // Linear probing has one hole in this cluster. Move only entries whose
+    // probe path crosses it. Circular distances also work across slot zero.
+    final int mask = table.length - 1;
+    for (int scan = (hole + 1) & mask; table[scan] != null; scan = (scan + 1) & mask) {
+        final CWorldObject obj = table[scan];
+        final int home = CObjectHash.mix32(System.identityHashCode(obj)) & mask;
+        if (((hole - home) & mask) < ((scan - home) & mask)) {
+            table[hole] = obj;
+            if (playerPositions != null) playerPositions[hole] = playerPositions[scan];
+            hole = scan;
+        }
+    }
+    table[hole] = null;
+    if (playerPositions != null) playerPositions[hole] = 0;
+}
 public synchronized void clear() {
     if (closed) return;
-    hashes = null;
     table = null;
     playerPositions = null;
     players = null;
