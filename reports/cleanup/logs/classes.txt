@@ -1,0 +1,1 @@
+PASS comparison vs regression 2741 identical class files, SHA-256 manifest 8cca6bfedc13b806ad544b119a4e06d26ae2448726b32cb7b9fe6a3a19a2847f

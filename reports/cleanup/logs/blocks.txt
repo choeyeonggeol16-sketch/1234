@@ -1,0 +1,2 @@
+PASS CUser integer binds 30 + 6 + 9 expand to byte-identical source including other setters and SQL
+PASS NPC same branch exists before sole dispatch with unchanged command and no alternate caller

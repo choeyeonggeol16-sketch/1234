@@ -1,0 +1,17 @@
+PASS 83 mapped license notices (ignoring trailing whitespace), 170 existing non-Java files unchanged
+PASS 1697 distinct Korean headers, no body comments, GPL 2+ 82, GPL 3+ 1
+PASS 131602 string and character literals unchanged in comment/import pass
+PASS 16845 => 16548 import lines, 830 => 0 wildcard imports, no duplicate imports or missing name uses
+Final source audit
+PASS 1697 distinct Korean headers, no body comments, GPL 2+ 82, GPL 3+ 1
+PASS 16846 => 16547 import lines, 830 => 0 wildcard imports, no duplicate imports or missing name uses
+ROOT baseline files=1697 equalFiles=0 equalNames=0 methods=24190 errors=0
+288 1 2 7be596313b91c127 [SC_ACHIEVEMENT_TELEPORT_ACk.java:26#fromInt, SC_MONSTER_BOOK_V2_TELEPORT_ACK.java:27#fromInt]
+115 4 2 4de48376e5694ea6 [CDamageTrap.java:30#<init>, CHealingTrap.java:30#<init>]
+106 5 2 44ec396e80635b50 [SC_BOX_ATTR_CHANGE_NOTI_PACKET.java:67#body, SC_BOX_ATTR_CHANGE_NOTI_PACKET.java:78#writeFields]
+90 5 2 f7b352ed605ba51a [BytesInputStream.java:13#<init>, BytesInputStream.java:197#reset]
+84 4 2 feb1af2216e3bd00 [SC_MONSTER_BOOK_V2_INFO_NOTI.java:42#body, SC_MONSTER_BOOK_V2_INFO_NOTI.java:52#writeFields]
+79 4 2 f9b062d7257b6e15 [RaidNpcSpawn.java:372#setPos, Rectangle.java:46#set]
+ROOT final files=1697 equalFiles=0 equalNames=0 methods=24203 errors=0
+79 4 2 f9b062d7257b6e15 [RaidNpcSpawn.java:365#setBounds, Rectangle.java:26#set]
+PASS javac -g:none before and after comments and imports 2741 identical class files, SHA-256 manifest b64cdaa78d6723e5de91e2e496cb3ad2cd225b7798397ef319e86501009cf939
