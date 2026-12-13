@@ -3,6 +3,7 @@ package l1j.server.server.model.item.drop;
 import l1j.server.server.model.HateInfoList;
 
 import java.util.Arrays;
+import java.util.List;
 import l1j.server.Config;
 import l1j.server.server.model.npc.spawn.boss.CBossNpcMakerDB;
 import l1j.server.server.model.CParty;
@@ -78,14 +79,17 @@ public final class CContributeData {
         final int n = snapshot.GetCount();
         if (n == 0) return null;
         if (n == 1) return DistributeSingle(victim, snapshot, includeDamage);
-        int[] routeIds = new int[n];
+        int[] routeIds = EMPTY_IDS;
         int routeCount = 0, maxHate = -1;
         User primaryOwner = null;
         int offlinePrimaryId = 0;
         boolean hasRouteCandidates = false;
-        final long[] groups = new long[n], totals = new long[n];
-        int groupCount = 0, allowedCount = 0;
-        int[] allowed = new int[n];
+        // Routing can be requested without damage credit. Allocate each lane
+        // only once an eligible contributor for that lane actually appears.
+        long[] contributions = null;
+        long greatest = 0, bestDamage = 0;
+        int allowedCount = 0;
+        int[] allowed = EMPTY_IDS;
         for (int i = 0; i < n; i++) {
             final Object row = snapshot.GetDropActor(i);
             if (row == null) continue;
@@ -96,8 +100,10 @@ public final class CContributeData {
                     : offlineInRange && retired.mapId() == victim.getMapId() && hate > 0;
             if (route) {
                 hasRouteCandidates = true;
-                if (row instanceof User pc) routeIds[routeCount++] = pc.getId();
-                else if (retired != null) routeIds[routeCount++] = retired.id();
+                if (row instanceof User || retired != null) {
+                    if (routeIds.length == 0) routeIds = new int[n];
+                    routeIds[routeCount++] = retired != null ? retired.id() : ((User) row).getId();
+                }
                 if (hate > maxHate) {
                     maxHate = hate;
                     primaryOwner = row instanceof User pc ? pc : null;
@@ -121,37 +127,76 @@ public final class CContributeData {
             }
             final long group = party == null ? Integer.toUnsignedLong(ownerId) : -party.GetLootIdentity();
             if (group == 0) continue;
-            int index = 0;
-            while (index < groupCount && groups[index] != group) index++;
-            if (index == groupCount) {
-                groups[index] = group;
-                groupCount++;
+            if (contributions == null) {
+                // At most one new group per row. Reserve slack for large fights.
+                contributions = new long[Math.multiplyExact(2, n + (n >>> 3))];
+                allowed = new int[n];
+            }
+            int slot = contributionSlot(contributions, group);
+            if (contributions[slot] == 0) {
+                contributions[slot] = group;
                 if (party != null) {
-                    for (User member : party.getList()) {
-                        if (!eligible(member, victim) || member.getParty() != party) continue;
-                        if (allowedCount == allowed.length) allowed = Arrays.copyOf(allowed, allowed.length * 2);
-                        allowed[allowedCount++] = member.getId();
-                    }
+                    var members = party.getList();
+                    allowed = reserve(allowed, allowedCount + members.size() + 1);
+                    allowedCount = ArrangePartyContribute(members, party, victim, allowed, allowedCount);
                 }
             }
-            totals[index] += amount;
-            if (allowedCount == allowed.length) allowed = Arrays.copyOf(allowed, allowed.length * 2);
+            // Only positive damage reaches this point, so the leader can be
+            // maintained incrementally. Equal totals use RKern's signed group ID.
+            contributions[slot + 1] += amount;
+            long total = contributions[slot + 1];
+            if (total > bestDamage || (total == bestDamage && group < greatest)) {
+                bestDamage = total;
+                greatest = group;
+            }
+            allowed = reserve(allowed, allowedCount + 1);
             allowed[allowedCount++] = ownerId;
         }
-        if (groupCount == 0 && !hasRouteCandidates) return null;
-        int best = 0;
-        for (int i = 1; i < groupCount; i++) {
-            if (totals[i] > totals[best] || (totals[i] == totals[best] && groups[i] < groups[best])) best = i;
-        }
-        Arrays.sort(allowed, 0, allowedCount);
-        int unique = 0;
-        for (int i = 0; i < allowedCount; i++) {
-            if (unique == 0 || allowed[i] != allowed[unique - 1]) allowed[unique++] = allowed[i];
-        }
+        if (greatest == 0 && !hasRouteCandidates) return null;
+        int[] contributors = sortedUnique(allowed, allowedCount);
         Arrays.sort(routeIds, 0, routeCount);
-        return new CContributeData(groupCount == 0 ? 0L : groups[best], Arrays.copyOf(allowed, unique),
-                groupCount != 0 && CBossNpcMakerDB.isBossTemplate(victim.getNpcId()),
-                hasRouteCandidates, primaryOwner, offlinePrimaryId, Arrays.copyOf(routeIds, routeCount));
+        int[] routes = Arrays.equals(contributors, 0, contributors.length, routeIds, 0, routeCount)
+                ? contributors : trim(routeIds, routeCount);
+        return new CContributeData(greatest, contributors,
+                greatest != 0 && CBossNpcMakerDB.isBossTemplate(victim.getNpcId()),
+                hasRouteCandidates, primaryOwner, offlinePrimaryId, routes);
+    }
+
+    // Temporary [group, damage] pairs. Positive IDs identify players, negative
+    // IDs identify parties. Zero is never eligible and denotes an unused pair.
+    private static int contributionSlot(long[] table, long group) {
+        int hash = Long.hashCode(group) * 0x9e3779b9;
+        int slot = 2 * (((hash ^ (hash >>> 16)) & Integer.MAX_VALUE) % (table.length / 2));
+        while (table[slot] != 0 && table[slot] != group) {
+            slot += 2;
+            if (slot == table.length) slot = 0;
+        }
+        return slot;
+    }
+
+    private static int ArrangePartyContribute(List<User> members, CParty party,
+            CNPC victim, int[] allowed, int count) {
+        for (User member : members) {
+            if (eligible(member, victim) && member.getParty() == party) allowed[count++] = member.getId();
+        }
+        return count;
+    }
+
+    private static int[] reserve(int[] ids, int required) {
+        return required <= ids.length ? ids : Arrays.copyOf(ids, Math.max(required, ids.length * 2));
+    }
+
+    private static int[] sortedUnique(int[] ids, int count) {
+        Arrays.sort(ids, 0, count);
+        int unique = 0;
+        for (int i = 0; i < count; i++) {
+            if (unique == 0 || ids[i] != ids[unique - 1]) ids[unique++] = ids[i];
+        }
+        return trim(ids, unique);
+    }
+
+    private static int[] trim(int[] ids, int count) {
+        return count == 0 ? EMPTY_IDS : count == ids.length ? ids : Arrays.copyOf(ids, count);
     }
 
     private static boolean IsRouteCandidate(CCreature actor, CNPC victim, int hate) {
@@ -198,22 +243,11 @@ public final class CContributeData {
                     if (party == null) {
                         allowed = new int[] { owner.getId() };
                     } else {
-                        // One stable roster view, just as in the multi-actor path.
-                        int[] ids = new int[1];
-                        int count = 0;
-                        for (User member : party.getList()) {
-                            if (!eligible(member, victim) || member.getParty() != party) continue;
-                            if (count == ids.length) ids = Arrays.copyOf(ids, ids.length * 2);
-                            ids[count++] = member.getId();
-                        }
-                        if (count == ids.length) ids = Arrays.copyOf(ids, ids.length * 2);
+                        var members = party.getList();
+                        int[] ids = new int[members.size() + 1];
+                        int count = ArrangePartyContribute(members, party, victim, ids, 0);
                         ids[count++] = owner.getId();
-                        Arrays.sort(ids, 0, count);
-                        int unique = 0;
-                        for (int i = 0; i < count; i++) {
-                            if (unique == 0 || ids[i] != ids[unique - 1]) ids[unique++] = ids[i];
-                        }
-                        allowed = unique == ids.length ? ids : Arrays.copyOf(ids, unique);
+                        allowed = sortedUnique(ids, count);
                     }
                 }
             }

@@ -126,8 +126,8 @@ public class CParty {
         if (snapshot.players.length == 0) return;
         try (var shared = CSharedBroadcast.openRaw(data)) {
             if (shared == null) return;
-            for (User member : snapshot.players)
-                if (stillMember(snapshot, member)) CSharedBroadcast.sendRecipientBestEffort(shared, member);
+            for (int i = 0; i < snapshot.players.length; i++)
+                if (stillMember(snapshot, i)) CSharedBroadcast.sendRecipientBestEffort(shared, snapshot.players[i]);
         }
     }
 
@@ -135,8 +135,8 @@ public class CParty {
         if (snapshot.players.length == 0) return;
         try (var shared = CSharedBroadcast.openOwnedRaw(data)) {
             if (shared == null) return;
-            for (User member : snapshot.players)
-                if (stillMember(snapshot, member)) CSharedBroadcast.sendRecipientBestEffort(shared, member);
+            for (int i = 0; i < snapshot.players.length; i++)
+                if (stillMember(snapshot, i)) CSharedBroadcast.sendRecipientBestEffort(shared, snapshot.players[i]);
         }
     }
 
@@ -149,12 +149,22 @@ public class CParty {
     }
 
     private boolean stillMember(Roster snapshot, User player) {
-        int index = snapshot.indexOf(player);
-        if (index < 0 || player.getParty() != this || player.isLogoutStarted()) return false;
-        Roster current = roster;
-        int currentIndex = current.indexOf(player);
-        return currentIndex >= 0 && current.slots[currentIndex] == snapshot.slots[index]
-                && player.getSessionStamp() == snapshot.slots[index].session;
+        return stillMember(snapshot, snapshot.indexOf(player));
+    }
+
+    private boolean stillMember(Roster snapshot, int index) {
+        if (index < 0) return false;
+        final Slot slot = snapshot.slots[index];
+        final User player = slot.player;
+        if (player.getParty() != this || player.isLogoutStarted()) return false;
+        // Read the live roster for every recipient. Handovers share the slots,
+        // while a departure may shift a survivor or replace a rejoining member.
+        final Roster current = roster;
+        if (current.slots != snapshot.slots) {
+            final int now = current.indexOf(player);
+            if (now < 0 || current.slots[now] != slot) return false;
+        }
+        return player.getSessionStamp() == slot.session;
     }
 
     /** 탈퇴자/해산자 UI 완전 정리 — out_user + 빈 LIST (피바/HP바 잔존 방지) */
@@ -244,16 +254,18 @@ public class CParty {
             leaveMember(pc);
             return;
         }
-        if (added.players.length <= 1 || !stillMember(added, pc)) return;
+        if (added.players.length <= 1) return;
+        final int joinedIndex = added.indexOf(pc);
+        if (!stillMember(added, joinedIndex)) return;
         SC_PARTY_MEMBER_LIST.sendMembers(pc, added.leader.getName(), added.players, added);
         if (added.players.length == 2) {
             sendPartyListTo(added.players[0], added);
             return;
         }
         try (var shared = CSharedBroadcast.openOwnedRaw(SC_PARTY_MEMBER_LIST_CHANGE.encodeNewMember(pc, 0))) {
-            for (User member : added.players)
-                if (member != pc && stillMember(added, member) && stillMember(added, pc))
-                    CSharedBroadcast.sendRecipient(shared, member);
+            for (int i = 0; i < added.players.length; i++)
+                if (i != joinedIndex && stillMember(added, i) && stillMember(added, joinedIndex))
+                    CSharedBroadcast.sendRecipient(shared, added.players[i]);
         }
     }
 
@@ -329,8 +341,10 @@ public class CParty {
 
     public void refreshPartyMemberStatus(User pc) {
         final Roster snapshot = roster;
-        if (!ok(pc) || !stillMember(snapshot, pc)) return;
-        broadcastSnapshot(snapshot, SC_PARTY_MEMBER_STATUS.encodeFrom(pc, snapshot.mark(pc), true));
+        if (!ok(pc)) return;
+        final int index = snapshot.indexOf(pc);
+        if (!stillMember(snapshot, index)) return;
+        broadcastSnapshot(snapshot, SC_PARTY_MEMBER_STATUS.encodeFrom(pc, snapshot.applyAsInt(index), true));
     }
 
     public void passLeader(User requester, User pc) {
@@ -398,16 +412,16 @@ public class CParty {
         } else {
             cleanupEffects(leaver);
             try (var out = CSharedBroadcast.openOwnedRaw(SC_PARTY_MEMBER_LIST_CHANGE.encodeOutUser(pc.getName()))) {
-                for (User member : remaining.players)
-                    if (stillMember(remaining, member)) CSharedBroadcast.sendRecipient(out, member);
+                for (int i = 0; i < remaining.players.length; i++)
+                    if (stillMember(remaining, i)) CSharedBroadcast.sendRecipient(out, remaining.players[i]);
                 if (detached(leaver)) clearPartyUIForLeaver(pc, out);
             }
             if (remaining.leader != null && previous.leader != remaining.leader && roster == remaining)
                 broadcastSnapshot(remaining, SC_PARTY_MEMBER_LIST_CHANGE.encodeLeaderChange(remaining.leader.getName()));
             try (var shared = new CAsyncSendConstBuffer(
                     SC_ServerMessage.nativeWriter(420, pc.getName()), Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-                for (User member : remaining.players)
-                    if (stillMember(remaining, member)) CSharedBroadcast.sendRecipientBestEffort(shared, member);
+                for (int i = 0; i < remaining.players.length; i++)
+                    if (stillMember(remaining, i)) CSharedBroadcast.sendRecipientBestEffort(shared, remaining.players[i]);
                 if (!kick && detached(leaver)) CSharedBroadcast.sendRecipientBestEffort(shared, pc);
             }
             if (kick && detached(leaver)) SC_ServerMessage.send(pc, 419);
@@ -427,15 +441,22 @@ public class CParty {
     public int GetAllMemberWhoCanGetExpSp(Roster snapshot, User viewer, User[] output) {
         if (!stillMember(snapshot, viewer)) return 0;
         int count = 0;
-        for (User member : snapshot.players) {
-            if (CanGetExpSp(snapshot, viewer, member)) output[count++] = member;
+        // Subclasses may supply a different per-member eligibility rule.
+        final boolean standard = getClass() == CParty.class;
+        for (int i = 0; i < snapshot.players.length; i++) {
+            final User member = snapshot.players[i];
+            if (standard ? CanGetExpSp(member) && stillMember(snapshot, i) && inExpRange(viewer, member)
+                    : CanGetExpSp(snapshot, viewer, member)) output[count++] = member;
         }
         return count;
     }
 
     public boolean CanGetExpSp(Roster snapshot, User viewer, User member) {
-        return CanGetExpSp(member) && stillMember(snapshot, member)
-                && (viewer == member || (viewer.getMap() == member.getMap() && viewer.knownsObject(member)));
+        return CanGetExpSp(member) && stillMember(snapshot, member) && inExpRange(viewer, member);
+    }
+
+    private static boolean inExpRange(User viewer, User member) {
+        return viewer == member || (viewer.getMap() == member.getMap() && viewer.knownsObject(member));
     }
 
     public static boolean CanGetExpSp(User pc) {

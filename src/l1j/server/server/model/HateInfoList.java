@@ -17,6 +17,10 @@ public final class HateInfoList {
 
     // The AI/EXP lane and drop lane have independent membership and counters.
     // One stable CYieldLock protects both; AI pruning never removes drop rights.
+    // Before a second distinct AI target, keep the full signed counters here.
+    // Once promoted, keep the table until reset: slot order also breaks ties.
+    private CCreature actor;
+    private long pair;
     private CCreature[] keys;
     private long[] values;
     private volatile int size;
@@ -73,7 +77,13 @@ public final class HateInfoList {
     private void resize(int capacity) {
         final CCreature[] newKeys = new CCreature[capacity];
         final long[] newValues = new long[capacity];
-        if (keys != null) {
+        if (actor != null) {
+            int slot = find(newKeys, actor);
+            newKeys[slot] = actor;
+            newValues[slot] = pair;
+            actor = null;
+            pair = 0L;
+        } else if (keys != null) {
             for (int i = 0; i < keys.length; i++) {
                 final CCreature key = keys[i];
                 if (key != null) {
@@ -172,15 +182,28 @@ public final class HateInfoList {
         dropSize++;
     }
 
+    private static long update(long old, int hate, int temp, boolean accumulate) {
+        return accumulate ? pack(first(old) + hate, second(old) + temp) : pack(hate, temp);
+    }
+
     private void addHateInfoInternal(CCreature cha, int firstValue, int secondValue,
             boolean accumulate) {
-        if (keys == null) resize(4);
+        if (keys == null) {
+            if (actor == null) {
+                actor = cha;
+                pair = pack(firstValue, secondValue);
+                size = 1;
+                return;
+            }
+            if (actor == cha || cha.equals(actor)) {
+                pair = update(pair, firstValue, secondValue, accumulate);
+                return;
+            }
+            resize(4);
+        }
         int slot = find(keys, cha);
         if (keys[slot] != null) {
-            final long old = values[slot];
-            values[slot] = accumulate
-                    ? pack(first(old) + firstValue, second(old) + secondValue)
-                    : pack(firstValue, secondValue);
+            values[slot] = update(values[slot], firstValue, secondValue, accumulate);
             return;
         }
         if (size >= keys.length - (keys.length >>> 2)) {
@@ -193,17 +216,30 @@ public final class HateInfoList {
         size++;
     }
 
+    private int indexOfLocked(CCreature cha) {
+        if (cha == null) return -1;
+        if (keys == null) return actor != null && (actor == cha || cha.equals(actor)) ? 0 : -1;
+        int slot = find(keys, cha);
+        return keys[slot] == null ? -1 : slot;
+    }
+
+    private long pairAt(int slot) { return keys == null ? pair : values[slot]; }
+
     public boolean ContainsCreature(CCreature cha) {
         final CYieldLock guard = lock;
         if (guard == null || size == 0) return false;
         guard.lock();
         try {
-            return cha != null && keys != null && keys[find(keys, cha)] != null;
+            return indexOfLocked(cha) >= 0;
         } finally { guard.unlock(); }
     }
 
     // Backward-shift deletion: no tombstones, no retained character references.
     private void removeAt(int hole) {
+        if (keys == null) {
+            clearHateLocked();
+            return;
+        }
         final int mask = keys.length - 1;
         for (int scan = (hole + 1) & mask; keys[scan] != null; scan = (scan + 1) & mask) {
             final int home = hash(keys[scan]) & mask;
@@ -223,10 +259,17 @@ public final class HateInfoList {
         if (guard == null || size == 0) return;
         guard.lock();
         try {
-            if (cha == null || keys == null) return;
-            final int slot = find(keys, cha);
-            if (keys[slot] != null) removeAt(slot);
+            final int slot = indexOfLocked(cha);
+            if (slot >= 0) removeAt(slot);
         } finally { guard.unlock(); }
+    }
+
+    private void clearHateLocked() {
+        actor = null;
+        pair = 0L;
+        keys = null;
+        values = null;
+        size = 0;
     }
 
     public void RemoveAllHateInfo() {
@@ -234,9 +277,7 @@ public final class HateInfoList {
         if (guard == null) return;
         guard.lock();
         try {
-            keys = null;
-            values = null;
-            size = 0;
+            clearHateLocked();
         } finally { guard.unlock(); }
     }
 
@@ -246,9 +287,7 @@ public final class HateInfoList {
         if (guard == null) return;
         guard.lock();
         try {
-            keys = null;
-            values = null;
-            size = 0;
+            clearHateLocked();
             dropActor = null;
             dropPair = 0L;
             dropKeys = null;
@@ -265,9 +304,7 @@ public final class HateInfoList {
         try {
             if (dropSize == 0) return Snapshot.EMPTY;
             if (dropKeys == null) {
-                final Object actor = captureDropActor(dropActor);
-                if (actor instanceof CCreature character) return new SingleSnapshot(character, dropPair);
-                return new DropSnapshot(new Object[] { actor }, new long[] { dropPair });
+                return new SingleSnapshot(captureDropActor(dropActor), dropPair);
             }
             final Object[] actors = new Object[dropSize];
             final long[] pairs = new long[dropSize];
@@ -292,7 +329,11 @@ public final class HateInfoList {
     // Recheck the current slot after a deletion because a later key may have
     // shifted into it. Run before ranking so every surviving entry is visited once.
     private void purgeDead() {
-        for (int i = 0; keys != null && i < keys.length && size != 0;) {
+        if (keys == null) {
+            if (actor != null && (actor.isDead() || actor.getCurrentHp() <= 0)) clearHateLocked();
+            return;
+        }
+        for (int i = 0; i < keys.length && size != 0;) {
             final CCreature target = keys[i];
             if (target != null && (target.isDead() || target.getCurrentHp() <= 0)) {
                 removeAt(i);
@@ -308,6 +349,10 @@ public final class HateInfoList {
         guard.lock();
         try {
             if (mode != 0 && mode != 1 || size == 0) return null;
+            if (keys == null) {
+                purgeDead();
+                return actor;
+            }
             return selectExtreme(mode, maximum, true);
         } finally { guard.unlock(); }
     }
@@ -344,6 +389,10 @@ public final class HateInfoList {
         guard.lock();
         try {
             if (origin == null || size == 0) return null;
+            if (keys == null) {
+                purgeDead();
+                return actor != null && actor != origin && actor.getMapId() == origin.getMapId() ? actor : null;
+            }
             return selectClosest(origin, true);
         } finally { guard.unlock(); }
     }
@@ -374,6 +423,7 @@ public final class HateInfoList {
         guard.lock();
         try {
             purgeDead();
+            if (keys == null) return actor;
             snapshot = snapshotLocked();
         } finally { guard.unlock(); }
         final int n = snapshot.GetCount();
@@ -393,9 +443,9 @@ public final class HateInfoList {
         if (guard == null || size == 0) return 0;
         guard.lock();
         try {
-            if ((mode != 0 && mode != 1) || cha == null || keys == null) return 0;
-            final int slot = find(keys, cha);
-            return keys[slot] == null ? 0 : metric(values[slot], mode);
+            if (mode != 0 && mode != 1) return 0;
+            final int slot = indexOfLocked(cha);
+            return slot < 0 ? 0 : metric(pairAt(slot), mode);
         } finally { guard.unlock(); }
     }
 
@@ -405,29 +455,15 @@ public final class HateInfoList {
         if (guard == null || size == 0) return false;
         guard.lock();
         try {
-            if (creature == null || keys == null) return false;
-            int slot = find(keys, creature);
-            return keys[slot] != null && first(values[slot]) <= 0;
+            int slot = indexOfLocked(creature);
+            return slot >= 0 && first(pairAt(slot)) <= 0;
         } finally { guard.unlock(); }
     }
+
     public void EnsureHateInfo(CCreature creature) {
-        if (creature == null) return;
-        final CYieldLock guard = writeLock();
-        guard.lock();
-        try {
-            if (keys == null) resize(4);
-            int slot = find(keys, creature);
-            if (keys[slot] != null) return;
-            if (size >= keys.length - (keys.length >>> 2)) {
-                if (keys.length >= (1 << 30)) throw new OutOfMemoryError("Hate table capacity");
-                resize(keys.length << 1);
-                slot = find(keys, creature);
-            }
-            keys[slot] = creature;
-            values[slot] = 0;
-            size++;
-        } finally { guard.unlock(); }
+        AddHateInfo(creature, 0, 0, true);
     }
+
     public void CopyCreaturesTo(ArrayList<CCreature> out) {
         out.clear();
         final CYieldLock guard = lock;
@@ -435,7 +471,8 @@ public final class HateInfoList {
         guard.lock();
         try {
             out.ensureCapacity(size);
-            if (size != 0) for (CCreature key : keys) if (key != null) out.add(key);
+            if (actor != null) out.add(actor);
+            else if (size != 0) for (CCreature key : keys) if (key != null) out.add(key);
         } finally { guard.unlock(); }
     }
     public Snapshot CopySnapshot() {
@@ -448,6 +485,7 @@ public final class HateInfoList {
     }
     private Snapshot snapshotLocked() {
         if (size == 0) return Snapshot.EMPTY;
+        if (actor != null) return new SingleSnapshot(actor, pair);
         if (size == 1) {
             int slot = 0;
             while (keys[slot] == null) slot++;
@@ -484,10 +522,10 @@ public final class HateInfoList {
     }
 
     private static final class SingleSnapshot extends Snapshot {
-        private final CCreature actor;
+        private final Object actor;
         private final long pair;
 
-        private SingleSnapshot(CCreature actor, long pair) {
+        private SingleSnapshot(Object actor, long pair) {
             this.actor = actor;
             this.pair = pair;
         }
@@ -495,6 +533,10 @@ public final class HateInfoList {
         @Override public int GetCount() { return 1; }
 
         @Override public CCreature GetCreature(int index) {
+            return GetDropActor(index) instanceof CCreature creature ? creature : null;
+        }
+
+        @Override public Object GetDropActor(int index) {
             checkIndex(index);
             return actor;
         }
