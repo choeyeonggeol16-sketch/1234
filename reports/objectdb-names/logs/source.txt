@@ -1,0 +1,7 @@
+CHANGED l1j/server/server/datatables/CObjectDB.java
+CHANGED l1j/server/server/datatables/NpcSpawnTable.java
+CHANGED l1j/server/server/model/network/core/cs/packet/CS_GiveItem.java
+CHANGED l1j/server/server/templates/CNPCClassConst.java
+PASS same 1868 source paths and preserved first lines, modified 4 Java sources
+PASS 1697 distinct Korean headers, no body comments, GPL 2+ 82, GPL 3+ 1
+PASS 16549 => 16549 import lines, 0 => 0 wildcard imports, no duplicate imports or missing name uses

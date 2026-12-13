@@ -1,0 +1,36 @@
+PASS switch retained=47 removed=82 changedMappings=0 legacyNamesInThreePaths=0
+== before NpcCheck ==
+PASS npc=5000 roles=36 gifts=2993 warehouse=59 direct=4659 shopkeepers=1259 merchants=64 sha256=686e53c23ed3681ff6a57a7eac2b196e7a73b8194477b70dc70ee3aea85d5f1e
+PASS current labels=47 sha256=56177a398f9352e0fa8794d5888ed4ec04e41ce2dd03758f6333318cb0e66cf5
+PASS factory roles=13 doppelganger direct fallback specialContext=4 byId=27
+PASS spawn merchantOnly=false makers=2931 merchantIDs=1382 sha256=44291cd85f547665441f60e310ca73bbe3c6d7b7c81c580c1b7793243e758f30
+PASS spawn merchantOnly=true makers=1213 merchantIDs=1382 sha256=0593c94c2c98ab0c80e21f4ee3ccf10072622c5e18305735b9744012c444c5d7
+ALIAS accepted=82 legacyReloadAccepted
+PASS valid reload
+== after NpcCheck ==
+PASS npc=5000 roles=36 gifts=2993 warehouse=59 direct=4659 shopkeepers=1259 merchants=64 sha256=686e53c23ed3681ff6a57a7eac2b196e7a73b8194477b70dc70ee3aea85d5f1e
+PASS current labels=47 sha256=56177a398f9352e0fa8794d5888ed4ec04e41ce2dd03758f6333318cb0e66cf5
+PASS factory roles=13 doppelganger direct fallback specialContext=4 byId=27
+PASS spawn merchantOnly=false makers=2931 merchantIDs=1382 sha256=44291cd85f547665441f60e310ca73bbe3c6d7b7c81c580c1b7793243e758f30
+PASS spawn merchantOnly=true makers=1213 merchantIDs=1382 sha256=0593c94c2c98ab0c80e21f4ee3ccf10072622c5e18305735b9744012c444c5d7
+ALIAS rejected=82 invalidReloadRejected priorGenerationKept
+PASS valid reload
+MATCH NpcCheck
+== before ItemIndexCheck ==
+PASS items=6185 names=5676 duplicateNames=344 compactNames=5665 independent copies
+PASS descriptions=3580 singleton=3188 pairs=302 crafted=6185 nonfirst=1424 immutable
+PASS failed reload Cannot load ETC item metadata
+PASS generation rollback and independence
+PASS items=6185 names=5676 duplicateNames=344 compactNames=5665 independent copies
+PASS descriptions=3580 singleton=3188 pairs=302 crafted=6185 nonfirst=1424 immutable
+PASS SHA-256 f47096d88211498b968dd9c0b24177ead03ca5d3bcee2556f53e53cb4379e36e
+== after ItemIndexCheck ==
+PASS items=6185 names=5676 duplicateNames=344 compactNames=5665 independent copies
+PASS descriptions=3580 singleton=3188 pairs=302 crafted=6185 nonfirst=1424 immutable
+PASS failed reload Cannot load ETC item metadata
+PASS generation rollback and independence
+PASS items=6185 names=5676 duplicateNames=344 compactNames=5665 independent copies
+PASS descriptions=3580 singleton=3188 pairs=302 crafted=6185 nonfirst=1424 immutable
+PASS SHA-256 f47096d88211498b968dd9c0b24177ead03ca5d3bcee2556f53e53cb4379e36e
+MATCH ItemIndexCheck
+PASS rejected invalid NPC on first load / NPC 1 has an obsolete impl: L1Merchant
