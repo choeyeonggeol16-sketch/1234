@@ -14,6 +14,7 @@ import l1j.server.server.datatables.KeyTable;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.CPendingCredit;
 import l1j.server.server.storage.CacheD;
+import it.unimi.dsi.fastutil.Hash;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
@@ -30,17 +31,19 @@ public final class CWareHouse {
     public final IntOpenHashSet releasingOwnerIds = new IntOpenHashSet();
     private final Int2ObjectOpenHashMap<IntOpenHashSet> ownerItemIds = new Int2ObjectOpenHashMap<>();
 
-    private static void addId(Int2ObjectOpenHashMap<IntOpenHashSet> index, int ownerId, int itemId) {
+    private static void addId(Int2ObjectOpenHashMap<IntOpenHashSet> index,
+            int ownerId, int itemId, int expected) {
         IntOpenHashSet ids = index.get(ownerId);
         if (ids == null) {
-            ids = new IntOpenHashSet();
+            ids = new IntOpenHashSet(expected);
             index.put(ownerId, ids);
         }
         ids.add(itemId);
     }
 
     public void addPendingId(int ownerId, int itemId) {
-        addId(pendingItemIds, ownerId, itemId);
+        // A single dirty row creates a short-lived barrier, not a whole inventory.
+        addId(pendingItemIds, ownerId, itemId, 1);
     }
 
     public void removePendingId(int ownerId, int itemId) {
@@ -60,7 +63,7 @@ public final class CWareHouse {
         if (previous > 0) removeId(ownerItemIds, previous, itemId);
         if (ownerId > 0) {
             itemOwners.put(itemId, ownerId);
-            addId(ownerItemIds, ownerId, itemId);
+            addId(ownerItemIds, ownerId, itemId, Hash.DEFAULT_INITIAL_SIZE);
         } else {
             itemOwners.remove(itemId);
         }
@@ -81,12 +84,12 @@ public final class CWareHouse {
         // snapshot may still be in flight, and a logout/SELECT for that owner
         // must not pass the durability barrier before the final SQL update.
         if (item.pendingOwners == null) {
-            item.pendingOwners = new IntOpenHashSet();
+            item.pendingOwners = new IntOpenHashSet(2);
             item.pendingOwners.add(item.ownerId);
         }
         item.pendingOwners.add(ownerId);
         item.ownerId = ownerId;
-        addId(pendingItemIds, ownerId, item.id);
+        addPendingId(ownerId, item.id);
     }
 
     /** Only retire historical owner barriers after the last dirty version is persisted. */

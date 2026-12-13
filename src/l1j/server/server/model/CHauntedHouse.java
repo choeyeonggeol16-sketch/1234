@@ -48,13 +48,10 @@ public class CHauntedHouse implements Runnable {
 	private CNPC _guide = null;
 	private CFieldObject _fire = null;
 
-	private static CHauntedHouse _instance;
+	private static final CHauntedHouse INSTANCE = new CHauntedHouse();
 
 	public static CHauntedHouse getInstance() {
-		if (_instance == null) {
-			_instance = new CHauntedHouse();
-		}
-		return _instance;
+		return INSTANCE;
 	}
 
 	@Override
@@ -137,10 +134,20 @@ public class CHauntedHouse implements Runnable {
 	}
 
 	public void addMember(User pc) {
-		if (!_members.contains(pc)) {
-			_members.add(pc);
+		// Logout checks membership before removing this exact session.
+		// Serialize admission with that check, keeping packet sends outside.
+		final int position;
+		synchronized (_members) {
+			if (pc.isLogoutStarted()) return;
+			if (_members.contains(pc)) position = 0;
+			else {
+				_members.add(pc);
+				position = _members.size();
+			}
+		}
+		if (position != 0) {
 			// %d번째 순번으로 입장 예약되었습니다.
-			SC_ServerMessage.send(pc, 1253, Integer.toString(getMembersCount()));
+			SC_ServerMessage.send(pc, 1253, Integer.toString(position));
 
 			// if(getMembersCount() > 0){
 			if (getMembersCount() > 1) {
@@ -419,23 +426,23 @@ for (User player : getMembersArray()) {
 	}
 
 	public void removeMember(User pc) {
-		_members.remove(pc);
+		synchronized (_members) { _members.remove(pc); }
 	}
 
 	public void clearMembers() {
-		_members.clear();
+		synchronized (_members) { _members.clear(); }
 	}
 
 	public boolean isMember(User pc) {
-		return _members.contains(pc);
+		synchronized (_members) { return _members.contains(pc); }
 	}
 
 	public User[] getMembersArray() {
-		return _members.toArray(new User[_members.size()]);
+		synchronized (_members) { return _members.toArray(new User[_members.size()]); }
 	}
 
 	public int getMembersCount() {
-		return _members.size();
+		synchronized (_members) { return _members.size(); }
 	}
 
 	private void setHauntedHouseStatus(int i) {

@@ -90,28 +90,76 @@ public final class CAccount extends CPendingState {
     public int dirty;
     // Only CacheD-owned lightweight CUser records, never User copies.
     // Mutated under the existing CacheD lock.
+    // One active character and one finishing logout fit without a map.
+    // Extra overlaps remain indexed until they drain back to one.
+    private CUser firstCharacter;
+    private CUser secondCharacter;
+    private int firstId, secondId;
     private Int2ObjectOpenHashMap<CUser> characters;
 
     public void setCharacter(CUser user) {
         if (user == null || user.objectId <= 0 || !login.equals(user.accountName))
             throw new IllegalArgumentException("Invalid account character");
-        if (characters == null) characters = new Int2ObjectOpenHashMap<>(1);
-        CUser old = characters.get(user.objectId);
-        if (old != null && old != user)
-            throw new IllegalStateException("Character ID already cached: " + user.objectId);
-        characters.put(user.objectId, user);
+        final int id = user.objectId;
+        final CUser old = character(id);
+        if (old != null) {
+            if (old != user) throw new IllegalStateException("Character ID already cached: " + id);
+            return;
+        }
+        if (characters == null) {
+            if (firstCharacter == null) {
+                firstId = id;
+                firstCharacter = user;
+                return;
+            }
+            if (secondCharacter == null) {
+                secondId = id;
+                secondCharacter = user;
+                return;
+            }
+            characters = new Int2ObjectOpenHashMap<>(3);
+            characters.put(firstId, firstCharacter);
+            characters.put(secondId, secondCharacter);
+            firstCharacter = secondCharacter = null;
+            firstId = secondId = 0;
+        }
+        characters.put(id, user);
     }
 
     public boolean deleteCharacter(int objectId, CUser expected) {
         if (expected == null || character(objectId) != expected) return false;
-        characters.remove(objectId);
-        if (characters.isEmpty()) characters = null;
+        if (characters != null) {
+            characters.remove(objectId);
+            if (characters.size() == 1) {
+                final var entry = characters.int2ObjectEntrySet().fastIterator().next();
+                firstId = entry.getIntKey();
+                firstCharacter = entry.getValue();
+                characters = null;
+            }
+        } else {
+            if (objectId == firstId) {
+                firstCharacter = secondCharacter;
+                firstId = secondId;
+            }
+            secondCharacter = null;
+            secondId = 0;
+        }
         return true;
     }
 
-    public CUser character(int objectId) { return characters == null ? null : characters.get(objectId); }
-    public boolean hasCharacters() { return characters != null; }
-    public int characterCount() { return characters == null ? 0 : characters.size(); }
+    public CUser character(int objectId) {
+        if (characters != null) return characters.get(objectId);
+        if (objectId == firstId) return firstCharacter;
+        return objectId == secondId ? secondCharacter : null;
+    }
+
+    public boolean hasCharacters() { return firstCharacter != null || characters != null; }
+
+    public int characterCount() {
+        if (characters != null) return characters.size();
+        if (secondCharacter != null) return 2;
+        return firstCharacter == null ? 0 : 1;
+    }
 
     public CAccount(String login) { this.login = login; }
 

@@ -1059,8 +1059,9 @@ public final class CacheD {
             return key <= 0 || laneHead(map.get(key)) == node;
         }
 
-        /** Walk older FIFO heads only. A joined reservation can block a second
-         * owner even though that owner has no unresolved transaction of its own. */
+        /** A joined reservation can be stranded behind an unresolved transaction.
+         * Follow each resource one predecessor at a time. Jumping straight to
+         * its head skips intermediate joins that can be blocked on other lanes. */
         boolean hasQuarantinedPredecessor(int ownerId) {
             final CPendingState head = laneHead(owners.get(ownerId));
             if (head == null || (head.readySecondOwner <= 0 && head.readyItemId <= 0
@@ -1073,24 +1074,28 @@ public final class CacheD {
                 final CPendingState node = pending.removeLast();
                 if (seen.put(node, Boolean.TRUE) != null) continue;
                 if (isOwnerQuarantined(node.readyFirstOwner) || isOwnerQuarantined(node.readySecondOwner)) return true;
-                addEarlierHead(owners, node.readyFirstOwner, node, pending);
-                addEarlierHead(owners, node.readySecondOwner, node, pending);
-                addEarlierHead(itemsById, node.readyItemId, node, pending);
+                addPredecessor(owners, node.readyFirstOwner, node, pending);
+                addPredecessor(owners, node.readySecondOwner, node, pending);
+                addPredecessor(itemsById, node.readyItemId, node, pending);
                 if (node instanceof DbJob job) {
                     for (int owner : job.extraOwnerIds) {
                         if (isOwnerQuarantined(owner)) return true;
-                        addEarlierHead(owners, owner, node, pending);
+                        addPredecessor(owners, owner, node, pending);
                     }
                 }
             }
             return false;
         }
 
-        private void addEarlierHead(Int2ObjectOpenHashMap<Object> lanes, int key, CPendingState node,
+        @SuppressWarnings("unchecked")
+        private void addPredecessor(Int2ObjectOpenHashMap<Object> lanes, int key, CPendingState node,
                 ArrayDeque<CPendingState> pending) {
             if (key <= 0) return;
-            final CPendingState head = laneHead(lanes.get(key));
-            if (head != null && head.readyOrder < node.readyOrder) pending.add(head);
+            final Object lane = lanes.get(key);
+            // A singleton lane contains only the current queued node.
+            if (!(lane instanceof java.util.TreeSet<?>)) return;
+            final CPendingState previous = ((java.util.TreeSet<CPendingState>) lane).lower(node);
+            if (previous != null) pending.add(previous);
         }
 
         private boolean extraLanesReady(CPendingState node) {
@@ -2799,6 +2804,15 @@ public final class CacheD {
                 ready.reindexResources(selected);
                 ready.refresh(selected);
                 releaseResources(selectedOwnerId, selectedPreviousOwnerId, selectedItemId, selected);
+                // A normal save can be the last runnable head ahead of a
+                // joined transaction on a quarantined lane. There may be
+                // no later DB job completion to wake that owner's logout.
+                if (!(selected instanceof DbJob) && logoutWaiters != null && quarantinedOwnerIds != null) {
+                    logouts = takeReadyLogouts(selectedOwnerId, logouts);
+                    if (selectedPreviousOwnerId != selectedOwnerId)
+                        logouts = takeReadyLogouts(selectedPreviousOwnerId, logouts);
+                    if (logoutWaiters.isEmpty()) logoutWaiters = null;
+                }
                 signalReadyChange();
             }
             notifyOwnerRelease(afterReleased, failure);

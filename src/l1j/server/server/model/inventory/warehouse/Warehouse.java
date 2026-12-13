@@ -11,6 +11,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.IdFactory;
 import l1j.server.server.datatables.CObjectDB;
@@ -618,8 +619,11 @@ public abstract class Warehouse extends CWorldObject {
     /** Publish a validated snapshot once; reconnect must not append duplicate IDs. */
     public final synchronized void installLoadedSnapshot(List<CItem> loaded) throws SQLException {
         assertWarehouseActive();
-        java.util.HashSet<Integer> ids = new java.util.HashSet<>();
+        // Validate detached IDs before touching the current membership or world.
+        // Empty snapshots need no set. Size the primitive table once for a full load.
+        IntOpenHashSet ids = null;
         for (CItem item : loaded) {
+            if (ids == null) ids = new IntOpenHashSet(loaded.size());
             if (item == null || item.getId() <= 0 || item.getCount() <= 0
                     || !ids.add(item.getId()))
                 throw new SQLException("Invalid or duplicate warehouse snapshot: " + getName());
