@@ -771,7 +771,7 @@ public final class CNpcAI {
             pending = event.next;
             try {
                 if (event.epoch == npc.npcEventEpoch() && event.cha != null) {
-                    ApplyDeathContribution(npc, event.cha, event.value);
+                    ApplyDeathContribution(npc, event);
                 }
             } catch (Throwable failure) {
                 LOG.log(Level.WARNING, "[NPC-DEATH] contribution failed", failure);
@@ -781,13 +781,13 @@ public final class CNpcAI {
         }
     }
 
-    private static void ApplyDeathContribution(CNPC npc, CCreature cha, int value) {
-        if (value <= CNPC.HATE_EVENT_HIDE_DRAGON_FLY
-                || (npc instanceof CPet
-                    && (value == CPet.PET_ATTACK || value == CPet.PET_PULL_BACK))
-                || CNPC.isClanHateEvent(value)) return;
-        final boolean attack = CNPC.isAttackHateEvent(value);
-        AddContribution(npc, cha, attack ? CNPC.eventDamage(value) : value, attack);
+    // A final inbox can also contain awareness, movement and companion
+    // orders. Only actual combat inputs participate in XP and loot.
+    private static void ApplyDeathContribution(CNPC npc, CNPCEvent event) {
+        switch (event.GetEventID()) {
+            case CNPCEvent.HATE -> AddContribution(npc, event.cha, event.value, false);
+            case CNPCEvent.ATTACKED -> AddContribution(npc, event.cha, event.GetDamage(), true);
+        }
     }
 
     private static void AddContribution(CNPC npc, CCreature cha, int hate, boolean attack) {
@@ -844,28 +844,26 @@ public final class CNpcAI {
                     continue;
                 }
 
-                final int eventValue = event.value;
+                final byte eventId = event.GetEventID();
                 // A batch detached just before death still owns its damage
                 // records, but must not start a new action or change targets.
                 if (npc.isDead()) {
-                    if (npc.isDeathProcessing()) ApplyDeathContribution(npc, cha, eventValue);
+                    if (npc.isDeathProcessing()) ApplyDeathContribution(npc, event);
                     continue;
                 }
 
                 // Keep attack and recall in the same FIFO, including a batch detached
                 // before recall. A later order can select a new target in this batch.
-                if ((eventValue == CPet.PET_ATTACK || eventValue == CPet.PET_PULL_BACK)
-                        && npc instanceof CPet companion) {
-                    if (companion.OnPetCommand(eventValue, cha)) {
+                if (eventId == CNPCEvent.PET_COMMAND && npc instanceof CPet companion) {
+                    if (companion.OnPetCommand(event.value, cha)) {
                         changed = true;
                         realHateChanged = false;
                     }
                     continue;
                 }
 
-                if (eventValue >= CNPC.HATE_EVENT_HIDE_SINK
-                        && eventValue <= CNPC.HATE_EVENT_HIDE_DRAGON_FLY) {
-                    if (ChangeNPCState(npc, eventValue)) {
+                if (eventId == CNPCEvent.HIDE) {
+                    if (ChangeNPCState(npc, event.value)) {
                         changed = false;
                         realHateChanged = false;
                         attackDesireChanged = false;
@@ -876,7 +874,7 @@ public final class CNpcAI {
                     continue;
                 }
 
-                if (eventValue == CNPC.HATE_EVENT_AIR_FOOD) {
+                if (eventId == CNPCEvent.AIR_FOOD) {
                     // Coalesce repeated approaches within the existing owner drain.
                     if (!airFoodScanned) {
                         airFoodScanned = true;
@@ -885,7 +883,7 @@ public final class CNpcAI {
                     continue;
                 }
 
-                if (eventValue == CNPC.HATE_EVENT_AIR_LAND) {
+                if (eventId == CNPCEvent.AIR_LAND) {
                     final int hidden = npc.getHiddenStatus();
                     if (cha instanceof User pc && !pc.isDead()
                             && pc.getCurrentHp() > 0 && pc.getMapId() == npc.getMapId()
@@ -920,8 +918,7 @@ public final class CNpcAI {
                 // Discard combat/sight events queued before a hide transition.
                 if (npc.getHiddenStatus() != CNPC.HIDDEN_STATUS_NONE) continue;
 
-                if (eventValue
-                        == CNPC.HATE_EVENT_SIGHT) {
+                if (eventId == CNPCEvent.SEE_CREATURE) {
 
                     if (!NpcEventFactory.isSightTargetCandidate(
                             npc,
@@ -961,7 +958,7 @@ public final class CNpcAI {
                     continue;
                 }
 
-                if (eventValue == CNPC.HATE_EVENT_GROUP_LINK) {
+                if (eventId == CNPCEvent.GROUP_LINK) {
                     // Awareness is owner-only and never accumulates damage hate.
                     if (!npc.GetHateInfoListOrEmpty().IsEmpty() || cha == npc || cha.isDead()
                             || cha.getCurrentHp() <= 0 || cha.getMapId() != npc.getMapId()
@@ -985,7 +982,7 @@ public final class CNpcAI {
                     continue;
                 }
 
-                if (eventValue == CNPC.HATE_EVENT_CLOAK_FOCUS) {
+                if (eventId == CNPCEvent.CLOAK_FOCUS) {
                     if (npc instanceof CMonster monster && cha instanceof User wearer
                             && CDesirePQ.beginCloakFocus(monster, wearer, nowMs)) {
                         invisibilityRetarget = true;
@@ -993,7 +990,7 @@ public final class CNpcAI {
                     continue;
                 }
 
-                if (eventValue == CNPC.HATE_EVENT_INVISIBILITY) {
+                if (eventId == CNPCEvent.INVISIBILITY) {
                     if (!(npc instanceof CMonster)
                             || cha != npc._target
                             || !cha.isInvisble()) {
@@ -1027,12 +1024,8 @@ public final class CNpcAI {
                     continue;
                 }
 
-                if (CNPC.isAttackHateEvent(
-                        eventValue)) {
-
-                    final int damage =
-                            CNPC.eventDamage(
-                                    eventValue);
+                if (eventId == CNPCEvent.ATTACKED) {
+                    final int damage = event.GetDamage();
 
                     if (npc instanceof CMonster) {
 
@@ -1060,12 +1053,8 @@ public final class CNpcAI {
                     continue;
                 }
 
-                if (CNPC.isClanHateEvent(
-                        eventValue)) {
-
-                    final int damage =
-                            CNPC.eventDamage(
-                                    eventValue);
+                if (eventId == CNPCEvent.CLAN_ATTACKED) {
+                    final int damage = event.GetDamage();
 
                     if (npc instanceof CMonster) {
 
@@ -1086,7 +1075,8 @@ public final class CNpcAI {
                     continue;
                 }
 
-                int hate = eventValue;
+                if (eventId != CNPCEvent.HATE) continue;
+                final int hate = event.value;
 
                 if (hate > 0
                         && interruptMoveAroundOnHit(npc, cha, nowMs)) {

@@ -105,7 +105,7 @@ public class CNPC extends CCreature {
     public static final int CHAT_TIMING_HIDE = 2;
     public static final int CHAT_TIMING_GAME_TIME = 3;
 
-    /** CNPCEvent 내부 SeeCreature sentinel. 실제 hate 값으로 사용하지 않는다. */
+    /** 기존 이벤트 인자. 실제 이벤트 종류는 CNPCEvent.GetEventID()로 판정한다. */
     public static final int HATE_EVENT_SIGHT = Integer.MIN_VALUE;
     public static final int HATE_EVENT_INVISIBILITY = Integer.MIN_VALUE + 1;
     public static final int HATE_EVENT_GROUP_LINK = Integer.MIN_VALUE + 2;
@@ -931,8 +931,8 @@ public class CNPC extends CCreature {
             if (head == CNPCEvent.CLOSED || _destroyed || isDead()
                     || event.epoch != _npcEventEpoch || dMoveTo.isReturningHome(this)
                     || (getHiddenStatus() != HIDDEN_STATUS_NONE
-                            && event.value != HATE_EVENT_AIR_FOOD
-                            && event.value != HATE_EVENT_AIR_LAND)) {
+                            && event.GetEventID() != CNPCEvent.AIR_FOOD
+                            && event.GetEventID() != CNPCEvent.AIR_LAND)) {
                 CNPCEvent.Release(event);
                 return false;
             }
@@ -1013,7 +1013,7 @@ public class CNPC extends CCreature {
 
     /**
      * Retail CLAN_ATTACKED event.
-     * damage를 pooled CNPCEvent의 tagged int에 싣고 AI owner에서 해석한다.
+     * 피해량과 이벤트 종류는 분리하고 기존 24비트 피해량 상한은 유지한다.
      */
     public final void setClanHate(
             CCreature cha,

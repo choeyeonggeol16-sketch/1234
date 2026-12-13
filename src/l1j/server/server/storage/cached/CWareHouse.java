@@ -12,6 +12,7 @@ import java.util.logging.Logger;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.datatables.KeyTable;
 import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CItemFactory;
 import l1j.server.server.model.CPendingCredit;
 import l1j.server.server.storage.CacheD;
 import it.unimi.dsi.fastutil.Hash;
@@ -127,7 +128,7 @@ public final class CWareHouse {
             HashMap<Integer, CItem> bossKeys = null;
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    CItem item = CCachedItem.Load(rs);
+                    CItem item = CCachedItem.LoadUnpublished(rs);
                     if (item.getItemId() == 80500) {
                         if (bossKeys == null) bossKeys = new HashMap<>();
                         bossKeys.put(item.getId(), item);
@@ -135,6 +136,7 @@ public final class CWareHouse {
                     items.add(item);
                 }
             }
+            CItemFactory.InitInventory(items);
             if (bossKeys != null) KeyTable.loadInventoryKeys(con, objId, bossKeys);
         } catch (SQLException e) {
             _log.log(Level.SEVERE, "loadItems error for char_id: " + objId, e);

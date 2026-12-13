@@ -27,31 +27,45 @@ import l1j.server.server.types.Point;
 public final class NpcEventFactory {
 
     public static CNPCEvent CreateSeeCreatureEvent(CNPC npc, CCreature creature) {
-        return CNPCEvent.Create(creature, CNPC.HATE_EVENT_SIGHT, npc.npcEventEpoch());
+        return CNPCEvent.Create(CNPCEvent.SEE_CREATURE, creature, CNPC.HATE_EVENT_SIGHT, npc.npcEventEpoch());
     }
 
     public static CNPCEvent CreateAttackedEvent(CNPC npc, CCreature creature, int damage) {
-        return CNPCEvent.Create(creature, CNPC.HATE_EVENT_ATTACKED_TAG
-                | Math.min(damage, CNPC.HATE_EVENT_DAMAGE_VALUE_MASK), npc.npcEventEpoch());
+        return CreateDamageEvent(CNPCEvent.ATTACKED, npc, creature, damage);
     }
 
     public static CNPCEvent CreateClanAttackedEvent(CNPC npc, CCreature creature, int damage) {
-        return CNPCEvent.Create(creature, CNPC.HATE_EVENT_CLAN_TAG
-                | Math.min(damage, CNPC.HATE_EVENT_DAMAGE_VALUE_MASK), npc.npcEventEpoch());
+        return CreateDamageEvent(CNPCEvent.CLAN_ATTACKED, npc, creature, damage);
+    }
+
+    private static CNPCEvent CreateDamageEvent(byte eventId, CNPC npc, CCreature creature, int damage) {
+        final int amount = Math.clamp(damage, 0, CNPC.HATE_EVENT_DAMAGE_VALUE_MASK);
+        final int tag = eventId == CNPCEvent.ATTACKED ? CNPC.HATE_EVENT_ATTACKED_TAG : CNPC.HATE_EVENT_CLAN_TAG;
+        CNPCEvent event = CNPCEvent.Create(eventId, creature, tag | amount, npc.npcEventEpoch());
+        event.SetDamage(amount);
+        return event;
     }
 
     public static CNPCEvent CreateHateEvent(CNPC npc, CCreature creature, int hate) {
-        return CNPCEvent.Create(creature, hate, npc.npcEventEpoch());
+        // CPet issues orders through this legacy entry point. Other NPCs may
+        // receive exactly the same signed integer as ordinary hate.
+        final byte id = npc instanceof CPet && (hate == CPet.PET_ATTACK || hate == CPet.PET_PULL_BACK)
+                ? CNPCEvent.PET_COMMAND : CNPCEvent.HATE;
+        return CNPCEvent.Create(id, creature, hate, npc.npcEventEpoch());
     }
 
     public static CNPCEvent CreateInvisibilityEvent(CNPC npc, CCreature creature) {
-        return CNPCEvent.Create(creature, CNPC.HATE_EVENT_INVISIBILITY, npc.npcEventEpoch());
+        return CNPCEvent.Create(CNPCEvent.INVISIBILITY, creature, CNPC.HATE_EVENT_INVISIBILITY, npc.npcEventEpoch());
+    }
+
+    public static CNPCEvent CreateCloakFocusEvent(CMonster monster, User wearer) {
+        return CNPCEvent.Create(CNPCEvent.CLOAK_FOCUS, wearer, CNPC.HATE_EVENT_CLOAK_FOCUS, monster.npcEventEpoch());
     }
 
     /** L1 flying-monster requests reuse the existing pooled NPC inbox. */
     public static void requestAirFood(final CNPC npc) {
         if (!CNpcGetItemAction.canSearchFromAir(npc)) return;
-        postAirEvent(npc, npc, CNPC.HATE_EVENT_AIR_FOOD);
+        postAirEvent(npc, npc, CNPCEvent.AIR_FOOD, CNPC.HATE_EVENT_AIR_FOOD);
     }
 
     public static void requestAirLanding(final CNPC npc, final User pc) {
@@ -60,7 +74,7 @@ public final class NpcEventFactory {
                 || npc.getHiddenStatus() == CNPC.HIDDEN_STATUS_NONE
                 || npc.getMapId() != pc.getMapId()) return;
         // Existing pooled landing event now also covers the underground state.
-        postAirEvent(npc, pc, CNPC.HATE_EVENT_AIR_LAND);
+        postAirEvent(npc, pc, CNPCEvent.AIR_LAND, CNPC.HATE_EVENT_AIR_LAND);
     }
 
     public static void requestHide(final CMonster npc, final int event) {
@@ -69,13 +83,13 @@ public final class NpcEventFactory {
                 || npc.getHiddenStatus() != CNPC.HIDDEN_STATUS_NONE
                 || event < CNPC.HATE_EVENT_HIDE_SINK
                 || event > CNPC.HATE_EVENT_HIDE_DRAGON_FLY) return;
-        postAirEvent(npc, npc, event);
+        postAirEvent(npc, npc, CNPCEvent.HIDE, event);
     }
 
     private static void postAirEvent(final CNPC npc, final CCreature source,
-            final int event) {
+            final byte eventId, final int event) {
         CNPCServer.getInstance().HandleEvent(npc,
-                CNPCEvent.Create(source, event, npc.npcEventEpoch()));
+                CNPCEvent.Create(eventId, source, event, npc.npcEventEpoch()));
         if (!npc.aiEngineIsRunning()) npc.onNpcAI();
     }
 
@@ -898,7 +912,7 @@ public final class NpcEventFactory {
 
     public static CNPCEvent CreateHelpEvent(final CNPC helper,
             final CCreature attacker) {
-        return CNPCEvent.Create(attacker, CNPC.HATE_EVENT_GROUP_LINK,
+        return CNPCEvent.Create(CNPCEvent.GROUP_LINK, attacker, CNPC.HATE_EVENT_GROUP_LINK,
                 helper.npcEventEpoch());
     }
 
@@ -1115,7 +1129,7 @@ public final class NpcEventFactory {
         final CCreature target = monster.getTarget();
         if (target == null || target == pc || !isCloakFocusCandidate(monster, pc)) return;
         CNPCServer.getInstance().HandleEvent(monster,
-                CNPCEvent.Create(pc, CNPC.HATE_EVENT_CLOAK_FOCUS, monster.npcEventEpoch()));
+                CreateCloakFocusEvent(monster, pc));
     }
 
     static boolean isCloakFocusCandidate(CMonster npc, User pc) {
@@ -1157,7 +1171,7 @@ public final class NpcEventFactory {
                         || !monster.isInScreen(pc)) continue;
                 if (CDesirePQ.hasCloakFocus(monster, pc)) {
                     CNPCServer.getInstance().HandleEvent(monster,
-                            CNPCEvent.Create(pc, CNPC.HATE_EVENT_CLOAK_FOCUS, monster.npcEventEpoch()));
+                            CreateCloakFocusEvent(monster, pc));
                 }
                 onSeePlayer(monster, pc);
             }

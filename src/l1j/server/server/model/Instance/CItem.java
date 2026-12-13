@@ -238,7 +238,22 @@ public class CItem extends CWorldObject {
 	/** 인형 착용 여부 **/
 	private boolean _isDollOn = false;
 
-	private volatile LastStatus _lastStatus; // Only persistent/observed items need a snapshot
+    // null for a new item, an immutable primitive page for a loaded row, or
+    // its own mutable LastStatus after a caller requests one or SQL writes it.
+    private volatile Object _lastStatus;
+    private byte savedRow;
+    private static final java.util.concurrent.atomic.AtomicReferenceFieldUpdater<CItem, Object>
+            STATUS = java.util.concurrent.atomic.AtomicReferenceFieldUpdater.newUpdater(
+                    CItem.class, Object.class, "_lastStatus");
+
+    final boolean hasSavedRow() { return _lastStatus != null; }
+
+    final void installSavedRow(int[] page, int offset) {
+        if (_lastStatus != null || (offset & ~255) != 0)
+            throw new IllegalStateException("Invalid initial item row");
+        savedRow = (byte) offset;
+        _lastStatus = page;
+    }
 
 	public User _cha;
 
@@ -594,9 +609,7 @@ public class CItem extends CWorldObject {
      * Callers publishing or persisting a row must validate/reserve its ID.
      */
     public final CItem CopyDetachedImage(int id, int count, int charge) {
-        CItem result = new CItem();
-        result.setId(id);
-        result.setItem(getItem());
+        CItem result = CItemFactory.Add(id, getItem());
         result.CopyItemAttributesFrom(this, count, charge, true, false);
         result.setKeyId(getKeyId());
         result.SetEndTimeValue(GetEndTimeValue());
@@ -724,6 +737,14 @@ public class CItem extends CWorldObject {
 		if (_endTime != time) _endTime = time;
 		notePersistenceChange();
 	}
+
+    // A materialized LastStatus was never Java-serializable. Do not let
+    // default Java serialization export other rows of a shared login page.
+    private void writeObject(java.io.ObjectOutputStream out) throws IOException {
+        if (_lastStatus instanceof int[])
+            throw new java.io.NotSerializableException(LastStatus.class.getName());
+        out.defaultWriteObject();
+    }
 
 	private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {
 		in.defaultReadObject();
@@ -916,24 +937,28 @@ public class CItem extends CWorldObject {
 		}/** 여관 열쇠 리뉴얼 **/
 	}
 
-	public LastStatus getLastStatus() {
-		LastStatus snapshot = _lastStatus;
-		if (snapshot != null) return snapshot;
-		synchronized (this) {
-			snapshot = _lastStatus;
-			if (snapshot == null) {
-				snapshot = new LastStatus();
-				_lastStatus = snapshot;
-			}
-		}
-		return snapshot;
-	}
+    public LastStatus getLastStatus() {
+        Object saved = _lastStatus;
+        if (saved instanceof LastStatus status) return status;
+        LastStatus expanded = new LastStatus();
+        if (saved instanceof int[] page)
+            CItemFactory.expand(expanded, page, Byte.toUnsignedInt(savedRow));
+        // The only transition after publication is to a permanent mutable
+        // status. No item monitor is taken under the CacheD acknowledgement.
+        return STATUS.compareAndSet(this, saved, expanded) ? expanded : (LastStatus) _lastStatus;
+    }
 
 	public int getRecordingColumns() {
 		// LastStatus is the persisted item image, not the client display.
 		// Every field compared by CTransaction.verifyItemPreimage must be
 		// accounted for before a receipt-guarded item use.
-		final LastStatus snapshot = getLastStatus();
+        Object saved = _lastStatus;
+        if (!(saved instanceof LastStatus)) {
+            int dirty = CItemFactory.changes(this, (int[]) saved, Byte.toUnsignedInt(savedRow));
+            if (_lastStatus == saved) return dirty;
+            // A concurrent write promoted the record while the fields were read.
+        }
+        final LastStatus snapshot = getLastStatus();
 		synchronized (snapshot) {
 			int column = 0;
 			if (getCount() != snapshot.count) column |= CUserInventory.COL_COUNT;

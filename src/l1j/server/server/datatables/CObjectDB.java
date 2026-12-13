@@ -47,6 +47,7 @@ import l1j.server.server.model.Instance.CGuard;
 import l1j.server.server.model.Instance.CGuardian;
 import l1j.server.server.model.Instance.CHousekeeper;
 import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CItemFactory;
 import l1j.server.server.model.Instance.CShopKeeper;
 import l1j.server.server.model.Instance.CMobTrap;
 import l1j.server.server.model.Instance.CMonster;
@@ -309,9 +310,7 @@ public final class CObjectDB {
 
     private static CItem CreateItem(CItemConstInfo template, boolean setIdentified, boolean identified) {
         if (template == null) return null;
-        CItem item = new CItem();
-        item.setId(IdFactory.getInstance().nextId());
-        item.setItem(template);
+        CItem item = CItemFactory.Add(IdFactory.getInstance().nextId(), template);
         item.setBless(template.getBless());
         if (setIdentified) item.setIdentified(identified);
         CWorld.getInstance().storeObject(item);

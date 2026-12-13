@@ -237,27 +237,40 @@ public class CCreature extends CWorldObject {
 	// BEGIN shared resistance sources (CCreature)
 	volatile int m_nOrgMDefend;
 	volatile int m_nAddedMDefend;
-	int m_nFireResist;
-	int m_nWaterResist;
-	int m_nWindResist;
-	int m_nEarthResist;
-	int m_nPvpDamageReduction;
-	int m_nPvpDamage;
-	int m_nFouDamage;
-	int m_nAinEfficiency;
-	int m_nPotionRecoveryAmount;
-	int m_nPotionRecoveryRate;
-	int m_nHealDefence;
-	int m_nResistAbility;
-	int m_nResistSpirit;
-	int m_nResistDragon;
-	int m_nResistFear;
-	int m_nResistAll;
-	int m_nPierceAbility;
-	int m_nPierceSpirit;
-	int m_nPierceDragon;
-	int m_nPierceFear;
-	int m_nPierceAll;
+    // Base MR and skill publications stay inline. Equipment and other non-skill
+    // resistance modifiers are uncommon on NPCs and start at zero.
+    private volatile CSharedCreatureData m_data;
+    private static final AtomicReferenceFieldUpdater<CCreature, CSharedCreatureData> CREATURE_DATA =
+            AtomicReferenceFieldUpdater.newUpdater(CCreature.class, CSharedCreatureData.class, "m_data");
+
+    private static final class CSharedCreatureData implements java.io.Serializable {
+        private static final long serialVersionUID = 1L;
+
+        // Retain full signed sums. Only the public getters apply combat caps.
+        volatile int m_nFireResist, m_nWaterResist, m_nWindResist, m_nEarthResist;
+        volatile int m_nPvpDamageReduction, m_nPvpDamage, m_nFouDamage, m_nAinEfficiency;
+        volatile int m_nPotionRecoveryAmount, m_nPotionRecoveryRate, m_nHealDefence;
+        volatile int m_nResistAbility, m_nResistSpirit, m_nResistDragon, m_nResistFear, m_nResistAll;
+        volatile int m_nPierceAbility, m_nPierceSpirit, m_nPierceDragon, m_nPierceFear, m_nPierceAll;
+
+        synchronized void Reset() {
+            m_nFireResist = m_nWaterResist = m_nWindResist = m_nEarthResist = 0;
+            m_nPvpDamageReduction = m_nPvpDamage = m_nFouDamage = m_nAinEfficiency = 0;
+            m_nPotionRecoveryAmount = m_nPotionRecoveryRate = m_nHealDefence = 0;
+            m_nResistAbility = m_nResistSpirit = m_nResistDragon = m_nResistFear = m_nResistAll = 0;
+            m_nPierceAbility = m_nPierceSpirit = m_nPierceDragon = m_nPierceFear = m_nPierceAll = 0;
+        }
+    }
+
+    // One stable holder per modified creature. Reset in place so a writer
+    // waiting on this holder can never apply its change to a detached copy.
+    private CSharedCreatureData WritableCreatureData() {
+        CSharedCreatureData data = m_data;
+        if (data != null) return data;
+        data = new CSharedCreatureData();
+        return CREATURE_DATA.compareAndSet(this, null, data) ? data : m_data;
+    }
+
 	volatile int m_nSkillMDefend;
 	volatile int m_nSkillPvp;
 	volatile long m_SkillSpecialResistance;
@@ -2420,13 +2433,8 @@ public class CCreature extends CWorldObject {
 	public final boolean IsResistanceActive() { return !disposed; }
     public final synchronized void ResetResistanceStats() {
         m_nOrgMDefend = m_nAddedMDefend = 0;
-        m_nFireResist = m_nWaterResist = m_nWindResist = m_nEarthResist = 0;
-        m_nPvpDamageReduction =  m_nPvpDamage = 0;
-        m_nAinEfficiency = 0;
-        m_nFouDamage = 0;
-        m_nPotionRecoveryAmount = m_nPotionRecoveryRate = m_nHealDefence = 0; // 초기화 시 함께 리셋
-        m_nResistAbility = m_nResistSpirit = m_nResistDragon = m_nResistFear = m_nResistAll = 0;
-        m_nPierceAbility = m_nPierceSpirit = m_nPierceDragon = m_nPierceFear = m_nPierceAll = 0;
+        final CSharedCreatureData data = m_data;
+        if (data != null) data.Reset();
     }
 
     private int CheckMDefendRange(int i, final int MIN) {
@@ -2438,33 +2446,42 @@ public class CCreature extends CWorldObject {
     }
 
     private int GetResistSource(eKind kind) {
+        final CSharedCreatureData data = m_data;
+        if (data == null) return 0;
         return switch (kind) {
-            case ABILITY -> m_nResistAbility;
-            case SPIRIT -> m_nResistSpirit;
-            case DRAGON_SPELL -> m_nResistDragon;
-            case FEAR -> m_nResistFear;
-            case ALL -> m_nResistAll;
+            case ABILITY -> data.m_nResistAbility;
+            case SPIRIT -> data.m_nResistSpirit;
+            case DRAGON_SPELL -> data.m_nResistDragon;
+            case FEAR -> data.m_nResistFear;
+            case ALL -> data.m_nResistAll;
         };
     }
 
     private int GetPierceSource(eKind kind) {
+        final CSharedCreatureData data = m_data;
+        if (data == null) return 0;
         return switch (kind) {
-            case ABILITY -> m_nPierceAbility;
-            case SPIRIT -> m_nPierceSpirit;
-            case DRAGON_SPELL -> m_nPierceDragon;
-            case FEAR -> m_nPierceFear;
-            case ALL -> m_nPierceAll;
+            case ABILITY -> data.m_nPierceAbility;
+            case SPIRIT -> data.m_nPierceSpirit;
+            case DRAGON_SPELL -> data.m_nPierceDragon;
+            case FEAR -> data.m_nPierceFear;
+            case ALL -> data.m_nPierceAll;
         };
     }
 
     public final void AddSpecialResistance(eKind kind, int value) {
         if (kind == null) return;
-        switch (kind) {
-            case ABILITY -> m_nResistAbility += value;
-            case SPIRIT -> m_nResistSpirit += value;
-            case DRAGON_SPELL -> m_nResistDragon += value;
-            case FEAR -> m_nResistFear += value;
-            case ALL -> m_nResistAll += value;
+        if (value != 0) {
+            final CSharedCreatureData data = WritableCreatureData();
+            synchronized (data) {
+                switch (kind) {
+                    case ABILITY -> data.m_nResistAbility += value;
+                    case SPIRIT -> data.m_nResistSpirit += value;
+                    case DRAGON_SPELL -> data.m_nResistDragon += value;
+                    case FEAR -> data.m_nResistFear += value;
+                    case ALL -> data.m_nResistAll += value;
+                }
+            }
         }
         if (!disposed && this instanceof User pc) {
             notifySpecialResistance(pc);
@@ -2484,12 +2501,17 @@ public class CCreature extends CWorldObject {
 
     public final void AddSpecialPierce(eKind kind, int value) {
         if (kind == null) return;
-        switch (kind) {
-            case ABILITY -> m_nPierceAbility += value;
-            case SPIRIT -> m_nPierceSpirit += value;
-            case DRAGON_SPELL -> m_nPierceDragon += value;
-            case FEAR -> m_nPierceFear += value;
-            case ALL -> m_nPierceAll += value;
+        if (value != 0) {
+            final CSharedCreatureData data = WritableCreatureData();
+            synchronized (data) {
+                switch (kind) {
+                    case ABILITY -> data.m_nPierceAbility += value;
+                    case SPIRIT -> data.m_nPierceSpirit += value;
+                    case DRAGON_SPELL -> data.m_nPierceDragon += value;
+                    case FEAR -> data.m_nPierceFear += value;
+                    case ALL -> data.m_nPierceAll += value;
+                }
+            }
         }
         if (!disposed && this instanceof User pc) {
             notifySpecialResistance(pc);
@@ -2561,42 +2583,92 @@ public class CCreature extends CWorldObject {
         return true;
     }
 
-    public final int GetPvpDamageReduction() { return CheckResistanceRange(m_nPvpDamageReduction + (m_nSkillPvp >> 16)); }
+    public final int GetPvpDamageReduction() {
+        final CSharedCreatureData data = m_data;
+        return CheckResistanceRange((data == null ? 0 : data.m_nPvpDamageReduction) + (m_nSkillPvp >> 16));
+    }
 
-    public final int GetPvpDamage() { return CheckResistanceRange(m_nPvpDamage + (short) m_nSkillPvp); }
+    public final int GetPvpDamage() {
+        final CSharedCreatureData data = m_data;
+        return CheckResistanceRange((data == null ? 0 : data.m_nPvpDamage) + (short) m_nSkillPvp);
+    }
 
     public final void SetSkillElemental(long value) { if (m_SkillElemental != value) m_SkillElemental = value; }
 
-    public final int GetFireResist()  { return IncreaseElementalResistance(CheckResistanceRange(m_nFireResist + (short) (m_SkillElemental >>> 48))); }
+    public final int GetFireResist() {
+        final CSharedCreatureData data = m_data;
+        return IncreaseElementalResistance(CheckResistanceRange(
+                (data == null ? 0 : data.m_nFireResist) + (short) (m_SkillElemental >>> 48)));
+    }
 
-    public final int GetWaterResist() { return IncreaseElementalResistance(CheckResistanceRange(m_nWaterResist + (short) m_SkillElemental)); }
+    public final int GetWaterResist() {
+        final CSharedCreatureData data = m_data;
+        return IncreaseElementalResistance(CheckResistanceRange(
+                (data == null ? 0 : data.m_nWaterResist) + (short) m_SkillElemental));
+    }
 
-    public final int GetWindResist()  { return IncreaseElementalResistance(CheckResistanceRange(m_nWindResist + (short) (m_SkillElemental >>> 16))); }
+    public final int GetWindResist() {
+        final CSharedCreatureData data = m_data;
+        return IncreaseElementalResistance(CheckResistanceRange(
+                (data == null ? 0 : data.m_nWindResist) + (short) (m_SkillElemental >>> 16)));
+    }
 
-    public final int GetEarthResist() { return IncreaseElementalResistance(CheckResistanceRange(m_nEarthResist + (short) (m_SkillElemental >>> 32))); }
+    public final int GetEarthResist() {
+        final CSharedCreatureData data = m_data;
+        return IncreaseElementalResistance(CheckResistanceRange(
+                (data == null ? 0 : data.m_nEarthResist) + (short) (m_SkillElemental >>> 32)));
+    }
 
     private int IncreaseElementalResistance(int source_resist) {
         return disposed || !this.isPassive(PassiveID.RESIST_ELEMENT.toInt()) ?
                 source_resist : source_resist + 5;
     }
 
-    public final void AddFireResist(int i) { m_nFireResist += i; }
+    public final void AddFireResist(int value) {
+        if (value == 0) return;
+        final CSharedCreatureData data = WritableCreatureData();
+        synchronized (data) { data.m_nFireResist += value; }
+    }
 
-    public final void AddWaterResist(int i) { m_nWaterResist += i; }
+    public final void AddWaterResist(int value) {
+        if (value == 0) return;
+        final CSharedCreatureData data = WritableCreatureData();
+        synchronized (data) { data.m_nWaterResist += value; }
+    }
 
-    public final void AddWindResist(int i) { m_nWindResist += i; }
+    public final void AddWindResist(int value) {
+        if (value == 0) return;
+        final CSharedCreatureData data = WritableCreatureData();
+        synchronized (data) { data.m_nWindResist += value; }
+    }
 
-    public final void AddEarthResist(int i) { m_nEarthResist += i; }
+    public final void AddEarthResist(int value) {
+        if (value == 0) return;
+        final CSharedCreatureData data = WritableCreatureData();
+        synchronized (data) { data.m_nEarthResist += value; }
+    }
 
-    public final void AddPvpDamageReduction(int i) { m_nPvpDamageReduction += i; }
+    public final void AddPvpDamageReduction(int value) {
+        if (value == 0) return;
+        final CSharedCreatureData data = WritableCreatureData();
+        synchronized (data) { data.m_nPvpDamageReduction += value; }
+    }
 
-    public final void AddPvpDamage(int i) { m_nPvpDamage += i; }
+    public final void AddPvpDamage(int value) {
+        if (value == 0) return;
+        final CSharedCreatureData data = WritableCreatureData();
+        synchronized (data) { data.m_nPvpDamage += value; }
+    }
 
-    public final void AddAllNaturalResistance(int i) {
-        AddFireResist(i);
-        AddWaterResist(i);
-        AddWindResist(i);
-        AddEarthResist(i);
+    public final void AddAllNaturalResistance(int value) {
+        if (value == 0) return;
+        final CSharedCreatureData data = WritableCreatureData();
+        synchronized (data) {
+            data.m_nFireResist += value;
+            data.m_nWaterResist += value;
+            data.m_nWindResist += value;
+            data.m_nEarthResist += value;
+        }
     }
 
     public final int GetMDefendAndConsumeErase() {
@@ -2641,37 +2713,71 @@ public class CCreature extends CWorldObject {
     }
 
     public final int GetAinEfficiency() {
-        return m_nAinEfficiency;
+        final CSharedCreatureData data = m_data;
+        return data == null ? 0 : data.m_nAinEfficiency;
     }
 
-    public final void AddAinEfficiency(int i) {
-        m_nAinEfficiency = CheckMDefendRange(m_nAinEfficiency + i, 0);
+    public final void AddAinEfficiency(int value) {
+        if (value == 0 || (value < 0 && m_data == null)) return;
+        final CSharedCreatureData data = WritableCreatureData();
+        synchronized (data) {
+            data.m_nAinEfficiency = CheckMDefendRange(data.m_nAinEfficiency + value, 0);
+        }
     }
 
-    public final void SetAinEfficiency(int i) {
-        m_nAinEfficiency = CheckMDefendRange(i, 0);
+    public final void SetAinEfficiency(int value) {
+        final int next = CheckMDefendRange(value, 0);
+        if (next == 0 && m_data == null) return;
+        final CSharedCreatureData data = WritableCreatureData();
+        synchronized (data) { data.m_nAinEfficiency = next; }
     }
 
-    public final void AddFouDmgUp(int v) {
-        m_nFouDamage += v;
-        if (m_nFouDamage < 0) m_nFouDamage = 0;
+    public final void AddFouDmgUp(int value) {
+        if (value == 0 || (value < 0 && m_data == null)) return;
+        final CSharedCreatureData data = WritableCreatureData();
+        synchronized (data) {
+            data.m_nFouDamage = Math.max(0, data.m_nFouDamage + value);
+        }
     }
 
     public final int GetFouDmgUp() {
-        return m_nFouDamage;
+        final CSharedCreatureData data = m_data;
+        return data == null ? 0 : data.m_nFouDamage;
     }
 
-    public final void AddPotionRecAmt(int v)  { m_nPotionRecoveryAmount += v; }
+    public final void AddPotionRecAmt(int value) {
+        if (value == 0) return;
+        final CSharedCreatureData data = WritableCreatureData();
+        synchronized (data) { data.m_nPotionRecoveryAmount += value; }
+    }
 
-    public final int  GetPotionRecAmt()        { return m_nPotionRecoveryAmount; }
+    public final int GetPotionRecAmt() {
+        final CSharedCreatureData data = m_data;
+        return data == null ? 0 : data.m_nPotionRecoveryAmount;
+    }
 
-    public final void AddPotionRecRate(int v) { m_nPotionRecoveryRate += v; }
+    public final void AddPotionRecRate(int value) {
+        if (value == 0) return;
+        final CSharedCreatureData data = WritableCreatureData();
+        synchronized (data) { data.m_nPotionRecoveryRate += value; }
+    }
 
-    public final int  GetPotionRecRate()      { return m_nPotionRecoveryRate; }
+    public final int GetPotionRecRate() {
+        final CSharedCreatureData data = m_data;
+        return data == null ? 0 : data.m_nPotionRecoveryRate;
+    }
 
-    public final void AddHealDefence(int v)   { m_nHealDefence += v; }
+    public final void AddHealDefence(int value) {
+        if (value == 0) return;
+        final CSharedCreatureData data = WritableCreatureData();
+        synchronized (data) { data.m_nHealDefence += value; }
+    }
 
-    public final int  GetHealDefence()        { return m_nHealDefence; }
+    public final int GetHealDefence() {
+        final CSharedCreatureData data = m_data;
+        return data == null ? 0 : data.m_nHealDefence;
+    }
+
 	// END direct resistance operations
 
 	private int m_nArmorDamageReduction;

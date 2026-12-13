@@ -13,6 +13,7 @@ import l1j.server.server.storage.CacheD;
 import l1j.server.server.templates.CItemConstInfo;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CItemFactory;
 import l1j.server.server.model.item.ItemTime;
 
 
@@ -48,6 +49,13 @@ public final class CCachedItem extends CPendingState {
 
     /** RS 한 행 → 아이템. 컬럼 매핑이 이 프로젝트에 이 메서드 하나에만 존재함. */
     static CItem Load(ResultSet rs) throws SQLException {
+        CItem item = LoadUnpublished(rs);
+        item.getLastStatus().updateAll();
+        return item;
+    }
+
+    /** The login reader initializes the saved rows as a single private batch. */
+    static CItem LoadUnpublished(ResultSet rs) throws SQLException {
         final int itemId = rs.getInt("item_id");
         CItemConstInfo template = CObjectDB.GetItem(itemId);
         if (template == null) {
@@ -59,9 +67,7 @@ public final class CCachedItem extends CPendingState {
             throw new SQLException("Invalid character_items count for item template " + itemId);
         }
 
-        CItem item = new CItem();
-        item.setId(rs.getInt("id"));
-        item.setItem(template);
+        CItem item = CItemFactory.Add(rs.getInt("id"), template);
         item.setCount(persistedCount);
         item.setEquipped(rs.getInt("Is_equipped") != 0);
         item.setEnchantLevel(rs.getInt("enchantlvl"));
@@ -80,7 +86,6 @@ public final class CCachedItem extends CPendingState {
         item.set_item_level(rs.getInt("item_level"));         // 특수 인챈트 시스템
         item.setHotel_Town(rs.getString("Hotel_Town"));       // 여관 리뉴얼
         l1j.server.server.model.character.companion.instance.CPetDB.readItemCard(rs, item);
-        item.getLastStatus().updateAll();
         return item;
     }
 
