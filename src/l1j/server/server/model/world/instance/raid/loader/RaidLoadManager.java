@@ -323,9 +323,9 @@ public class RaidLoadManager {
 		String column = "";
 		try{
 			_settings = new Properties();
-			InputStream is = new FileInputStream(new File(_fileName));
-			_settings.load(is);
-			is.close();
+			try (InputStream is = new FileInputStream(new File(_fileName))) {
+				_settings.load(is);
+			}
 			loadSystemConfig(_settings);
 			loadComboConfig(_settings);
 			loadSkillConfig(_settings);
@@ -439,19 +439,19 @@ public class RaidLoadManager {
 			MRS_SP_PRODUCT_DESTTIME		= Long.parseLong(settings.getProperty(column, "60000"));
 			
 			column	= "Fafu5ColorPearlId";
-			MRS_SP_5COLOR_PEARL_ID		= Integer.parseInt(settings.getProperty(column, "4039001"));
+			MRS_SP_5COLOR_PEARL_ID		= Integer.parseInt(settings.getProperty(column, "14212121"));
 
 			column	= "FafuMyst5ColorPearlId";
-			MRS_SP_MYST_5COLOR_PEARL_ID	= Integer.parseInt(settings.getProperty(column, "4039002"));
+			MRS_SP_MYST_5COLOR_PEARL_ID	= Integer.parseInt(settings.getProperty(column, "14212122"));
 			
 			column	= "FafuTornarId";
-			MRS_SP_TORNAR_ID			= Integer.parseInt(settings.getProperty(column, "4039003"));
+			MRS_SP_TORNAR_ID			= Integer.parseInt(settings.getProperty(column, "14212123"));
 			
 			column	= "FafuSael1Id";
-			MRS_SP_SAEL1_ID				= Integer.parseInt(settings.getProperty(column, "4039004"));
+			MRS_SP_SAEL1_ID				= Integer.parseInt(settings.getProperty(column, "14212124"));
 			
 			column	= "FafuSael2Id";
-			MRS_SP_SAEL2_ID				= Integer.parseInt(settings.getProperty(column, "4039005"));
+			MRS_SP_SAEL2_ID				= Integer.parseInt(settings.getProperty(column, "14212125"));
 			
 			column	= "ValakasReadyTime";
 			MRS_SP_VALAKAS_READY_TIME		= Long.parseLong(settings.getProperty(column, "60000")); 
