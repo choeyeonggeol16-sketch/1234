@@ -1,0 +1,30 @@
+== extra ==
+Dec 13, 2026 4:05:47 PM l1j.server.server.model.world.CWorldWork$ActorTimer abandon
+WARNING: Actor timer retry capacity exhausted id=12885757999
+
+== training ==
+Dec 13, 2026 4:06:28 PM l1j.server.server.model.Instance.CPet retireAfterTraining
+WARNING: Companion training retirement needs cleanup: 570059
+java.lang.IllegalStateException: injected training settlement interruption
+	at PetTrainingCheck$Source.tradeItem(PetTrainingCheck.java:26)
+	at l1j.server.server.model.Instance.CPet.do_drop_items(CPet.java:1577)
+	at l1j.server.server.model.Instance.CPet.finishRetirement(CPet.java:1739)
+	at l1j.server.server.model.Instance.CPet.retire(CPet.java:1725)
+	at l1j.server.server.model.Instance.CPet.retireAfterTraining(CPet.java:1454)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at PetTrainingCheck.run(PetTrainingCheck.java:62)
+	at PetTrainingCheck.main(PetTrainingCheck.java:85)
+
+Dec 13, 2026 4:06:47 PM l1j.server.server.model.Instance.CPet retireAfterTraining
+WARNING: Companion training retirement needs cleanup: 570059
+java.lang.IllegalStateException: injected training settlement interruption
+	at PetTrainingCheck$Source.tradeItem(PetTrainingCheck.java:26)
+	at l1j.server.server.model.Instance.CPet.do_drop_items(CPet.java:1577)
+	at l1j.server.server.model.Instance.CPet.finishRetirement(CPet.java:1731)
+	at l1j.server.server.model.Instance.CPet.retire(CPet.java:1717)
+	at l1j.server.server.model.Instance.CPet.retireAfterTraining(CPet.java:1454)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at PetTrainingCheck.run(PetTrainingCheck.java:62)
+	at PetTrainingCheck.main(PetTrainingCheck.java:85)

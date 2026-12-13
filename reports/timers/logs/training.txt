@@ -1,0 +1,6 @@
+after PetTrainingCheck
+OBSERVATION trainingTimerRejected=false delivered=1 retained=0
+PASS training cleanup, failed transfer and exhausted timer permits
+before PetTrainingCheck
+OBSERVATION trainingTimerRejected=true delivered=0 retained=1
+PASS training cleanup, failed transfer and exhausted timer permits

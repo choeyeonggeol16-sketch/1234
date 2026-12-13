@@ -1,0 +1,11 @@
+== DualTimerCheck ==
+OBSERVATION timerPermits=65535 outageMs=2300 observedAfterRecoveryMs=319
+OBSERVATION both-timers-refused destroyed=true transfer=[owner88] retained=0 discarded=[]
+PASS dual timer outage, restored admissions, source identity and ownership
+
+== PetCapacityCheck ==
+OBSERVATION petCapacityRetryQueued=1
+OBSERVATION petCapacityRetryStep=1
+OBSERVATION petCapacityDelivered=3
+OBSERVATION petCapacityStuck=0
+PASS timer exhaustion, repeated retirement requests, ordered delivery and collar guard checked

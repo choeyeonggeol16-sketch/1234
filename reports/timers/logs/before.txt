@@ -1,0 +1,40 @@
+== DualTimerCheck ==
+OBSERVATION timerPermits=65535 outageMs=2300 observedAfterRecoveryMs=12006
+OBSERVATION both-timers-refused destroyed=false transfer=[] retained=1 discarded=[]
+PASS dual timer outage, restored admissions, source identity and ownership
+
+== before / DualTimerCheck stderr ==
+Dec 13, 2026 4:03:23 PM l1j.server.server.model.Instance.CSummon scheduleSummonTimer
+WARNING: Both summon timers unavailable id=268435457 timer=1398099282
+java.util.concurrent.RejectedExecutionException: World timer unavailable
+	at l1j.server.server.model.world.CWorldWork.scheduleRequiredOnWorldClock(CWorldWork.java:40)
+	at l1j.server.server.model.Instance.CSummon.scheduleSummonTimer(CSummon.java:232)
+	at l1j.server.server.model.Instance.CSummon.retryDeathReturn(CSummon.java:395)
+	at l1j.server.server.model.Instance.CSummon.finishSummonDeath(CSummon.java:374)
+	at l1j.server.server.model.Instance.CSummon.onDeath(CSummon.java:322)
+	at l1j.server.server.model.Instance.CSummon.TimerExpired(CSummon.java:269)
+	at DualTimerCheck.exercise(DualTimerCheck.java:73)
+	at DualTimerCheck.main(DualTimerCheck.java:129)
+
+== PetCapacityCheck ==
+OBSERVATION petCapacityRetryQueued=0
+OBSERVATION petCapacityRetryStep=5
+OBSERVATION petCapacityDelivered=1
+OBSERVATION petCapacityStuck=1
+PASS timer exhaustion, repeated retirement requests, ordered delivery and collar guard checked
+
+== before / PetCapacityCheck stderr ==
+Dec 13, 2026 4:03:46 PM l1j.server.server.model.Instance.CPet retryLootRemoval
+WARNING: Companion loot retry unavailable 570041
+Dec 13, 2026 4:03:46 PM l1j.server.server.model.Instance.CPet retryLootRemoval
+WARNING: Companion loot retry unavailable 570041
+Dec 13, 2026 4:03:46 PM l1j.server.server.model.Instance.CPet retryLootRemoval
+WARNING: Companion loot retry unavailable 570041
+Dec 13, 2026 4:03:46 PM l1j.server.server.model.Instance.CPet retryLootRemoval
+WARNING: Companion loot retry unavailable 570041
+Dec 13, 2026 4:03:46 PM l1j.server.server.model.Instance.CPet retryLootRemoval
+WARNING: Companion loot retry unavailable 570041
+Dec 13, 2026 4:03:46 PM l1j.server.server.model.Instance.CPet retryLootRemoval
+WARNING: Companion loot retry unavailable 570041
+Dec 13, 2026 4:03:46 PM l1j.server.server.model.Instance.CPet retryLootRemoval
+WARNING: Companion loot retry unavailable 570041

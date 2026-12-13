@@ -1,0 +1,16 @@
+after PetDeadlineLiveCheck
+OBSERVATION elapsedMs=60275 unavailableMs=10000
+PASS real 60-second deadline, no manual callbacks, world and collar released
+after ActorTimerQueueCheck
+PASS discard plus null and four rejections produced exactly one delivery
+PASS neither queued nor admitted timer fired on a reused numeric ID
+PASS 8192 pending, one overflow, 64 stale entries processed per maintenance tick
+PASS shutdown released 100 pending operations, new requests rejected and no permits leaked
+after PetDeathClockCheck
+OBSERVATION petDeathTimerRejected=0
+OBSERVATION petDeathTimerRestored=1
+PASS death deadline admission, repeated death and resurrection guard checked
+before PetDeathClockCheck
+OBSERVATION petDeathTimerRejected=1
+OBSERVATION petDeathTimerRestored=0
+PASS death deadline admission, repeated death and resurrection guard checked
