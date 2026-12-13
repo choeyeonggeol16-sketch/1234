@@ -1,0 +1,6 @@
+PASS javap -public retained 1648 public types and 20170 members
+Added 1 public types and 3 public members
++ public final class l1j.server.server.model.character.combat.arena.dogfight.history.DogFightTicketIdManager$TicketStorageException extends java.lang.IllegalStateException {
++ public class l1j.server.server.model.character.combat.arena.dogfight.history.DogFightTicketIdManager { public static boolean CanRestore(int);
++ public class l1j.server.server.model.character.combat.arena.dogfight.history.DogFightTicketIdManager { public static java.lang.String GetTicketName(int);
++ public final class l1j.server.server.datatables.CObjectDB$ItemData { public void SettleDogFightTicket(l1j.server.server.templates.CItemConstInfo, boolean);

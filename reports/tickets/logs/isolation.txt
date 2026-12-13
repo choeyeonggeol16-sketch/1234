@@ -1,0 +1,9 @@
+== after TicketIsolationCheck ==
+PASS static definitions=109 storageTables=6 kept=654
+PASS last 20 IDs accepted, 19 refused without cursor advance
+PASS paused DB refresh, readers=4 iterations=100000 GetItem=500000 poolRequests=0
+PASS full refresh, one unavailable table retained prior snapshot, retry published changes
+PASS retirement before sale, stale release, sale before retirement
+PASS failed single and batch unpublished, round unchanged, retry scheduled >=30s and cancelled, cursor recovered
+PASS explicit legacy ticket registration
+PASS completed isolation

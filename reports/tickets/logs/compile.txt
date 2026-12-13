@@ -1,0 +1,2 @@
+PASS compiled 4 checks and isolated synchronous storage fixture
+PASS completed compile

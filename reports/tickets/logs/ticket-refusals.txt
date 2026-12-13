@@ -1,0 +1,1 @@
+refusals=200 retainedOnRefusal=0 sold=200 retainedOnMerge=0 totalLeft=0

@@ -1,0 +1,59 @@
+== before DogFightCompatibilityCheck before empty ==
+empty initial=12000000 firstRoundReload=2 next=12000002
+PASS before empty
+== before DogFightCompatibilityCheck before boot ==
+bugRace last=11999999 next=12000000
+ordinary templates=8100003,9000241,9977998,30001111 kept=4/24
+initRace before manager representativeRows=1/6 templates=1/6 bugRaceRows=1/6
+PASS before boot
+== before DogFightCompatibilityCheck before manager ==
+manager boot tables=6 live=6 duplicateRows=2 range=[12000000,12000100)
+external restored=12000007 unowned=refused future=refused oldWinner=2628 loser=0 cap=2147483647
+reload beforeExplicitUpdate historicalAndSessionVisible=0/5
+reload carriedName=preserved beforeSave=3 historical=7 next=12000103 roundWinner=12000100 dividend=1.95 payout=9750
+reload saved=1 unsaved=2 removedHistorical=1 historicalPayout=2628
+sale won=3 lost=2 activeExcluded=1 credited=2628 duplicateCredit=0
+batch reload=1 restored=24000 saved=2 allTemplatesDelta=24009 etcItemsDelta=24009
+batch reload=2 restored=24000 saved=2 allTemplatesDelta=24009 etcItemsDelta=24009
+fresh manager persistedBatch=2 retiredBatch=23998 nextId=12024103
+PASS before manager
+== before DogFightCompatibilityCheck before collision ==
+reserved=30001111 singleId=n/a pair=30001110,30001111 staticAfterReload=false followingRound=30001112,30001113
+PASS before collision
+== before DogFightCompatibilityCheck before single ==
+reserved=30001111 singleId=30001111 pair=30001112,30001113 staticAfterReload=false followingRound=30001114,30001115
+PASS before single
+== before DogFightCompatibilityCheck before purchase ==
+purchase count=3 cost=1500 historyRow=52 soldName=preserved unsoldName=original
+postSettlement reloadGeneric=2 heldName=preserved redeemed=2634
+PASS before purchase
+== after DogFightCompatibilityCheck after empty ==
+empty initial=12000000 firstRoundReload=2 next=12000002
+PASS after empty
+== after DogFightCompatibilityCheck after boot ==
+bugRace last=11999999 next=exhausted
+ordinary templates=8100003,9000241,9977998,30001111 kept=24/24
+initRace before manager representativeRows=6/6 templates=6/6 bugRaceRows=1/6
+PASS after boot
+== after DogFightCompatibilityCheck after manager ==
+manager boot tables=6 live=6 duplicateRows=2 range=[12000000,12000100)
+external restored=12000007 unowned=refused future=refused oldWinner=2628 loser=0 cap=2147483647
+reload beforeExplicitUpdate historicalAndSessionVisible=5/5
+reload carriedName=preserved beforeSave=3 historical=7 next=12000103 roundWinner=12000100 dividend=1.95 payout=9750
+reload saved=1 unsaved=2 removedHistorical=1 historicalPayout=2628
+sale won=3 lost=2 activeExcluded=1 credited=2628 duplicateCredit=0
+batch reload=1 restored=24000 saved=2 allTemplatesDelta=0 etcItemsDelta=0
+batch reload=2 restored=24000 saved=2 allTemplatesDelta=0 etcItemsDelta=0
+fresh manager persistedBatch=2 retiredBatch=23998 nextId=12024103
+PASS after manager
+== after DogFightCompatibilityCheck after collision ==
+reserved=30001111 singleId=n/a pair=30001110,30001112 staticAfterReload=true followingRound=30001113,30001114
+PASS after collision
+== after DogFightCompatibilityCheck after single ==
+reserved=30001111 singleId=30001112 pair=30001113,30001114 staticAfterReload=true followingRound=30001115,30001116
+PASS after single
+== after DogFightCompatibilityCheck after purchase ==
+purchase count=3 cost=1500 historyRow=52 soldName=preserved unsoldName=generic
+postSettlement reloadGeneric=2 heldName=preserved redeemed=2634
+PASS after purchase
+PASS completed compat

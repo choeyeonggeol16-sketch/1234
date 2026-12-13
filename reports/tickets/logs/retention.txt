@@ -1,0 +1,37 @@
+== before TicketRetentionCheck before ==
+mode=before unsold=24000 static_all=6185->30185 static_etc=4418->28418 static_slots=48000 static_unique=24000 cleared_templates=0 cleared_names=0 heap_delta_bytes=7450424
+PASS all-id lookup, copied attributes, duplicate ID replacement, detached CItem retention and 2/4-corner names
+== before TicketCancelCheck before ==
+mode=before cancelled=8000 two_corner=4000 four_corner=4000 unsold=24000 static_all=6185->30185 static_etc=4418->28418 cleared_templates=0 cleared_names=0 visible=24000 visible_after_reload=24000 retained_after_scan=24000 retained_after_reload_scan=24000 heap_delta_bytes=8720232
+PASS active names, cancelled rounds, persisted ID, no purchases, no settlement, lookup and reload
+== after TicketRetentionCheck after ==
+mode=after unsold=24000 static_all=6185->6185 static_etc=4418->4418 static_slots=0 static_unique=0 cleared_templates=24000 cleared_names=0 heap_delta_bytes=1877152
+PASS all-id lookup, copied attributes, duplicate ID replacement, detached CItem retention and 2/4-corner names
+== after TicketCancelCheck after ==
+mode=after cancelled=8000 two_corner=4000 four_corner=4000 unsold=24000 static_all=6185->6185 static_etc=4418->4418 cleared_templates=24000 cleared_names=24000 visible=24000 visible_after_reload=24000 retained_after_scan=128 retained_after_reload_scan=128 heap_delta_bytes=-3872
+PASS active names, cancelled rounds, persisted ID, no purchases, no settlement, lookup and reload
+== after TicketRetentionCheck after ==
+mode=after unsold=24000 static_all=6185->6185 static_etc=4418->4418 static_slots=0 static_unique=0 cleared_templates=24000 cleared_names=0 heap_delta_bytes=1877152
+PASS all-id lookup, copied attributes, duplicate ID replacement, detached CItem retention and 2/4-corner names
+== after TicketCancelCheck after ==
+mode=after cancelled=8000 two_corner=4000 four_corner=4000 unsold=24000 static_all=6185->6185 static_etc=4418->4418 cleared_templates=24000 cleared_names=24000 visible=24000 visible_after_reload=24000 retained_after_scan=128 retained_after_reload_scan=128 heap_delta_bytes=-3784
+PASS active names, cancelled rounds, persisted ID, no purchases, no settlement, lookup and reload
+== before TicketRetentionCheck before ==
+mode=before unsold=24000 static_all=6185->30185 static_etc=4418->28418 static_slots=48000 static_unique=24000 cleared_templates=0 cleared_names=0 heap_delta_bytes=7450424
+PASS all-id lookup, copied attributes, duplicate ID replacement, detached CItem retention and 2/4-corner names
+== before TicketCancelCheck before ==
+mode=before cancelled=8000 two_corner=4000 four_corner=4000 unsold=24000 static_all=6185->30185 static_etc=4418->28418 cleared_templates=0 cleared_names=0 visible=24000 visible_after_reload=24000 retained_after_scan=24000 retained_after_reload_scan=24000 heap_delta_bytes=8720144
+PASS active names, cancelled rounds, persisted ID, no purchases, no settlement, lookup and reload
+== before TicketRetentionCheck before ==
+mode=before unsold=24000 static_all=6185->30185 static_etc=4418->28418 static_slots=48000 static_unique=24000 cleared_templates=0 cleared_names=0 heap_delta_bytes=7450424
+PASS all-id lookup, copied attributes, duplicate ID replacement, detached CItem retention and 2/4-corner names
+== before TicketCancelCheck before ==
+mode=before cancelled=8000 two_corner=4000 four_corner=4000 unsold=24000 static_all=6185->30185 static_etc=4418->28418 cleared_templates=0 cleared_names=0 visible=24000 visible_after_reload=24000 retained_after_scan=24000 retained_after_reload_scan=24000 heap_delta_bytes=8720144
+PASS active names, cancelled rounds, persisted ID, no purchases, no settlement, lookup and reload
+== after TicketRetentionCheck after ==
+mode=after unsold=24000 static_all=6185->6185 static_etc=4418->4418 static_slots=0 static_unique=0 cleared_templates=24000 cleared_names=0 heap_delta_bytes=1877152
+PASS all-id lookup, copied attributes, duplicate ID replacement, detached CItem retention and 2/4-corner names
+== after TicketCancelCheck after ==
+mode=after cancelled=8000 two_corner=4000 four_corner=4000 unsold=24000 static_all=6185->6185 static_etc=4418->4418 cleared_templates=24000 cleared_names=24000 visible=24000 visible_after_reload=24000 retained_after_scan=128 retained_after_reload_scan=128 heap_delta_bytes=-4048
+PASS active names, cancelled rounds, persisted ID, no purchases, no settlement, lookup and reload
+PASS completed retention

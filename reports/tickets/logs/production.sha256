@@ -1,0 +1,6 @@
+c5a3e152f4cd3447364443c07c28abe6c837789792d1dda8178d0397603dbc0a  src/l1j/server/server/datatables/CObjectDB.java
+e1aa741e13a8cceabb87da04591f2096f69a6e2e789a13e3bf76f489e436f013  src/l1j/server/server/model/character/combat/arena/dogfight/game/DogFightGameManager.java
+278d6aeb1d8b3133199caea0786c1fed96ef25f07e301838563bbecca89fe25b  src/l1j/server/server/model/character/combat/arena/dogfight/history/DogFightHistory.java
+1bade9b21f1d012e2e29620d69c1a7b3aec77b376148632ac076c75a7fca848f  src/l1j/server/server/model/character/combat/arena/dogfight/history/DogFightHistoryInfo.java
+c23d716778f6082b5b7e32bde4c55eda6ca1988f6c4f0ccaf9d390e45bd9d1aa  src/l1j/server/server/model/character/combat/arena/dogfight/history/DogFightTicketIdManager.java
+d8f60f0d68d81e9e526605f189a6ba9022fd6262b9655989179cb59486d1343f  src/l1j/server/server/model/world/event/bugrace/CBugRace.java
