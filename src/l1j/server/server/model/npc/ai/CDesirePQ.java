@@ -99,7 +99,8 @@ public final class CDesirePQ {
     private static final int PAYLOAD_WORDS = 3;
     private int[] payload;
     private int immediateAttackMoveType;
-    private int immediateAttackFlag;
+    private boolean immediateAttackFlag;
+    private boolean releasedThisPeriod;
     private int immediateAttackEffectPointBits;
     private int immediateAttackOffset;
 
@@ -488,7 +489,7 @@ public final class CDesirePQ {
         if (desireValue == IMMEDIATE_VALUE) {
             addValue(PS_ATTACK, id, desireValue, nowMs);
             immediateAttackMoveType = moveType;
-            immediateAttackFlag = flag ? 1 : 0;
+            immediateAttackFlag = flag;
             immediateAttackEffectPointBits = Float.floatToRawIntBits(boost);
             immediateAttackOffset = levelDifference;
             return true;
@@ -567,7 +568,7 @@ public final class CDesirePQ {
     public static boolean activeAttackFlag(final CMonster npc) {
         final CDesirePQ pq = npc != null ? npc._desirePQ : null;
         if (pq == null || pq.activeState != PS_ATTACK) return false;
-        if (pq.activeImmediate) return pq.immediateAttackFlag != 0;
+        if (pq.activeImmediate) return pq.immediateAttackFlag;
         final int i = pq.findKey(PS_ATTACK, pq.activeTargetId);
         return i >= 0 && pq.slotTags != null && (pq.slotTags[i] & FORCE_ATTACK) != 0;
     }
@@ -1531,6 +1532,10 @@ public final class CDesirePQ {
 
         // Retail checks the 5000ms gate and performs one Decay pass.
         lastDecayAt = nowMs;
+        // If the queue filled and drained repeatedly, give its arrays back
+        // at this gate only when it is still idle. Never arm another timer.
+        releasedThisPeriod = false;
+        if (slotTags != null && size == 1) releaseIdleStorage();
 
         if (slotTags == null) {
             if (size != 0) {
@@ -1660,8 +1665,8 @@ public final class CDesirePQ {
         immediateState = 0;
         immediateTargetId = 0;
         immediateSkillId = 0;
-        immediateAttackMoveType = immediateAttackFlag =
-                immediateAttackEffectPointBits = immediateAttackOffset = 0;
+        immediateAttackFlag = false;
+        immediateAttackMoveType = immediateAttackEffectPointBits = immediateAttackOffset = 0;
         if (activeImmediate) {
             activeImmediate = false;
             activeState = -1;
@@ -1711,7 +1716,13 @@ public final class CDesirePQ {
         targetIds[last] = 0;
         values[last] = 0.0f;
 
-        if (size == 1 && slotTags.length >= RELEASE_IDLE_CAPACITY && stateAt(0) == PS_MOVE_AROUND) {
+        if (size == 1 && !releasedThisPeriod) releaseIdleStorage();
+    }
+
+    // Limit release to one per decay period. A second burst in the same
+    // period keeps its allocation until the next idle check.
+    private void releaseIdleStorage() {
+        if (slotTags.length >= RELEASE_IDLE_CAPACITY && stateAt(0) == PS_MOVE_AROUND) {
             // Only the patrol remains. The immediate slot, active key, parameters
             // and decay clock belong to this queue and must survive the drain.
             inlineState = PS_MOVE_AROUND;
@@ -1719,6 +1730,7 @@ public final class CDesirePQ {
             inlineValue = values[0];
             inlineBoosted = false;
             heapDirty = false;
+            releasedThisPeriod = true;
             slotTags = null;
             targetIds = null;
             values = null;
