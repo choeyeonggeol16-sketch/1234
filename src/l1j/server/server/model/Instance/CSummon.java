@@ -228,14 +228,10 @@ public class CSummon extends CNPC {
         // generation crosses the timer boundary, never the owner or summon.
         final long identity = CWorld.getInstance().smartIdOf(this);
         if (identity == 0L) return;
-        try {
-            CWorldWork.scheduleRequiredOnWorldClock(() -> {
-                if (CWorld.getInstance().findObjectBySmartId(identity) instanceof CSummon summon)
-                    summon.TimerExpired(timer, generation);
-            }, delay);
-        } catch (RejectedExecutionException closed) {
-            LOG.log(Level.WARNING, "Both summon timers unavailable id=" + getId() + " timer=" + timer, closed);
-        }
+        CWorldWork.scheduleActorTimer(identity, delay, sid -> {
+            if (CWorld.getInstance().findObjectBySmartId(sid) instanceof CSummon summon)
+                summon.TimerExpired(timer, generation);
+        }, null);
     }
 
 	@Override

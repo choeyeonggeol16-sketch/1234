@@ -178,6 +178,11 @@ public final class CGameTime {
     }
 
     private static void maintainWorld() {
+        try {
+            CWorldWork.retryActorTimers();
+        } catch (RuntimeException | LinkageError failure) {
+            LOG.log(Level.WARNING, "Actor timer retry maintenance failed", failure);
+        }
         CEventManager.getInstance().RetryTimers();
         CDoor.RetryPending();
         try {

@@ -1454,7 +1454,7 @@ public class CPet extends CNPC{
             retire(false, save);
         } catch (RuntimeException failure) {
             COMPANION_LOG.log(Level.WARNING, "Companion training retirement needs cleanup: " + getId(), failure);
-            if (retirementCleanupPending) CWorldWork.scheduleRequired(this::deleteMe, 100L);
+            if (retirementCleanupPending) scheduleLootRetry(100L);
         }
     }
 
@@ -1594,25 +1594,33 @@ public class CPet extends CNPC{
     // generation only, so a replacement pet with the same numeric ID is safe.
     private void retryLootRemoval() {
         if (lootRetryQueued) return;
-        final long identity = CWorld.getInstance().smartIdOf(this);
-        if (identity == 0L) return;
         final long delay = 250L << lootRetryStep;
         if (lootRetryStep < 5) lootRetryStep++;
+        scheduleLootRetry(delay);
+    }
+
+    private void scheduleLootRetry(long delay) {
+        if (lootRetryQueued) return;
+        final long identity = CWorld.getInstance().smartIdOf(this);
+        if (identity == 0L) return;
         lootRetryQueued = true;
-        if (CWorldWork.schedule(() -> {
-            if (CWorld.getInstance().findObjectBySmartId(identity) instanceof CPet pet) {
-                synchronized (pet) {
-                    pet.lootRetryQueued = false;
-                    if (pet.retirementCleanupPending && !pet.isDestroyed()) pet.deleteMe();
-                }
-            }
-        }, delay, () -> {
-            if (CWorld.getInstance().findObjectBySmartId(identity) instanceof CPet pet)
+        CWorldWork.scheduleActorTimer(identity, delay, CPet::runLootRetry, CPet::abandonLootRetry);
+    }
+
+    private static void runLootRetry(long identity) {
+        final CWorld world = CWorld.getInstance();
+        if (world.findObjectBySmartId(identity) instanceof CPet pet) {
+            synchronized (pet) {
+                if (world.findObjectBySmartId(identity) != pet || !pet.lootRetryQueued) return;
                 pet.lootRetryQueued = false;
-        }) == null) {
-            lootRetryQueued = false;
-            COMPANION_LOG.warning("Companion loot retry unavailable " + getId());
+                if (pet.retirementCleanupPending && !pet.isDestroyed()) pet.deleteMe();
+            }
         }
+    }
+
+    private static void abandonLootRetry(long identity) {
+        if (CWorld.getInstance().findObjectBySmartId(identity) instanceof CPet pet)
+            pet.lootRetryQueued = false;
     }
     
     public void do_pink_name(){
@@ -1667,15 +1675,15 @@ public class CPet extends CNPC{
                 SC_COMPANION_STATUS_NOTI.send(m_master, this, CompanionUpdateFlag.UPDATE_ALL);
         } finally {
             DeathFinished(false);
-            // Keep the existing 60-second one-shot worker: removal persists
-            // companion/inventory data, so it must not block the NPC owner.
-            CWorldWork.scheduleRequired(() -> {
-                if (!CWorld.getInstance().contains_companion(getId())
-                        || !ClaimDeathRemoval(lifeEpoch, smartId)) return;
-                // Delete this exact companion, never whatever the master
-                // happens to have summoned when the old deadline expires.
-                deleteMe();
-            }, 60000);
+            // A revived or replaced pet must not inherit this death deadline.
+            if (smartId != 0L) {
+                CWorldWork.scheduleActorTimer(smartId, 60_000L, sid -> {
+                    final CWorld world = CWorld.getInstance();
+                    if (world.findObjectBySmartId(sid) instanceof CPet pet
+                            && world.contains_companion(pet.getId())
+                            && pet.ClaimDeathRemoval(lifeEpoch, sid)) pet.deleteMe();
+                }, null);
+            }
         }
     }
 
@@ -1739,6 +1747,7 @@ public class CPet extends CNPC{
                 COMPANION_LOG.log(Level.WARNING, "Companion effect cleanup failed " + getId(), failure);
             }
             super.deleteMe();
+            lootRetryQueued = false;
         } catch (LootPending busy) {
             retirementCleanupPending = true;
             retryLootRemoval();
