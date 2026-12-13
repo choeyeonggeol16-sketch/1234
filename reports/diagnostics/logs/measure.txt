@@ -1,0 +1,43 @@
+== after ProfileLoad main ==
+OBSERVATION mode=unhooked cpuNsPerOperation=[1128.6210174560547, 1256.353759765625, 952.2224273681641, 1332.0677947998047, 1143.92578125, 1188.2978973388672, 931.0829772949219, 1369.3938598632812, 1626.7310028076172, 1316.3885803222656, 1239.487564086914, 1519.0149688720703] medianNs=1247.92 pairedDeltaNs=0.00 allocatedBytesPerBlock=[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+OBSERVATION mode=disabled cpuNsPerOperation=[1181.8600769042969, 1321.4364013671875, 1047.4981842041016, 1274.1017608642578, 1131.383544921875, 1058.4949798583984, 2376.0520935058594, 1123.0016479492188, 1353.2302856445312, 1839.005126953125, 1157.2513427734375, 1318.1379852294922] medianNs=1227.98 pairedDeltaNs=-35.25 allocatedBytesPerBlock=[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+OBSERVATION mode=enabled cpuNsPerOperation=[1416.268814086914, 1104.3053894042969, 1076.6461791992188, 1167.3638305664062, 1134.6252746582031, 1368.8824615478516, 1130.9216003417969, 1408.9012756347656, 1896.8734283447266, 1272.6326293945312, 1240.078842163086, 1088.5489654541016] medianNs=1203.72 pairedDeltaNs=20.05 allocatedBytesPerBlock=[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+OBSERVATION samplesPerBlock=1022..1022
+PASS identical 32-candidate filter, 6 warmups and 12 order-balanced blocks per mode, 65536 calls per block
+== before WorldCounterLoad main ==
+OBSERVATION world registerRetire calls=120000 cpuNsPerPair=154 allocatedBytesTotal=0
+OBSERVATION world mapEnterLeave calls=120000 cpuNsPerPair=268 allocatedBytesTotal=0
+OBSERVATION world registerEnterLeaveRetire calls=120000 cpuNsPerPair=546 allocatedBytesTotal=0
+PASS registration, membership and combined cycles
+== after WorldCounterLoad main ==
+OBSERVATION world registerRetire calls=120000 cpuNsPerPair=264 allocatedBytesTotal=0
+OBSERVATION world mapEnterLeave calls=120000 cpuNsPerPair=306 allocatedBytesTotal=0
+OBSERVATION world registerEnterLeaveRetire calls=120000 cpuNsPerPair=534 allocatedBytesTotal=0
+PASS registration, membership and combined cycles
+== before GameplayCheck main ==
+OBSERVATION gameplay off sets=4096 cpuNsPerSet=2034 bytesPerSet=0
+PASS AI wheel dispatch, rejected step, skill dispatch, immune target, nested hits and exception propagation
+== after GameplayCheck main ==
+OBSERVATION gameplay off sets=4096 cpuNsPerSet=2613 bytesPerSet=0
+PASS AI wheel dispatch, rejected step, skill dispatch, immune target, nested hits and exception propagation
+OBSERVATION gameplay on sets=4096 cpuNsPerSet=1307 bytesPerSet=0
+PASS template and skill keys, AI dispatch delay, exact call counts and no recording after stop
+== before NetworkCheck baseline ==
+OBSERVATION network baseline steps=100000 cpuNsPerStep=254 allocatedBytesPerBlock=0
+== after NetworkCheck measure ==
+PASS pending reservations, paused reads, drained exclusion and partial report
+PASS bounded socket rows, approximate bytes and pool report without owner access
+PASS incoming and outgoing opcodes, framed bytes, packed actions, reset and malformed pack
+OBSERVATION network inactive steps=100000 cpuNsPerStep=98 allocatedBytesPerBlock=0
+OBSERVATION network capture steps=100000 cpuNsPerStep=284 allocatedBytesPerBlock=0
+OBSERVATION network stopped steps=100000 cpuNsPerStep=147 allocatedBytesPerBlock=0
+== before QueryLoad off ==
+OBSERVATION H2 profile=off callsPerPass=1024 measuredPasses=7 measuredWrappers=0 cpuNsPerCall=12642 bytesPerCall=1310
+PASS H2 checkout, prepare, bind, execute, read, release, 12288 calls
+== after QueryLoad off ==
+OBSERVATION H2 profile=off callsPerPass=1024 measuredPasses=7 measuredWrappers=0 cpuNsPerCall=3123 bytesPerCall=1310
+PASS H2 checkout, prepare, bind, execute, read, release, 12288 calls
+== after QueryLoad on ==
+OBSERVATION H2 profile=on callsPerPass=1024 measuredPasses=7 measuredWrappers=21 cpuNsPerCall=4859 bytesPerCall=1310
+PASS H2 checkout, prepare, bind, execute, read, release, 12288 calls
+PASS completed measure

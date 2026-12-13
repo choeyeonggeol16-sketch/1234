@@ -1,0 +1,77 @@
+PASS only these 15 existing declarations changed, all to volatile
+  public static volatile java.awt.List iplist;
+  public static volatile java.awt.List userlist;
+  public static volatile javax.swing.JLabel first;
+  public static volatile javax.swing.JLabel label2;
+  public static volatile javax.swing.JLabel stime;
+  public static volatile javax.swing.JTextArea txtClanChat;
+  public static volatile javax.swing.JTextArea txtEnchant;
+  public static volatile javax.swing.JTextArea txtGlobalChat;
+  public static volatile javax.swing.JTextArea txtHistory;
+  public static volatile javax.swing.JTextArea txtPartyChat;
+  public static volatile javax.swing.JTextArea txtPickup;
+  public static volatile javax.swing.JTextArea txtShop;
+  public static volatile javax.swing.JTextArea txtTrade;
+  public static volatile javax.swing.JTextArea txtWarehouse;
+  public static volatile javax.swing.JTextArea txtWhisper;
+PASS javap -public retained 1642 public types and 20113 members
+Added 6 public types and 53 public members
++ public final class l1j.server.diagnostics.CCrashReport {
++ public final class l1j.server.diagnostics.CNetworkReport {
++ public final class l1j.server.diagnostics.CProfile {
++ public final class l1j.server.diagnostics.CQueryStat {
++ public final class l1j.server.diagnostics.CReport {
++ public final class l1j.server.diagnostics.CWorldReport {
++ public class l1j.server.Server { public static java.lang.String ReportBufferPool();
++ public class l1j.server.Server { public static java.lang.String ReportPacketBufferUsage();
++ public class l1j.server.Server { public static long GetSleepCount();
++ public class l1j.server.Server { public static long[][] ReportSocket(int);
++ public final class l1j.server.diagnostics.CCrashReport { public static java.lang.String GetLastReport();
++ public final class l1j.server.diagnostics.CCrashReport { public static java.lang.String ReportStatus();
++ public final class l1j.server.diagnostics.CCrashReport { public static java.lang.String SaveReport(java.lang.String) throws java.io.IOException;
++ public final class l1j.server.diagnostics.CCrashReport { public static synchronized void Init();
++ public final class l1j.server.diagnostics.CCrashReport { public static void OnException(java.lang.Thread, java.lang.Throwable);
++ public final class l1j.server.diagnostics.CNetworkReport { public static java.lang.String ReportPacketBufferUsage();
++ public final class l1j.server.diagnostics.CProfile { public static boolean IsActive();
++ public final class l1j.server.diagnostics.CProfile { public static final int AI;
++ public final class l1j.server.diagnostics.CProfile { public static final int ATTACK;
++ public final class l1j.server.diagnostics.CProfile { public static final int DB_WAIT;
++ public final class l1j.server.diagnostics.CProfile { public static final int MOVE;
++ public final class l1j.server.diagnostics.CProfile { public static final int RECEIVE;
++ public final class l1j.server.diagnostics.CProfile { public static final int SEND;
++ public final class l1j.server.diagnostics.CProfile { public static final int SKILL;
++ public final class l1j.server.diagnostics.CProfile { public static int GetRemainingSeconds();
++ public final class l1j.server.diagnostics.CProfile { public static java.lang.String ReportProfile();
++ public final class l1j.server.diagnostics.CProfile { public static long Begin(int);
++ public final class l1j.server.diagnostics.CProfile { public static long GetEpoch();
++ public final class l1j.server.diagnostics.CProfile { public static synchronized boolean ResetProfile();
++ public final class l1j.server.diagnostics.CProfile { public static synchronized boolean StartProfile();
++ public final class l1j.server.diagnostics.CProfile { public static synchronized java.lang.String StopProfile();
++ public final class l1j.server.diagnostics.CProfile { public static synchronized void CancelProfile(long);
++ public final class l1j.server.diagnostics.CProfile { public static void End(int, int, long, int);
++ public final class l1j.server.diagnostics.CProfile { public static void End(int, int, long, int, int);
++ public final class l1j.server.diagnostics.CProfile { public static void Failed(int, int, long);
++ public final class l1j.server.diagnostics.CQueryStat { public static boolean TakeSample(long);
++ public final class l1j.server.diagnostics.CQueryStat { public static int QueryId(java.lang.String);
++ public final class l1j.server.diagnostics.CQueryStat { public static java.lang.String QsReport();
++ public final class l1j.server.diagnostics.CQueryStat { public static void BindPoolReport(java.util.function.Supplier<java.lang.String>);
++ public final class l1j.server.diagnostics.CQueryStat { public static void RecordQuery(long, int, long, boolean);
++ public final class l1j.server.diagnostics.CQueryStat { public static void ResetQsData(long);
++ public final class l1j.server.diagnostics.CReport { public static java.lang.String GetGCStatus();
++ public final class l1j.server.diagnostics.CReport { public static java.lang.String ReportInstance();
++ public final class l1j.server.diagnostics.CReport { public static java.lang.String ReportMemory();
++ public final class l1j.server.diagnostics.CReport { public static java.lang.String ReportPacketBufferUsage();
++ public final class l1j.server.diagnostics.CWorldReport { public static java.lang.String GetNpcCount();
++ public final class l1j.server.diagnostics.CWorldReport { public static java.lang.String ReportClassWorkDelta(long[]);
++ public final class l1j.server.diagnostics.CWorldReport { public static java.lang.String ReportClassWorkDelta(long[], long[]);
++ public final class l1j.server.diagnostics.CWorldReport { public static java.lang.String ReportClassWorkRefCount();
++ public final class l1j.server.diagnostics.CWorldReport { public static long[] GetClassWork();
++ public final class l1j.server.server.model.CWorld { public static java.lang.String GetNpcCount();
++ public final class l1j.server.server.model.CWorld { public static java.lang.String ReportClassWorkDelta(long[], long[]);
++ public final class l1j.server.server.model.CWorld { public static java.lang.String ReportDistribution();
++ public final class l1j.server.server.model.CWorld { public static long[] GetClassWork();
++ public final class l1j.server.server.model.network.core.connection.CIOServer implements java.lang.AutoCloseable,l1j.server.server.model.network.core.connection.CUserSocket$Closed { public java.lang.String ReportBufferPool();
++ public final class l1j.server.server.model.network.core.connection.CIOServer implements java.lang.AutoCloseable,l1j.server.server.model.network.core.connection.CUserSocket$Closed { public java.lang.String ReportPacketBufferUsage();
++ public final class l1j.server.server.model.network.core.connection.CIOServer implements java.lang.AutoCloseable,l1j.server.server.model.network.core.connection.CUserSocket$Closed { public long[][] ReportSocket(int);
++ public final class l1j.server.server.model.network.thread.CIOThreadCallback { public long GetSleepCount();
++ public final class l1j.server.server.model.npc.ai.CNPCServer { public static int GetScheduledCount();

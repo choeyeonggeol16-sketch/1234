@@ -1,0 +1,5 @@
+original test before 26eb31cfb36b0d8419a08cc527c8e5c5292e869bc876950fc5dc6ca44a536b75
+original test after 26eb31cfb36b0d8419a08cc527c8e5c5292e869bc876950fc5dc6ca44a536b75
+GMT-13 calendar probe before 67e54f590e17fe839ff4c03cbd1298330e6f1b7334e17e02c9b0e438ba4f5b61
+GMT-13 calendar probe after 67e54f590e17fe839ff4c03cbd1298330e6f1b7334e17e02c9b0e438ba4f5b61
+PASS 75 frames under original and shifted test zones, both source versions

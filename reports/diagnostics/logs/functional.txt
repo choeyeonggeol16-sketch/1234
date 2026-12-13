@@ -1,0 +1,23 @@
+== after ProfileCheck main ==
+PASS idle, single-session ownership, restart, stale sample and deadline isolation, delay, frames and failures
+PASS concurrent start, 8 writers, 1000000 calls with distinct input keys, bounded ranking and budgets
+OBSERVATION samples=2048 primitiveCaptureBytes=122592 reportChars=1091
+PASS 32 restart cycles, no waiting timers or saved sessions after reset
+== after DistributionCheck main ==
+PASS world report cannot initialize an unstarted world
+PASS duplicate, stale owner, signed ID replacement, same-map and cross-map motion, tiles and NPC counts
+PASS 17 item maps, 153 stacks and bounded top ten in descending order
+PASS nonblocking while monitors held, 6 writers, 30000 registrations and retirements with concurrent reports
+OBSERVATION world empty summary cpuNsPerCall=5226 bytesPerCall=96
+OBSERVATION world empty report cpuNsPerCall=52983 bytesPerCall=8560
+PASS fixed 25-long snapshots, positive and negative deltas, frozen end, reversed and stale samples
+PASS dashboard and world lifecycle, no raw actor reads, fresh counters on world replacement
+== after QueryCheck main ==
+PASS H2 sampled checkout, unwrap, savepoint, batch, rollback, commit, failure, slow SQL and no SQL retention
+PASS DB checkout timeout, eviction, zero open checkouts, inactive proxy bypass and cross-window isolation
+PASS SQL 10000 shapes, overflow, bounded report, frozen after stop and reset
+== after NetworkCheck main ==
+PASS pending reservations, paused reads, drained exclusion and partial report
+PASS bounded socket rows, approximate bytes and pool report without owner access
+PASS incoming and outgoing opcodes, framed bytes, packed actions, reset and malformed pack
+PASS completed functional

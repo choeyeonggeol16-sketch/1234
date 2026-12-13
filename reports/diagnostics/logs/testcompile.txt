@@ -1,0 +1,2 @@
+PASS compiled 10 checks
+PASS completed compile

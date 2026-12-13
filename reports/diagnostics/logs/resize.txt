@@ -1,0 +1,19 @@
+== before ManagerMemoryCheck software ==
+OBSERVATION manager steps=80 edtBytes=249633032 baseline=13892568 beforeGc=53595264 afterGc=12681464 retainedDelta=-1211104
+OBSERVATION manager released=false
+PASS manager resize, log queue, close, worker shutdown and lifetime expectations
+== after ManagerMemoryCheck software ==
+OBSERVATION manager steps=80 edtBytes=23309440 baseline=10837856 beforeGc=20243480 afterGc=10480216 retainedDelta=-357640
+OBSERVATION manager released=true
+PASS manager resize, log queue, close, worker shutdown and lifetime expectations
+OBSERVATION resize software 249633032 23309440
+== before ManagerMemoryCheck default ==
+OBSERVATION manager steps=80 edtBytes=29961776 baseline=10959368 beforeGc=27204888 afterGc=10668256 retainedDelta=-291112
+OBSERVATION manager released=false
+PASS manager resize, log queue, close, worker shutdown and lifetime expectations
+== after ManagerMemoryCheck default ==
+OBSERVATION manager steps=80 edtBytes=30032400 baseline=10768072 beforeGc=26317144 afterGc=10525176 retainedDelta=-242896
+OBSERVATION manager released=true
+PASS manager resize, log queue, close, worker shutdown and lifetime expectations
+OBSERVATION resize default 29961776 30032400
+PASS completed resize
