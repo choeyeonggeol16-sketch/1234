@@ -16,6 +16,12 @@ import l1j.server.server.shared.KeyValuePair;
 import l1j.server.server.templates.CItemConstInfo;
 
 public class DogFightHistoryInfo {
+    void ReleaseTickets() {
+        for (DogFightTicketInfo ticket : m_tickets_info) {
+            CObjectDB.LoadItem().SettleDogFightTicket(ticket.get_template(), false);
+        }
+    }
+
 	public static DogFightHistoryInfo newInstance(int game_number, DogFightGameInfo gInfo){
 		return newInstance()
 				.set_game_number(game_number)
@@ -183,7 +189,7 @@ public class DogFightHistoryInfo {
 		for(Integer corner_id : keys){
 			String corner_name = gInfo.get_corner_name(corner_id);
             CItemConstInfo ticket_template = CObjectDB.LoadItem().create_dogfight_ticket(template, tick_ids[idx], String.format(DogFightSettings.TICKET_NAME,
-					DogFightHistory.getInstance().get_current_game_number(), corner_id + 1, corner_name));
+					get_game_number(), corner_id + 1, corner_name));
 			int count = DogFightSettings.DEFAULT_TICKET_COUNT;
 			int price = count * get_ticket_price();
 			m_tickets_info.add(
@@ -291,6 +297,7 @@ public class DogFightHistoryInfo {
 	            if (granted != ticket) CWorld.getInstance().removeObject(ticket);
 	            tickets.set(i, granted);
 	            delivered++;
+                CObjectDB.LoadItem().SettleDogFightTicket(tInfo.get_template(), true);
 
 	            m_total_ticket_count += pair.value;
 	            int price = get_ticket_price() * pair.value;

@@ -80,8 +80,9 @@ public class DogFightHistory {
     }
 
     public DogFightHistoryInfo create_new_history(DogFightGameManager manager){
+        DogFightHistoryInfo info = DogFightHistoryInfo.newInstance(m_current_game_number + 1, manager.get_game_info());
+        m_current_game_number = info.get_game_number();
         m_current_manager = manager;
-        DogFightHistoryInfo info = DogFightHistoryInfo.newInstance(++m_current_game_number, manager.get_game_info());
         m_current_history_info = info;
         return info;
     }
@@ -154,7 +155,9 @@ public class DogFightHistory {
     }
 
     public void do_cancel_game(){
+        DogFightHistoryInfo info = m_current_history_info;
         m_current_history_info = null;
+        if (info != null) info.ReleaseTickets();
         m_current_manager = null;
     }
 
@@ -199,6 +202,7 @@ public class DogFightHistory {
             //  DB 실패와 무관하게 당첨 티켓 판매 정보는 등록 — DB만 터져도 유저 티켓이 죽지 않게
             m_winners_item_id.put(info.get_winner_item_id(), info.get_winner_dividend(), info.get_ticket_price());
             m_current_history_info = null;
+            info.ReleaseTickets();
             CLogD.getInstance().addDogFightResult(gameNumber, gameId, gameName, winnerId, winnerMembers,
                     winnerTicketCount, winnerDividend, winnerPrice, winnerItemId, totalTicketCount,
                     totalPrice, recoveryRate, recoveryPrice, ticketPrice);

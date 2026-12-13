@@ -1,5 +1,7 @@
 package l1j.server.server.model.world.event.bugrace;
 
+import static l1j.server.server.model.character.combat.arena.dogfight.history.DogFightTicketIdManager.START_TICKET_ITEM_ID;
+
 import l1j.server.DatabaseFactory;
 import l1j.server.server.datatables.CObjectDB;
 import java.text.DecimalFormat;
@@ -242,6 +244,11 @@ public final class CBugRace extends CEvent {
             switch (_executeStatus) {
                 case EXECUTE_STATUS_NONE:
                     if (persistence.canStartRace() && now >= _nextRaceTime) {
+                        if (!HasTicketIds()) {
+                            LOG.severe("BugRace ticket IDs exhausted. Further races are paused until restart.");
+                            nextDelay = DONE;
+                            break;
+                        }
                         InitializeRace();
                         _nextRaceTime = now + RACE_INTERVAL;
                         ChangeRaceStatus(EXECUTE_STATUS_PREPARE);
@@ -276,7 +283,7 @@ public final class CBugRace extends CEvent {
         } catch (RuntimeException failure) {
             LOG.log(Level.SEVERE, "BugRace tick failed", failure);
         } finally {
-            nextRunAtMs = System.currentTimeMillis() + nextDelay;
+            nextRunAtMs = nextDelay == DONE ? DONE : System.currentTimeMillis() + nextDelay;
         }
     }
 
@@ -721,9 +728,21 @@ public final class CBugRace extends CEvent {
         notifyRace(this::initShopNpc);
 	}
 
+    private static final int[] PACK_AMOUNTS = {20_000, 50_000, 100_000};
+
+    // Reserve space for a complete shop before starting a race. A permanent
+    // shortage must not leave the preparation timer retrying every second.
+    private boolean HasTicketIds() {
+        int needed = LANES * (1 + PACK_AMOUNTS.length);
+        for (int id = _nextTicketId; id < START_TICKET_ITEM_ID; ++id) {
+            if (CObjectDB.GetItem(id) == null && --needed == 0) return true;
+        }
+        return false;
+    }
+
     private int next_ticket_id() {
-        while (_nextTicketId < 120_000_000 && CObjectDB.GetItem(_nextTicketId) != null) ++_nextTicketId;
-        if (_nextTicketId >= 120_000_000) throw new IllegalStateException("BugRace ticket ID range was exhausted");
+        while (_nextTicketId < START_TICKET_ITEM_ID && CObjectDB.GetItem(_nextTicketId) != null) ++_nextTicketId;
+        if (_nextTicketId >= START_TICKET_ITEM_ID) throw new IllegalStateException("BugRace ticket ID range was exhausted");
         return _nextTicketId++;
     }
 
@@ -804,11 +823,10 @@ public final class CBugRace extends CEvent {
                 issued[i] = ticket.itemId;
                 offers.add(create_ticket_shop_item(ticket));
             }
-            final int[] amounts = {20_000, 50_000, 100_000};
             final String[] colors = {"\\aS", "\\aJ", "\\aG"};
-            for (int pack = 0; pack < amounts.length; pack++) {
+            for (int pack = 0; pack < PACK_AMOUNTS.length; pack++) {
                 for (int i = 0; i < LANES; i++) {
-                    final BugTicketInfo ticket = create_ticket(i, amounts[pack], issued[i], colors[pack]);
+                    final BugTicketInfo ticket = create_ticket(i, PACK_AMOUNTS[pack], issued[i], colors[pack]);
                     offers.add(create_ticket_shop_item(ticket));
                 }
             }

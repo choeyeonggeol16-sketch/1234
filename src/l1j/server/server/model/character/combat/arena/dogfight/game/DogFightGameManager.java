@@ -4,6 +4,7 @@ import java.util.ArrayList;
 
 import l1j.server.server.model.character.combat.arena.dogfight.DogFightSettings;
 import l1j.server.server.model.character.combat.arena.dogfight.history.DogFightHistory;
+import l1j.server.server.model.character.combat.arena.dogfight.history.DogFightTicketIdManager.TicketStorageException;
 import l1j.server.server.model.character.combat.arena.dogfight.history.DogFightHistoryInfo;
 import l1j.server.server.model.character.combat.arena.dogfight.instance.CDogFightFighter;
 import l1j.server.server.model.character.combat.arena.dogfight.instance.IFighterGameEndedHandler;
@@ -68,14 +69,21 @@ public class DogFightGameManager implements IFighterGameEndedHandler{
     private synchronized void startMatch() {
         transition = null;
         if (!is_next_match()) return;
-        m_current_game = create_games();
+        try {
+            m_current_game = create_games();
+        } catch (TicketStorageException unavailable) {
+            // Use the existing cancellable timer. No sleep or retry loop on a worker.
+            transition = CInstantZoneWork.scheduleRequired(this::startMatch,
+                    Math.max(30_000L, DogFightSettings.NEXT_MATCH_READY_SECONDS * 1_000L));
+            return;
+        }
         m_current_game.execute();
     }
 
 	private DogFightGame create_games(){
-		++m_current_match_count;
 		set_game_info(DogFightGameInfo.get_game_info(m_game_ids.get(GameRandom.next(m_game_ids.size()))));
 		DogFightHistory.getInstance().create_new_history(this);
+		++m_current_match_count;
 		return DogFightGame.newInstance(get_game_info(), this);
 	}
 

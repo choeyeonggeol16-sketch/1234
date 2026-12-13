@@ -1,5 +1,9 @@
 package l1j.server.server.datatables;
 
+import static l1j.server.server.model.character.combat.arena.dogfight.history.DogFightTicketIdManager.START_TICKET_ITEM_ID;
+
+import l1j.server.server.model.character.combat.arena.dogfight.DogFightSettings;
+import l1j.server.server.model.character.combat.arena.dogfight.history.DogFightTicketIdManager;
 import l1j.server.server.model.item.CDefinitionScript;
 
 import l1j.server.server.model.item.EquipmentBaseOptions;
@@ -13,6 +17,7 @@ import gnu.trove.map.TIntObjectMap;
 import gnu.trove.map.TLongObjectMap;
 import gnu.trove.map.hash.TIntObjectHashMap;
 import gnu.trove.map.hash.TLongObjectHashMap;
+import java.lang.ref.WeakReference;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
@@ -503,6 +508,68 @@ public final class CObjectDB {
         return new CMonster(template);
     }
 
+    // Per-catalog live names. Restorable IDs belong to the session, not to one
+    // catalog generation. Never hold this lock over SQL or inventory operations.
+    private static final class CDogFightTickets {
+        private static final class NamedTicket extends WeakReference<CEtcItem> {
+            final CItemConstInfo base;
+            final String name;
+            boolean sold;
+
+            NamedTicket(CItemConstInfo base, CEtcItem item) {
+                super(item);
+                this.base = base;
+                name = item.getName();
+            }
+        }
+
+        private final TIntObjectMap<NamedTicket> names = new TIntObjectHashMap<>();
+        private final CEtcItem[] recent = new CEtcItem[128];
+
+        synchronized void Register(CItemConstInfo template, CEtcItem ticket) {
+            names.put(ticket.getItemId(), new NamedTicket(template, ticket));
+        }
+
+        // A delivery may finish just after the round was retired. In that case
+        // restore its label, without altering a newer registration of the ID.
+        synchronized void Update(CEtcItem ticket, boolean sold, CItemConstInfo base) {
+            int id = ticket.getItemId();
+            NamedTicket entry = names.get(id);
+            if (entry != null && entry.get() != ticket) return;
+            if (sold) {
+                if (entry == null) {
+                    if (base == null || !DogFightTicketIdManager.CanRestore(id)) return;
+                    entry = new NamedTicket(base, ticket);
+                    names.put(id, entry);
+                }
+                entry.sold = true;
+            } else if (entry != null && !entry.sold) {
+                names.remove(id);
+            }
+        }
+
+        synchronized CEtcItem Find(int id, CItemConstInfo base) {
+            NamedTicket entry = names.get(id);
+            if (entry != null) {
+                CEtcItem item = entry.get();
+                if (item != null) return item;
+                item = ItemData.CopyDogFightTicket(entry.base, id, entry.name);
+                NamedTicket copy = new NamedTicket(entry.base, item);
+                copy.sold = entry.sold;
+                names.put(id, copy);
+                return item;
+            }
+            if (base == null || !DogFightTicketIdManager.CanRestore(id)) return null;
+            int slot = id & (recent.length - 1);
+            CEtcItem ticket = recent[slot];
+            if (ticket == null || ticket.getItemId() != id) {
+                ticket = ItemData.CopyDogFightTicket(base, id, DogFightTicketIdManager.GetTicketName(id));
+                recent[slot] = ticket;
+            }
+            return ticket;
+        }
+    }
+
     public static final class ItemData {
         private static final Logger _log = Logger.getLogger(ItemData.class.getName());
         private static final int CRAFT_INDEX_THRESHOLD = 32;
@@ -511,6 +578,8 @@ public final class CObjectDB {
                 + "use_royal, use_knight, use_elf, use_mage, use_darkelf, use_dragonknight, "
                 + "use_blackwizard, use_warrior, bless, trade, cant_delete";
 
+        private final CDogFightTickets dogFight = new CDogFightTickets();
+        private volatile boolean legacyTickets;
         private TIntObjectMap<CItemConstInfo> _allTemplates;
         public final TIntObjectMap<CEtcItem> _etcitems;
         public final TIntObjectMap<CWeapon> _weapons;
@@ -524,6 +593,7 @@ public final class CObjectDB {
         private final Map<String, CItemConstInfo> firstByCompactName = new HashMap<>();
         private final Map<String, List<CItemConstInfo>> duplicateNames = new HashMap<>();
 
+        // Static catalog only. Resolve runtime race and arena tickets by ID.
         public TIntObjectMap<CItemConstInfo> getAllTemplates() {
     		return _allTemplates;
     	}
@@ -764,25 +834,26 @@ public final class CObjectDB {
     		return result;
     	}
 
-    	public void initRace() {
-    		String[] queries = {
-    			"DELETE FROM character_items WHERE item_id > 8000000 AND item_id < 120000000",
-    			"DELETE FROM character_elf_warehouse WHERE item_id > 8000000 AND item_id < 120000000",
-    			"DELETE FROM character_warehouse WHERE item_id > 8000000 AND item_id < 120000000",
-    			"DELETE FROM clan_warehouse WHERE item_id > 8000000 AND item_id < 120000000",
-    			"DELETE FROM character_package_warehouse WHERE item_id > 8000000 AND item_id < 120000000"
-    		};
-
-    		try (Connection con = DatabaseFactory.getInstance().getConnection()) {
-    			for (String sql : queries) {
-    				try (PreparedStatement pstm = con.prepareStatement(sql)) {
-    					pstm.execute();
-    				}
-    			}
-    		} catch (Exception e) {
+        public void initRace() {
+            // Static entries inside the race interval are real items. The allocator
+            // skips them, so they must also survive startup cleanup.
+            StringBuilder filter = new StringBuilder(" WHERE item_id > 8000000 AND item_id < ")
+                    .append(START_TICKET_ITEM_ID);
+            for (int id : _allTemplates.keys()) {
+                if (id > 8_000_000 && id < START_TICKET_ITEM_ID) filter.append(" AND item_id <> ").append(id);
+            }
+            String[] tables = { "character_items", "character_elf_warehouse", "character_warehouse",
+                    "clan_warehouse", "character_package_warehouse" };
+            try (Connection con = DatabaseFactory.getInstance().getConnection()) {
+                for (String table : tables) {
+                    try (PreparedStatement statement = con.prepareStatement("DELETE FROM " + table + filter)) {
+                        statement.executeUpdate();
+                    }
+                }
+            } catch (Exception e) {
                 _log.log(Level.SEVERE, "ItemData initRace error", e);
-    		}
-    	}
+            }
+        }
 
         private TIntObjectMap<List<CItemConstInfo>> buildFastLookupTable() {
             _allTemplates = new TIntObjectHashMap<CItemConstInfo>(_etcitems.size() + _weapons.size() + _armors.size());
@@ -848,9 +919,15 @@ public final class CObjectDB {
             return ((long) icon << 32) | Integer.toUnsignedLong(bless);
         }
 
-        public CItemConstInfo getTemplate(int id) {
+        private CItemConstInfo FindItem(int id) {
             final CItemConstInfo item = _allTemplates.get(id);
-            if (item != null || id <= 8_000_000 || id >= 120_000_000) return item;
+            if (item != null || (id < START_TICKET_ITEM_ID && !legacyTickets)) return item;
+            return dogFight.Find(id, _allTemplates.get(DogFightSettings.TICKET_ITEM_ID));
+        }
+
+        public CItemConstInfo getTemplate(int id) {
+            final CItemConstInfo item = FindItem(id);
+            if (item != null || id <= 8_000_000 || id >= START_TICKET_ITEM_ID) return item;
             return RaceTickets.TEMPLATES.get(id);
         }
 
@@ -885,8 +962,24 @@ public final class CObjectDB {
     	}
 
         public CItemConstInfo create_dogfight_ticket(CItemConstInfo item, int new_item_id, String name) {
+            if (_allTemplates.containsKey(new_item_id)
+                    || (new_item_id < START_TICKET_ITEM_ID && RaceTickets.TEMPLATES.containsKey(new_item_id)))
+                throw new IllegalArgumentException("Reserved item ID " + new_item_id);
+            CEtcItem etc = CopyDogFightTicket(item, new_item_id, name);
+            dogFight.Register(item, etc);
+            // Explicit legacy templates may predate the current allocator.
+            if (new_item_id < START_TICKET_ITEM_ID) legacyTickets = true;
+            return etc;
+        }
+
+        public void SettleDogFightTicket(CItemConstInfo item, boolean sold) {
+            if (item instanceof CEtcItem ticket)
+                dogFight.Update(ticket, sold, _allTemplates.get(DogFightSettings.TICKET_ITEM_ID));
+        }
+
+        private static CEtcItem CopyDogFightTicket(CItemConstInfo item, int new_item_id, String name) {
             CEtcItem etc = new CEtcItem();
-    		etc.setItemId(new_item_id);
+            etc.setItemId(new_item_id);
     		etc.setName(name);
     		etc.setNameId(name);
     		etc.setType(item.getType());
@@ -918,14 +1011,12 @@ public final class CObjectDB {
     		etc.set_melee_critical_probability(item.get_melee_critical_probability());
     		etc.setHitModifier(item.getHitModifier());
     		etc.setDmgModifier(item.getDmgModifier());
-    		_allTemplates.put(new_item_id, etc);
-    		_etcitems.put(new_item_id, etc);
-    		return etc;
-    	}
+            return etc;
+        }
 
-    	public boolean findItemId(int id) {
-    		return _allTemplates.containsKey(id);
-    	}
+        public boolean findItemId(int id) {
+            return FindItem(id) != null;
+        }
 
         // 이미 정규화된 문자열은 재사용하고 기존 대소문자 비교 규칙을 유지한다.
         private static String FoldType(String value) {
@@ -1171,7 +1262,7 @@ public final class CObjectDB {
         }
 
     	public String findItemIdByName(int itemid) {
-            CItemConstInfo item = _allTemplates.get(itemid);
+            CItemConstInfo item = FindItem(itemid);
     		if (item != null)
     			return item.getName();
     		return null;
