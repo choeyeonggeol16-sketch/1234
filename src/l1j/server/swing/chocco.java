@@ -188,6 +188,12 @@ public class chocco extends JFrame {
         }
     }
 
+    static void ReleaseButtons(JButton... buttons) {
+        for (JButton button : buttons) {
+            for (var action : button.getActionListeners()) button.removeActionListener(action);
+        }
+    }
+
     @Override public void dispose() {
         if (!SwingUtilities.isEventDispatchThread()) {
             try { SwingUtilities.invokeAndWait(this::dispose); }
@@ -204,7 +210,11 @@ public class chocco extends JFrame {
             if (poolWindow != null) poolWindow.dispose();
             if (networkWorker != null) networkWorker.cancel(false);
             if (userFrame != null) userFrame.dispose();
-            if (settingsWindow != null) settingsWindow.dispose();
+            if (settingsWindow != null) {
+                ReleaseButtons(set, saveStartup, clearStartup);
+                settingsWindow.getContentPane().removeAll();
+                settingsWindow.dispose();
+            }
 
             // Some Swing themes retain the painted menu bar in a soft image
             // cache. Break both parent and command-listener paths to this frame.
@@ -554,6 +564,7 @@ public class chocco extends JFrame {
         dialog.addWindowListener(new WindowAdapter() {
             @Override public void windowClosed(WindowEvent e) {
                 timer.stop();
+                dialog.getContentPane().removeAll();
                 if (poolWindow == dialog) { poolWindow = null; poolTimer = null; }
             }
         });

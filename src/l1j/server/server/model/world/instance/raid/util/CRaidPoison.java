@@ -16,8 +16,10 @@ public class CRaidPoison extends CNPC {
     }
 
     // A very short lifetime may expire between publication and assigning the owner.
-    public synchronized void setOwner(CMonster owner) {
-        if (!_destroyed) _owner = owner;
+    public void setOwner(CMonster owner) {
+        synchronized (this) {
+            if (!_destroyed) _owner = owner;
+        }
     }
 
     public CMonster getOwner() {

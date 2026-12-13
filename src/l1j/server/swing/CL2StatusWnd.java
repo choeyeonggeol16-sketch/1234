@@ -204,6 +204,12 @@ final class CL2StatusWnd extends JDialog {
             // after that job and never wait for it on Swing's event thread.
             worker.execute(() -> CProfile.CancelProfile(owner));
             worker.shutdown();
+            // CachedPainter may keep a button or scrollbar in a SoftReference.
+            // Detach both the action callbacks and the parent chain on disposal.
+            chocco.ReleaseButtons(start, stop, refresh, reset, save);
+            for (var listener : tabs.getChangeListeners()) tabs.removeChangeListener(listener);
+            text.setText("");
+            getContentPane().removeAll();
         }
         super.dispose();
     }
