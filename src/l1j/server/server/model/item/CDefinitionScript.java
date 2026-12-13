@@ -21,6 +21,8 @@ import java.util.Map;
 public final class CDefinitionScript {
     private CDefinitionScript() {}
 
+    private static final String[] DIGITS = {"0", "1", "2", "3", "4", "5", "6", "7", "8", "9"};
+
     public static Rows open(String name) throws SQLException {
         if (name == null || !name.matches("[a-z0-9_]+")) throw new SQLException("Invalid definition name");
         try {
@@ -48,6 +50,8 @@ public final class CDefinitionScript {
             String column = columns[i].toLowerCase(Locale.ROOT);
             if (column.isEmpty() || indexes.put(column, i) != null)
                 throw new IOException(source + ": invalid or duplicate column " + columns[i]);
+            // Loaders often use the original mixed-case spelling on every row.
+            if (!column.equals(columns[i])) indexes.put(columns[i], i);
         }
         String keyLine = reader.readLine();
         if (keyLine == null || !(keyLine.equals("@keys") || keyLine.startsWith("@keys\t")))
@@ -68,9 +72,8 @@ public final class CDefinitionScript {
         int lineNo = displayHeader == null ? 2 : 3;
         while ((line = reader.readLine()) != null) {
             lineNo++;
-            String[] fields = line.split("\t", -1);
-            if (fields.length != columns.length) throw new IOException(source + ":" + lineNo + " wrong field count");
-            for (int i = 0; i < fields.length; i++) fields[i] = decode(fields[i], source, lineNo);
+            String[] fields = readFields(line, columns.length, values.isEmpty() ? null : values.getLast(),
+                    source, lineNo);
             if (seen != null) {
                 for (int index : keyIndexes) {
                     if (fields[index] == null) throw new IOException(source + ":" + lineNo + " null primary key");
@@ -89,6 +92,38 @@ public final class CDefinitionScript {
             values.add(fields);
         }
         return new Rows(source, indexes, columns, keys, values, displayHeader);
+    }
+
+    // Each row owns its slots. Reuse immutable text only when the raw field is
+    // identical to the preceding value, with no dictionary retained by the cursor.
+    private static String[] readFields(String line, int width, String[] previous,
+                                       String source, int lineNo) throws IOException {
+        String[] fields = new String[width];
+        boolean escaped = line.indexOf('\\') >= 0;
+        int start = 0;
+        for (int i = 0; i < width; i++) {
+            int tab = line.indexOf('\t', start);
+            if ((tab < 0) != (i == width - 1))
+                throw new IOException(source + ":" + lineNo + " wrong field count");
+            int end = tab < 0 ? line.length() : tab;
+            int length = end - start;
+            String last = previous == null ? null : previous[i];
+            if (length == 0) {
+                fields[i] = "";
+            } else if (length == 1 && line.charAt(start) >= '0' && line.charAt(start) <= '9') {
+                fields[i] = DIGITS[line.charAt(start) - '0'];
+            } else if (!escaped && last != null && length == last.length() && line.startsWith(last, start)) {
+                fields[i] = last;
+            } else {
+                fields[i] = line.substring(start, end);
+            }
+            start = end + 1;
+        }
+        // Validate width before decoding, as for split("\t", -1), including trailing empties.
+        if (escaped) {
+            for (int i = 0; i < width; i++) fields[i] = decode(fields[i], source, lineNo);
+        }
+        return fields;
     }
 
 
@@ -305,7 +340,8 @@ public final class CDefinitionScript {
             return ++position < rows.size();
         }
         private int index(String name) throws SQLException {
-            Integer i = columns.get(name.toLowerCase(Locale.ROOT));
+            Integer i = columns.get(name);
+            if (i == null) i = columns.get(name.toLowerCase(Locale.ROOT));
             if (i == null) throw new SQLException(source + ": missing column " + name);
             return i + 1;
         }

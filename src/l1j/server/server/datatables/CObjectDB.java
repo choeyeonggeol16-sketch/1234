@@ -1251,6 +1251,8 @@ public final class CObjectDB {
     	private void loadNpcData() {
     		try (var rs = CDefinitionScript.open("npc")) {
 
+                // Keep exact text shared across prototypes without retaining a global intern table.
+                final Map<String, String> text = new HashMap<>();
                 final boolean hasClassId = rs.hasColumn("class_id");
                 if (!hasClassId) _log.warning("[NPC class_id] npc definition class_id missing");
     			while (rs.next()) {
@@ -1259,11 +1261,9 @@ public final class CObjectDB {
     				npc.set_npcId(npcId);
                     npc.set_class_id(hasClassId ? rs.getInt("class_id") : 0);
      
-    				npc.set_name(rs.getString("name"));
-    				npc.set_nameid(rs.getString("nameid"));
-
-    				String impl = rs.getString("impl");
-    				npc.setImpl(impl);
+                npc.set_name(text.computeIfAbsent(rs.getString("name"), value -> value));
+                npc.set_nameid(text.computeIfAbsent(rs.getString("nameid"), value -> value));
+                npc.setImpl(text.computeIfAbsent(rs.getString("impl"), value -> value));
 
     				npc.set_gfxid(rs.getInt("gfxid"));
     				npc.set_level(rs.getInt("lvl"));
@@ -1284,7 +1284,7 @@ public final class CObjectDB {
     				npc.set_mr(rs.getInt("mr"));
     				npc.set_exp(rs.getInt("exp"));
     				npc.set_lawful(rs.getInt("lawful"));
-    				npc.set_size(rs.getString("size"));
+                npc.set_size(text.computeIfAbsent(rs.getString("size"), value -> value));
     				npc.set_weakAttr(rs.getInt("weakAttr"));
     				npc.set_ranged(rs.getInt("ranged"));
     				npc.setTamable(rs.getBoolean("tamable"));
@@ -1392,12 +1392,29 @@ public final class CObjectDB {
 
     	public int findNpcIdByNameWithoutSpace(String name) {
             for (CNPCClassConst npc : _npcs.valueCollection()) {
-    			if (npc.get_name().replace(" ", "").equals(name)) {
+                if (matchesCompactName(npc.get_name(), name)) {
     				return npc.get_npcId();
     			}
     		}
     		return 0;
     	}
+
+        // The caller supplies a compact key. Skip literal spaces only in the
+        // stored name, without making a temporary string per candidate.
+        private static boolean matchesCompactName(String stored, String key) {
+            int space = stored.indexOf(' ');
+            if (space < 0) return stored.equals(key);
+            if (key == null || key.length() >= stored.length() || !key.regionMatches(0, stored, 0, space))
+                return false;
+            int pos = space;
+            for (int i = space + 1; i < stored.length(); i++) {
+                char ch = stored.charAt(i);
+                if (ch == ' ') continue;
+                if (pos == key.length() || key.charAt(pos) != ch) return false;
+                pos++;
+            }
+            return pos == key.length();
+        }
     }
 
     public static final class SetData {

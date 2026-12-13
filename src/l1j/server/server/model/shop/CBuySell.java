@@ -37,7 +37,7 @@ public final class CBuySell {
     private final List<CShopItem> purchasing;
     private final Int2ObjectMap<CShopItem> firstSaleById;
     private final Int2ObjectMap<CShopItem> firstPurchaseById;
-    private final Long2ObjectMap<CShopItem> purchaseOffers;
+    private final Long2ObjectMap<CShopItem> otherPurchaseEnchants;
     private final Long2ObjectMap<List<CShopItem>> buybackCeilings;
     private final ShopStock stock;
 
@@ -45,21 +45,30 @@ public final class CBuySell {
         this.npcId = npcId;
         policy = ShopPolicy.forNpc(npcId);
         this.selling = List.copyOf(selling);
-        if (purchasing.isEmpty()) {
-            purchaseOffers = Long2ObjectMaps.emptyMap();
-            this.purchasing = List.of();
+        if (purchasing.size() <= 1) {
+            this.purchasing = List.copyOf(purchasing);
+            firstPurchaseById = firstOffersById(this.purchasing);
+            otherPurchaseEnchants = Long2ObjectMaps.emptyMap();
         } else {
-            var offers = new Long2ObjectOpenHashMap<CShopItem>(purchasing.size());
+            // The first offer for an ID already identifies its enchant. Index only additional variants.
+            var first = new Int2ObjectOpenHashMap<CShopItem>(purchasing.size());
+            Long2ObjectOpenHashMap<CShopItem> variants = null;
             var ordered = new ArrayList<CShopItem>(purchasing.size());
             for (CShopItem item : purchasing) {
-                if (offers.putIfAbsent(key(item.getItemId(), item.getEnchant()), item) == null) ordered.add(item);
+                CShopItem existing = first.putIfAbsent(item.getItemId(), item);
+                if (existing != null) {
+                    if (existing.getEnchant() == item.getEnchant()) continue;
+                    if (variants == null) variants = new Long2ObjectOpenHashMap<>(4);
+                    if (variants.putIfAbsent(key(item.getItemId(), item.getEnchant()), item) != null) continue;
+                }
+                ordered.add(item);
             }
             this.purchasing = List.copyOf(ordered);
-            purchaseOffers = offers;
+            firstPurchaseById = first;
+            otherPurchaseEnchants = variants == null ? Long2ObjectMaps.emptyMap() : variants;
         }
         firstSaleById = firstOffersById(this.selling);
-        firstPurchaseById = firstOffersById(this.purchasing);
-        buybackCeilings = policy.capsBuyback(npcId) && !purchaseOffers.isEmpty()
+        buybackCeilings = policy.capsBuyback(npcId) && !this.purchasing.isEmpty()
                 ? indexBuybackCeilings() : Long2ObjectMaps.emptyMap();
         stock = policy == ShopPolicy.STOCK ? new ShopStock(this.selling) : null;
     }
@@ -72,11 +81,17 @@ public final class CBuySell {
         return offers;
     }
 
+    private CShopItem purchaseOffer(int itemId, int enchant) {
+        CShopItem first = firstPurchaseById.get(itemId);
+        if (first == null || first.getEnchant() == enchant) return first;
+        return otherPurchaseEnchants.get(key(itemId, enchant));
+    }
+
     private Long2ObjectMap<List<CShopItem>> indexBuybackCeilings() {
         Long2ObjectOpenHashMap<List<CShopItem>> byOffer = null;
         for (CShopItem item : selling) {
+            if (purchaseOffer(item.getItemId(), item.getEnchant()) == null) continue;
             long offerKey = key(item.getItemId(), item.getEnchant());
-            if (!purchaseOffers.containsKey(offerKey)) continue;
             if (byOffer == null) byOffer = new Long2ObjectOpenHashMap<>(4);
             byOffer.computeIfAbsent(offerKey, ignored -> new ArrayList<>(1)).add(item);
         }
@@ -146,7 +161,7 @@ public final class CBuySell {
 
     int assessOwnedUnitPrice(CItem item) {
         if (!canBuyBack(item)) return -1;
-        return assessBuybackOffer(purchaseOffers.get(key(item.getItemId(), item.getEnchantLevel())));
+        return assessBuybackOffer(purchaseOffer(item.getItemId(), item.getEnchantLevel()));
     }
 
     public CAssessedItem assessItem(CItem item) {
@@ -155,7 +170,7 @@ public final class CBuySell {
     }
 
     public int getAssessedPrice(CShopItem offer) {
-        return offer == null ? -1 : assessBuybackOffer(purchaseOffers.get(key(offer.getItemId(), offer.getEnchant())));
+        return offer == null ? -1 : assessBuybackOffer(purchaseOffer(offer.getItemId(), offer.getEnchant()));
     }
 
     private int assessBuybackOffer(CShopItem item) {

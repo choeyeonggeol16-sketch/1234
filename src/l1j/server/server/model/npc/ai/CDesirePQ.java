@@ -108,9 +108,7 @@ public final class CDesirePQ {
     // Skill payload is allocated only when an NPC actually receives a
     // PS_USE_SKILL desire. Indexes follow the ordinary desire max heap.
     private int[] skillIds;
-    private int[] skillMoveTypes;
     private int[] skillFlags;
-    private int[] skillExtras;
     private float[] skillBoosts;
 
     private int size = 1;
@@ -127,10 +125,6 @@ public final class CDesirePQ {
     private byte immediateState;
     private int immediateTargetId;
     private int immediateSkillId;
-    private int immediateSkillMoveType;
-    private int immediateSkillFlags;
-    private int immediateSkillExtra;
-    private float immediateSkillBoost;
     private boolean activeImmediate;
 
     /** Current desire identity includes skill id for PS_USE_SKILL. */
@@ -629,9 +623,9 @@ public final class CDesirePQ {
                 || !Float.isFinite(value) || !Float.isFinite(boost)) {
             return false;
         }
-        ensure(npc, nowMs).addSkillValue(
-                targetId, skillId, moveType, flags, value,
-                boost, extra, nowMs);
+        // The dispatcher uses the skill key, flags and boost. Keep moveType
+        // and extra in the factory API without storing them in every heap slot.
+        ensure(npc, nowMs).addSkillValue(targetId, skillId, flags, value, boost, nowMs);
         return true;
     }
 
@@ -1261,11 +1255,9 @@ public final class CDesirePQ {
     private void addSkillValue(
             final int targetId,
             final int skillId,
-            final int moveType,
             final int flags,
             final float value,
             final float boost,
-            final int extra,
             final long nowMs) {
 
         decay(nowMs);
@@ -1276,10 +1268,6 @@ public final class CDesirePQ {
             immediateState = PS_USE_SKILL;
             immediateTargetId = targetId;
             immediateSkillId = skillId;
-            immediateSkillMoveType = moveType;
-            immediateSkillFlags = flags;
-            immediateSkillBoost = boost;
-            immediateSkillExtra = extra;
             // Keep an active *ordinary* desire's identity until the next
             // selection. activateTop() must BoostDown that exact ATTACK or
             // USE_SKILL key before switching to the immediate skill.
@@ -1305,10 +1293,8 @@ public final class CDesirePQ {
             values[index] = value;
             if (boosted != null) boosted[index] = false;
             skillIds[index] = skillId;
-            skillMoveTypes[index] = moveType;
             skillFlags[index] = flags;
             skillBoosts[index] = boost;
-            skillExtras[index] = extra;
             if (attackPayload != null) {
                 final int pos = index << 2;
                 attackPayload[pos] = attackPayload[pos + 1] =
@@ -1338,9 +1324,7 @@ public final class CDesirePQ {
         }
         final int n = states.length;
         skillIds = new int[n];
-        skillMoveTypes = new int[n];
         skillFlags = new int[n];
-        skillExtras = new int[n];
         skillBoosts = new float[n];
     }
 
@@ -1514,9 +1498,7 @@ public final class CDesirePQ {
 
     private void swapSkillPayload(final int a, final int b) {
         int v = skillIds[a]; skillIds[a] = skillIds[b]; skillIds[b] = v;
-        v = skillMoveTypes[a]; skillMoveTypes[a] = skillMoveTypes[b]; skillMoveTypes[b] = v;
         v = skillFlags[a]; skillFlags[a] = skillFlags[b]; skillFlags[b] = v;
-        v = skillExtras[a]; skillExtras[a] = skillExtras[b]; skillExtras[b] = v;
         final float f = skillBoosts[a];
         skillBoosts[a] = skillBoosts[b];
         skillBoosts[b] = f;
@@ -1750,10 +1732,6 @@ public final class CDesirePQ {
         immediateState = 0;
         immediateTargetId = 0;
         immediateSkillId = 0;
-        immediateSkillMoveType = 0;
-        immediateSkillFlags = 0;
-        immediateSkillExtra = 0;
-        immediateSkillBoost = 0;
         immediateAttackMoveType = immediateAttackFlag =
                 immediateAttackEffectPointBits = immediateAttackOffset = 0;
         if (activeImmediate) {
@@ -1795,9 +1773,7 @@ public final class CDesirePQ {
             if (boosted != null) boosted[index] = boosted[last];
             if (skillIds != null) {
                 skillIds[index] = skillIds[last];
-                skillMoveTypes[index] = skillMoveTypes[last];
                 skillFlags[index] = skillFlags[last];
-                skillExtras[index] = skillExtras[last];
                 skillBoosts[index] = skillBoosts[last];
             }
             if (attackPayload != null) {
@@ -1814,9 +1790,7 @@ public final class CDesirePQ {
         }
         if (skillIds != null) {
             skillIds[last] = 0;
-            skillMoveTypes[last] = 0;
             skillFlags[last] = 0;
-            skillExtras[last] = 0;
             skillBoosts[last] = 0.0f;
         }
 
@@ -1913,9 +1887,7 @@ public final class CDesirePQ {
         if (boosted != null) boosted = java.util.Arrays.copyOf(boosted, next);
         if (skillIds != null) {
             skillIds = java.util.Arrays.copyOf(skillIds, next);
-            skillMoveTypes = java.util.Arrays.copyOf(skillMoveTypes, next);
             skillFlags = java.util.Arrays.copyOf(skillFlags, next);
-            skillExtras = java.util.Arrays.copyOf(skillExtras, next);
             skillBoosts = java.util.Arrays.copyOf(skillBoosts, next);
         }
         if (attackPayload != null) {

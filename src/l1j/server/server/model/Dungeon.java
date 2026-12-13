@@ -3,11 +3,11 @@ package l1j.server.server.model;
 import l1j.server.server.model.item.CDefinitionScript;
 
 import java.sql.SQLException;
+import java.util.HashMap;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import gnu.trove.map.TLongObjectMap;
-import gnu.trove.map.hash.TLongObjectHashMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.gametime.CGameTime;
@@ -16,19 +16,22 @@ public class Dungeon {
 
 	private static final Logger _log = Logger.getLogger(Dungeon.class.getName());
 
-	private static Dungeon _instance = null;
+	private static volatile Dungeon _instance;
 
-	private TLongObjectMap<NewDungeon> _dungeonMap = new TLongObjectHashMap<NewDungeon>(1024);
+	private final Long2ObjectOpenHashMap<TelPos> _dungeonMap = new Long2ObjectOpenHashMap<>(1024);
 
 	private enum DungeonType {
 		NONE, SHIP_FOR_FI, SHIP_FOR_HEINE, SHIP_FOR_PI, SHIP_FOR_HIDDENDOCK, SHIP_FOR_GLUDIN, SHIP_FOR_TI
 	};
 
 	public static Dungeon getInstance() {
-		if (_instance == null) {
-			_instance = new Dungeon();
+		Dungeon current = _instance;
+		if (current != null) return current;
+		synchronized (Dungeon.class) {
+			current = _instance;
+			if (current == null) _instance = current = new Dungeon();
 		}
-		return _instance;
+		return current;
 	}
 	
 	public static synchronized void reload() { _instance = new Dungeon(); }
@@ -42,7 +45,8 @@ public class Dungeon {
 
 	private Dungeon() {
 		try (var rs = CDefinitionScript.open("dungeon")) {
-
+			// Share equal exits within this load only. The ship type is part of the ticket check.
+			var exits = new HashMap<TelPos, TelPos>();
 			while (rs.next()) {
 				int srcMapId = rs.getInt("src_mapid");
 				int srcX = rs.getInt("src_x");
@@ -76,11 +80,10 @@ public class Dungeon {
 					dungeonType = DungeonType.SHIP_FOR_TI;
 				}
 				
-				NewDungeon newDungeon = new NewDungeon(newX, newY, (short) newMapId, heading, dungeonType);
-				if (_dungeonMap.containsKey(key)) {
+				var exit = new TelPos(newX, newY, (short) newMapId, heading, dungeonType);
+				if (_dungeonMap.put(key, exits.computeIfAbsent(exit, value -> value)) != null) {
 					_log.log(Level.WARNING, "같은 키의 dungeon 데이터가 있습니다. map=" + srcMapId + ", x=" + srcX + ", y=" + srcY);
 				}
-				_dungeonMap.put(key, newDungeon);
 			}
 			_log.config("던전(Dungeon) 포탈 데이터 " + _dungeonMap.size() + "건 로드 완료");
 
@@ -89,33 +92,15 @@ public class Dungeon {
 		}
 	}
 
-	private static class NewDungeon {
-		int _newX;
-		int _newY;
-		short _newMapId;
-		int _heading;
-		DungeonType _dungeonType;
-
-		private NewDungeon(int newX, int newY, short newMapId, int heading, DungeonType dungeonType) {
-			_newX = newX;
-			_newY = newY;
-			_newMapId = newMapId;
-			_heading = heading;
-			_dungeonType = dungeonType;
-		}
-	}
+	private record TelPos(int x, int y, short mapId, int heading, DungeonType type) {}
 
 	public boolean dg(int locX, int locY, int mapId, User pc) {
 		int nowtime = CGameTime.getSecondOfDay();
 		
 		long key = makeKey(mapId, locX, locY);
-		if (_dungeonMap.containsKey(key)) {
-			NewDungeon newDungeon = _dungeonMap.get(key);
-			short newMap = newDungeon._newMapId;
-			int newX = newDungeon._newX;
-			int newY = newDungeon._newY;
-			int heading = newDungeon._heading;
-			DungeonType dungeonType = newDungeon._dungeonType;
+		TelPos exit = _dungeonMap.get(key);
+		if (exit != null) {
+			DungeonType dungeonType = exit.type();
 			boolean teleportable = false;
 
 			if (dungeonType == DungeonType.NONE) {
@@ -148,7 +133,7 @@ public class Dungeon {
 			}
 
 			if (teleportable) {
-				pc.TeleportToLocation(newX, newY, newMap, heading, 169, false, false);
+				pc.TeleportToLocation(exit.x(), exit.y(), exit.mapId(), exit.heading(), 169, false, false);
 				return true;
 			}
 		}
