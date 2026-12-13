@@ -270,47 +270,17 @@ public final class CUser extends CPendingState {
             try (Connection con = DatabaseFactory.getInstance().getConnection();
                  PreparedStatement ps = con.prepareStatement(CHARACTER_STORE_SQL)) {
                 int index = 0, ni = 0, si = 0, ti = 0;
-                ps.setInt(++index, values[ni++]);
-                ps.setInt(++index, values[ni++]);
-                ps.setInt(++index, values[ni++]);
-                ps.setInt(++index, values[ni++]);
-                ps.setInt(++index, values[ni++]);
-                ps.setInt(++index, values[ni++]);
-                ps.setInt(++index, values[ni++]);
-                ps.setInt(++index, values[ni++]);
-                ps.setInt(++index, values[ni++]);
-                ps.setInt(++index, values[ni++]);
-                ps.setInt(++index, values[ni++]);
-                ps.setInt(++index, values[ni++]);
-                ps.setInt(++index, values[ni++]);
-                ps.setInt(++index, values[ni++]);
-                ps.setInt(++index, values[ni++]);
-                ps.setInt(++index, values[ni++]);
-                ps.setInt(++index, values[ni++]);
-                ps.setInt(++index, values[ni++]);
-                ps.setInt(++index, values[ni++]);
-                ps.setInt(++index, values[ni++]);
-                ps.setInt(++index, values[ni++]);
-                ps.setInt(++index, values[ni++]);
-                ps.setInt(++index, values[ni++]);
-                ps.setInt(++index, values[ni++]);
-                ps.setInt(++index, values[ni++]);
-                ps.setInt(++index, values[ni++]);
-                ps.setInt(++index, values[ni++]);
-                ps.setInt(++index, values[ni++]);
-                ps.setInt(++index, values[ni++]);
-                ps.setInt(++index, values[ni++]);
+                for (int remaining = 30; remaining > 0; --remaining) {
+                    ps.setInt(++index, values[ni++]);
+                }
                 ps.setString(++index, strings[si++]);
                 ps.setInt(++index, values[ni++]);
                 ps.setString(++index, strings[si++]);
                 ps.setInt(++index, values[ni++]);
                 ps.setString(++index, strings[si++]);
-                ps.setInt(++index, values[ni++]);
-                ps.setInt(++index, values[ni++]);
-                ps.setInt(++index, values[ni++]);
-                ps.setInt(++index, values[ni++]);
-                ps.setInt(++index, values[ni++]);
-                ps.setInt(++index, values[ni++]);
+                for (int remaining = 6; remaining > 0; --remaining) {
+                    ps.setInt(++index, values[ni++]);
+                }
                 ps.setShort(++index, (short) values[ni++]);
                 ps.setInt(++index, values[ni++]);
                 long period = CResidenceSettlement.period();
@@ -327,15 +297,9 @@ public final class CUser extends CPendingState {
                 ps.setInt(++index, values[ni++]);
                 ps.setInt(++index, values[ni++]);
                 ps.setInt(++index, onlineStatus);
-                ps.setInt(++index, values[ni++]);
-                ps.setInt(++index, values[ni++]);
-                ps.setInt(++index, values[ni++]);
-                ps.setInt(++index, values[ni++]);
-                ps.setInt(++index, values[ni++]);
-                ps.setInt(++index, values[ni++]);
-                ps.setInt(++index, values[ni++]);
-                ps.setInt(++index, values[ni++]);
-                ps.setInt(++index, values[ni++]);
+                for (int remaining = 9; remaining > 0; --remaining) {
+                    ps.setInt(++index, values[ni++]);
+                }
                 ps.setTimestamp(++index, times[ti++]);
                 ps.setInt(++index, values[ni++]);
                 ps.setString(++index, strings[si++]);

@@ -252,31 +252,8 @@ public final class SC_DropItem {
 		sb.setLength(0);
 
 		if (equipmentPrefix) {
-			switch (item.getAttrEnchantLevel()) {
-			case 1:  sb.append("$6115"); break;
-			case 2:  sb.append("$6116"); break;
-			case 3:  sb.append("$6117"); break;
-			case 4:  sb.append("$14361"); break;
-			case 5:  sb.append("$14365"); break;
-			case 6:  sb.append("$6118"); break;
-			case 7:  sb.append("$6119"); break;
-			case 8:  sb.append("$6120"); break;
-			case 9:  sb.append("$14362"); break;
-			case 10: sb.append("$14366"); break;
-			case 11: sb.append("$6121"); break;
-			case 12: sb.append("$6122"); break;
-			case 13: sb.append("$6123"); break;
-			case 14: sb.append("$14363"); break;
-			case 15: sb.append("$14367"); break;
-			case 16: sb.append("$6124"); break;
-			case 17: sb.append("$6125"); break;
-			case 18: sb.append("$6126"); break;
-			case 19: sb.append("$14364"); break;
-			case 20: sb.append("$14368"); break;
-			default:
-				sb.append(' ');
-				break;
-			}
+			final String attribute = CItem.get_attribute_enchant_description(item.getAttrEnchantLevel());
+			sb.append(attribute.isEmpty() ? " " : attribute);
 
 			final int enchant = item.getEnchantLevel();
 			if (enchant > 0) {

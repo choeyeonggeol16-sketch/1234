@@ -4,7 +4,6 @@ package l1j.server.server.model.network.core.cs.packet;
 import static l1j.server.server.model.character.skill.CSkillId.STATUS_CURSE_BARLOG;
 import static l1j.server.server.model.character.skill.CSkillId.STATUS_CURSE_YAHEE;
 
-import l1j.server.server.model.CCastleLocation;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
@@ -460,21 +459,6 @@ final class NpcQuestHtmlCommands {
                 NpcLocalCommands.poly(client, 4950);
                 htmlid = "";
             }
-        } else if (s.equalsIgnoreCase("contract1")) {
-            NpcQuestTransactions.requestQuestPage(pc, obj, objid, CQuestSystem.QUEST_LYRA,
-                    pc.getQuest().get_step(CQuestSystem.QUEST_LYRA), 1, "lyraev2");
-            return;
-        } else if (s.equalsIgnoreCase("contract1yes") || s.equalsIgnoreCase("contract1no")) {
-            NpcCraftCommands.exchangeTotems(pc, obj, objid, s.equalsIgnoreCase("contract1no"));
-            return;
-        } else if (s.equalsIgnoreCase("pandora6") || s.equalsIgnoreCase("cold6") || s.equalsIgnoreCase("balsim3")
-                || s.equalsIgnoreCase("mellin3") || s.equalsIgnoreCase("glen3")) {
-            htmlid = s;
-            int npcid = ((CNPC) obj).getNpcTemplate().get_npcId();
-            int taxRatesCastle = CCastleLocation.getCastleTaxRateByNpcId(npcid);
-            htmldata = new String[] { String.valueOf(taxRatesCastle) };
-        } else if (NpcResidenceCommands.handle(pc, obj, objid, s)) {
-            return;
         } else {
             NpcRegionalHtmlCommands.handle(client, pc, obj, objid, s, s2, htmlid, templateId);
             return;

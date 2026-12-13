@@ -296,31 +296,7 @@ public class CTileMap extends CMap {
 		default: return false;
 		}
 
-		switch(heading){
-		case 0:{ return (tile1 & 0x02) == 0x02; }
-		case 1:{
-			int tile3 = accessEdgeTile(x, y - 1);
-			int tile4 = accessEdgeTile(x + 1, y);
-			return (tile1 & 0x02) == 0x02 && (tile3 & 0x01) == 0x01 || (tile1 & 0x01) == 0x01 && (tile4 & 0x02) == 0x02; }
-		case 2:{ return (tile1 & 0x01) == 0x01; }
-		case 3:{
-			int tile3 = accessEdgeTile(x, y + 1);
-			return (tile3 & 0x03) == 0x03 || (tile1 & 0x01) == 0x01 && (tile2 & 0x02) == 0x02;
-		}
-		case 4:{ return (tile2 & 0x02) == 0x02; }
-		case 5:{
-			int tile3 = accessEdgeTile(x, y + 1);
-			int tile4 = accessEdgeTile(x - 1, y);
-			return (tile2 & 0x01) == 0x01 && ( tile3 & 0x02 ) == 0x02 || (tile2 & 0x02) == 0x02 && (tile4 & 0x01) == 0x01; }
-		case 6:{ return (tile2 & 0x01) == 0x01; }
-		case 7:{
-			int tile3 = accessEdgeTile(x - 1, y);
-			return (tile3 & 0x03) == 0x03 || (tile1 & 0x02) == 0x02 && (tile2 & 0x01) == 0x01;
-		}
-		default:break;
-		}
-
-		return false;
+		return isEdgePassable(x, y, heading, tile1, tile2);
 	}
 
 	@Override
@@ -344,6 +320,10 @@ public class CTileMap extends CMap {
 			return false;
 		}
 
+		return isEdgePassable(x, y, heading, tile1, tile2);
+	}
+
+	private boolean isEdgePassable(int x, int y, int heading, int tile1, int tile2) {
 		switch(heading){
 		case 0:{ return (tile1 & 0x02) == 0x02; }
 		case 1:{

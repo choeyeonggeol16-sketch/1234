@@ -2363,25 +2363,7 @@ public class CPet extends CNPC{
         pstm.setInt(++idx, getId());
         pstm.setInt(++idx, get_control_object_id());
         pstm.setString(++idx, cInfo.get_class_name());
-        pstm.setString(++idx, getName());
-        pstm.setInt(++idx, get_friend_ship_guage());
-        pstm.setInt(++idx, get_friend_ship_marble());
-        pstm.setInt(++idx, getLevel());
-        pstm.setInt(++idx, getExp());
-        pstm.setInt(++idx, get_keep_exp());
-        pstm.setInt(++idx, currentHp);
-        pstm.setInt(++idx, currentMp);
-        pstm.setInt(++idx, maxHp);
-        pstm.setInt(++idx, maxMp);
-        pstm.setInt(++idx, getLawful());
-        pstm.setInt(++idx, get_tier());
-        pstm.setInt(++idx, growthStr);
-        pstm.setInt(++idx, growthCon);
-        pstm.setInt(++idx, growthInt);
-        pstm.setInt(++idx, get_elixir_use_count());
-        pstm.setInt(++idx, get_is_oblivion() ? 1 : 0);
-        pstm.setInt(++idx, get_name_changed_count());
-        if (upsert) {
+        for (int pass = 0; pass < (upsert ? 2 : 1); pass++) {
             pstm.setString(++idx, getName());
             pstm.setInt(++idx, get_friend_ship_guage());
             pstm.setInt(++idx, get_friend_ship_marble());
