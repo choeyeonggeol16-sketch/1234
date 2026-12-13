@@ -625,12 +625,17 @@ public final class Hadin implements Runnable {
     }
 
     private void enterParticipants() {
-        for (User pc : participants) {
-            if (Thread.currentThread().isInterrupted()) return;
-            if (ownsPlayer(pc) && pc.getParty() == _pARTy && pc.getMap() == entranceMap) {
-                list2.add(pc);
-                zone.EnterZoneWithNoCheck(pc, 32726, 32724, pc.getHeading(), 169, true);
+        try {
+            for (User pc : participants) {
+                if (Thread.currentThread().isInterrupted()) return;
+                if (ownsPlayer(pc) && pc.getParty() == _pARTy && pc.getMap() == entranceMap) {
+                    list2.add(pc);
+                    zone.EnterZoneWithNoCheck(pc, 32726, 32724, pc.getHeading(), 169, true);
+                }
             }
+        } finally {
+            // The live roster now owns the admitted players. Drop the entry snapshot.
+            java.util.Arrays.fill(participants, null);
         }
     }
 
@@ -657,6 +662,8 @@ public final class Hadin implements Runnable {
 	}
 
     void cleanup() {
+        // Startup can be cancelled before the entry callback runs.
+        java.util.Arrays.fill(participants, null);
         if (!began) return;
         Thread.interrupted();
         Running = false;
