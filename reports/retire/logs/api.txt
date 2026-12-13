@@ -1,0 +1,14 @@
+PASS only 7 existing fields changed, all to volatile
+public final class l1j.server.Config {   public static volatile double RATE_DROP_ADENA;
+public final class l1j.server.Config {   public static volatile double RATE_DROP_ITEMS;
+public final class l1j.server.Config {   public static volatile double RATE_KARMA;
+public final class l1j.server.Config {   public static volatile double RATE_LAWFUL;
+public final class l1j.server.Config {   public static volatile double RATE_WEIGHT_LIMIT;
+public final class l1j.server.Config {   public static volatile double RATE_XP;
+public final class l1j.server.Config {   public static volatile short GLOBAL_CHAT_LEVEL;
+PASS javap -public retained 1648 public types and 20166 members
+Added 0 public types and 4 public members
++ public class l1j.server.server.model.npc.dialog.NPCTalkDataTable { public static java.lang.String ReportNpcTalk();
++ public class l1j.server.swing.chocco extends javax.swing.JFrame { public static void OnNewConnection();
++ public final class l1j.server.server.logd.CLogD { public static java.lang.String ReportStatus();
++ public final class l1j.server.server.model.ai.core.PathNodeWorld { public static java.lang.String ReportPathNodes();

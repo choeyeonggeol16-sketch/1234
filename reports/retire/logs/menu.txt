@@ -1,0 +1,16 @@
+== after l1j.server.swing.ManagerSettingsCheck default ==
+PASS live settings, 19 invalid changes rejected without partial application
+PASS optional startup save, replace, eight fields, removal and base fallback
+PASS malformed keys and values, truncated, foreign, oversized, directory, symlink and dangling symlink
+PASS parent directory symlink rejected for read, create, replace and delete
+PASS 128 replacements and 512 concurrent reads returned complete records, three base files unchanged
+== after l1j.server.server.model.ai.core.ManagerDataCheck default ==
+PASS path report empty, two graphs, exact array payload, no loader lock, cap at 1024 maps
+PASS NPC dialogue report uninitialized, single published generation, no reload or loader lock
+PASS no world, DB, game clock or PathMaker initialization, no pathnode cache created
+== after l1j.server.swing.ManagerMenuCheck default ==
+PASS time, cold LogD, paths, NPC dialogues and disabled commands, no service started
+PASS 100000 UI callbacks disabled, 100000 enabled coalesced into one summary
+PASS live validation, startup-only capacity, save confirmation, reset, I/O failure, close
+PASS explicit isolated LogD start and shutdown states
+PASS completed menu

@@ -1,0 +1,59 @@
+== before PcTimerRetireCheck default ==
+PASS pre-entry, HP cancellation, same-ID replacement and stamp rollover
+PASS fishing retirement, existing warehouse admission and single cancellation per completion
+OBSERVATION late admissions=24 retainedImmediately=24 retainedAfterTimerDelay=24 stateRows=24
+PASS controlled request overlap during logout and offline-shop conversion
+== after PcTimerRetireCheck default ==
+PASS pre-entry, HP cancellation, same-ID replacement and stamp rollover
+PASS fishing retirement, existing warehouse admission and single cancellation per completion
+OBSERVATION late admissions=24 retainedImmediately=0 retainedAfterTimerDelay=0 stateRows=0
+PASS controlled request overlap during logout and offline-shop conversion
+== before l1j.server.server.model.NpcRetirementCheck default ==
+OBSERVATION natural expiry=5 live deadline preserved=1 rescheduled expiry=1
+QUEUED CEffect register=0 unregister=0 wake=0
+OBSERVATION CEffect armed=64 stillScheduled=64 retainedBossLinks=0
+QUEUED CCrown register=0 unregister=0 wake=0
+OBSERVATION CCrown armed=64 stillScheduled=64 retainedBossLinks=0
+QUEUED CControlTower register=0 unregister=0 wake=0
+OBSERVATION CControlTower armed=64 stillScheduled=64 retainedBossLinks=0
+QUEUED CDoor register=0 unregister=0 wake=64
+OBSERVATION CDoor armed=64 stillScheduled=0 retainedBossLinks=0
+QUEUED CRaidPoison register=0 unregister=0 wake=0
+OBSERVATION CRaidPoison armed=64 stillScheduled=64 retainedBossLinks=64
+OBSERVATION earlyDelete delayMs=600000 world=0 stillScheduled=256
+OBSERVATION duplicate deletion attempts=9 cleanupCalls=9
+PASS before five direct deletion paths, deferred door commit/rollback, duplicate deletion, late owner and two failed notifications
+== after l1j.server.server.model.NpcRetirementCheck default ==
+OBSERVATION natural expiry=5 live deadline preserved=1 rescheduled expiry=1
+QUEUED CEffect register=0 unregister=64 wake=0
+OBSERVATION CEffect armed=64 stillScheduled=0 retainedBossLinks=0
+QUEUED CCrown register=0 unregister=64 wake=0
+OBSERVATION CCrown armed=64 stillScheduled=0 retainedBossLinks=0
+QUEUED CControlTower register=0 unregister=64 wake=0
+OBSERVATION CControlTower armed=64 stillScheduled=0 retainedBossLinks=0
+QUEUED CDoor register=0 unregister=0 wake=64
+OBSERVATION CDoor armed=64 stillScheduled=0 retainedBossLinks=0
+QUEUED CRaidPoison register=0 unregister=64 wake=0
+OBSERVATION CRaidPoison armed=64 stillScheduled=0 retainedBossLinks=0
+OBSERVATION earlyDelete delayMs=600000 world=0 stillScheduled=0
+OBSERVATION duplicate deletion attempts=9 cleanupCalls=1
+PASS after five direct deletion paths, deferred door commit/rollback, duplicate deletion, late owner and two failed notifications
+== before l1j.server.server.model.EffectSpawnCheck default ==
+OBSERVATION PERCEIVE retained=true returned=true notices=0 errorPropagated=false
+OBSERVATION PARTIAL retained=true returned=true notices=0 errorPropagated=false
+OBSERVATION NOTICE retained=true returned=true notices=0 errorPropagated=false
+OBSERVATION ERROR retained=true returned=false notices=0 errorPropagated=true
+OBSERVATION REPLACE retained=false returned=true notices=0 errorPropagated=false
+OBSERVATION RETIRE retained=false returned=true notices=1 errorPropagated=false
+OBSERVATION collision originalPreserved=false
+PASS effect spawn before six failures, collision and two normal lifetimes
+== after l1j.server.server.model.EffectSpawnCheck default ==
+OBSERVATION PERCEIVE retained=false returned=false notices=1 errorPropagated=false
+OBSERVATION PARTIAL retained=false returned=false notices=0 errorPropagated=false
+OBSERVATION NOTICE retained=false returned=false notices=1 errorPropagated=false
+OBSERVATION ERROR retained=false returned=false notices=1 errorPropagated=true
+OBSERVATION REPLACE retained=false returned=false notices=0 errorPropagated=false
+OBSERVATION RETIRE retained=false returned=false notices=1 errorPropagated=false
+OBSERVATION collision originalPreserved=true
+PASS effect spawn after six failures, collision and two normal lifetimes
+PASS completed retire

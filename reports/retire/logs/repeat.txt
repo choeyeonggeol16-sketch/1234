@@ -1,0 +1,45 @@
+== after l1j.server.swing.ManagerMemoryCheck software ==
+OBSERVATION nativeResizeRetries=0
+OBSERVATION manager steps=80 edtBytes=23410552 baseline=10725016 beforeGc=20564392 afterGc=10547432 retainedDelta=-177584
+OBSERVATION manager released=true
+PASS manager resize, log queue, close, worker shutdown and lifetime expectations
+== before l1j.server.swing.ManagerMemoryCheck software ==
+OBSERVATION nativeResizeRetries=0
+OBSERVATION manager steps=80 edtBytes=23403512 baseline=10620304 beforeGc=20487680 afterGc=10468864 retainedDelta=-151440
+OBSERVATION manager released=true
+PASS manager resize, log queue, close, worker shutdown and lifetime expectations
+OBSERVATION resize software 23403512 23410552
+== after l1j.server.swing.ManagerMemoryCheck default ==
+OBSERVATION nativeResizeRetries=0
+OBSERVATION manager steps=80 edtBytes=31002336 baseline=10953368 beforeGc=29313048 afterGc=10536016 retainedDelta=-417352
+OBSERVATION manager released=true
+PASS manager resize, log queue, close, worker shutdown and lifetime expectations
+== before l1j.server.swing.ManagerMemoryCheck default ==
+OBSERVATION nativeResizeRetries=0
+OBSERVATION manager steps=80 edtBytes=29887648 baseline=10859248 beforeGc=27995776 afterGc=10500248 retainedDelta=-359000
+OBSERVATION manager released=true
+PASS manager resize, log queue, close, worker shutdown and lifetime expectations
+OBSERVATION resize default 29887648 31002336
+== before l1j.server.swing.ManagerMemoryCheck software ==
+OBSERVATION nativeResizeRetries=0
+OBSERVATION manager steps=80 edtBytes=23214824 baseline=10598200 beforeGc=20189648 afterGc=10463880 retainedDelta=-134320
+OBSERVATION manager released=true
+PASS manager resize, log queue, close, worker shutdown and lifetime expectations
+== after l1j.server.swing.ManagerMemoryCheck software ==
+OBSERVATION nativeResizeRetries=0
+OBSERVATION manager steps=80 edtBytes=23312496 baseline=10785808 beforeGc=20637208 afterGc=10546200 retainedDelta=-239608
+OBSERVATION manager released=true
+PASS manager resize, log queue, close, worker shutdown and lifetime expectations
+OBSERVATION resize software 23214824 23312496
+== before l1j.server.swing.ManagerMemoryCheck default ==
+OBSERVATION nativeResizeRetries=0
+OBSERVATION manager steps=80 edtBytes=30741752 baseline=10678768 beforeGc=28841776 afterGc=10479880 retainedDelta=-198888
+OBSERVATION manager released=true
+PASS manager resize, log queue, close, worker shutdown and lifetime expectations
+== after l1j.server.swing.ManagerMemoryCheck default ==
+OBSERVATION nativeResizeRetries=0
+OBSERVATION manager steps=80 edtBytes=29641664 baseline=10747000 beforeGc=27608336 afterGc=10566808 retainedDelta=-180192
+OBSERVATION manager released=true
+PASS manager resize, log queue, close, worker shutdown and lifetime expectations
+OBSERVATION resize default 30741752 29641664
+PASS completed repeat

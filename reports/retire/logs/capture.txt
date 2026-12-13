@@ -1,0 +1,6 @@
+Captured options.png 1010x570
+Settings visible. No clicks on save, clear or apply.
+Captured settings.png 1010x570
+Captured manager.png 1010x570
+Captured diagnostics.png 900x590
+PASS no world, no DB, no generated traffic, profile closed

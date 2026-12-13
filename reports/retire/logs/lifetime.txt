@@ -1,0 +1,7 @@
+== before l1j.server.swing.WindowRetireCheck software ==
+OBSERVATION disposedPairs=6 parentReferences=1 dialogReferences=1
+PASS painted and closed 6 real window pairs, focus transferred before GC
+== after l1j.server.swing.WindowRetireCheck software ==
+OBSERVATION disposedPairs=6 parentReferences=0 dialogReferences=0
+PASS painted and closed 6 real window pairs, focus transferred before GC
+PASS completed lifetime

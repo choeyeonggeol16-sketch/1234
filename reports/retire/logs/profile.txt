@@ -1,0 +1,7 @@
+== after l1j.server.swing.ManagerProfileCheck software ==
+PASS asynchronous exception handler, bounded file and throttle, no exception message, previous handler preserved
+PASS live Swing six views, bounded manual save including 10000 AI calls, single session
+PASS 60 second timer expiry and final before/after report
+OBSERVATION uiElapsedMs=61713
+PASS reset, manual stop, cancellation on child and parent close, 120 tab changes, no retained window
+PASS completed profile
