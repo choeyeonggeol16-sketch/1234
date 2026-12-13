@@ -5,10 +5,8 @@ import java.util.Arrays;
 
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.character.combat.CItemTriggerSkills;
 import l1j.server.server.model.character.combat.titan.TitanProcEngine;
 import l1j.server.server.model.character.effect.poison.PoisonEffect;
-import l1j.server.server.model.character.scheduler.CRegenController;
 import l1j.server.server.model.inventory.CSetItem;
 import l1j.server.server.model.inventory.CUserEquipment;
 import l1j.server.server.model.inventory.EquipmentEnchantOptions;
@@ -57,7 +55,6 @@ final class EquipmentOptionPresentation {
         PVP_DAMAGE(59, ItemStat.PVP_DMG),
         PVP_REDUCTION(60, ItemStat.PVP_DMG_RED),
         REDUCTION(63, ItemStat.DMG_RED),
-        ABSOLUTE_MP_RECOVERY(88),
         MAGIC_DODGE(89, ItemStat.MAGIC_DODGE),
         WEIGHT(90, ItemStat.WEIGHT),
         EVASION(93, ItemStat.EVASION),
@@ -111,8 +108,6 @@ final class EquipmentOptionPresentation {
                 case EARTH -> template.get_defense_earth();
                 case EXP -> ItemBonusHooks.equipmentExperiencePercent(item);
                 case REDUCTION -> template.get_damage_reduction();
-                case ABSOLUTE_MP_RECOVERY -> CItemTriggerSkills.isValakasArmorItem(item.getItemId())
-                        ? CRegenController.VALAKAS_MP_REGEN_AMOUNT : 0;
                 case WEIGHT -> template.getWeightReduction();
                 case MAGIC_HIT -> template.getMagicHitup();
                 case MAGIC_DODGE, EVASION, REDUCTION_IGNORE, MAGIC_CRITICAL -> 0;
