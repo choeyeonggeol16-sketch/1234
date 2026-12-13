@@ -68,6 +68,8 @@ public final class CDesirePQ {
     private static final float IMMEDIATE_VALUE = -1.0f;
     private static final int IMMEDIATE_INDEX = -2;
     private static final int INITIAL_SIZE = 4;
+    // First growth tier above the usual 50-entry queue. Never cap live desires.
+    private static final int RELEASE_IDLE_CAPACITY = 64;
 
     static final float MOVE_AROUND_VALUE = 5.0f;
     private static final long DECAY_INTERVAL_MS = 5_000L;
@@ -75,8 +77,8 @@ public final class CDesirePQ {
     // Pair BoostUp and BoostDown with the same numbers across a GM reload.
     private final CAIParameter parameters;
 
-    // A single ordinary desire needs no backing arrays. Promotion keeps the
-    // existing heap layout and is retained until the queue is cleared.
+    // A single ordinary desire needs no backing arrays. Keep small heaps
+    // for reuse and return large ones to inline storage after combat.
     private byte inlineState = PS_MOVE_AROUND;
     private int inlineTargetId;
     private float inlineValue = MOVE_AROUND_VALUE;
@@ -1177,16 +1179,12 @@ public final class CDesirePQ {
         decay(nowMs);
 
         if (value == IMMEDIATE_VALUE) {
-            immediateAttackMoveType = immediateAttackFlag =
-                    immediateAttackEffectPointBits = immediateAttackOffset = 0;
+            // A raw state has no skill identity. Retire the previous payload
+            // even when both immediate actions happen to be PS_USE_SKILL.
+            removeImmediate();
             immediateState = state;
             immediateTargetId = targetId;
             immediatePresent = true;
-            if (activeImmediate) {
-                activeState = -1;
-                activeTargetId = 0;
-            }
-            activeImmediate = false;
             return;
         }
 
@@ -1238,22 +1236,12 @@ public final class CDesirePQ {
 
         decay(nowMs);
         if (value == IMMEDIATE_VALUE) {
-            immediateAttackMoveType = immediateAttackFlag =
-                    immediateAttackEffectPointBits = immediateAttackOffset = 0;
+            // Replacing the immediate slot leaves an ordinary active key intact.
+            removeImmediate();
             immediatePresent = true;
             immediateState = PS_USE_SKILL;
             immediateTargetId = targetId;
             immediateSkillId = skillId;
-            // Keep an active *ordinary* desire's identity until the next
-            // selection. activateTop() must BoostDown that exact ATTACK or
-            // USE_SKILL key before switching to the immediate skill.
-            // Dropping activeState here leaked the previous +300/+100000 boost.
-            if (activeImmediate) {
-                activeState = -1;
-                activeTargetId = 0;
-                activeSkillId = 0;
-            }
-            activeImmediate = false;
             return;
         }
         int index = findSkillKey(targetId, skillId);
@@ -1722,6 +1710,20 @@ public final class CDesirePQ {
         slotTags[last] = 0;
         targetIds[last] = 0;
         values[last] = 0.0f;
+
+        if (size == 1 && slotTags.length >= RELEASE_IDLE_CAPACITY && stateAt(0) == PS_MOVE_AROUND) {
+            // Only the patrol remains. The immediate slot, active key, parameters
+            // and decay clock belong to this queue and must survive the drain.
+            inlineState = PS_MOVE_AROUND;
+            inlineTargetId = targetIds[0];
+            inlineValue = values[0];
+            inlineBoosted = false;
+            heapDirty = false;
+            slotTags = null;
+            targetIds = null;
+            values = null;
+            payload = null;
+        }
     }
 
     private int findKey(

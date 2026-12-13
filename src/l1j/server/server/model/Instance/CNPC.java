@@ -1675,10 +1675,7 @@ public class CNPC extends CCreature {
             _destroyed = true;
             clearNpcChats();
             _corpseDeleteStarted = true;
-            _corpseQueuedGeneration = 0;
-            if ((_corpseTimerGeneration & 1) != 0) {
-                ++_corpseTimerGeneration;
-            }
+            cancelCorpseTimer();
         }
         // Retire the owner wheel even when no regen/chat deadline was active.
         CNPCServer.getInstance().unregister(this);
@@ -2577,6 +2574,12 @@ public class CNPC extends CCreature {
     @Override
     public synchronized void setDead(boolean dead) {
         final boolean wasDead = isDead();
+        if (wasDead && !dead) {
+            // Direct life resets bypass resurrectNpc. Retire both deadlines
+            // before publishing a live actor to the digest owner.
+            cancelCorpseTimer();
+            cancelDigestItems();
+        }
         super.setDead(dead);
         if (dead) {
             CleanupDeadNpc(!wasDead, true);
@@ -2670,11 +2673,15 @@ public class CNPC extends CCreature {
         }
     }
 
-    private void resurrectNpc(int hp) {
+    // Caller owns the NPC monitor. Only odd generations have an armed timer.
+    private void cancelCorpseTimer() {
         if ((_corpseTimerGeneration & 1) != 0) {
             ++_corpseTimerGeneration;
         }
         _corpseQueuedGeneration = 0;
+    }
+
+    private void resurrectNpc(int hp) {
         if (isDead()) {
             // Retire the previous life's targets before reopening its inbox.
             // A delayed owner cancellation must not clear a resurrected NPC.
@@ -2907,10 +2914,7 @@ public class CNPC extends CCreature {
             _destroyed = true;
             clearNpcChats();
             _corpseDeleteStarted = true;
-            _corpseQueuedGeneration = 0;
-            if ((_corpseTimerGeneration & 1) != 0) {
-                ++_corpseTimerGeneration;
-            }
+            cancelCorpseTimer();
         }
 
         final CMobGroupInfo group = getMobGroupInfo();

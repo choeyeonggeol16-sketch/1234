@@ -404,6 +404,11 @@ public final class CNpcController {
         return generation == creature.npcActionGeneration() && action == currentAction(creature);
     }
 
+    // A target switch can leave both the action and its timer generation intact.
+    static boolean ownsTargetAction(CNPC creature, CCreature target, int generation, byte action) {
+        return creature.getTarget() == target && stillOwnsAction(creature, generation, action);
+    }
+
     private static boolean executeAction(
             final CNPC creature,
             final int generation,
@@ -609,7 +614,10 @@ public final class CNpcController {
             return;
         }
 
-        if (!creature.isActionable() && creature.isMovable()) {
+        final int generation = creature.npcActionGeneration();
+        final boolean flee = !creature.isActionable() && creature.isMovable();
+        if (!ownsTargetAction(creature, target, generation, action)) return;
+        if (flee) {
             CEscapeAction.set(creature);
             executeEscapeAction(creature, target);
             return;
@@ -646,7 +654,7 @@ public final class CNpcController {
         final int generation = creature.npcActionGeneration();
         final byte result = CEscapeAction.onTick(creature, target);
 
-        if (result != RESULT_RUNNING && stillOwnsAction(creature, generation, ACTION_ESCAPE)) {
+        if (result != RESULT_RUNNING && ownsTargetAction(creature, target, generation, ACTION_ESCAPE)) {
             CEscapeAction.onEnd(
                     creature,
                     target,

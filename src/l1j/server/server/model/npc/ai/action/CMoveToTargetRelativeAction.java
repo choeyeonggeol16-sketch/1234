@@ -23,20 +23,26 @@ public final class CMoveToTargetRelativeAction {
             final CNPC creature,
             final CCreature target,
             final byte pendingAction) {
-        if (creature == null || target == null
-                || target.getId() == 0
-                || creature.getTarget() != target
-                || target.getMapId() != creature.getMapId()) {
-            if (creature != null) {
+        if (creature == null) return;
+        final int generation = creature.npcActionGeneration();
+        final byte previous = CNpcController.currentAction(creature);
+        final int targetId = target == null ? 0 : target.getId();
+        final short mapId = creature.getMapId();
+        final boolean valid = target != null && targetId != 0 && target.getMapId() == mapId
+                && creature.getTarget() == target;
+        // WAIT may have been cancelled while resolving this relative goal.
+        if (generation != creature.npcActionGeneration()
+                || previous != CNpcController.currentAction(creature)) return;
+        if (!valid) {
+            if (!hasReplacement(creature, target)) {
                 CNpcController.rethinkNow(creature);
             }
             return;
         }
 
-        if (CNpcController.currentAction(creature)
-                    == CNpcController.ACTION_MOVE_TO_TARGET_RELATIVE
-                && creature._relativeTargetId == target.getId()
-                && creature._relativeMapId == creature.getMapId()) {
+        if (previous == CNpcController.ACTION_MOVE_TO_TARGET_RELATIVE
+                && creature._relativeTargetId == targetId
+                && creature._relativeMapId == mapId) {
             CNpcController.pendingAction(creature, pendingAction);
             return;
         }
@@ -46,8 +52,8 @@ public final class CMoveToTargetRelativeAction {
                 pendingAction);
         // Preserve existing chase movement/collision initialization.
         CNpcMoveToTargetAction.onStart(creature);
-        creature._relativeTargetId = target.getId();
-        creature._relativeMapId = creature.getMapId();
+        creature._relativeTargetId = targetId;
+        creature._relativeMapId = mapId;
     }
 
     public static void tick(
@@ -63,7 +69,12 @@ public final class CMoveToTargetRelativeAction {
                 || target.getId() != creature._relativeTargetId
                 || creature.getMapId() != creature._relativeMapId
                 || target.getMapId() != creature._relativeMapId) {
-            CNpcController.rethinkNow(creature);
+            if (generation == creature.npcActionGeneration()
+                    && CNpcController.currentAction(creature)
+                        == CNpcController.ACTION_MOVE_TO_TARGET_RELATIVE
+                    && !hasReplacement(creature, target)) {
+                CNpcController.rethinkNow(creature);
+            }
             return;
         }
 
@@ -82,6 +93,19 @@ public final class CMoveToTargetRelativeAction {
                     creature, target, result,
                     CNpcController.ACTION_MOVE_TO_TARGET_RELATIVE);
         }
+    }
+
+    // An old request for A may arrive after B already owns a relative chase.
+    // A changed target alone is insufficient: an unbound chase still needs THINK.
+    private static boolean hasReplacement(final CNPC creature, final CCreature previous) {
+        if (previous == null) return false;
+        final CCreature current = creature.getTarget();
+        return current != null && current != previous
+                && CNpcController.currentAction(creature)
+                    == CNpcController.ACTION_MOVE_TO_TARGET_RELATIVE
+                && creature._relativeTargetId == current.getId()
+                && creature._relativeMapId == creature.getMapId()
+                && creature._relativeMapId == current.getMapId();
     }
 
     static long getDestination(final int actorX,

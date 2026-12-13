@@ -102,20 +102,24 @@ public final class CNpcMoveToTargetWaitAction {
         final boolean attackPositionOpened = withinSavedDistance
                 && creature instanceof CMonster
                 && creature.isAttackPosition(target, creature.getAttackRange());
+        final boolean hold = withinSavedDistance && !attackPositionOpened;
+        // Read the map before the final owner check. A cancellation during
+        // this lookup must not promote a retired WAIT back into a chase.
+        final boolean sameMap = !hold && target.getMapId() == creature.getMapId();
 
         // The target getters above are not an atomic snapshot of the action.
         // Never arm a stale WAIT timer or promote its old target into a new
         // MOVE_TO_TARGET if another action took ownership in between.
-        if (creature.npcActionGeneration() != generation
+        if (creature.isDead()
+                || creature._waitTargetId != target.getId()
+                || creature.getTarget() != target
                 || CNpcController.currentAction(creature)
                     != CNpcController.ACTION_MOVE_TO_TARGET_WAIT
-                || creature.getTarget() != target
-                || creature._waitTargetId != target.getId()
-                || creature.isDead()) {
+                || creature.npcActionGeneration() != generation) {
             return CNpcController.RESULT_RUNNING;
         }
 
-        if (withinSavedDistance && !attackPositionOpened) {
+        if (hold) {
             CNpcController.sleep(
                     creature,
                     HOLD_WAIT_MS);
@@ -125,7 +129,6 @@ public final class CNpcMoveToTargetWaitAction {
         final byte pending = creature._waitPendingAction;
         // Native WAIT chooses relative chase only when both objects have a
         // compatible world/container. L1's 2-D container is its map id.
-        final boolean sameMap = target.getMapId() == creature.getMapId();
         clear(creature);
         if (sameMap) {
             CMoveToTargetRelativeAction.set(creature, target, pending);

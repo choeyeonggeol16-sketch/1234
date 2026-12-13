@@ -543,6 +543,7 @@ public final class CNpcMoveToTargetAction {
             return;
         }
 
+        final int generation = creature.npcActionGeneration();
         switch (result) {
         case RESULT_TARGET_TOO_FAR:
         case RESULT_PATH_FAILED:
@@ -593,7 +594,10 @@ public final class CNpcMoveToTargetAction {
                     && CMoveToTargetActionBase.validTarget(creature, target)
                     && creature.isAttackPosition(
                             target,
-                            creature.getAttackRange())) {
+                            creature.getAttackRange())
+                    // Range/LOS can yield to cancellation or a new target.
+                    && CNpcController.ownsTargetAction(
+                            creature, target, generation, CNpcController.ACTION_ATTACK)) {
 
                 CNpcAttackAction.basicAttack(creature, target);
             }
@@ -602,7 +606,11 @@ public final class CNpcMoveToTargetAction {
         case CNpcController.RESULT_INVALID:
             clearBlocked(creature);
 
-            if (!CMoveToTargetActionBase.validTarget(creature, target)) {
+            final boolean valid = CMoveToTargetActionBase.validTarget(creature, target);
+            if (!CNpcController.ownsTargetAction(creature, target, generation, expectedAction)) {
+                return;
+            }
+            if (!valid) {
                 creature.tagertClear();
             } else {
                 CNpcController.think(creature);

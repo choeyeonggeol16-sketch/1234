@@ -14,6 +14,7 @@ import org.jctools.queues.MpscArrayQueue;
 
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.character.combat.attack.CWeaponProcSpecial;
@@ -318,10 +319,7 @@ public final class CNPCServer {
         event.smartId = smartId;
         final Shard shard = _shards[shardIndex(npc)];
         if (!shard._corpse.offer(event)) {
-            event.npc = null;
-            event.generation = 0;
-            event.smartId = 0L;
-            _corpseFree.offer(event);
+            recycleEvent(event);
             return false;
         }
         shard.signalWork();
@@ -573,11 +571,13 @@ public final class CNPCServer {
             signalDeferred(npc);
             return true;
         }
+        final int life = npc.npcEventEpoch();
         CorpseEvent e = _corpseFree.poll();
         if (e == null) e = _skillReserveFree.poll();
         if (e == null) return false;
         e.kind = EVENT_SKILL;
         e.npc = npc;
+        e.generation = life;
         e.skillOp = op;
         e.skillId = skillId;
         e.skillDuration = duration;
@@ -699,11 +699,47 @@ public final class CNPCServer {
         return event;
     }
 
-    private static void releaseWheelTaskReference(CorpseEvent event) {
+    // Only queued grants belong to the life in which they were accepted.
+    // Cleanup and ward receipts must finish. CPet also consumes an already
+    // paid buff handoff in skillEffectSetFromOwner, including after revival.
+    private static boolean currentSkill(CorpseEvent event) {
+        final CNPC npc = event.npc;
+        if (npc == null || npc.isDestroyed()) return false;
+        if (event.generation == npc.npcEventEpoch()) return true;
+        return switch (event.skillOp) {
+            case 1 -> npc instanceof CPet;  // SET
+            case 6, 9, 10 -> false;         // REPLACE, ELEMENTAL_FALL_DOWN, NPC_BERSERKERS
+            default -> true;
+        };
+    }
+
+    // A broken task's release must not consume a transport lease permanently
+    // or interrupt the remaining shutdown drain. Detach before calling out.
+    private void recycleEvent(CorpseEvent event) {
         final CIOThreadCallback.WheelTask task = event.wheelTask;
         event.wheelTask = null;
-        if (task instanceof CIOThreadCallback.RetainedWheelTask retained)
-            retained.releaseWheelReference();
+        event.npc = null;
+        event.maker = null;
+        if (event.kind == EVENT_WEAPON_STATUS) event.clearWeaponStatus();
+        event.action = 0;
+        event.pendingAction = 0;
+        event.delayMs = 0L;
+        event.generation = 0;
+        event.smartId = 0L;
+        event.timerId = 0;
+        event.skillOp = 0;
+        event.skillId = 0;
+        event.skillDuration = 0;
+        event.kind = EVENT_CORPSE;
+        try {
+            if (task instanceof CIOThreadCallback.RetainedWheelTask retained)
+                retained.releaseWheelReference();
+        } catch (Throwable failure) {
+            _log.log(Level.SEVERE, "[NPC-OWNER] wheel task release failed", failure);
+        } finally {
+            if (event.skillReserved) _skillReserveFree.offer(event);
+            else _corpseFree.offer(event);
+        }
     }
 
     private void publish(int objectId, CorpseEvent e) {
@@ -713,19 +749,7 @@ public final class CNPCServer {
             // Cannot happen for correctly leased events: across ALL shards
             // at most 4,608 leases exist. Do not silently drop an accepted
             // operation if the invariant is violated by a future producer.
-            e.npc = null;
-            e.maker = null;
-            releaseWheelTaskReference(e);
-            if (e.kind == EVENT_WEAPON_STATUS) {
-                e.clearWeaponStatus();
-                e.smartId = 0L;
-            }
-            e.skillOp = 0;
-            e.skillId = 0;
-            e.skillDuration = 0;
-            e.kind = EVENT_CORPSE;
-            if (e.skillReserved) _skillReserveFree.offer(e);
-            else _corpseFree.offer(e);
+            recycleEvent(e);
             throw new IllegalStateException("NPC event queue exceeded preallocated leases");
         }
         shard.signalWork();
@@ -945,6 +969,18 @@ public final class CNPCServer {
             return wallCheck;
         }
 
+        private void clearRetiredSkills(CNPC npc) {
+            if (!npc.npcSkillConsumeDestroyClear()) return;
+            try {
+                npc.skillEffectClearFromOwner();
+            } catch (Throwable failure) {
+                _log.log(Level.SEVERE, "[NPC-SKILL] destroy clear failed shard=" + _id, failure);
+            } finally {
+                npc.npcSkillHeartbeatClearDeferredArm();
+                npc.npcSkillHeartbeatClearDeferredTick();
+            }
+        }
+
         private void drainCommands() {
             CNPC npc;
             int count;
@@ -992,16 +1028,7 @@ public final class CNPCServer {
             while (count++ < COMMAND_DRAIN_BUDGET
                     && (npc = _wake.poll()) != null) {
                 npc.aiEngineClearQueuedWake();
-                if (npc.npcSkillConsumeDestroyClear()) {
-                    try {
-                        npc.skillEffectClearFromOwner();
-                        npc.npcSkillHeartbeatClearDeferredArm();
-                        npc.npcSkillHeartbeatClearDeferredTick();
-                    } catch (Throwable failure) {
-                        _log.log(Level.SEVERE, "[NPC-SKILL] destroy clear failed shard=" + _id,
-                                failure);
-                    }
-                }
+                clearRetiredSkills(npc);
                 if (npc.npcSkillHeartbeatConsumeDeferredArm() && !npc.isDestroyed()) {
                     try {
                         CIOThreadCallback.getInstance().applyNpcCharacterSkill(npc,
@@ -1070,9 +1097,7 @@ public final class CNPCServer {
                         event.maker.TimerExpired(event.timerId, event.generation);
                         break;
                     case EVENT_SKILL:
-                        // The NPC may have been destroyed after admission.
-                        // Never reapply an obsolete effect to a retired owner.
-                        if (event.npc != null && !event.npc.isDestroyed()) {
+                        if (currentSkill(event)) {
                             CIOThreadCallback.getInstance().applyNpcCharacterSkill(event.npc,
                                     event.skillOp, event.skillId, event.skillDuration);
                         }
@@ -1134,22 +1159,7 @@ public final class CNPCServer {
                 } catch (Throwable t) {
                     _log.log(Level.SEVERE, "[NPC-OWNER] event failure shard=" + _id, t);
                 } finally {
-                    event.npc = null;
-                    event.maker = null;
-                    releaseWheelTaskReference(event);
-                    if (event.kind == EVENT_WEAPON_STATUS) event.clearWeaponStatus();
-                    event.action = 0;
-                    event.pendingAction = 0;
-                    event.delayMs = 0L;
-                    event.generation = 0;
-                    event.smartId = 0L;
-                    event.timerId = 0;
-                    event.skillOp = 0;
-                    event.skillId = 0;
-                    event.skillDuration = 0;
-                    event.kind = EVENT_CORPSE;
-                    if (event.skillReserved) _skillReserveFree.offer(event);
-                    else _corpseFree.offer(event);
+                    recycleEvent(event);
                 }
             }
 
@@ -1356,7 +1366,7 @@ public final class CNPCServer {
             }
             while ((queued = _wake.poll()) != null) {
                 queued.aiEngineClearQueuedWake();
-                queued.npcSkillConsumeDestroyClear();
+                clearRetiredSkills(queued);
                 queued.npcSkillHeartbeatClearDeferredArm();
                 queued.npcSkillHeartbeatClearDeferredTick();
                 queued.npcActionClearDeferredCommands();
@@ -1368,22 +1378,7 @@ public final class CNPCServer {
             }
             CorpseEvent event;
             while ((event = _corpse.poll()) != null) {
-                event.npc = null;
-                event.maker = null;
-                releaseWheelTaskReference(event);
-                if (event.kind == EVENT_WEAPON_STATUS) event.clearWeaponStatus();
-                event.generation = 0;
-                event.smartId = 0L;
-                event.timerId = 0;
-                event.skillId = 0;
-                event.skillDuration = 0;
-                event.delayMs = 0L;
-                event.action = 0;
-                event.pendingAction = 0;
-                event.skillOp = 0;
-                event.kind = EVENT_CORPSE;
-                if (event.skillReserved) _skillReserveFree.offer(event);
-                else _corpseFree.offer(event);
+                recycleEvent(event);
             }
             CNPC pending = _pendingBucketHead;
             _pendingBucketHead = null;

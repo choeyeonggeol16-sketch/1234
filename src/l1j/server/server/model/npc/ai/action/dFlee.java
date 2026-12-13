@@ -25,6 +25,8 @@ public final class dFlee {
         if (creature == null || target == null || !validActor(creature)) {
             return CNpcController.RESULT_INVALID;
         }
+        final int generation = creature.npcActionGeneration();
+        final boolean controlled = CNpcController.currentAction(creature) == CNpcController.ACTION_ESCAPE;
         if (!validTarget(creature, target)) {
             return CNpcController.RESULT_DONE;
         }
@@ -32,7 +34,7 @@ public final class dFlee {
         if (reachedDistance(distance, DEFAULT_DISTANCE_TILES, false)) {
             return CNpcController.RESULT_DONE;
         }
-        return moveAway(creature, target);
+        return moveAway(creature, target, controlled, generation);
     }
 
     public static byte dFleeEx(
@@ -61,7 +63,8 @@ public final class dFlee {
         if (reachedDistance(distance, fleeDistanceTiles, true)) {
             return CNpcController.RESULT_DONE;
         }
-        return moveAway(creature, target);
+        // dFleeEx also accepts independent targets outside the controller.
+        return moveAway(creature, target, false, 0);
     }
 
     // Normal flee uses >=; native dFleeEx uses strictly >.
@@ -84,20 +87,18 @@ public final class dFlee {
 
     private static byte moveAway(
             final CNPC creature,
-            final CCreature target) {
-        if (!creature.isMovable()) {
-            CNpcController.sleep(creature, RETRY_MS);
-            return CNpcController.RESULT_RUNNING;
-        }
-        final int heading = chooseEscapeHeading(creature, target);
-        if (heading >= 0 && CNpcMoveAction.moveOneStep(creature, heading)) {
-            CNpcController.sleep(creature,
-                    Math.max(RETRY_MS, creature.getSleepTime()));
-        } else {
-            // A reservation can be taken after the side-effect-free probe.
-            // One direction commit attempt per owner tick, as in native
-            // SendMovePacket(); no repeated commit attempts after a collision.
-            CNpcController.sleep(creature, RETRY_MS);
+            final CCreature target,
+            final boolean controlled,
+            final int generation) {
+        final int heading = creature.isMovable() ? chooseEscapeHeading(creature, target) : -1;
+        if (controlled && !CNpcController.ownsTargetAction(
+                creature, target, generation, CNpcController.ACTION_ESCAPE)) return CNpcController.RESULT_RUNNING;
+        // One attempt per tick. Movement may in turn install a new action,
+        // whose own delay must take priority over the previous escape retry.
+        final boolean moved = heading >= 0 && CNpcMoveAction.moveOneStep(creature, heading);
+        if (!controlled || CNpcController.ownsTargetAction(
+                creature, target, generation, CNpcController.ACTION_ESCAPE)) {
+            CNpcController.sleep(creature, moved ? Math.max(RETRY_MS, creature.getSleepTime()) : RETRY_MS);
         }
         return CNpcController.RESULT_RUNNING;
     }

@@ -32,11 +32,11 @@ public final class CIceMan extends CMonster {
             long animationMs) {
         final CMap terrain = getMap();
         final long originTile = publishedTileOn(terrain);
-        if (primary != getTarget() || primary.getMap() != terrain || range <= 0 || animationMs <= 0
+        if (primary == null || primary != getTarget() || primary.getMap() != terrain || range <= 0 || animationMs <= 0
                 || originTile == NO_PUBLISHED_TILE || aimTile == NO_PUBLISHED_TILE || originTile == aimTile) {
             return;
         }
-        followUp = new IceLanceFollowUp(terrain, originTile, aimTile, primary.getId(), range, leverage,
+        followUp = new IceLanceFollowUp(terrain, originTile, aimTile, primary, range, leverage,
                 System.nanoTime(), TimeUnit.MILLISECONDS.toNanos(animationMs));
     }
 
@@ -102,17 +102,24 @@ public final class CIceMan extends CMonster {
         private final int originY;
         private final int aimX;
         private final int aimY;
-        private final int primaryId;
+        // Registration and life can change independently. Same-map steps
+        // preserve both, so a moving player can still receive the follow-up.
+        private final long casterId = CWorld.getInstance().smartIdOf(CIceMan.this);
+        private final long casterLife = User.focusWaveLifeOf(CIceMan.this);
+        private final long primaryId;
+        private final long primaryLife;
+        private final int primarySession;
         private final int range;
         private final int leverage;
         private final int actionGeneration = npcActionGeneration();
         private final long startedAt;
         private final long durationNanos;
-        private volatile int crossingId;
+        private volatile long crossingId;
+        private long crossingLife;
         private int crossingSession;
         private int crossingTeleportEpoch;
 
-        IceLanceFollowUp(CMap terrain, long originTile, long aimTile, int primaryId, int range,
+        IceLanceFollowUp(CMap terrain, long originTile, long aimTile, User primary, int range,
                 int leverage, long startedAt, long durationNanos) {
             this.terrain = terrain;
             this.originTile = originTile;
@@ -120,7 +127,9 @@ public final class CIceMan extends CMonster {
             originY = tileY(originTile);
             aimX = tileX(aimTile);
             aimY = tileY(aimTile);
-            this.primaryId = primaryId;
+            primaryId = CWorld.getInstance().smartIdOf(primary);
+            primaryLife = User.focusWaveLifeOf(primary);
+            primarySession = primary.getSessionStamp();
             this.range = range;
             this.leverage = leverage;
             this.startedAt = startedAt;
@@ -136,13 +145,16 @@ public final class CIceMan extends CMonster {
             return followUp == this && actionGeneration == npcActionGeneration()
                     && aiEngineIsRunning() && getCurrentHp() > 0
                     && getHiddenStatus() == HIDDEN_STATUS_NONE && supports(getNpcId())
-                    && getTarget() instanceof User primary && primary.getId() == primaryId
+                    && getTarget() instanceof User primary && primary.getSessionStamp() == primarySession
                     && primary.getMap() == terrain && !primary.isDead() && !primary.get_teleport()
-                    && publishedTileOn(terrain) == originTile;
+                    && !primary.isLogoutStarted() && publishedTileOn(terrain) == originTile
+                    && casterLife == User.focusWaveLifeOf(CIceMan.this) && primaryLife == User.focusWaveLifeOf(primary)
+                    && CWorld.getInstance().findObjectBySmartId(casterId) == CIceMan.this
+                    && CWorld.getInstance().findObjectBySmartId(primaryId) == primary;
         }
 
         private boolean canTarget(User player) {
-            return player.getId() != primaryId && player.getMap() == terrain && player.getCurrentHp() > 0
+            return player.getId() != (int) primaryId && player.getMap() == terrain && player.getCurrentHp() > 0
                     && !player.isDead() && !player.isGhost() && !player.isGmInvis()
                     && !player.isPrivateShop() && !player.isLogoutStarted() && !player.get_teleport()
                     && canSeeCombatTarget(player);
@@ -155,20 +167,28 @@ public final class CIceMan extends CMonster {
 
         private void onWalk(User player, int oldX, int oldY, int x, int y, long steppedAtNanos) {
             if (crossingId != 0 || !isDuringAnimation(steppedAtNanos) || !isCurrent() || !canTarget(player)
-                    || !crossesAttackLine(originX, originY, aimX, aimY, oldX, oldY, x, y)
-                    || !canReach(x, y)) return;
+                    || !crossesAttackLine(originX, originY, aimX, aimY, oldX, oldY, x, y)) return;
 
+            final long id = CWorld.getInstance().smartIdOf(player);
+            final long life = User.focusWaveLifeOf(player);
             final int session = player.getSessionStamp();
             final int teleportEpoch = player.teleportTimerEpoch();
+            if (id == 0 || !canReach(x, y)) return;
             final long position = player.publishedTileOn(terrain);
             if (position == NO_PUBLISHED_TILE || tileX(position) != x || tileY(position) != y) return;
             synchronized (this) {
-                if (crossingId != 0 || !isCurrent()) return;
+                if (crossingId != 0 || !isCurrent() || !samePlayer(player, id, life, session, teleportEpoch)) return;
+                crossingLife = life;
                 crossingSession = session;
                 crossingTeleportEpoch = teleportEpoch;
-                crossingId = player.getId();
+                crossingId = id;
                 if (!CNPCServer.getInstance().postNpcWheelTask(CIceMan.this, this)) crossingId = 0;
             }
+        }
+
+        private boolean samePlayer(User player, long id, long life, int session, int teleportEpoch) {
+            return player.getSessionStamp() == session && player.teleportTimerEpoch() == teleportEpoch
+                    && User.focusWaveLifeOf(player) == life && CWorld.getInstance().smartIdOf(player) == id;
         }
 
         @Override
@@ -178,15 +198,17 @@ public final class CIceMan extends CMonster {
 
         @Override
         public void run() {
-            final int id = crossingId;
+            final long id = crossingId;
             if (id == 0 || !isCurrent()) return;
-            final CWorldObject object = CWorld.getInstance().findObject(id);
+            final CWorldObject object = CWorld.getInstance().findObjectBySmartId(id);
             if (!(object instanceof User player) || !canTarget(player)
+                    || User.focusWaveLifeOf(player) != crossingLife
                     || player.getSessionStamp() != crossingSession
                     || player.teleportTimerEpoch() != crossingTeleportEpoch) return;
 
             final long position = player.publishedTileOn(terrain);
-            if (position != NO_PUBLISHED_TILE && canReach(tileX(position), tileY(position)) && isCurrent()) {
+            if (position != NO_PUBLISHED_TILE && canReach(tileX(position), tileY(position)) && isCurrent()
+                    && samePlayer(player, id, crossingLife, crossingSession, crossingTeleportEpoch)) {
                 CSkillAction2.castIceLanceFollowUp(CIceMan.this, player, leverage);
             }
         }

@@ -61,6 +61,7 @@ public final class CNpcAttackAction {
             return CNpcController.RESULT_INVALID;
         }
 
+        final int generation = creature.npcActionGeneration();
         if (creature.isDead()
                 || creature.getCurrentHp() <= 0
                 || creature.getHiddenStatus()
@@ -75,13 +76,15 @@ public final class CNpcAttackAction {
             return CNpcController.RESULT_INVALID;
         }
 
+        if (!ownsAttack(creature, target, generation)) return CNpcController.RESULT_RUNNING;
+
         // ATTACK key once. No BoostDown occurs merely on retarget.
         if (creature instanceof CMonster) {
             CDesirePQ.boostExecutedAttack((CMonster) creature, target);
         }
 
         // 기존 전투 우선순위: Effect -> Skill -> 기본 공격.
-        if (tryCombatAbility(creature, target)) {
+        if (tryCombatAbility(creature, target) || !ownsAttack(creature, target, generation)) {
             return CNpcController.RESULT_RUNNING;
         }
 
@@ -92,8 +95,12 @@ public final class CNpcAttackAction {
             return CNpcController.RESULT_DONE;
         }
 
-        basicAttack(creature, target);
+        if (ownsAttack(creature, target, generation)) basicAttack(creature, target);
         return CNpcController.RESULT_RUNNING;
+    }
+
+    private static boolean ownsAttack(CNPC creature, CCreature target, int generation) {
+        return CNpcController.ownsTargetAction(creature, target, generation, CNpcController.ACTION_ATTACK);
     }
 
     /**
@@ -120,14 +127,14 @@ public final class CNpcAttackAction {
             return;
         }
 
+        // Direction and heading are virtual hooks. Either can hand control
+        // to a successor during both continuous attacks and chase completion.
+        final int generation = creature.npcActionGeneration();
+        final int direction = creature.targetDirection(target.getX(), target.getY());
+        if (!ownsAttack(creature, target, generation)) return;
         CNpcMoveToTargetAction.clearBlocked(creature);
-
-        creature.setHeading(
-                creature.targetDirection(
-                        target.getX(),
-                        target.getY()));
-
-        creature.attackTarget(target);
+        creature.setHeading(direction);
+        if (ownsAttack(creature, target, generation)) creature.attackTarget(target);
     }
 
     /**
