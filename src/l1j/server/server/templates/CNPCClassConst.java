@@ -160,6 +160,9 @@ public class CNPCClassConst extends CWorldObject implements Cloneable {
 	}
 
 	public void setImpl(String s) {
+		if (s != null && s.regionMatches(true, 0, "L1", 0, 2)) {
+			throw new IllegalArgumentException("NPC " + get_npcId() + " has an obsolete impl: " + s);
+		}
 		_impl = s;
 		_creationType = (byte) CObjectDB.ResolveNPCType(s);
 	}

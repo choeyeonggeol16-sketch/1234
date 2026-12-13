@@ -337,60 +337,48 @@ public final class CObjectDB {
     public static int ResolveNPCType(String impl) {
         if (impl == null) return NPC_UNSET;
         return switch (impl) {
-            case "CMonster", "L1Monster", "L1MonsterInstance" -> NPC_MONSTER;
-            case "CDoppelganger", "L1Doppelganger", "L1DoppelgangerInstance" -> NPC_DOPPELGANGER;
-            case "CShopKeeper", "L1Merchant", "L1MerchantInstance" -> NPC_SHOPKEEPER;
-            case "CNPC", "L1Npc", "L1NpcInstance" -> NPC_BASE;
-            case "CTeleporter", "L1Teleporter", "L1TeleporterInstance" -> NPC_TELEPORTER;
-            case "CHousekeeper", "L1Housekeeper", "L1HousekeeperInstance" -> NPC_HOUSEKEEPER;
-            case "CFieldObject", "L1FieldObject", "L1FieldObjectInstance" -> NPC_FIELDOBJECT;
-            case "CGuard", "L1Guard", "L1GuardInstance" -> NPC_GUARD;
-            case "CEffect", "L1Effect", "L1EffectInstance" -> NPC_EFFECT;
-            case "CMerchant", "L1NpcShop", "L1NpcShopInstance" -> NPC_MERCHANT;
-            case "CDwarf", "L1Dwarf", "L1DwarfInstance" -> NPC_DWARF;
-            case "CCastleGuard", "L1CastleGuard", "L1CastleGuardInstance" -> NPC_CASTLEGUARD;
-            case "CPeople", "L1People", "L1PeopleInstance" -> NPC_PEOPLE;
-            case "CDoor", "L1Door", "L1DoorInstance" -> NPC_DOOR;
-            case "CBoard", "L1Board", "L1BoardInstance" -> NPC_BOARD;
-            case "CFurniture", "L1Furniture", "L1FurnitureInstance" -> NPC_FURNITURE;
-            case "CSignBoard", "CSignboard", "L1Signboard", "L1SignboardInstance" -> NPC_SIGNBOARD;
-            case "CScarecrow", "L1Scarecrow", "L1ScarecrowInstance" -> NPC_SCARECROW;
-            case "CControlTower", "CTower", "L1Tower", "L1TowerInstance" -> NPC_TOWER;
-            case "CQuest", "L1Quest", "L1QuestInstance" -> NPC_QUEST;
-            case "CCata", "L1Cata", "L1CataInstance" -> NPC_CATA;
-            case "CGuardian", "L1Guardian", "L1GuardianInstance" -> NPC_GUARDIAN;
-            case "CRaidPortal", "L1RaidPortal", "L1RaidPortalInstance" -> NPC_RAIDPORTAL;
-            case "CRaidDoor", "L1RaidDoor", "L1RaidDoorInstance" -> NPC_RAIDDOOR;
-            case "CCrown", "L1Crown", "L1CrownInstance" -> NPC_CROWN;
-            case "CAuctionBoard", "L1AuctionBoard", "L1AuctionBoardInstance" -> NPC_AUCTIONBOARD;
-            case "CRequest", "L1Request", "L1RequestInstance" -> NPC_REQUEST;
-            case "CNPCCashShop", "CNpcCashShop", "L1NpcCashShop", "L1NpcCashShopInstance" -> NPC_NPCCASHSHOP;
-            case "CMobTrap", "L1MobTrap", "L1MobTrapInstance" -> NPC_MOBTRAP;
+            case "CMonster" -> NPC_MONSTER;
+            case "CDoppelganger" -> NPC_DOPPELGANGER;
+            case "CShopKeeper" -> NPC_SHOPKEEPER;
+            case "CNPC" -> NPC_BASE;
+            case "CTeleporter" -> NPC_TELEPORTER;
+            case "CHousekeeper" -> NPC_HOUSEKEEPER;
+            case "CFieldObject" -> NPC_FIELDOBJECT;
+            case "CGuard" -> NPC_GUARD;
+            case "CEffect" -> NPC_EFFECT;
+            case "CMerchant" -> NPC_MERCHANT;
+            case "CDwarf" -> NPC_DWARF;
+            case "CCastleGuard" -> NPC_CASTLEGUARD;
+            case "CPeople" -> NPC_PEOPLE;
+            case "CDoor" -> NPC_DOOR;
+            case "CBoard" -> NPC_BOARD;
+            case "CFurniture" -> NPC_FURNITURE;
+            case "CSignBoard", "CSignboard" -> NPC_SIGNBOARD;
+            case "CScarecrow" -> NPC_SCARECROW;
+            case "CControlTower", "CTower" -> NPC_TOWER;
+            case "CQuest" -> NPC_QUEST;
+            case "CCata" -> NPC_CATA;
+            case "CGuardian" -> NPC_GUARDIAN;
+            case "CRaidPortal" -> NPC_RAIDPORTAL;
+            case "CRaidDoor" -> NPC_RAIDDOOR;
+            case "CCrown" -> NPC_CROWN;
+            case "CAuctionBoard" -> NPC_AUCTIONBOARD;
+            case "CRequest" -> NPC_REQUEST;
+            case "CNPCCashShop", "CNpcCashShop" -> NPC_NPCCASHSHOP;
+            case "CMobTrap" -> NPC_MOBTRAP;
             case "CMessenger", "Messenger", "MessengerInstance" -> NPC_MESSENGER;
-            case "CPet", "L1Pet", "L1PetInstance",
-                 "CTowerFromLfc", "L1TowerFromLfc", "L1TowerFromLfcInstance",
-                 "CMagicDoll", "L1Doll", "L1DollInstance",
-                 "CSupport", "L1Support", "L1SupportInstance",
-                 "CSummon", "L1Summon", "L1SummonInstance",
-                 "CCompanion", "L1Companion", "L1CompanionInstance",
-                 "CFollower", "L1Follower", "L1FollowerInstance",
-                 "CClanJoin", "L1ClanJoin", "L1ClanJoinInstance",
-                 "CManager", "L1Manager", "L1ManagerInstance",
-                 "CTrap", "L1Trap", "L1TrapInstance",
-                 "User", "L1Pc", "L1PcInstance",
-                 "CItem", "L1Item", "L1ItemInstance" -> NPC_CONTEXT_REQUIRED;
+            case "CPet", "CTowerFromLfc", "CMagicDoll", "CSupport", "CSummon", "CCompanion",
+                 "CFollower", "CClanJoin", "CManager", "CTrap", "User", "CItem" -> NPC_CONTEXT_REQUIRED;
             default -> NPC_MONSTER;
         };
     }
 
     public static boolean IsWarehouseNPC(CNPCClassConst template) {
-        final String impl = template.getImpl();
-        return "CDwarf".equalsIgnoreCase(impl) || "L1Dwarf".equalsIgnoreCase(impl);
+        return "CDwarf".equalsIgnoreCase(template.getImpl());
     }
 
     public static boolean IsMonsterPrototype(CNPCClassConst template) {
-        final String impl = template.getImpl();
-        return "CMonster".equals(impl) || "L1Monster".equals(impl);
+        return "CMonster".equals(template.getImpl());
     }
 
     public static boolean CreatesMonster(CNPCClassConst template) {
@@ -469,8 +457,7 @@ public final class CObjectDB {
     }
 
     private static CMonster createMonster(CNPCClassConst template) {
-        if (template.is_doppel()
-                && (IsMonsterPrototype(template) || "L1MonsterInstance".equals(template.getImpl()))) {
+        if (template.is_doppel() && IsMonsterPrototype(template)) {
             return new CDoppelganger(template);
         }
         if (CTripleArrowArcher.supports(template.get_npcId())) {

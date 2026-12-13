@@ -92,8 +92,7 @@ public class NpcSpawnTable {
                     _log.warning("mob data for id:" + npcId + " missing in npc table");
                     continue;
                 }
-                final String impl = template.getImpl();
-                final boolean merchant = "CShopKeeper".equalsIgnoreCase(impl) || "L1Merchant".equalsIgnoreCase(impl);
+                final boolean merchant = "CShopKeeper".equalsIgnoreCase(template.getImpl());
                 if (merchantsOnly && !merchant) continue;
                 if ((!Config.ALT_FISHEVENT || Config.하이네낚시 == 1)
                         && ((npcId >= 73341 && npcId <= 73348) || npcId == 1010555 || npcId == 1010556))

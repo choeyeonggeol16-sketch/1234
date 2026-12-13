@@ -181,8 +181,7 @@ public final class CS_GiveItem {
 
     private static boolean isNpcItemReceivable(CNPCClassConst npc) {
         return switch (npc.getImpl()) {
-            case "CNPC", "L1Npc", "CMonster", "L1Monster", "CGuardian", "L1Guardian",
-                 "CTeleporter", "L1Teleporter", "L1TeleporterInstance", "CGuard", "L1Guard" -> true;
+            case "CNPC", "CMonster", "CGuardian", "CTeleporter", "CGuard" -> true;
             default -> false;
         };
     }
