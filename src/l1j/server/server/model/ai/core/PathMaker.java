@@ -6,14 +6,13 @@ import l1j.server.server.model.map.CMap;
 
 final class PathMaker {
 
-    private static final int E = 0;
-    private static final int W = 1;
-    private static final int S = 2;
-    private static final int N = 3;
+    private static final int E = PathNodeWorld.GEO_E;
+    private static final int W = PathNodeWorld.GEO_W;
+    private static final int S = PathNodeWorld.GEO_S;
+    private static final int N = PathNodeWorld.GEO_N;
 
     private static final int[] CDX = { 1, -1,  0,  0 };
     private static final int[] CDY = { 0,  0,  1, -1 };
-    private static final int[] CARD_TO_GAME_HEADING = { 2, 6, 4, 0 };
 
     private static final int[] LEFT     = { N, S, E, W };
     private static final int[] RIGHT    = { S, N, W, E };
@@ -33,9 +32,6 @@ final class PathMaker {
     private static final double COS_160 = Math.cos(Math.toRadians(160.0));
 
     private static final long DEDUPE_WORLD_DIST2 = 7L * 7L;
-
-    private static final double GEO_WORLD = 16.0;
-    private static final double GEO_CENTER = 8.0;
 
     private static final byte VISIT_NORMAL = 0x01;
     private static final byte VISIT_ASYM = 0x02;
@@ -624,106 +620,7 @@ final class PathMaker {
                 final int x1,
                 final int y1) {
 
-            if (x0 == x1 && y0 == y1) {
-                return true;
-            }
-
-            final double startX = x0 * GEO_WORLD + GEO_CENTER;
-            final double startY = y0 * GEO_WORLD + GEO_CENTER;
-            final double endX = x1 * GEO_WORLD + GEO_CENTER;
-            final double endY = y1 * GEO_WORLD + GEO_CENTER;
-
-            final double vx = endX - startX;
-            final double vy = endY - startY;
-            final double dist2 = vx * vx + vy * vy;
-            if (dist2 < 0.000001) {
-                return true;
-            }
-
-            final double dist = Math.sqrt(dist2);
-            final double ux = vx / dist;
-            final double uy = vy / dist;
-            final double stepX = ux * GEO_WORLD;
-            final double stepY = uy * GEO_WORLD;
-
-            double px = startX;
-            double py = startY;
-            double travelled = 0.0;
-
-            int cx = x0;
-            int cy = y0;
-
-            final int limit = (int) Math.ceil(dist / GEO_WORLD) + 4;
-            for (int i = 0; i < limit && (cx != x1 || cy != y1); i++) {
-                final double remain = dist - travelled;
-                if (remain <= GEO_WORLD) {
-                    px = endX;
-                    py = endY;
-                    travelled = dist;
-                } else {
-                    px += stepX;
-                    py += stepY;
-                    travelled += GEO_WORLD;
-                }
-
-                int nx = floorGeoCell(px);
-                int ny = floorGeoCell(py);
-
-                if (travelled >= dist) {
-                    nx = x1;
-                    ny = y1;
-                }
-
-                final int ddx = nx - cx;
-                final int ddy = ny - cy;
-
-                if (ddx == 0 && ddy == 0) {
-                    continue;
-                }
-                if (Math.abs(ddx) > 1 || Math.abs(ddy) > 1) {
-                    return false;
-                }
-
-                if (ddx != 0 && ddy != 0) {
-                    final int xDir = ddx > 0 ? E : W;
-                    final int yDir = ddy > 0 ? S : N;
-
-                    if (!canCardinal(cx, cy, xDir)) {
-                        return false;
-                    }
-                    final int xMid = cx + CDX[xDir];
-                    final int yMid = cy + CDY[xDir];
-                    if (!canCardinal(xMid, yMid, yDir)) {
-                        return false;
-                    }
-
-                    if (!canCardinal(cx, cy, yDir)) {
-                        return false;
-                    }
-                    final int xMid2 = cx + CDX[yDir];
-                    final int yMid2 = cy + CDY[yDir];
-                    if (!canCardinal(xMid2, yMid2, xDir)) {
-                        return false;
-                    }
-                } else if (ddx != 0) {
-                    if (!canCardinal(cx, cy, ddx > 0 ? E : W)) {
-                        return false;
-                    }
-                } else {
-                    if (!canCardinal(cx, cy, ddy > 0 ? S : N)) {
-                        return false;
-                    }
-                }
-
-                cx = nx;
-                cy = ny;
-            }
-
-            return cx == x1 && cy == y1;
-        }
-
-        private static int floorGeoCell(final double world) {
-            return (int) Math.floor(world / GEO_WORLD);
+            return PathNodeWorld.traceStraight(map, x0, y0, x1, y1, false);
         }
 
         private int addNode(final int x, final int y, final byte type) {
@@ -893,11 +790,7 @@ final class PathMaker {
         }
 
         private boolean canCardinal(final int x, final int y, final int dir) {
-            final int nx = x + CDX[dir];
-            final int ny = y + CDY[dir];
-            return map.isInMap(x, y)
-                    && map.isInMap(nx, ny)
-                    && map.isMovePassableGeoNpc(x, y, CARD_TO_GAME_HEADING[dir]);
+            return PathNodeWorld.canGeoCardinal(map, x, y, dir);
         }
 
         private boolean canBidirectionalCardinal(

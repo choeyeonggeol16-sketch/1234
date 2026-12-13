@@ -249,28 +249,31 @@ public final class CCachedItem extends CPendingState {
 
     private static final String STRICT_INSERT_SQL = STORE_SQL;
 
-    private static void bindItemRow(PreparedStatement ps, ItemSnapshot v) throws SQLException {
-                int i = 0;
-                ps.setInt(++i, v.id);
-                ps.setInt(++i, v.itemId);
-                ps.setInt(++i, v.ownerId);
-                ps.setString(++i, v.itemName);
-                ps.setInt(++i, v.count);
-                ps.setInt(++i, v.enchant);
-                ps.setInt(++i, v.identified);
-                ps.setInt(++i, v.durability);
-                ps.setInt(++i, v.charge);
-                ps.setInt(++i, v.remaining);
-                ps.setTimestamp(++i, ItemTime.toTimestamp(v.lastUsed));
-                ps.setInt(++i, v.bless);
-                ps.setInt(++i, v.attr);
-                ps.setInt(++i, v.special);
-                ps.setTimestamp(++i, ItemTime.toTimestamp(v.endTime));
-                ps.setInt(++i, v.pack);
-                ps.setInt(++i, v.blessLevel);
-                ps.setInt(++i, v.blessLevel2);
-                ps.setInt(++i, v.itemLevel);
-                ps.setString(++i, v.hotelTown);
+    private static int bindItemRow(PreparedStatement ps, ItemSnapshot v, boolean insert, int equipped)
+            throws SQLException {
+        int i = 0;
+        if (insert) ps.setInt(++i, v.id);
+        ps.setInt(++i, v.itemId);
+        ps.setInt(++i, v.ownerId);
+        ps.setString(++i, v.itemName);
+        ps.setInt(++i, v.count);
+        if (!insert) ps.setInt(++i, equipped);
+        ps.setInt(++i, v.enchant);
+        ps.setInt(++i, v.identified);
+        ps.setInt(++i, v.durability);
+        ps.setInt(++i, v.charge);
+        ps.setInt(++i, v.remaining);
+        ps.setTimestamp(++i, ItemTime.toTimestamp(v.lastUsed));
+        ps.setInt(++i, v.bless);
+        ps.setInt(++i, v.attr);
+        ps.setInt(++i, v.special);
+        ps.setTimestamp(++i, ItemTime.toTimestamp(v.endTime));
+        ps.setInt(++i, v.pack);
+        ps.setInt(++i, v.blessLevel);
+        ps.setInt(++i, v.blessLevel2);
+        ps.setInt(++i, v.itemLevel);
+        ps.setString(++i, v.hotelTown);
+        return i;
     }
 
     public static void storeSnapshot(Connection con, ItemSnapshot v) throws SQLException {
@@ -296,7 +299,7 @@ public final class CCachedItem extends CPendingState {
     /** A trade INSERT must never turn into an UPDATE of another owner's ID. */
     public static void insertTradeSnapshot(Connection con, ItemSnapshot v) throws SQLException {
         try (PreparedStatement ps = con.prepareStatement(STRICT_INSERT_SQL)) {
-            bindItemRow(ps, v);
+            bindItemRow(ps, v, true, 0);
             if (ps.executeUpdate() != 1)
                 throw new SQLException("Trade item INSERT did not insert one row: " + v.id);
         }
@@ -329,27 +332,7 @@ public final class CCachedItem extends CPendingState {
             throw new SQLException("Invalid character item owner/quantity");
         String sql = previousCount > 0 ? UPDATE_CHARACTER_ITEM_ROW_SQL + " AND count=?" : UPDATE_CHARACTER_ITEM_ROW_SQL;
         try (PreparedStatement ps = con.prepareStatement(sql)) {
-            int i = 0;
-            ps.setInt(++i, v.itemId);
-            ps.setInt(++i, v.ownerId);
-            ps.setString(++i, v.itemName);
-            ps.setInt(++i, v.count);
-            ps.setInt(++i, equipped);
-            ps.setInt(++i, v.enchant);
-            ps.setInt(++i, v.identified);
-            ps.setInt(++i, v.durability);
-            ps.setInt(++i, v.charge);
-            ps.setInt(++i, v.remaining);
-            ps.setTimestamp(++i, ItemTime.toTimestamp(v.lastUsed));
-            ps.setInt(++i, v.bless);
-            ps.setInt(++i, v.attr);
-            ps.setInt(++i, v.special);
-            ps.setTimestamp(++i, ItemTime.toTimestamp(v.endTime));
-            ps.setInt(++i, v.pack);
-            ps.setInt(++i, v.blessLevel);
-            ps.setInt(++i, v.blessLevel2);
-            ps.setInt(++i, v.itemLevel);
-            ps.setString(++i, v.hotelTown);
+            int i = bindItemRow(ps, v, false, equipped);
             ps.setInt(++i, v.id);
             ps.setInt(++i, previousOwner);
             ps.setInt(++i, v.itemId);

@@ -216,24 +216,16 @@ public final class SC_WorldPutObject {
             User pc,
             String requestedName,
             boolean revealInvisibleName) {
+        if (pc == null || client == null || !client.isConnected() || !client.isClientConnected()) return false;
+        return writePcFull(client, null, pc, requestedName, revealInvisibleName);
+    }
 
-        if (pc == null
-                || client == null
-                || !client.isConnected()) {
-            return false;
-        }
-
-        final CUserSocket connection =
-                client;
-
-        if (connection == null
-                || !connection.isClientConnected()) {
-            return false;
-        }
-
+    private static boolean writePcFull(CUserSocket connection, ByteBuffer output,
+            User pc, String requestedName, boolean revealInvisibleName) {
         /* Capture once. No snapshot object. */
         final int objectId = pc.getId();
         if (objectId == 0) {
+            if (connection == null) throw new IllegalArgumentException("zero WorldPut object id");
             return false;
         }
 
@@ -247,6 +239,13 @@ public final class SC_WorldPutObject {
         final int lightRadius = pc.getOwnLightSize();
         final int lawful = pc.getLawful();
         final int level = pc.getLevel();
+        // Broadcast captures speed here. Direct sends sample it only after reserving their FIFO slot.
+        int speedData = 0;
+        int emotion = 0;
+        if (connection == null) {
+            speedData = pc.isHaste() ? 1 : 0;
+            emotion = pcBraveMode(pc);
+        }
         final boolean isGhost = pc.isGhost();
         final boolean isParalyzed = pc.isParalyzed();
         final boolean isInvisible = pc.isInvisble();
@@ -285,34 +284,27 @@ public final class SC_WorldPutObject {
                         && safeClanRank(pc) == CPledge.군주
                         && safeCastleOffense(clan);
 
-        final int reserve = complexReserve(
-                shopChatLength,
-                desc,
-                title,
-                clanName,
-                masterName);
-
-        if (reserve <= 0) {
-            return false;
+        final CIOFrame frame;
+        if (connection == null) {
+            frame = null;
+        } else {
+            final int reserve = complexReserve(
+                    shopChatLength,
+                    desc,
+                    title,
+                    clanName,
+                    masterName);
+            if (reserve <= 0) return false;
+            frame = connection.beginDirectFrame(reserve);
+            if (frame == null) return false;
         }
-
-
-        final CIOFrame frame =
-                connection.beginDirectFrame(
-                        reserve);
-
-        if (frame == null) {
-            return false;
-        }
-
-        final Assemble b = frame.buffer();
-
+        final Assemble b = frame == null ? beginBroadcast(output) : frame.buffer();
         boolean committed = false;
-
         try {
-            // A speed update already queued on this socket must not be overwritten by an older snapshot.
-            final int speedData = pc.isHaste() ? 1 : 0;
-            final int emotion = pcBraveMode(pc);
+            if (connection != null) {
+                speedData = pc.isHaste() ? 1 : 0;
+                emotion = pcBraveMode(pc);
+            }
             writeHeader(b);
 
             writeBase(
@@ -362,20 +354,14 @@ public final class SC_WorldPutObject {
             }
 
             writeTrailer(b);
-
-            committed =
-                    connection.commitDirectFrame(
-                            frame);
-
+            committed = finishFrame(connection, frame, output, b);
             return committed;
-
-        } catch (Throwable ignored) {
+        } catch (Throwable failure) {
+            if (frame == null) throw failure;
             return false;
-
         } finally {
-            if (!committed) {
-                connection.abortDirectFrame(frame);
-            }
+            if (frame == null) b.releaseResources();
+            else if (!committed) connection.abortDirectFrame(frame);
         }
     }
 
@@ -386,24 +372,16 @@ public final class SC_WorldPutObject {
     public static boolean sendNpc(
             CUserSocket client,
             CNPC npc) {
+        if (npc == null || client == null || !client.isConnected() || !client.isClientConnected()) return false;
+        return writeNpc(client, null, npc);
+    }
 
-        if (npc == null
-                || client == null
-                || !client.isConnected()) {
-            return false;
-        }
-
-        final CUserSocket connection =
-                client;
-
-        if (connection == null
-                || !connection.isClientConnected()) {
-            return false;
-        }
-
+    private static boolean writeNpc(CUserSocket connection, ByteBuffer output,
+            CNPC npc) {
         /* Capture once. No NpcSnapshot allocation. */
         final int objectId = npc.getId();
         if (objectId == 0) {
+            if (connection == null) throw new IllegalArgumentException("zero WorldPut object id");
             return false;
         }
 
@@ -447,30 +425,22 @@ public final class SC_WorldPutObject {
         final int npcClassId = npc instanceof CMonster
                 ? npc.getNpcTemplate().get_npc_class_id() : 0;
 
-        final int reserve = complexReserve(
-                0,
-                desc,
-                title,
-                masterName,
-                shopName);
-
-        if (reserve <= 0) {
-            return false;
+        final CIOFrame frame;
+        if (connection == null) {
+            frame = null;
+        } else {
+            final int reserve = complexReserve(
+                    0,
+                    desc,
+                    title,
+                    masterName,
+                    shopName);
+            if (reserve <= 0) return false;
+            frame = connection.beginDirectFrame(reserve);
+            if (frame == null) return false;
         }
-
-
-        final CIOFrame frame =
-                connection.beginDirectFrame(
-                        reserve);
-
-        if (frame == null) {
-            return false;
-        }
-
-        final Assemble b = frame.buffer();
-
+        final Assemble b = frame == null ? beginBroadcast(output) : frame.buffer();
         boolean committed = false;
-
         try {
             writeHeader(b);
 
@@ -531,20 +501,14 @@ public final class SC_WorldPutObject {
             }
 
             writeTrailer(b);
-
-            committed =
-                    connection.commitDirectFrame(
-                            frame);
-
+            committed = finishFrame(connection, frame, output, b);
             return committed;
-
-        } catch (Throwable ignored) {
+        } catch (Throwable failure) {
+            if (frame == null) throw failure;
             return false;
-
         } finally {
-            if (!committed) {
-                connection.abortDirectFrame(frame);
-            }
+            if (frame == null) b.releaseResources();
+            else if (!committed) connection.abortDirectFrame(frame);
         }
     }
 
@@ -674,21 +638,12 @@ public final class SC_WorldPutObject {
     public static boolean sendBuilder(
             CUserSocket client,
             WorldPutBuilder s) {
+        if (s == null || client == null || !client.isConnected() || !client.isClientConnected()) return false;
+        return writeBuilder(client, null, s);
+    }
 
-        if (s == null
-                || client == null
-                || !client.isConnected()) {
-            return false;
-        }
-
-        final CUserSocket connection =
-                client;
-
-        if (connection == null
-                || !connection.isClientConnected()) {
-            return false;
-        }
-
+    private static boolean writeBuilder(CUserSocket connection, ByteBuffer output,
+            WorldPutBuilder s) {
         final int x = s.x;
         final int y = s.y;
         final int objectId = s.object_id;
@@ -721,30 +676,22 @@ public final class SC_WorldPutObject {
         final int manaRatio = s.mana_ratio;
         final int botIndex = s.botindex;
 
-        final int reserve = complexReserve(
-                0,
-                name,
-                title,
-                masterName,
-                null);
-
-        if (reserve <= 0) {
-            return false;
+        final CIOFrame frame;
+        if (connection == null) {
+            frame = null;
+        } else {
+            final int reserve = complexReserve(
+                    0,
+                    name,
+                    title,
+                    masterName,
+                    null);
+            if (reserve <= 0) return false;
+            frame = connection.beginDirectFrame(reserve);
+            if (frame == null) return false;
         }
-
-
-        final CIOFrame frame =
-                connection.beginDirectFrame(
-                        reserve);
-
-        if (frame == null) {
-            return false;
-        }
-
-        final Assemble b = frame.buffer();
-
+        final Assemble b = frame == null ? beginBroadcast(output) : frame.buffer();
         boolean committed = false;
-
         try {
             writeHeader(b);
 
@@ -789,20 +736,14 @@ public final class SC_WorldPutObject {
             writeVarint(b, 36, 0);
 
             writeTrailer(b);
-
-            committed =
-                    connection.commitDirectFrame(
-                            frame);
-
+            committed = finishFrame(connection, frame, output, b);
             return committed;
-
-        } catch (Throwable ignored) {
+        } catch (Throwable failure) {
+            if (frame == null) throw failure;
             return false;
-
         } finally {
-            if (!committed) {
-                connection.abortDirectFrame(frame);
-            }
+            if (frame == null) b.releaseResources();
+            else if (!committed) connection.abortDirectFrame(frame);
         }
     }
 
@@ -1512,399 +1453,55 @@ public final class SC_WorldPutObject {
         }
     }
 
-    /** Unsupported sockets still receive the exact same immutable snapshot
-     * through their original reserved FIFO direct frame, without resampling
-     * mutable NPC/PC/Builder fields per recipient.
-     */
-    
+    // A shared broadcast already owns its buffer. Direct sends own a reserved socket frame.
+    private static Assemble beginBroadcast(ByteBuffer output) {
+        Assemble buffer = new Assemble();
+        buffer.armExternal(output.order(ByteOrder.LITTLE_ENDIAN), 0, output.capacity());
+        buffer.beginDirect();
+        buffer.position(CIOConfig.HEADER_SIZE);
+        return buffer;
+    }
+
+    private static boolean finishFrame(CUserSocket connection, CIOFrame frame, ByteBuffer output, Assemble buffer) {
+        if (frame != null) return connection.commitDirectFrame(frame);
+        int length = buffer.position();
+        if (length > output.capacity()) throw new java.nio.BufferOverflowException();
+        output.position(length);
+        return true;
+    }
 
     private static void writeNativeNpc(ByteBuffer output, CNPC npc) {
-        if(npc==null)throw new IllegalArgumentException("null WorldPut source");
+        if (npc == null) throw new IllegalArgumentException("null WorldPut source");
         try {
-            /* Capture once. No NpcSnapshot allocation. */
-        final int objectId = npc.getId();
-        if (objectId == 0) {
-            throw new IllegalArgumentException("zero WorldPut object id");
-        }
-
-        final int x = npc.getX();
-        final int y = npc.getY();
-        final CDoppelganger.Form form = npc instanceof CDoppelganger mimic ? mimic.appearanceForm() : null;
-        final int spriteId = form == null ? npc.getCurrentSpriteId() : form.spriteId();
-        final int action = computeNpcAction(npc, spriteId, form);
-        final int heading = npc.getHeading();
-
-        final int lightSize =
-                npc.getNpcTemplate().getLightSize();
-
-        final int lawful = form == null ? npc.getTempLawful() : form.lawful();
-        final String desc = form == null ? computeNpcDesc(npc) : form.name();
-        final String title = form == null ? computeNpcTitle(npc) : form.title();
-        final int moveSpeed = form == null ? npc.getMoveSpeed() : form.moveSpeed();
-        final int braveSpeed = form == null ? npc.getBraveSpeed() : form.braveSpeed();
-        final int emblemId = computeNpcEmblem(npc);
-        final String shopName = npc.getShopName();
-        final int teamId = computeNpcTeamId(npc);
-
-        final boolean isParalyzed =
-                npc.getParalysis() != null;
-
-        final boolean isPassObject = npc.isPassObject();
-        final boolean isInvisible = npc.isInvisble();
-        final boolean isPoisoned = npc.getPoison() != null;
-
-        final CCreature master = npc.getMaster();
-        final String masterName =
-                master != null
-                        ? safeString(master.getName())
-                        : "";
-
-        final int level = npc.getLevel();
-        final int weakAttr =
-                npc.getNpcTemplate().get_weakAttr();
-
-        final long explosionTime = npc.getExplosionTime();
-        final int npcClassId = npc instanceof CMonster
-                ? npc.getNpcTemplate().get_npc_class_id() : 0;
-
-        final int reserve = complexReserve(
-                0,
-                desc,
-                title,
-                masterName,
-                shopName);
-
-        
-
-
-        
-            final int capacity=output.capacity();
-            final ByteBuffer bytes=output.order(ByteOrder.LITTLE_ENDIAN);
-            final Assemble b=new Assemble();
-            b.armExternal(bytes,0,capacity);
-            b.beginDirect();
-            b.position(CIOConfig.HEADER_SIZE);
-            try {
-                writeHeader(b);
-
-            writeBase(
-                    b,
-                    x, y,
-                    objectId,
-                    spriteId,
-                    action,
-                    heading,
-                    lightSize,
-                    1,
-                    lawful,
-                    desc,
-                    title,
-                    moveSpeed,
-                    braveSpeed);
-
-            writeVarint(b, 13, 0);
-            writeBool(b, 14, false);
-            writeBool(b, 15, isParalyzed);
-            writeBool(
-                    b,
-                    16,
-                    shopName != null || !isPassObject);
-            writeBool(b, 17, isInvisible);
-            writeBool(b, 18, isPoisoned);
-
-            writeVarint(b, 19, emblemId);
-            writeString(b, 20, "");
-            writeString(b, 21, masterName);
-            writeVarint(b, 22, 5);
-            writeVarint(b, 23, -1);
-            writeVarint(b, 24, level);
-
-            if (shopName != null) {
-                writeString(b, 25, shopName);
-            }
-
-            writeVarint(b, 26, form != null && form.classType() >= 0 ? -1 : 1);
-            writeBool(b, 27, false);
-            writeVarint(b, 28, 0);
-            writeVarint(b, 29, weakAttr);
-            writeVarint(b, 30, -1);
-            writeVarint(b, 31, 0);
-            writeVarint(b, 32, 0);
-            writeVarint(b, 33, teamId);
-            writeVarint(b, 34, 0);
-            writeVarint(b, 35, 0);
-            writeVarint(b, 36, 0);
-
-            if (explosionTime != 0L) {
-                writeVarint(b, 37, explosionTime);
-            }
-
-            if (npcClassId > 0) {
-                writeVarint(b, 39, npcClassId);
-            }
-
-            writeTrailer(b);
-                final int length=b.position();
-                if(length>capacity)throw new java.nio.BufferOverflowException();
-                bytes.position(length);
-            } finally {
-                b.releaseResources();
-            }
-        } catch(RuntimeException failure) {
+            writeNpc(null, output, npc);
+        } catch (RuntimeException failure) {
             throw failure;
-        } catch(Throwable failure) {
-            throw new IllegalStateException("Native WorldPut Npc encoding failed",failure);
+        } catch (Throwable failure) {
+            throw new IllegalStateException("Native WorldPut Npc encoding failed", failure);
         }
     }
 
 
     private static void writeNativePcFull(ByteBuffer output, User pc, String requestedName, boolean revealInvisibleName) {
-        if(pc==null)throw new IllegalArgumentException("null WorldPut source");
+        if (pc == null) throw new IllegalArgumentException("null WorldPut source");
         try {
-            /* Capture once. No snapshot object. */
-        final int objectId = pc.getId();
-        if (objectId == 0) {
-            throw new IllegalArgumentException("zero WorldPut object id");
-        }
-
-        final int x = pc.getX();
-        final int y = pc.getY();
-        final int heading = pc.getHeading();
-        final int spriteId = pc.getCurrentSpriteId();
-        final var store = pc.privateStoreState();
-        final int action = computePcAction(pc, store.open());
-
-        final int lightRadius = pc.getOwnLightSize();
-        final int lawful = pc.getLawful();
-        final int level = pc.getLevel();
-        final int speedData = pc.isHaste() ? 1 : 0;
-        final int emotion = pcBraveMode(pc);
-
-        final boolean isGhost = pc.isGhost();
-        final boolean isParalyzed = pc.isParalyzed();
-        final boolean isInvisible = pc.isInvisble();
-        final boolean isPoisoned = pc.getPoison() != null;
-
-        final String desc =
-                computePcDesc(
-                        pc,
-                        requestedName,
-                        revealInvisibleName);
-
-        final String title = safeString(getTitle(pc));
-        final String clanName = safeString(pc.getClanname());
-        final String masterName = "";
-
-        final byte[] shopChat = store.chat();
-        final int shopChatLength =
-                shopChat != null ? shopChat.length : 0;
-
-        final CPledge clan = safeClan(pc);
-        final boolean combatField = safeCombatField(pc);
-
-        final int emblemId =
-                clan != null && !combatField
-                        ? safeClanEmblem(clan)
-                        : 0;
-
-        final int boundaryIndex =
-                safeBoundaryIndex(level, spriteId);
-
-        final int markStatus =
-                computePcMarkStatus(pc, combatField);
-
-        final boolean isCastleOffense =
-                clan != null
-                        && safeClanRank(pc) == CPledge.군주
-                        && safeCastleOffense(clan);
-
-        final int reserve = complexReserve(
-                shopChatLength,
-                desc,
-                title,
-                clanName,
-                masterName);
-
-        
-
-
-        
-            final int capacity=output.capacity();
-            final ByteBuffer bytes=output.order(ByteOrder.LITTLE_ENDIAN);
-            final Assemble b=new Assemble();
-            b.armExternal(bytes,0,capacity);
-            b.beginDirect();
-            b.position(CIOConfig.HEADER_SIZE);
-            try {
-                writeHeader(b);
-
-            writeBase(
-                    b,
-                    x, y,
-                    objectId,
-                    spriteId,
-                    action,
-                    heading,
-                    lightRadius,
-                    1,
-                    lawful,
-                    desc,
-                    title,
-                    speedData,
-                    emotion);
-
-            writeVarint(b, 13, 0);
-            writeBool(b, 14, isGhost);
-            writeBool(b, 15, isParalyzed);
-            writeBool(b, 16, true);
-            writeBool(b, 17, isInvisible);
-            writeBool(b, 18, isPoisoned);
-
-            writeVarint(b, 19, emblemId);
-            writeString(b, 20, clanName);
-            writeString(b, 21, masterName);
-            writeVarint(b, 22, 0);
-            writeVarint(b, 23, -1);
-            writeVarint(b, 24, level);
-
-            writeByteArray(b, 25, shopChat);
-
-            writeVarint(b, 26, -1);
-            writeBool(b, 27, false);
-            writeVarint(b, 28, boundaryIndex);
-            writeVarint(b, 29, 0);
-            writeVarint(b, 30, -1);
-            writeVarint(b, 31, 0);
-            writeVarint(b, 32, 0);
-            writeVarint(b, 33, markStatus);
-            writeVarint(b, 35, 0);
-            writeVarint(b, 36, 0);
-
-            if (isCastleOffense) {
-                writeBool(b, 38, true);
-            }
-
-            writeTrailer(b);
-                final int length=b.position();
-                if(length>capacity)throw new java.nio.BufferOverflowException();
-                bytes.position(length);
-            } finally {
-                b.releaseResources();
-            }
-        } catch(RuntimeException failure) {
+            writePcFull(null, output, pc, requestedName, revealInvisibleName);
+        } catch (RuntimeException failure) {
             throw failure;
-        } catch(Throwable failure) {
-            throw new IllegalStateException("Native WorldPut PcFull encoding failed",failure);
+        } catch (Throwable failure) {
+            throw new IllegalStateException("Native WorldPut PcFull encoding failed", failure);
         }
     }
 
 
     private static void writeNativeBuilder(ByteBuffer output, WorldPutBuilder s) {
-        if(s==null)throw new IllegalArgumentException("null WorldPut source");
+        if (s == null) throw new IllegalArgumentException("null WorldPut source");
         try {
-            final int x = s.x;
-        final int y = s.y;
-        final int objectId = s.object_id;
-        final int spriteId = s.spr_id;
-        final int action = s.action;
-        final int heading = s.h;
-        final int lightSize = s.light_size;
-        final int lawful = s.law_full;
-
-        final String name = safeString(s.name);
-        final String title = safeString(s.title);
-        final String masterName = safeString(s.master_name);
-
-        final int moveSpeed = s.move_speed;
-        final int braveSpeed = s.brave_speed;
-        final int emblemId = s.emblem_id;
-        final int altitude = s.altitude;
-        final int hitratio = s.hitratio;
-        final int level = s.level;
-        final int weaponSprite = s.weapon_sprite;
-
-        final boolean coupleState = s.couplestate;
-        final boolean isParalyzed = s.is_paralyzed;
-        final boolean isUser = s.is_user;
-        final boolean isInvisible = s.is_invisible;
-        final boolean isPoisoned = s.is_poisoned;
-
-        final int boundaryLevelIndex = s.boundarylevelindex;
-        final int weakElemental = s.weakelemental;
-        final int manaRatio = s.mana_ratio;
-        final int botIndex = s.botindex;
-
-        final int reserve = complexReserve(
-                0,
-                name,
-                title,
-                masterName,
-                null);
-
-        
-
-
-        
-            final int capacity=output.capacity();
-            final ByteBuffer bytes=output.order(ByteOrder.LITTLE_ENDIAN);
-            final Assemble b=new Assemble();
-            b.armExternal(bytes,0,capacity);
-            b.beginDirect();
-            b.position(CIOConfig.HEADER_SIZE);
-            try {
-                writeHeader(b);
-
-            writeBase(
-                    b,
-                    x, y,
-                    objectId,
-                    spriteId,
-                    action,
-                    heading,
-                    lightSize,
-                    1,
-                    lawful,
-                    name,
-                    title,
-                    moveSpeed,
-                    braveSpeed);
-
-            writeVarint(b, 13, 0);
-            writeBool(b, 14, false);
-            writeBool(b, 15, isParalyzed);
-            writeBool(b, 16, isUser);
-            writeBool(b, 17, isInvisible);
-            writeBool(b, 18, isPoisoned);
-
-            writeVarint(b, 19, emblemId);
-            writeString(b, 20, "");
-            writeString(b, 21, masterName);
-            writeVarint(b, 22, altitude);
-            writeVarint(b, 23, hitratio);
-            writeVarint(b, 24, level);
-            writeVarint(b, 26, weaponSprite);
-            writeBool(b, 27, coupleState);
-            writeVarint(b, 28, boundaryLevelIndex);
-            writeVarint(b, 29, weakElemental);
-            writeVarint(b, 30, manaRatio);
-            writeVarint(b, 31, botIndex);
-            writeVarint(b, 32, 0);
-            writeVarint(b, 33, 0);
-            writeVarint(b, 34, 0);
-            writeVarint(b, 35, 0);
-            writeVarint(b, 36, 0);
-
-            writeTrailer(b);
-                final int length=b.position();
-                if(length>capacity)throw new java.nio.BufferOverflowException();
-                bytes.position(length);
-            } finally {
-                b.releaseResources();
-            }
-        } catch(RuntimeException failure) {
+            writeBuilder(null, output, s);
+        } catch (RuntimeException failure) {
             throw failure;
-        } catch(Throwable failure) {
-            throw new IllegalStateException("Native WorldPut Builder encoding failed",failure);
+        } catch (Throwable failure) {
+            throw new IllegalStateException("Native WorldPut Builder encoding failed", failure);
         }
     }
 }

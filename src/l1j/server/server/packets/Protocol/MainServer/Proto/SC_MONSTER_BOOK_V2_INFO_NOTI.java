@@ -26,11 +26,7 @@ public final class SC_MONSTER_BOOK_V2_INFO_NOTI extends ProtoPacket {
 
     public static void send(User pc, MonsterBookV2Info info) {
         if (pc == null || info == null) return;
-        MonsterBookV2Info pWire_info = null;
-
-
-        { pWire_info = info; }
-        SC_MONSTER_BOOK_V2_INFO_NOTI.sendFields(pc, pWire_info);
+        sendFields(pc, info);
     }
 
     public MonsterBookV2Info get_info()          { return _info; }
@@ -41,19 +37,16 @@ public final class SC_MONSTER_BOOK_V2_INFO_NOTI extends ProtoPacket {
 
     @Override
     protected void body(ProtoWriter w) {
-        if (_info == null) return;
-        w.msg(1);
-        _info.saveBody(w);
-        w.end();
+        writeFields(w, _info);
     }
 
 
     /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, MonsterBookV2Info _info) {
         if (_info == null) return;
-            w.msg(1);
-            _info.saveBody(w);
-            w.end();
+        w.msg(1);
+        _info.saveBody(w);
+        w.end();
     }
 
     public static boolean sendFields(User recipient, MonsterBookV2Info _info) {
@@ -78,10 +71,7 @@ public final class SC_MONSTER_BOOK_V2_INFO_NOTI extends ProtoPacket {
     }
 
     private static boolean sendCtor(CUserSocket protoRecipient) {
-        MonsterBookV2Info proto35_info = null;
-
-
-        return sendFields(protoRecipient, proto35_info);
+        return sendFields(protoRecipient, null);
     }
 
     public static boolean sendNewInstance(CUserSocket protoRecipient) {

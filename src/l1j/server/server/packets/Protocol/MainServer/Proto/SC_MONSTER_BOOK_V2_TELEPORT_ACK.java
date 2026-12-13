@@ -25,13 +25,8 @@ public final class SC_MONSTER_BOOK_V2_TELEPORT_ACK extends ProtoPacket {
         public int toInt() { return value; }
 
         public static eResultCode fromInt(int i) {
-            switch (i) {
-            case 0: return TELEPORT_SUCCESS;
-            case 1: return TELEPORT_FAIL;
-            case 2: return TELEPORT_FAIL_NOT_ENOUGH_ADENA;
-            case 3: return TELEPORT_FAIL_WRONG_LOCATION;
-            default: return null;
-            }
+            return SC_ACHIEVEMENT_TELEPORT_ACk.decodeTeleportResult(i, TELEPORT_SUCCESS, TELEPORT_FAIL,
+                    TELEPORT_FAIL_NOT_ENOUGH_ADENA, TELEPORT_FAIL_WRONG_LOCATION);
         }
 
         /**
@@ -39,13 +34,7 @@ public final class SC_MONSTER_BOOK_V2_TELEPORT_ACK extends ProtoPacket {
          * 도감 텔레포트 결과코드 → V2 텔레포트 결과코드 (매핑값 구와 1:1 동일)
          */
         public static eResultCode from(SC_ACHIEVEMENT_TELEPORT_ACk.eResultCode r) {
-            if (r == null) return TELEPORT_FAIL;
-            switch (r.toInt()) {
-            case 0: return TELEPORT_SUCCESS;
-            case 2: return TELEPORT_FAIL_NOT_ENOUGH_ADENA;
-            case 3: return TELEPORT_FAIL_WRONG_LOCATION;
-            default: return TELEPORT_FAIL;
-            }
+            return r == null ? TELEPORT_FAIL : fromInt(r.toInt());
         }
     }
 
@@ -84,17 +73,15 @@ public final class SC_MONSTER_BOOK_V2_TELEPORT_ACK extends ProtoPacket {
 
     @Override
     protected void body(ProtoWriter w) {
-        w.uint32(1, _deckIndex);
-        w.uint32(2, _cardIndex);
-        if (_result != null) w.enumV(3, _result.toInt());
+        writeFields(w, _deckIndex, _cardIndex, _result);
     }
 
 
     /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, int _deckIndex, int _cardIndex, eResultCode _result) {
         w.uint32(1, _deckIndex);
-            w.uint32(2, _cardIndex);
-            if (_result != null) w.enumV(3, _result.toInt());
+        w.uint32(2, _cardIndex);
+        if (_result != null) w.enumV(3, _result.toInt());
     }
 
     public static boolean sendFields(User recipient, int _deckIndex, int _cardIndex, eResultCode _result) {
@@ -119,12 +106,7 @@ public final class SC_MONSTER_BOOK_V2_TELEPORT_ACK extends ProtoPacket {
     }
 
     private static boolean sendCtor(CUserSocket protoRecipient) {
-        int proto40_deckIndex = 0;
-        int proto40_cardIndex = 0;
-        eResultCode proto40_result = null;
-
-
-        return sendFields(protoRecipient, proto40_deckIndex, proto40_cardIndex, proto40_result);
+        return sendFields(protoRecipient, 0, 0, null);
     }
 
     public static boolean sendNewInstance(CUserSocket protoRecipient) {
@@ -136,15 +118,7 @@ public final class SC_MONSTER_BOOK_V2_TELEPORT_ACK extends ProtoPacket {
     }
 
     public static boolean sendNewInstance(CUserSocket protoRecipient, int deckIndex, int cardIndex, eResultCode result) {
-        int pWire_deckIndex = 0;
-                int pWire_cardIndex = 0;
-                eResultCode pWire_result = null;
-
-
-                { pWire_deckIndex = deckIndex; }
-                { pWire_cardIndex = cardIndex; }
-                { pWire_result = result; }
-                return SC_MONSTER_BOOK_V2_TELEPORT_ACK.sendFields(protoRecipient, pWire_deckIndex, pWire_cardIndex, pWire_result);
+        return sendFields(protoRecipient, deckIndex, cardIndex, result);
     }
 
     public static boolean sendNewInstance(User protoRecipient, int deckIndex, int cardIndex, eResultCode result) {

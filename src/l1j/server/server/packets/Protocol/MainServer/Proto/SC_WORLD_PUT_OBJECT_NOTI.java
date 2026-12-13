@@ -517,50 +517,13 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
 
     @Override
     protected void body(ProtoWriter w) {
-        if (has_point())					w.uint32(1, _point);
-        if (has_objectnumber())				w.uint32(2, _objectnumber);
-        if (has_objectsprite())				w.int32(3, _objectsprite);
-        if (has_action())					w.int32(4, _action);
-        if (has_direction())				w.int32(5, _direction);
-        if (has_lightRadius())				w.int32(6, _lightRadius);
-        if (has_objectcount())				w.int32(7, _objectcount);
-        if (has_alignment())				w.int32(8, _alignment);
-        if (has_desc())						w.string(9, _desc);
-        if (has_title())					w.string(10, _title);
-        if (has_speeddata())				w.int32(11, _speeddata);
-        if (has_emotion())					w.int32(12, _emotion);
-        if (has_drunken())					w.int32(13, _drunken);
-        if (has_isghost())					w.bool(14, _isghost);
-        if (has_isparalyzed())				w.bool(15, _isparalyzed);
-        if (has_isuser())					w.bool(16, _isuser);
-        if (has_isinvisible())				w.bool(17, _isinvisible);
-        if (has_ispoisoned())				w.bool(18, _ispoisoned);
-        if (has_emblemid())					w.uint32(19, _emblemid);
-        if (has_pledgename())				w.string(20, _pledgename);
-        if (has_mastername())				w.string(21, _mastername);
-        if (has_altitude())					w.int32(22, _altitude);
-        if (has_hitratio())					w.int32(23, _hitratio);
-        if (has_safelevel())				w.int32(24, _safelevel);
-        if (has_shoptitle())				w.string(25, _shoptitle);
-        if (has_weaponsprite())				w.int32(26, _weaponsprite);
-        if (has_couplestate())				w.int32(27, _couplestate);
-        if (has_boundarylevelindex())		w.int32(28, _boundarylevelindex);
-        if (has_weakelemental())			w.int32(29, _weakelemental);
-        if (has_manaratio())				w.int32(30, _manaratio);
-        if (has_botindex())					w.uint32(31, _botindex);
-        if (has_homeserverno())				w.int32(32, _homeserverno);
-        if (has_team_id())					w.uint32(33, _team_id);
-        if (has_dialog_radius())			w.uint32(34, _dialog_radius);
-        if (has_speed_value_flag())			w.int32(35, _speed_value_flag);
-        if (has_second_speed_type())		w.int32(36, _second_speed_type);
-        if (has_explosion_remain_time_ms())	w.uint32(37, _explosion_remain_time_ms);
-        if (has_proclamation_siege_mark())	w.bool(38, _proclamation_siege_mark);
-        if (has_npc_class_id())				w.int32(39, _npc_class_id);
-        if (has_companion()) {
-            w.msg(40);
-            _companion.writeTo(w);
-            w.end();
-        }
+        writeFields(w, _bit, _point, _objectnumber, _objectsprite, _action, _direction,
+                _lightRadius, _objectcount, _alignment, _desc, _title, _speeddata, _emotion, _drunken,
+                _isghost, _isparalyzed, _isuser, _isinvisible, _ispoisoned, _emblemid, _pledgename,
+                _mastername, _altitude, _hitratio, _safelevel, _shoptitle, _weaponsprite, _couplestate,
+                _boundarylevelindex, _weakelemental, _manaratio, _botindex, _homeserverno, _team_id,
+                _dialog_radius, _speed_value_flag, _second_speed_type, _explosion_remain_time_ms,
+                _proclamation_siege_mark, _npc_class_id, _companion);
     }
 
     // ────────────── Companion 서브메시지 (field 40) ──────────────
@@ -733,146 +696,38 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
     }
 
     private static boolean sendCtor(CUserSocket protoRecipient) {
-        long proto112_bit = 0;
-        int proto112_point = 0;
-        int proto112_objectnumber = 0;
-        int proto112_objectsprite = 0;
-        int proto112_action = 0;
-        int proto112_direction = 0;
-        int proto112_lightRadius = 0;
-        int proto112_objectcount = 0;
-        int proto112_alignment = 0;
-        String proto112_desc = null;
-        String proto112_title = null;
-        int proto112_speeddata = 0;
-        int proto112_emotion = 0;
-        int proto112_drunken = 0;
-        boolean proto112_isghost = false;
-        boolean proto112_isparalyzed = false;
-        boolean proto112_isuser = false;
-        boolean proto112_isinvisible = false;
-        boolean proto112_ispoisoned = false;
-        int proto112_emblemid = 0;
-        String proto112_pledgename = null;
-        String proto112_mastername = null;
-        int proto112_altitude = 0;
-        int proto112_hitratio = 0;
-        int proto112_safelevel = 0;
-        String proto112_shoptitle = null;
-        int proto112_weaponsprite = 0;
-        int proto112_couplestate = 0;
-        int proto112_boundarylevelindex = 0;
-        int proto112_weakelemental = 0;
-        int proto112_manaratio = 0;
-        int proto112_botindex = 0;
-        int proto112_homeserverno = 0;
-        int proto112_team_id = 0;
-        int proto112_dialog_radius = 0;
-        int proto112_speed_value_flag = 0;
-        int proto112_second_speed_type = 0;
-        int proto112_explosion_remain_time_ms = 0;
-        boolean proto112_proclamation_siege_mark = false;
-        int proto112_npc_class_id = 0;
-        Companion proto112_companion = null;
+        final ProtoWriter writer = Proto.begin(protoRecipient, ProtoMsg.SC_WORLD_PUT_OBJECT_NOTI,
+                worldObjectCapacity(null, null, null, null, null));
+        if (writer == null) return false;
+        try {
+            return Proto.commit(writer);
+        } finally {
+            Proto.abort(writer);
+        }
+    }
 
+    // Fields 1–24 and 26–28 are present even when zero. Field 25 (shop title) is absent.
+    private static final long BASIC_FIELDS = ((1L << 28) - 1) & ~(1L << 24);
+    private static final long MANA_RATIO = 1L << 29;
+    private static final long SPEED_FIELDS = (1L << 34) | (1L << 35);
+    private static final long EXPLOSION_TIME = 1L << 36;
 
-        return sendFields(
-                protoRecipient, proto112_bit, proto112_point, proto112_objectnumber, proto112_objectsprite, proto112_action,
-                proto112_direction, proto112_lightRadius, proto112_objectcount, proto112_alignment, proto112_desc,
-                proto112_title, proto112_speeddata, proto112_emotion, proto112_drunken, proto112_isghost,
-                proto112_isparalyzed, proto112_isuser, proto112_isinvisible, proto112_ispoisoned, proto112_emblemid,
-                proto112_pledgename, proto112_mastername, proto112_altitude, proto112_hitratio, proto112_safelevel,
-                proto112_shoptitle, proto112_weaponsprite, proto112_couplestate, proto112_boundarylevelindex,
-                proto112_weakelemental, proto112_manaratio, proto112_botindex, proto112_homeserverno, proto112_team_id,
-                proto112_dialog_radius, proto112_speed_value_flag, proto112_second_speed_type,
-                proto112_explosion_remain_time_ms, proto112_proclamation_siege_mark, proto112_npc_class_id,
-                proto112_companion);
+    // Keep the primitive direct path. Capture the caller-specific values before reserving a frame.
+    private static boolean sendBasicNpc(CUserSocket recipient, long extraFields,
+            int point, int id, int sprite, int action, int direction, int light, int alignment,
+            String name, String title, int speed, int emotion, boolean ghost, boolean poisoned,
+            String master, int hp, int level, int mp, int explosion) {
+        return sendFields(recipient, BASIC_FIELDS | extraFields,
+                point, id, sprite, action, direction, light, 1, alignment, name, title, speed, emotion,
+                0, ghost, false, false, false, poisoned, 0, null, master, 5, hp, level, null,
+                1, 0, 0, 0, mp, 0, 0, 0, 0, 0, 0, explosion, false, 0, null);
     }
 
     public static boolean sendNewInstance(CUserSocket protoRecipient, CEffectTrigger trigger) {
-        long notiWire_bit = 0;
-                int notiWire_point = 0;
-                int notiWire_objectnumber = 0;
-                int notiWire_objectsprite = 0;
-                int notiWire_action = 0;
-                int notiWire_direction = 0;
-                int notiWire_lightRadius = 0;
-                int notiWire_objectcount = 0;
-                int notiWire_alignment = 0;
-                String notiWire_desc = null;
-                String notiWire_title = null;
-                int notiWire_speeddata = 0;
-                int notiWire_emotion = 0;
-                int notiWire_drunken = 0;
-                boolean notiWire_isghost = false;
-                boolean notiWire_isparalyzed = false;
-                boolean notiWire_isuser = false;
-                boolean notiWire_isinvisible = false;
-                boolean notiWire_ispoisoned = false;
-                int notiWire_emblemid = 0;
-                String notiWire_pledgename = null;
-                String notiWire_mastername = null;
-                int notiWire_altitude = 0;
-                int notiWire_hitratio = 0;
-                int notiWire_safelevel = 0;
-                String notiWire_shoptitle = null;
-                int notiWire_weaponsprite = 0;
-                int notiWire_couplestate = 0;
-                int notiWire_boundarylevelindex = 0;
-                int notiWire_weakelemental = 0;
-                int notiWire_manaratio = 0;
-                int notiWire_botindex = 0;
-                int notiWire_homeserverno = 0;
-                int notiWire_team_id = 0;
-                int notiWire_dialog_radius = 0;
-                int notiWire_speed_value_flag = 0;
-                int notiWire_second_speed_type = 0;
-                int notiWire_explosion_remain_time_ms = 0;
-                boolean notiWire_proclamation_siege_mark = false;
-                int notiWire_npc_class_id = 0;
-                Companion notiWire_companion = null;
-
-
-                { notiWire_bit |= 1L; notiWire_point = (trigger.get_long_location_reverse()); }
-                { notiWire_bit |= 2L; notiWire_objectnumber = (trigger.getId()); }
-                { notiWire_bit |= 4L; notiWire_objectsprite = (trigger.get_sprite()); }
-                { notiWire_bit |= 16L; notiWire_direction = 1; }
-                { notiWire_bit |= 8L; notiWire_action = (trigger.get_action()); }
-                { notiWire_bit |= 32L; notiWire_lightRadius = 0; }
-                { notiWire_bit |= 64L; notiWire_objectcount = 0; }
-                { notiWire_bit |= 128L; notiWire_alignment = 0; }
-                { notiWire_bit |= 256L; notiWire_desc = (""); }
-                { notiWire_bit |= 512L; notiWire_title = (""); }
-                { notiWire_bit |= 1024L; notiWire_speeddata = 1; }
-                { notiWire_bit |= 2048L; notiWire_emotion = 1; }
-                { notiWire_bit |= 4096L; notiWire_drunken = 0; }
-                { notiWire_bit |= 8192L; notiWire_isghost = false; }
-                { notiWire_bit |= 16384L; notiWire_isparalyzed = false; }
-                { notiWire_bit |= 32768L; notiWire_isuser = false; }
-                { notiWire_bit |= 65536L; notiWire_isinvisible = false; }
-                { notiWire_bit |= 131072L; notiWire_ispoisoned = false; }
-                { notiWire_bit |= 262144L; notiWire_emblemid = 0; }
-                { notiWire_bit |= 524288L; notiWire_pledgename = (""); }
-                { notiWire_bit |= 1048576L; notiWire_mastername = (""); }
-                { notiWire_bit |= 2097152L; notiWire_altitude = 0; }
-                { notiWire_bit |= 4194304L; notiWire_hitratio = (-1); }
-                { notiWire_bit |= 8388608L; notiWire_safelevel = 1; }
-                { notiWire_bit |= 33554432L; notiWire_weaponsprite = (-1); }
-                { notiWire_bit |= 67108864L; notiWire_couplestate = 0; }
-                { notiWire_bit |= 134217728L; notiWire_boundarylevelindex = 1; }
-                { notiWire_bit |= 17179869184L; notiWire_speed_value_flag = 1; }
-                { notiWire_bit |= 34359738368L; notiWire_second_speed_type = 1; }
-                return SC_WORLD_PUT_OBJECT_NOTI.sendFields(
-                        protoRecipient, notiWire_bit, notiWire_point, notiWire_objectnumber, notiWire_objectsprite,
-                        notiWire_action, notiWire_direction, notiWire_lightRadius, notiWire_objectcount, notiWire_alignment,
-                        notiWire_desc, notiWire_title, notiWire_speeddata, notiWire_emotion, notiWire_drunken,
-                        notiWire_isghost, notiWire_isparalyzed, notiWire_isuser, notiWire_isinvisible, notiWire_ispoisoned,
-                        notiWire_emblemid, notiWire_pledgename, notiWire_mastername, notiWire_altitude, notiWire_hitratio,
-                        notiWire_safelevel, notiWire_shoptitle, notiWire_weaponsprite, notiWire_couplestate,
-                        notiWire_boundarylevelindex, notiWire_weakelemental, notiWire_manaratio, notiWire_botindex,
-                        notiWire_homeserverno, notiWire_team_id, notiWire_dialog_radius, notiWire_speed_value_flag,
-                        notiWire_second_speed_type, notiWire_explosion_remain_time_ms, notiWire_proclamation_siege_mark,
-                        notiWire_npc_class_id, notiWire_companion);
+        return sendFields(protoRecipient, BASIC_FIELDS | SPEED_FIELDS,
+                trigger.get_long_location_reverse(), trigger.getId(), trigger.get_sprite(), trigger.get_action(),
+                1, 0, 0, 0, "", "", 1, 1, 0, false, false, false, false, false, 0, "", "", 0, -1, 1, null,
+                -1, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0, false, 0, null);
     }
 
     public static boolean sendNewInstance(User protoRecipient, CEffectTrigger trigger) {
@@ -880,87 +735,10 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
     }
 
     public static boolean sendNameChat(CUserSocket protoRecipient, CNPC npc, String name, boolean is_ghost) {
-        long notiWire_bit = 0;
-                int notiWire_point = 0;
-                int notiWire_objectnumber = 0;
-                int notiWire_objectsprite = 0;
-                int notiWire_action = 0;
-                int notiWire_direction = 0;
-                int notiWire_lightRadius = 0;
-                int notiWire_objectcount = 0;
-                int notiWire_alignment = 0;
-                String notiWire_desc = null;
-                String notiWire_title = null;
-                int notiWire_speeddata = 0;
-                int notiWire_emotion = 0;
-                int notiWire_drunken = 0;
-                boolean notiWire_isghost = false;
-                boolean notiWire_isparalyzed = false;
-                boolean notiWire_isuser = false;
-                boolean notiWire_isinvisible = false;
-                boolean notiWire_ispoisoned = false;
-                int notiWire_emblemid = 0;
-                String notiWire_pledgename = null;
-                String notiWire_mastername = null;
-                int notiWire_altitude = 0;
-                int notiWire_hitratio = 0;
-                int notiWire_safelevel = 0;
-                String notiWire_shoptitle = null;
-                int notiWire_weaponsprite = 0;
-                int notiWire_couplestate = 0;
-                int notiWire_boundarylevelindex = 0;
-                int notiWire_weakelemental = 0;
-                int notiWire_manaratio = 0;
-                int notiWire_botindex = 0;
-                int notiWire_homeserverno = 0;
-                int notiWire_team_id = 0;
-                int notiWire_dialog_radius = 0;
-                int notiWire_speed_value_flag = 0;
-                int notiWire_second_speed_type = 0;
-                int notiWire_explosion_remain_time_ms = 0;
-                boolean notiWire_proclamation_siege_mark = false;
-                int notiWire_npc_class_id = 0;
-                Companion notiWire_companion = null;
-
-
-                { notiWire_bit |= 1L; notiWire_point = (npc.getLongLocationReverse()); }
-                { notiWire_bit |= 2L; notiWire_objectnumber = (npc.getId()); }
-                { notiWire_bit |= 4L; notiWire_objectsprite = (npc.getCurrentSpriteId()); }
-                { notiWire_bit |= 8L; notiWire_action = (npc.getStatus()); }
-                { notiWire_bit |= 16L; notiWire_direction = (npc.getHeading()); }
-                { notiWire_bit |= 32L; notiWire_lightRadius = (npc.getNpcTemplate().getLightSize()); }
-                { notiWire_bit |= 64L; notiWire_objectcount = 1; }
-                { notiWire_bit |= 128L; notiWire_alignment = (npc.getTempLawful()); }
-                { notiWire_bit |= 256L; notiWire_desc = name; }
-                { notiWire_bit |= 512L; notiWire_title = (""); }
-                { notiWire_bit |= 1024L; notiWire_speeddata = 1; }
-                { notiWire_bit |= 2048L; notiWire_emotion = 1; }
-                { notiWire_bit |= 4096L; notiWire_drunken = 0; }
-                { notiWire_bit |= 8192L; notiWire_isghost = is_ghost; }
-                { notiWire_bit |= 16384L; notiWire_isparalyzed = false; }
-                { notiWire_bit |= 32768L; notiWire_isuser = false; }
-                { notiWire_bit |= 65536L; notiWire_isinvisible = false; }
-                { notiWire_bit |= 131072L; notiWire_ispoisoned = false; }
-                { notiWire_bit |= 262144L; notiWire_emblemid = 0; }
-                { notiWire_bit |= 524288L; notiWire_pledgename = null; }
-                { notiWire_bit |= 1048576L; notiWire_mastername = (""); }
-                { notiWire_bit |= 2097152L; notiWire_altitude = 5; }
-                { notiWire_bit |= 4194304L; notiWire_hitratio = (-1); }
-                { notiWire_bit |= 8388608L; notiWire_safelevel = 1; }
-                { notiWire_bit |= 33554432L; notiWire_weaponsprite = 1; }
-                { notiWire_bit |= 67108864L; notiWire_couplestate = 0; }
-                { notiWire_bit |= 134217728L; notiWire_boundarylevelindex = 0; }
-                return SC_WORLD_PUT_OBJECT_NOTI.sendFields(
-                        protoRecipient, notiWire_bit, notiWire_point, notiWire_objectnumber, notiWire_objectsprite,
-                        notiWire_action, notiWire_direction, notiWire_lightRadius, notiWire_objectcount, notiWire_alignment,
-                        notiWire_desc, notiWire_title, notiWire_speeddata, notiWire_emotion, notiWire_drunken,
-                        notiWire_isghost, notiWire_isparalyzed, notiWire_isuser, notiWire_isinvisible, notiWire_ispoisoned,
-                        notiWire_emblemid, notiWire_pledgename, notiWire_mastername, notiWire_altitude, notiWire_hitratio,
-                        notiWire_safelevel, notiWire_shoptitle, notiWire_weaponsprite, notiWire_couplestate,
-                        notiWire_boundarylevelindex, notiWire_weakelemental, notiWire_manaratio, notiWire_botindex,
-                        notiWire_homeserverno, notiWire_team_id, notiWire_dialog_radius, notiWire_speed_value_flag,
-                        notiWire_second_speed_type, notiWire_explosion_remain_time_ms, notiWire_proclamation_siege_mark,
-                        notiWire_npc_class_id, notiWire_companion);
+        return sendBasicNpc(protoRecipient, 0,
+                npc.getLongLocationReverse(), npc.getId(), npc.getCurrentSpriteId(), npc.getStatus(),
+                npc.getHeading(), npc.getNpcTemplate().getLightSize(), npc.getTempLawful(),
+                name, "", 1, 1, is_ghost, false, "", -1, 1, 0, 0);
     }
 
     public static boolean sendNameChat(User protoRecipient, CNPC npc, String name, boolean is_ghost) {
@@ -968,89 +746,21 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
     }
 
     public static boolean sendNewInstance(CUserSocket protoRecipient, CDogFightFighter dogfight) {
-        long notiWire_bit = 0;
-                int notiWire_point = 0;
-                int notiWire_objectnumber = 0;
-                int notiWire_objectsprite = 0;
-                int notiWire_action = 0;
-                int notiWire_direction = 0;
-                int notiWire_lightRadius = 0;
-                int notiWire_objectcount = 0;
-                int notiWire_alignment = 0;
-                String notiWire_desc = null;
-                String notiWire_title = null;
-                int notiWire_speeddata = 0;
-                int notiWire_emotion = 0;
-                int notiWire_drunken = 0;
-                boolean notiWire_isghost = false;
-                boolean notiWire_isparalyzed = false;
-                boolean notiWire_isuser = false;
-                boolean notiWire_isinvisible = false;
-                boolean notiWire_ispoisoned = false;
-                int notiWire_emblemid = 0;
-                String notiWire_pledgename = null;
-                String notiWire_mastername = null;
-                int notiWire_altitude = 0;
-                int notiWire_hitratio = 0;
-                int notiWire_safelevel = 0;
-                String notiWire_shoptitle = null;
-                int notiWire_weaponsprite = 0;
-                int notiWire_couplestate = 0;
-                int notiWire_boundarylevelindex = 0;
-                int notiWire_weakelemental = 0;
-                int notiWire_manaratio = 0;
-                int notiWire_botindex = 0;
-                int notiWire_homeserverno = 0;
-                int notiWire_team_id = 0;
-                int notiWire_dialog_radius = 0;
-                int notiWire_speed_value_flag = 0;
-                int notiWire_second_speed_type = 0;
-                int notiWire_explosion_remain_time_ms = 0;
-                boolean notiWire_proclamation_siege_mark = false;
-                int notiWire_npc_class_id = 0;
-                Companion notiWire_companion = null;
-
-
-                { notiWire_bit |= 1L; notiWire_point = (dogfight.getLongLocationReverse()); }
-                { notiWire_bit |= 2L; notiWire_objectnumber = (dogfight.getId()); }
-                { notiWire_bit |= 4L; notiWire_objectsprite = (dogfight.getCurrentSpriteId()); }
-                { notiWire_bit |= 8L; notiWire_action = (dogfight.getStatus()); }
-                { notiWire_bit |= 16L; notiWire_direction = (dogfight.getHeading()); }
-                { notiWire_bit |= 32L; notiWire_lightRadius = (dogfight.getNpcTemplate().getLightSize()); }
-                { notiWire_bit |= 64L; notiWire_objectcount = 1; }
-                { notiWire_bit |= 128L; notiWire_alignment = (dogfight.getTempLawful()); }
-                { notiWire_bit |= 256L; notiWire_desc = (dogfight.getName()); }
-                { notiWire_bit |= 512L; notiWire_title = (""); }
-                { notiWire_bit |= 1024L; notiWire_speeddata = 1; }
-                { notiWire_bit |= 2048L; notiWire_emotion = 1; }
-                { notiWire_bit |= 4096L; notiWire_drunken = 0; }
-                { notiWire_bit |= 8192L; notiWire_isghost = false; }
-                { notiWire_bit |= 16384L; notiWire_isparalyzed = false; }
-                { notiWire_bit |= 32768L; notiWire_isuser = false; }
-                { notiWire_bit |= 65536L; notiWire_isinvisible = false; }
-                { notiWire_bit |= 131072L; notiWire_ispoisoned = false; }
-                { notiWire_bit |= 262144L; notiWire_emblemid = 0; }
-                { notiWire_bit |= 524288L; notiWire_pledgename = null; }
-                { notiWire_bit |= 1048576L; notiWire_mastername = (""); }
-                { notiWire_bit |= 2097152L; notiWire_altitude = 5; }
-                { notiWire_bit |= 4194304L; notiWire_hitratio = ((int)dogfight.getCurrentHpPercent()); }
-                { notiWire_bit |= 8388608L; notiWire_safelevel = (dogfight.getLevel()); }
-                { notiWire_bit |= 33554432L; notiWire_weaponsprite = 1; }
-                { notiWire_bit |= 67108864L; notiWire_couplestate = 0; }
-                { notiWire_bit |= 134217728L; notiWire_boundarylevelindex = 0; }
-                if(dogfight.get_explosion_time_mills() > 0)
-                    { notiWire_bit |= 68719476736L; notiWire_explosion_remain_time_ms = (dogfight.get_explosion_time_mills()); }
-                return SC_WORLD_PUT_OBJECT_NOTI.sendFields(
-                        protoRecipient, notiWire_bit, notiWire_point, notiWire_objectnumber, notiWire_objectsprite,
-                        notiWire_action, notiWire_direction, notiWire_lightRadius, notiWire_objectcount, notiWire_alignment,
-                        notiWire_desc, notiWire_title, notiWire_speeddata, notiWire_emotion, notiWire_drunken,
-                        notiWire_isghost, notiWire_isparalyzed, notiWire_isuser, notiWire_isinvisible, notiWire_ispoisoned,
-                        notiWire_emblemid, notiWire_pledgename, notiWire_mastername, notiWire_altitude, notiWire_hitratio,
-                        notiWire_safelevel, notiWire_shoptitle, notiWire_weaponsprite, notiWire_couplestate,
-                        notiWire_boundarylevelindex, notiWire_weakelemental, notiWire_manaratio, notiWire_botindex,
-                        notiWire_homeserverno, notiWire_team_id, notiWire_dialog_radius, notiWire_speed_value_flag,
-                        notiWire_second_speed_type, notiWire_explosion_remain_time_ms, notiWire_proclamation_siege_mark,
-                        notiWire_npc_class_id, notiWire_companion);
+        int point = dogfight.getLongLocationReverse();
+        int id = dogfight.getId();
+        int sprite = dogfight.getCurrentSpriteId();
+        int status = dogfight.getStatus();
+        int heading = dogfight.getHeading();
+        int light = dogfight.getNpcTemplate().getLightSize();
+        int alignment = dogfight.getTempLawful();
+        String name = dogfight.getName();
+        int hp = (int) dogfight.getCurrentHpPercent();
+        int level = dogfight.getLevel();
+        boolean exploding = dogfight.get_explosion_time_mills() > 0;
+        return sendBasicNpc(protoRecipient, exploding ? EXPLOSION_TIME : 0,
+                point, id, sprite, status, heading, light, alignment,
+                name, "", 1, 1, false, false, "", hp, level, 0,
+                exploding ? dogfight.get_explosion_time_mills() : 0);
     }
 
     public static boolean sendNewInstance(User protoRecipient, CDogFightFighter dogfight) {
@@ -1201,116 +911,26 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
     }
 
     public static boolean sendNewInstance(CUserSocket protoRecipient, CMagicDoll doll) {
-        long notiWire_bit = 0;
-                int notiWire_point = 0;
-                int notiWire_objectnumber = 0;
-                int notiWire_objectsprite = 0;
-                int notiWire_action = 0;
-                int notiWire_direction = 0;
-                int notiWire_lightRadius = 0;
-                int notiWire_objectcount = 0;
-                int notiWire_alignment = 0;
-                String notiWire_desc = null;
-                String notiWire_title = null;
-                int notiWire_speeddata = 0;
-                int notiWire_emotion = 0;
-                int notiWire_drunken = 0;
-                boolean notiWire_isghost = false;
-                boolean notiWire_isparalyzed = false;
-                boolean notiWire_isuser = false;
-                boolean notiWire_isinvisible = false;
-                boolean notiWire_ispoisoned = false;
-                int notiWire_emblemid = 0;
-                String notiWire_pledgename = null;
-                String notiWire_mastername = null;
-                int notiWire_altitude = 0;
-                int notiWire_hitratio = 0;
-                int notiWire_safelevel = 0;
-                String notiWire_shoptitle = null;
-                int notiWire_weaponsprite = 0;
-                int notiWire_couplestate = 0;
-                int notiWire_boundarylevelindex = 0;
-                int notiWire_weakelemental = 0;
-                int notiWire_manaratio = 0;
-                int notiWire_botindex = 0;
-                int notiWire_homeserverno = 0;
-                int notiWire_team_id = 0;
-                int notiWire_dialog_radius = 0;
-                int notiWire_speed_value_flag = 0;
-                int notiWire_second_speed_type = 0;
-                int notiWire_explosion_remain_time_ms = 0;
-                boolean notiWire_proclamation_siege_mark = false;
-                int notiWire_npc_class_id = 0;
-                Companion notiWire_companion = null;
+        if (doll == null) return sendCtor(protoRecipient);
+        int id = 0, spriteId = 0, status = 0, heading = 0, moveSpeed = 0, level = 1;
+        String nameId = "", title = "", masterName = "";
 
+        try {
+            id = doll.getId();
+            spriteId = doll.getCurrentSpriteId();
+            status = doll.getStatus();
+            heading = doll.getHeading();
+            moveSpeed = doll.getMoveSpeed();
+            level = doll.getLevel();
 
-                if (doll == null) return SC_WORLD_PUT_OBJECT_NOTI.sendFields(
-                        protoRecipient, notiWire_bit, notiWire_point, notiWire_objectnumber, notiWire_objectsprite,
-                        notiWire_action, notiWire_direction, notiWire_lightRadius, notiWire_objectcount, notiWire_alignment,
-                        notiWire_desc, notiWire_title, notiWire_speeddata, notiWire_emotion, notiWire_drunken,
-                        notiWire_isghost, notiWire_isparalyzed, notiWire_isuser, notiWire_isinvisible, notiWire_ispoisoned,
-                        notiWire_emblemid, notiWire_pledgename, notiWire_mastername, notiWire_altitude, notiWire_hitratio,
-                        notiWire_safelevel, notiWire_shoptitle, notiWire_weaponsprite, notiWire_couplestate,
-                        notiWire_boundarylevelindex, notiWire_weakelemental, notiWire_manaratio, notiWire_botindex,
-                        notiWire_homeserverno, notiWire_team_id, notiWire_dialog_radius, notiWire_speed_value_flag,
-                        notiWire_second_speed_type, notiWire_explosion_remain_time_ms, notiWire_proclamation_siege_mark,
-                        notiWire_npc_class_id, notiWire_companion);
-
-                int id = 0, spriteId = 0, status = 0, heading = 0, moveSpeed = 0, level = 1;
-                String nameId = "", title = "", masterName = "";
-
-                try {
-                    id = doll.getId();
-                    spriteId = doll.getCurrentSpriteId();
-                    status = doll.getStatus();
-                    heading = doll.getHeading();
-                    moveSpeed = doll.getMoveSpeed();
-                    level = doll.getLevel();
-
-                    if (doll.getNameId() != null) nameId = doll.getNameId();
-                    if (doll.getTitle() != null) title = doll.getTitle();
-                    if (doll.getMaster() != null && doll.getMaster().getName() != null)
-                        masterName = doll.getMaster().getName();
-                } catch (Exception ignored) {}
-
-                { notiWire_bit |= 1L; notiWire_point = (doll.getLongLocationReverse()); }
-                { notiWire_bit |= 2L; notiWire_objectnumber = id; }
-                { notiWire_bit |= 4L; notiWire_objectsprite = spriteId; }
-                { notiWire_bit |= 8L; notiWire_action = status; }
-                { notiWire_bit |= 16L; notiWire_direction = heading; }
-                { notiWire_bit |= 32L; notiWire_lightRadius = 0; }
-                { notiWire_bit |= 64L; notiWire_objectcount = 1; }
-                { notiWire_bit |= 128L; notiWire_alignment = 0; }
-                { notiWire_bit |= 256L; notiWire_desc = nameId; }
-                { notiWire_bit |= 512L; notiWire_title = title; }
-                { notiWire_bit |= 1024L; notiWire_speeddata = moveSpeed; }
-                { notiWire_bit |= 2048L; notiWire_emotion = 0; }
-                { notiWire_bit |= 4096L; notiWire_drunken = 0; }
-                { notiWire_bit |= 8192L; notiWire_isghost = false; }
-                { notiWire_bit |= 16384L; notiWire_isparalyzed = false; }
-                { notiWire_bit |= 32768L; notiWire_isuser = false; }
-                { notiWire_bit |= 65536L; notiWire_isinvisible = false; }
-                { notiWire_bit |= 131072L; notiWire_ispoisoned = false; }
-                { notiWire_bit |= 262144L; notiWire_emblemid = 0; }
-                { notiWire_bit |= 524288L; notiWire_pledgename = null; }
-                { notiWire_bit |= 1048576L; notiWire_mastername = masterName; }
-                { notiWire_bit |= 2097152L; notiWire_altitude = 5; }
-                { notiWire_bit |= 4194304L; notiWire_hitratio = (-1); }
-                { notiWire_bit |= 8388608L; notiWire_safelevel = level; }
-                { notiWire_bit |= 33554432L; notiWire_weaponsprite = 1; }
-                { notiWire_bit |= 67108864L; notiWire_couplestate = 0; }
-                { notiWire_bit |= 134217728L; notiWire_boundarylevelindex = 0; }
-                return SC_WORLD_PUT_OBJECT_NOTI.sendFields(
-                        protoRecipient, notiWire_bit, notiWire_point, notiWire_objectnumber, notiWire_objectsprite,
-                        notiWire_action, notiWire_direction, notiWire_lightRadius, notiWire_objectcount, notiWire_alignment,
-                        notiWire_desc, notiWire_title, notiWire_speeddata, notiWire_emotion, notiWire_drunken,
-                        notiWire_isghost, notiWire_isparalyzed, notiWire_isuser, notiWire_isinvisible, notiWire_ispoisoned,
-                        notiWire_emblemid, notiWire_pledgename, notiWire_mastername, notiWire_altitude, notiWire_hitratio,
-                        notiWire_safelevel, notiWire_shoptitle, notiWire_weaponsprite, notiWire_couplestate,
-                        notiWire_boundarylevelindex, notiWire_weakelemental, notiWire_manaratio, notiWire_botindex,
-                        notiWire_homeserverno, notiWire_team_id, notiWire_dialog_radius, notiWire_speed_value_flag,
-                        notiWire_second_speed_type, notiWire_explosion_remain_time_ms, notiWire_proclamation_siege_mark,
-                        notiWire_npc_class_id, notiWire_companion);
+            if (doll.getNameId() != null) nameId = doll.getNameId();
+            if (doll.getTitle() != null) title = doll.getTitle();
+            if (doll.getMaster() != null && doll.getMaster().getName() != null)
+                masterName = doll.getMaster().getName();
+        } catch (Exception ignored) {}
+        return sendBasicNpc(protoRecipient, 0,
+                doll.getLongLocationReverse(), id, spriteId, status, heading, 0, 0,
+                nameId, title, moveSpeed, 0, false, false, masterName, -1, level, 0, 0);
     }
 
     public static boolean sendNewInstance(User protoRecipient, CMagicDoll doll) {
@@ -1318,139 +938,48 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
     }
 
     public static boolean sendNewInstance(CUserSocket protoRecipient, CSummon summon, User viewer) {
-        long notiWire_bit = 0;
-               int notiWire_point = 0;
-               int notiWire_objectnumber = 0;
-               int notiWire_objectsprite = 0;
-               int notiWire_action = 0;
-               int notiWire_direction = 0;
-               int notiWire_lightRadius = 0;
-               int notiWire_objectcount = 0;
-               int notiWire_alignment = 0;
-               String notiWire_desc = null;
-               String notiWire_title = null;
-               int notiWire_speeddata = 0;
-               int notiWire_emotion = 0;
-               int notiWire_drunken = 0;
-               boolean notiWire_isghost = false;
-               boolean notiWire_isparalyzed = false;
-               boolean notiWire_isuser = false;
-               boolean notiWire_isinvisible = false;
-               boolean notiWire_ispoisoned = false;
-               int notiWire_emblemid = 0;
-               String notiWire_pledgename = null;
-               String notiWire_mastername = null;
-               int notiWire_altitude = 0;
-               int notiWire_hitratio = 0;
-               int notiWire_safelevel = 0;
-               String notiWire_shoptitle = null;
-               int notiWire_weaponsprite = 0;
-               int notiWire_couplestate = 0;
-               int notiWire_boundarylevelindex = 0;
-               int notiWire_weakelemental = 0;
-               int notiWire_manaratio = 0;
-               int notiWire_botindex = 0;
-               int notiWire_homeserverno = 0;
-               int notiWire_team_id = 0;
-               int notiWire_dialog_radius = 0;
-               int notiWire_speed_value_flag = 0;
-               int notiWire_second_speed_type = 0;
-               int notiWire_explosion_remain_time_ms = 0;
-               boolean notiWire_proclamation_siege_mark = false;
-               int notiWire_npc_class_id = 0;
-               Companion notiWire_companion = null;
+        if (summon == null) return sendCtor(protoRecipient);
+        int id = 0, spriteId = 0, status = 0, heading = 0, lightSize = 0, moveSpeed = 0, level = 1;
+        int hpPercent = -1, mpPercent = -1;
+        String nameId = "", title = "", masterName = "";
 
+        try {
+            id = summon.getId();
+            spriteId = summon.getCurrentSpriteId();
+            status = summon.getStatus();
+            heading = summon.getHeading();
+            moveSpeed = summon.getMoveSpeed();
+            level = summon.getLevel();
 
-               if (summon == null) return SC_WORLD_PUT_OBJECT_NOTI.sendFields(
-                       protoRecipient, notiWire_bit, notiWire_point, notiWire_objectnumber, notiWire_objectsprite,
-                       notiWire_action, notiWire_direction, notiWire_lightRadius, notiWire_objectcount, notiWire_alignment,
-                       notiWire_desc, notiWire_title, notiWire_speeddata, notiWire_emotion, notiWire_drunken,
-                       notiWire_isghost, notiWire_isparalyzed, notiWire_isuser, notiWire_isinvisible, notiWire_ispoisoned,
-                       notiWire_emblemid, notiWire_pledgename, notiWire_mastername, notiWire_altitude, notiWire_hitratio,
-                       notiWire_safelevel, notiWire_shoptitle, notiWire_weaponsprite, notiWire_couplestate,
-                       notiWire_boundarylevelindex, notiWire_weakelemental, notiWire_manaratio, notiWire_botindex,
-                       notiWire_homeserverno, notiWire_team_id, notiWire_dialog_radius, notiWire_speed_value_flag,
-                       notiWire_second_speed_type, notiWire_explosion_remain_time_ms, notiWire_proclamation_siege_mark,
-                       notiWire_npc_class_id, notiWire_companion);
+            nameId = summon.getNameId() != null ? summon.getNameId() : "";
+            title = summon.getTitle() != null ? summon.getTitle() : "";
 
-               int id = 0, spriteId = 0, status = 0, heading = 0, lightSize = 0, moveSpeed = 0, level = 1;
-               int hpPercent = -1, mpPercent = -1;
-               String nameId = "", title = "", masterName = "";
+            lightSize = summon.getVisibleLightSize();
 
-               try {
-                   id = summon.getId();
-                   spriteId = summon.getCurrentSpriteId();
-                   status = summon.getStatus();
-                   heading = summon.getHeading();
-                   moveSpeed = summon.getMoveSpeed();
-                   level = summon.getLevel();
+            boolean isOwner = false;
+            if (summon.isExsistMaster() && summon.getMaster() != null) {
+                masterName = summon.getMaster().getName() != null
+                        ? summon.getMaster().getName() : "";
+                if (viewer != null && summon.getMaster().getId() == viewer.getId()) {
+                    isOwner = true;
+                }
+            }
 
-                   nameId = summon.getNameId() != null ? summon.getNameId() : "";
-                   title = summon.getTitle() != null ? summon.getTitle() : "";
-
-                   lightSize = summon.getVisibleLightSize();
-
-                   boolean isOwner = false;
-                   if (summon.isExsistMaster() && summon.getMaster() != null) {
-                       masterName = summon.getMaster().getName() != null
-                               ? summon.getMaster().getName() : "";
-                       if (viewer != null && summon.getMaster().getId() == viewer.getId()) {
-                           isOwner = true;
-                       }
-                   }
-
-
-                   if (isOwner) {
-                       int maxHp = summon.getMaxHp();
-                       hpPercent = maxHp > 0
-                               ? Math.max(0, Math.min(100, 100 * summon.getCurrentHp() / maxHp))
-                               : 100;
-                       int maxMp = summon.getMaxMp();
-                       mpPercent = maxMp > 0
-                               ? Math.max(0, Math.min(100, 100 * summon.getCurrentMp() / maxMp))
-                               : 100;
-                   }
-               } catch (Exception ignored) {}
-
-               { notiWire_bit |= 1L; notiWire_point = (summon.getLongLocationReverse()); }
-               { notiWire_bit |= 2L; notiWire_objectnumber = id; }
-               { notiWire_bit |= 4L; notiWire_objectsprite = spriteId; }
-               { notiWire_bit |= 8L; notiWire_action = status; }
-               { notiWire_bit |= 16L; notiWire_direction = heading; }
-               { notiWire_bit |= 32L; notiWire_lightRadius = lightSize; }
-               { notiWire_bit |= 64L; notiWire_objectcount = 1; }
-               { notiWire_bit |= 128L; notiWire_alignment = 0; }
-               { notiWire_bit |= 256L; notiWire_desc = nameId; }
-               { notiWire_bit |= 512L; notiWire_title = title; }
-               { notiWire_bit |= 1024L; notiWire_speeddata = moveSpeed; }
-               { notiWire_bit |= 2048L; notiWire_emotion = 0; }
-               { notiWire_bit |= 4096L; notiWire_drunken = 0; }
-               { notiWire_bit |= 8192L; notiWire_isghost = false; }
-               { notiWire_bit |= 16384L; notiWire_isparalyzed = false; }
-               { notiWire_bit |= 32768L; notiWire_isuser = false; }
-               { notiWire_bit |= 65536L; notiWire_isinvisible = false; }
-               { notiWire_bit |= 131072L; notiWire_ispoisoned = (summon.getPoison() != null); }
-               { notiWire_bit |= 262144L; notiWire_emblemid = 0; }
-               { notiWire_bit |= 524288L; notiWire_pledgename = null; }
-               { notiWire_bit |= 1048576L; notiWire_mastername = masterName; }
-               { notiWire_bit |= 2097152L; notiWire_altitude = 5; }
-               { notiWire_bit |= 4194304L; notiWire_hitratio = hpPercent; }
-               { notiWire_bit |= 8388608L; notiWire_safelevel = level; }
-               { notiWire_bit |= 33554432L; notiWire_weaponsprite = 1; }
-               { notiWire_bit |= 67108864L; notiWire_couplestate = 0; }
-               { notiWire_bit |= 134217728L; notiWire_boundarylevelindex = 0; }
-               { notiWire_bit |= 536870912L; notiWire_manaratio = mpPercent; }
-               return SC_WORLD_PUT_OBJECT_NOTI.sendFields(
-                       protoRecipient, notiWire_bit, notiWire_point, notiWire_objectnumber, notiWire_objectsprite,
-                       notiWire_action, notiWire_direction, notiWire_lightRadius, notiWire_objectcount, notiWire_alignment,
-                       notiWire_desc, notiWire_title, notiWire_speeddata, notiWire_emotion, notiWire_drunken,
-                       notiWire_isghost, notiWire_isparalyzed, notiWire_isuser, notiWire_isinvisible, notiWire_ispoisoned,
-                       notiWire_emblemid, notiWire_pledgename, notiWire_mastername, notiWire_altitude, notiWire_hitratio,
-                       notiWire_safelevel, notiWire_shoptitle, notiWire_weaponsprite, notiWire_couplestate,
-                       notiWire_boundarylevelindex, notiWire_weakelemental, notiWire_manaratio, notiWire_botindex,
-                       notiWire_homeserverno, notiWire_team_id, notiWire_dialog_radius, notiWire_speed_value_flag,
-                       notiWire_second_speed_type, notiWire_explosion_remain_time_ms, notiWire_proclamation_siege_mark,
-                       notiWire_npc_class_id, notiWire_companion);
+            if (isOwner) {
+                int maxHp = summon.getMaxHp();
+                hpPercent = maxHp > 0
+                        ? Math.max(0, Math.min(100, 100 * summon.getCurrentHp() / maxHp))
+                        : 100;
+                int maxMp = summon.getMaxMp();
+                mpPercent = maxMp > 0
+                        ? Math.max(0, Math.min(100, 100 * summon.getCurrentMp() / maxMp))
+                        : 100;
+            }
+        } catch (Exception ignored) {}
+        return sendBasicNpc(protoRecipient, MANA_RATIO,
+                summon.getLongLocationReverse(), id, spriteId, status, heading, lightSize, 0,
+                nameId, title, moveSpeed, 0, false, summon.getPoison() != null,
+                masterName, hpPercent, level, mpPercent, 0);
     }
 
     public static boolean sendNewInstance(User protoRecipient, CSummon summon, User viewer) {

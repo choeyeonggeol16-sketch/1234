@@ -45,10 +45,10 @@ public final class PathNodeWorld {
     private static final double GEO_WORLD = 16.0;
     private static final double GEO_CENTER = 8.0;
 
-    private static final int GEO_E = 0;
-    private static final int GEO_W = 1;
-    private static final int GEO_S = 2;
-    private static final int GEO_N = 3;
+    static final int GEO_E = 0;
+    static final int GEO_W = 1;
+    static final int GEO_S = 2;
+    static final int GEO_N = 3;
     private static final int[] GEO_DX = { 1, -1, 0, 0 };
     private static final int[] GEO_DY = { 0, 0, 1, -1 };
     private static final int[] GEO_TO_GAME_HEADING = { 2, 6, 4, 0 };
@@ -706,7 +706,7 @@ public final class PathNodeWorld {
         if ((ddx == 0 && ddy == 0)
                 || Math.abs(ddx) > 1
                 || Math.abs(ddy) > 1
-                || !geoTransitionPassable(map, x0, y0, nx, ny)) {
+                || !geoTransitionPassable(map, x0, y0, nx, ny, true)) {
             return -1;
         }
 
@@ -720,9 +720,18 @@ public final class PathNodeWorld {
             final int x1,
             final int y1) {
 
-        if (map == null) {
-            return false;
-        }
+        return map != null && traceStraight(map, x0, y0, x1, y1, true);
+    }
+
+    // 그래프 생성 시에는 각 변에서만 경계를 검사하고, 런타임에는 두 끝점도 먼저 검사한다.
+    static boolean traceStraight(
+            final CMap map,
+            final int x0,
+            final int y0,
+            final int x1,
+            final int y1,
+            final boolean checkTransitionBounds) {
+
         if (x0 == x1 && y0 == y1) {
             return true;
         }
@@ -782,7 +791,7 @@ public final class PathNodeWorld {
             if (Math.abs(ddx) > 1 || Math.abs(ddy) > 1) {
                 return false;
             }
-            if (!geoTransitionPassable(map, cx, cy, nx, ny)) {
+            if (!geoTransitionPassable(map, cx, cy, nx, ny, checkTransitionBounds)) {
                 return false;
             }
 
@@ -798,9 +807,10 @@ public final class PathNodeWorld {
             final int x,
             final int y,
             final int nx,
-            final int ny) {
+            final int ny,
+            final boolean checkTransitionBounds) {
 
-        if (!map.isInMap(x, y) || !map.isInMap(nx, ny)) {
+        if (checkTransitionBounds && (!map.isInMap(x, y) || !map.isInMap(nx, ny))) {
             return false;
         }
 
@@ -837,7 +847,7 @@ public final class PathNodeWorld {
         return canGeoCardinal(map, xMid2, yMid2, xDir);
     }
 
-    private static boolean canGeoCardinal(
+    static boolean canGeoCardinal(
             final CMap map,
             final int x,
             final int y,

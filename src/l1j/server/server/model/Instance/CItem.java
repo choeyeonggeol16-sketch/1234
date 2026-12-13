@@ -16,7 +16,6 @@ import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.item.ItemTime;
 import l1j.server.server.model.item.drop.CContributeData;
 import l1j.server.server.model.item.CItemId;
-import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.item.assembly.CItemAssemblerSendToCLNT;
 import l1j.server.server.model.item.doll.DollPotentialEffects;
@@ -954,36 +953,14 @@ public class CItem extends CWorldObject {
 		// accounted for before a receipt-guarded item use.
         Object saved = _lastStatus;
         if (!(saved instanceof LastStatus)) {
-            int dirty = CItemFactory.changes(this, (int[]) saved, Byte.toUnsignedInt(savedRow));
+            int dirty = CItemFactory.changes(this, (int[]) saved, Byte.toUnsignedInt(savedRow), null);
             if (_lastStatus == saved) return dirty;
             // A concurrent write promoted the record while the fields were read.
         }
         final LastStatus snapshot = getLastStatus();
-		synchronized (snapshot) {
-			int column = 0;
-			if (getCount() != snapshot.count) column |= CUserInventory.COL_COUNT;
-			if (getItemId() != snapshot.itemId) column |= CUserInventory.COL_ITEMID;
-			if (isEquipped() != snapshot.isEquipped) column |= CUserInventory.COL_EQUIPPED;
-			if (getEnchantLevel() != snapshot.enchantLevel) column |= CUserInventory.COL_ENCHANTLVL;
-			if (get_durability() != snapshot.durability) column |= CUserInventory.COL_DURABILITY;
-			if (getChargeCount() != snapshot.chargeCount) column |= CUserInventory.COL_CHARGE_COUNT;
-			if (!java.util.Objects.equals(GetLastUsedValue(), snapshot.lastUsed))
-				column |= CUserInventory.COL_DELAY_EFFECT;
-			if (isIdentified() != snapshot.isIdentified) column |= CUserInventory.COL_IS_ID;
-			if (getRemainingTime() != snapshot.remainingTime) column |= CUserInventory.COL_REMAINING_TIME;
-			if (getBless() != snapshot.bless) column |= CUserInventory.COL_BLESS;
-			if (getAttrEnchantLevel() != snapshot.attrenchantLevel) column |= CUserInventory.COL_ATTRENCHANTLVL;
-			if (getSpecialEnchant() != snapshot.specialEnchant) column |= CUserInventory.COL_SPECIAL_ENCHANT;
-			if (get_bless_level() != snapshot.bless_level) column |= CUserInventory.COL_BLESS_LEVEL;
-			if (get_bless_level2() != snapshot.bless_level2) column |= CUserInventory.COL_BLESS_LEVEL2;
-			if (!java.util.Objects.equals(GetEndTimeValue(), snapshot.endTime))
-				column |= CUserInventory.COL_END_TIME;
-			if (isPackage() != snapshot._isPackage) column |= CUserInventory.COL_PACKAGE;
-			if (get_item_level() != snapshot.item_level) column |= CUserInventory.COL_ITEM_LEVEL;
-			if (!java.util.Objects.equals(getHotel_Town(), snapshot.town_name))
-				column |= CUserInventory.COL_HOTEL_TOWN;
-			return column;
-		}
+        synchronized (snapshot) {
+            return CItemFactory.changes(this, null, 0, snapshot);
+        }
 	}
 
     public String getNumberedViewName(int count) {

@@ -22,6 +22,7 @@ import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.network.core.sc.packet.SC_EffectLocation;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.utils.Dice;
 
 
 public abstract class CTrap {
@@ -30,15 +31,29 @@ public abstract class CTrap {
 	protected final boolean _isDetectionable;
 
 	public CTrap(CWorldTrapInfo info) {
-		_id = info.id();
-		_gfxId = info.gfxId();
-		_isDetectionable = info.detectable();
+		this(info.id(), info.gfxId(), info.detectable());
 	}
 
 	public CTrap(int id, int gfxId, boolean detectionable) {
 		_id = id;
 		_gfxId = gfxId;
 		_isDetectionable = detectionable;
+	}
+
+	static final class CTrapDice extends Dice {
+		private final int _base;
+		private final int _diceCount;
+
+		CTrapDice(CWorldTrapInfo info) {
+			super(info.dice());
+			_base = info.base();
+			_diceCount = info.diceCount();
+		}
+
+		int rollEffect(CTrap trap, CWorldObject trapObj) {
+			trap.sendEffect(trapObj);
+			return roll(_diceCount) + _base;
+		}
 	}
 
 	public int getId() {

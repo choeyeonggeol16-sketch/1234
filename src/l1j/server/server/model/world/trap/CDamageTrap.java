@@ -20,27 +20,17 @@ package l1j.server.server.model.world.trap;
 
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.utils.Dice;
 
 public class CDamageTrap extends CTrap {
-	private final Dice _dice;
-	private final int _base;
-	private final int _diceCount;
+	private final CTrapDice _dice;
 
 	public CDamageTrap(CWorldTrapInfo info) {
 		super(info);
-
-		_dice = new Dice(info.dice());
-		_base = info.base();
-		_diceCount = info.diceCount();
+		_dice = new CTrapDice(info);
 	}
 
 	@Override
 	public void Activate(User trodFrom, CWorldObject trapObj) {
-		sendEffect(trapObj);
-
-		int dmg = _dice.roll(_diceCount) + _base;
-
-		trodFrom.receiveDamage(trodFrom, dmg);
+		trodFrom.receiveDamage(trodFrom, _dice.rollEffect(this, trapObj));
 	}
 }

@@ -3,6 +3,7 @@ package l1j.server.server.model.Instance;
 import static l1j.server.server.model.inventory.CUserInventory.*;
 
 import java.util.ArrayList;
+import java.util.Objects;
 
 import l1j.server.server.templates.CItemConstInfo;
 
@@ -127,29 +128,56 @@ public final class CItemFactory {
         status.item_level = value(page, offset, header, COL_ITEM_LEVEL);
     }
 
-    static int changes(CItem item, int[] page, int offset) {
+    static int changes(CItem item, int[] page, int offset, CItem.LastStatus status) {
+        final boolean packed = status == null;
         if (page == null) page = EMPTY;
         final int header = page[offset];
         int dirty = 0;
-        if (item.getItemId() != page[offset + 1]) dirty |= COL_ITEMID;
-        if (item.getCount() != page[offset + 2]) dirty |= COL_COUNT;
-        if (item.isEquipped() != ((header & COL_EQUIPPED) != 0)) dirty |= COL_EQUIPPED;
-        if (item.isIdentified() != ((header & COL_IS_ID) != 0)) dirty |= COL_IS_ID;
-        if (item.isPackage() != ((header & COL_PACKAGE) != 0)) dirty |= COL_PACKAGE;
-        if (item.GetLastUsedValue() != null) dirty |= COL_DELAY_EFFECT;
-        if (item.GetEndTimeValue() != null) dirty |= COL_END_TIME;
-        if (!java.util.Objects.equals(item.getHotel_Town(), (header & COL_HOTEL_TOWN) == 0 ? null : ""))
+
+        // Preserve the live getter order of both paths. Only packed rows read
+        // the ID before count and the flags and timestamps before enchantment.
+        final int id = packed ? item.getItemId() : 0;
+        if (item.getCount() != (packed ? page[offset + 2] : status.count)) dirty |= COL_COUNT;
+        if ((packed ? id : item.getItemId()) != (packed ? page[offset + 1] : status.itemId)) dirty |= COL_ITEMID;
+        if (item.isEquipped() != (packed ? (header & COL_EQUIPPED) != 0 : status.isEquipped)) dirty |= COL_EQUIPPED;
+
+        final boolean identified = packed && item.isIdentified();
+        final boolean packaged = packed && item.isPackage();
+        final var lastUsed = packed ? item.GetLastUsedValue() : null;
+        final var endTime = packed ? item.GetEndTimeValue() : null;
+        final String town = packed ? item.getHotel_Town() : null;
+        final int durability = packed ? item.get_durability() : 0;
+
+        if (item.getEnchantLevel() != (packed ? value(page, offset, header, COL_ENCHANTLVL) : status.enchantLevel))
+            dirty |= COL_ENCHANTLVL;
+        if ((packed ? durability : item.get_durability()) != (packed ? value(page, offset, header, COL_DURABILITY) : status.durability))
+            dirty |= COL_DURABILITY;
+        if (item.getChargeCount() != (packed ? value(page, offset, header, COL_CHARGE_COUNT) : status.chargeCount))
+            dirty |= COL_CHARGE_COUNT;
+        if (packed ? lastUsed != null : !Objects.equals(item.GetLastUsedValue(), status.lastUsed))
+            dirty |= COL_DELAY_EFFECT;
+        if ((packed ? identified : item.isIdentified()) != (packed ? (header & COL_IS_ID) != 0 : status.isIdentified))
+            dirty |= COL_IS_ID;
+        if (item.getRemainingTime() != (packed ? value(page, offset, header, COL_REMAINING_TIME) : status.remainingTime))
+            dirty |= COL_REMAINING_TIME;
+        if (item.getBless() != (packed ? value(page, offset, header, COL_BLESS) : status.bless))
+            dirty |= COL_BLESS;
+        if (item.getAttrEnchantLevel() != (packed ? value(page, offset, header, COL_ATTRENCHANTLVL) : status.attrenchantLevel))
+            dirty |= COL_ATTRENCHANTLVL;
+        if (item.getSpecialEnchant() != (packed ? value(page, offset, header, COL_SPECIAL_ENCHANT) : status.specialEnchant))
+            dirty |= COL_SPECIAL_ENCHANT;
+        if (item.get_bless_level() != (packed ? value(page, offset, header, COL_BLESS_LEVEL) : status.bless_level))
+            dirty |= COL_BLESS_LEVEL;
+        if (item.get_bless_level2() != (packed ? value(page, offset, header, COL_BLESS_LEVEL2) : status.bless_level2))
+            dirty |= COL_BLESS_LEVEL2;
+        if (packed ? endTime != null : !Objects.equals(item.GetEndTimeValue(), status.endTime))
+            dirty |= COL_END_TIME;
+        if ((packed ? packaged : item.isPackage()) != (packed ? (header & COL_PACKAGE) != 0 : status._isPackage))
+            dirty |= COL_PACKAGE;
+        if (item.get_item_level() != (packed ? value(page, offset, header, COL_ITEM_LEVEL) : status.item_level))
+            dirty |= COL_ITEM_LEVEL;
+        if (!Objects.equals(packed ? town : item.getHotel_Town(), packed ? ((header & COL_HOTEL_TOWN) == 0 ? null : "") : status.town_name))
             dirty |= COL_HOTEL_TOWN;
-        if (item.get_durability() != value(page, offset, header, COL_DURABILITY)) dirty |= COL_DURABILITY;
-        if (item.getEnchantLevel() != value(page, offset, header, COL_ENCHANTLVL)) dirty |= COL_ENCHANTLVL;
-        if (item.getChargeCount() != value(page, offset, header, COL_CHARGE_COUNT)) dirty |= COL_CHARGE_COUNT;
-        if (item.getRemainingTime() != value(page, offset, header, COL_REMAINING_TIME)) dirty |= COL_REMAINING_TIME;
-        if (item.getBless() != value(page, offset, header, COL_BLESS)) dirty |= COL_BLESS;
-        if (item.getAttrEnchantLevel() != value(page, offset, header, COL_ATTRENCHANTLVL)) dirty |= COL_ATTRENCHANTLVL;
-        if (item.getSpecialEnchant() != value(page, offset, header, COL_SPECIAL_ENCHANT)) dirty |= COL_SPECIAL_ENCHANT;
-        if (item.get_bless_level() != value(page, offset, header, COL_BLESS_LEVEL)) dirty |= COL_BLESS_LEVEL;
-        if (item.get_bless_level2() != value(page, offset, header, COL_BLESS_LEVEL2)) dirty |= COL_BLESS_LEVEL2;
-        if (item.get_item_level() != value(page, offset, header, COL_ITEM_LEVEL)) dirty |= COL_ITEM_LEVEL;
         return dirty;
     }
 }

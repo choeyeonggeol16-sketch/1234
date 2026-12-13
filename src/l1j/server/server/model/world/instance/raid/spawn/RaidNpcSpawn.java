@@ -51,10 +51,7 @@ public class RaidNpcSpawn {
 		_npcid 		= npcId;
 		_type		= type;
 		_numOfSpawn = numOfSpawn;
-		_left		= left;
-		_top		= top;
-		_right		= right;
-		_bottom		= bottom;
+		setBounds(left, top, right, bottom);
 		_heading	= heading;
 	}
 	
@@ -369,11 +366,15 @@ public class RaidNpcSpawn {
 		return npcs;
 	}
 	
-	public void setPos(int left, int top, int right, int bottom){
-		_left 	= left;
-		_top	= top;
-		_right	= right;
-		_bottom	= bottom;
+	public void setPos(int left, int top, int right, int bottom) {
+		setBounds(left, top, right, bottom);
+	}
+
+	private void setBounds(int left, int top, int right, int bottom) {
+		_left = left;
+		_top = top;
+		_right = right;
+		_bottom = bottom;
 	}
 	
 	public int getLeft(){

@@ -66,21 +66,17 @@ public final class SC_BOX_ATTR_CHANGE_NOTI_PACKET extends ProtoPacket {
 
     @Override
     protected void body(ProtoWriter w) {
-        w.int32(1, _worldNumber);
-        w.msg(2);
-        _box.body(w);
-        w.end();
-        w.int32(3, _attribute);
+        writeFields(w, _worldNumber, _box, _attribute);
     }
 
 
     /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, int _worldNumber, Box _box, int _attribute) {
         w.int32(1, _worldNumber);
-            w.msg(2);
-            _box.body(w);
-            w.end();
-            w.int32(3, _attribute);
+        w.msg(2);
+        _box.body(w);
+        w.end();
+        w.int32(3, _attribute);
     }
 
     public static boolean sendFields(User recipient, int _worldNumber, Box _box, int _attribute) {
@@ -105,15 +101,7 @@ public final class SC_BOX_ATTR_CHANGE_NOTI_PACKET extends ProtoPacket {
     }
 
     private static boolean sendCtor(CUserSocket protoRecipient, int worldNumber, Box box, int attribute) {
-        int proto18_worldNumber = 0;
-        Box proto18_box = null;
-        int proto18_attribute = 0;
-
-            proto18_worldNumber = worldNumber;
-            proto18_box = box;
-            proto18_attribute = attribute;
-
-        return sendFields(protoRecipient, proto18_worldNumber, proto18_box, proto18_attribute);
+        return sendFields(protoRecipient, worldNumber, box, attribute);
     }
     public static boolean sendConstructed(
             CUserSocket protoRecipient, int worldNumber, Box box, int attribute) { return sendCtor(protoRecipient, worldNumber, box, attribute); }

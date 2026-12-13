@@ -24,14 +24,19 @@ public final class SC_ACHIEVEMENT_TELEPORT_ACk extends ProtoPacket {
         public int toInt() { return value; }
 
         public static eResultCode fromInt(int i) {
-            switch (i) {
-            case 0: return TELEPORT_SUCCESS;
-            case 1: return TELEPORT_FAIL;
-            case 2: return TELEPORT_FAIL_NOT_ENOUGH_ADENA;
-            case 3: return TELEPORT_FAIL_WRONG_LOCATION;
-            default: return null;
-            }
+            return decodeTeleportResult(i, TELEPORT_SUCCESS, TELEPORT_FAIL,
+                    TELEPORT_FAIL_NOT_ENOUGH_ADENA, TELEPORT_FAIL_WRONG_LOCATION);
         }
+    }
+
+    static <T extends Enum<T>> T decodeTeleportResult(int code, T success, T failure, T insufficientFunds, T wrongLocation) {
+        return switch (code) {
+            case 0 -> success;
+            case 1 -> failure;
+            case 2 -> insufficientFunds;
+            case 3 -> wrongLocation;
+            default -> null;
+        };
     }
 
     private final int _result;          // 와이어는 int로 나가니까 enum → int로 보관
@@ -52,15 +57,14 @@ public final class SC_ACHIEVEMENT_TELEPORT_ACk extends ProtoPacket {
     
     @Override
     protected void body(ProtoWriter w) {
-        w.enumV(1, _result);          // 구: writeEnum(1, _result.toInt())
-        w.uint32(2, _achievementId);  // 구: writeUInt32(2, ...)
+        writeFields(w, _result, _achievementId);
     }
 
 
     /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, int _result, int _achievementId) {
         w.enumV(1, _result);
-            w.uint32(2, _achievementId);
+        w.uint32(2, _achievementId);
     }
 
     public static boolean sendFields(User recipient, int _result, int _achievementId) {
@@ -85,13 +89,7 @@ public final class SC_ACHIEVEMENT_TELEPORT_ACk extends ProtoPacket {
     }
 
     private static boolean sendCtor(CUserSocket protoRecipient, eResultCode result, int achievementId) {
-        int proto2_result = 0;
-        int proto2_achievementId = 0;
-
-            proto2_result = result != null ? result.toInt() : 0;
-            proto2_achievementId = achievementId;
-
-        return sendFields(protoRecipient, proto2_result, proto2_achievementId);
+        return sendFields(protoRecipient, result != null ? result.toInt() : 0, achievementId);
     }
     public static boolean sendConstructed(
             CUserSocket protoRecipient, eResultCode result, int achievementId) { return sendCtor(protoRecipient, result, achievementId); }

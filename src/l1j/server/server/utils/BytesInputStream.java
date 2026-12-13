@@ -11,13 +11,9 @@ public class BytesInputStream extends InputStream{
 	private boolean _isClosed;
 	
 	public BytesInputStream(){
-		_buf 		= null;
-		_idx 		= -1;
-		_limit 		= -1;
-		_mark		= -1;
-		_isClosed 	= true;
+		clearBuffer();
 	}
-	
+
 	public BytesInputStream(byte[] data){
 		this(data, 0, data.length);
 	}
@@ -194,7 +190,12 @@ public class BytesInputStream extends InputStream{
 		_idx = _mark;
 	}
 	
+	@Override
 	public void reset(){
+		clearBuffer();
+	}
+
+	private void clearBuffer() {
 		_buf 		= null;
 		_idx 		= -1;
 		_limit 		= -1;
