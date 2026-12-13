@@ -4,7 +4,6 @@ package l1j.server.server.model.Instance;
 import l1j.server.server.model.CCastleLocation;
 import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.network.core.sc.packet.SC_RemoveObject;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.world.siege.CCastle;
@@ -69,29 +68,7 @@ public class CCrown extends CNPC {
 
 	@Override
 	public void deleteMe() {
-		_destroyed = true;
-        final var inventory = getInventoryIfPresent();
-        if (inventory != null) inventory.clearItems();
-		allTargetClear();
-		_master = null;
-		CWorld.getInstance().removeVisibleObject(this);
-		CWorld.getInstance().removeObject(this);
-		try {
-		try (var sharedRemove = new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
-		        SC_RemoveObject.nativeWriter(getId()), Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-		for (User pc : CWorld.getInstance().getRecognizePlayer(this)) {
-			if (pc == null) {
-				continue;
-			}
-
-			pc.removeKnownObject(this);
-
-			l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipientBestEffort(sharedRemove, pc);
-		}
-		}
-		} finally {
-			removeAllKnownObjects();
-		}
+		DeleteCrownOrTower();
 	}
 
 	private boolean checkRange(User pc) {

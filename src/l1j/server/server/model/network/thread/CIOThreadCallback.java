@@ -903,7 +903,8 @@ public final class CIOThreadCallback {
             handle.cancel();
             return false;
         }
-        return true;
+        // Synchronous admission may have rejected the slot as stale.
+        return !handle.isCancelled();
     }
 
     private void stopPcWheelTask(CIOThread owner, User pc, int commandType) {
@@ -2010,7 +2011,8 @@ public final class CIOThreadCallback {
 			// A prior login's timer bind can be published after reconnect.
 			// Never bind its heartbeat or timers to a different session or object.
 			if (pc == null || pc.getId() != pcId
-					|| pc.getSessionStamp() != expectedSession) return;
+					|| pc.getSessionStamp() != expectedSession
+					|| pc.isLogoutStarted() || pc.is무인상점()) return;
 			final Object liveActor = CWorld.getInstance().findObject(pcId);
 			// A different PC may already own a recycled object ID. Ignore a
 			// late old-session timer bind instead of replacing the new CIOState.
@@ -2364,6 +2366,14 @@ public final class CIOThreadCallback {
                 return;
             }
             CIOState st = states.get(pcId);
+            // Unbind runs under this same owner monitor, before socket/world
+            // detachment. Keep existing work (including warehouse completions)
+            // intact, but never recreate a binding after that final unbind.
+            if ((pc.isLogoutStarted() || pc.is무인상점())
+                    && (st == null || st.sessionActor != pc || st.sessionStamp != expectedSession)) {
+                handle.cancel();
+                return;
+            }
             if (st != null && st.sessionActor != null
                     && (st.sessionActor != pc || st.sessionStamp != expectedSession)) {
                 onUnregister(pcId, st.sessionActor, st.sessionStamp);

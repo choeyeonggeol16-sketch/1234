@@ -26,7 +26,6 @@ import l1j.server.server.model.CWarSpawn;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.action.CAttackAction;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
-import l1j.server.server.model.network.core.sc.packet.SC_RemoveObject;
 import l1j.server.server.model.world.siege.CCastle;
 import l1j.server.server.model.world.siege.CCastleSiegeManager;
 import l1j.server.server.templates.CNPCClassConst;
@@ -276,37 +275,7 @@ public class CControlTower extends CNPC {
 
 	@Override
 	public void deleteMe() {
-
-		_destroyed = true;
-
-        final var inventory = getInventoryIfPresent();
-        if (inventory != null) inventory.clearItems();
-
-		allTargetClear();
-
-		_master = null;
-
-		CWorld.getInstance()
-				.removeVisibleObject(this);
-
-		CWorld.getInstance()
-				.removeObject(this);
-
-		try {
-		try (var sharedRemove = new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
-		        SC_RemoveObject.nativeWriter(getId()), Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-		for (User pc
-				: CWorld.getInstance()
-						.getRecognizePlayer(this)) {
-
-			pc.removeKnownObject(this);
-			l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipientBestEffort(sharedRemove, pc);
-		}
-		}
-
-		} finally {
-			removeAllKnownObjects();
-		}
+		DeleteCrownOrTower();
 	}
 
 	private static boolean hasDestroyedAdenSubTowers() {

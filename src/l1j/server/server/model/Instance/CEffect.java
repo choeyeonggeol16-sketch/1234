@@ -98,26 +98,27 @@ public class CEffect extends CNPC {
 
     @Override
     public void deleteMe() {
-    	_destroyed = true;
-        final var inventory = getInventoryIfPresent();
-        if (inventory != null) inventory.clearItems();
-		allTargetClear();
-		CWorld.getInstance().removeVisibleObject(this);
-		CWorld.getInstance().removeObject(this);
-		try(var shared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
-                SC_RemoveObject.nativeWriter(getId()),Integer.MIN_VALUE,Integer.MAX_VALUE)) {
-            for(User pc:CWorld.getInstance().getVisiblePlayerFast(this)) {
-                if(pc==null)continue;
-                pc.removeKnownObject(this);
-                final var client=pc.getNetConnection();
-                if(client!=null && client.isConnected()) {
-                    final var socket=client;
-                    if(socket!=null && socket.isClientConnected())
-                        shared.send(socket,pc.getId());
+        if (!BeginDirectDelete()) return;
+        try {
+            final var inventory = getInventoryIfPresent();
+            if (inventory != null) inventory.clearItems();
+            allTargetClear();
+            CWorld.getInstance().removeVisibleObject(this);
+            CWorld.getInstance().removeObject(this);
+            try (var shared = new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
+                    SC_RemoveObject.nativeWriter(getId()), Integer.MIN_VALUE, Integer.MAX_VALUE)) {
+                for (User pc : CWorld.getInstance().getVisiblePlayerFast(this)) {
+                    if (pc == null) continue;
+                    pc.removeKnownObject(this);
+                    final var client = pc.getNetConnection();
+                    if (client != null && client.isConnected() && client.isClientConnected()) {
+                        shared.send(client, pc.getId());
+                    }
                 }
             }
+        } finally {
+            _master = null;
+            removeAllKnownObjects();
         }
-		removeAllKnownObjects();
-        _master = null;
     }
 }

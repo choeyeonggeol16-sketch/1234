@@ -34,6 +34,7 @@ public class CEffectSpawn {
             return null;
         }
         CEffect effect = null;
+        CWorld world = null;
         try {
             effect = new CEffect(template);
             effect.setId(IdFactory.getInstance().nextId());
@@ -45,14 +46,18 @@ public class CEffectSpawn {
             effect.setHeading(0);
             effect.setMap(mapId);
 
-            CWorld.getInstance().storeAndEnterWorld(effect);
+            world = CWorld.getInstance();
+            if (!world.storeAndEnterWorldIfAbsent(effect)) return null;
+            if (effect.isDestroyed() || world.findObject(effect.getId()) != effect) return null;
 
-            for (User pc : CWorld.getInstance().getVisiblePlayerFast(effect)) {
+            for (User pc : world.getVisiblePlayerFast(effect)) {
                 if (pc != null && !effect.isDestroyed()) {
                     effect.onPerceive(pc);
                 }
             }
 
+            // Enter/perception can synchronously retire or replace the effect.
+            if (effect.isDestroyed() || world.findObject(effect.getId()) != effect) return null;
             effect.startDamageTimer();
 
             if (template.get_gfxid() == 17235) {
@@ -61,11 +66,29 @@ public class CEffectSpawn {
             }
 
             effect.startTimedDelete(time);
-
-        } catch (Exception e) {
-            e.printStackTrace();
+            return effect;
+        } catch (Exception | Error failure) {
+            // Registration may have published the ID before entry threw.
+            if (effect != null && world != null && world.findObject(effect.getId()) == effect) {
+                try {
+                    effect.deleteMe();
+                } catch (RuntimeException cleanup) {
+                    if (failure != cleanup) failure.addSuppressed(cleanup);
+                } finally {
+                    // A failing leave notification must not strand the factory entry.
+                    if (world.findObject(effect.getId()) == effect) {
+                        try {
+                            world.leaveAndRemoveObject(effect);
+                        } catch (RuntimeException cleanup) {
+                            if (failure != cleanup) failure.addSuppressed(cleanup);
+                        }
+                    }
+                }
+            }
+            if (failure instanceof Error error) throw error;
+            failure.printStackTrace();
+            return null;
         }
-        return effect;
     }
 
     public void doSpawnFireWall(CCreature cha, int targetX, int targetY) {

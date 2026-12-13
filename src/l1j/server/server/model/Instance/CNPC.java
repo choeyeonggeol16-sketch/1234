@@ -1642,12 +1642,40 @@ public class CNPC extends CCreature {
         }
     }
 
+    /**
+     * Direct removals bypass the ordinary death and decay sequence. Publish the
+     * terminal state first, then let the NPC owner unlink any pending deadline.
+     * A second caller must not run inventory cleanup or send removal twice.
+     */
+    protected final boolean BeginDirectDelete() {
+        synchronized (this) {
+            if (_destroyed) return false;
+            _destroyed = true;
+        }
+        CNPCServer.getInstance().unregister(this);
+        return true;
+    }
+
+    /** Crowns and control towers share the same cleanup and recipient policy. */
+    protected final void DeleteCrownOrTower() {
+        if (!BeginDirectDelete()) return;
+        final var inventory = getInventoryIfPresent();
+        if (inventory != null) inventory.clearItems();
+        allTargetClear();
+        _master = null;
+        RemoveRecognizedObject();
+    }
+
     /** Shared legacy removal path for field objects and furniture only. */
     protected final void deleteFieldOrFurnitureObject() {
         _destroyed = true;
         CNPCServer.getInstance().unregister(this);
         final var inventory = getInventoryIfPresent();
         if (inventory != null) inventory.clearItems();
+        RemoveRecognizedObject();
+    }
+
+    private void RemoveRecognizedObject() {
         CWorld.getInstance().removeVisibleObject(this);
         CWorld.getInstance().removeObject(this);
         try {
