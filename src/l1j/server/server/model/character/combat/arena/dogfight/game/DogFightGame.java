@@ -43,7 +43,7 @@ public class DogFightGame implements IFighterDeadNotifyHandler{
 	private volatile boolean m_is_fight;
 	private DogFightGameInfo m_game_info;
 	private IFighterGameEndedHandler m_ended_handler;
-	private Object m_fighter_dead_lock;
+	private final Object m_fighter_dead_lock;
 	private ArrayList<CDogFightFighter> m_all_fighters;
 	private final HashMap<Integer, ArrayList<CDogFightFighter>> m_fighters;
 	private HashMap<Integer, ArrayList<CDogFightFighter>> m_down_fighters;
@@ -86,10 +86,10 @@ public class DogFightGame implements IFighterDeadNotifyHandler{
 	}
 	
 	public CDogFightFighter get_leader(int corner_id){
-		ArrayList<CDogFightFighter> fighters = m_fighters.get(corner_id);
-		if(fighters == null || fighters.size() <= 0)
-			return null;
-		return fighters.get(0);
+		synchronized (m_fighter_dead_lock) {
+			var fighters = m_fighters.get(corner_id);
+			return fighters == null || fighters.isEmpty() ? null : fighters.get(0);
+		}
 	}
 	
 	public static CDogFightFighter getDogFight(int i) {
@@ -113,6 +113,8 @@ public class DogFightGame implements IFighterDeadNotifyHandler{
 	public void on_dead_fighter(CDogFightFighter dogfighter){
 		try{
 			ArrayList<CDogFightFighter> winners = null;
+			ArrayList<CDogFightFighter> participants = null;
+			IFighterGameEndedHandler onEnded = null;
 			int select_corner_id = -1;
 			synchronized(m_fighter_dead_lock){
 				if(!is_run())
@@ -135,6 +137,9 @@ public class DogFightGame implements IFighterDeadNotifyHandler{
 						
 						m_is_run = false;
 						winners = m_fighters.get(corner_id);
+						// Preserve this result if cancellation retires the roster before the callbacks.
+						participants = new ArrayList<>(m_all_fighters);
+						onEnded = m_ended_handler;
 						select_corner_id = corner_id;
 						break;
 					}
@@ -147,8 +152,8 @@ public class DogFightGame implements IFighterDeadNotifyHandler{
 								DogFightHistory.getInstance().get_current_game_number(), 
 								winners.get(0).get_corner_name()
 						));
-				do_game_ended_trigger(select_corner_id);
-				m_ended_handler.on_ended(select_corner_id, winners);
+				do_game_ended_trigger(select_corner_id, participants);
+				if (onEnded != null) onEnded.on_ended(select_corner_id, winners);
 			}
 		}catch(Exception e){
 			e.printStackTrace();
@@ -252,8 +257,8 @@ public class DogFightGame implements IFighterDeadNotifyHandler{
 			fighter.on_game_start_trigger();
 	}
 	
-	private void do_game_ended_trigger(int winner_id){
-		ArrayList<CDogFightFighter> fighters = get_shuffle_fighters();
+	private void do_game_ended_trigger(int winner_id, ArrayList<CDogFightFighter> fighters){
+		GameRandom.shuffle(fighters);
 		for(CDogFightFighter fighter : fighters){
 			if(fighter.get_corner_id() == winner_id)
 				fighter.on_game_win_trigger();
@@ -289,13 +294,33 @@ public class DogFightGame implements IFighterDeadNotifyHandler{
 	}
 	public synchronized void dispose(){
 		stopTimers();
-		if(m_fighters != null){
-			for(ArrayList<CDogFightFighter> fighters : m_fighters.values()){
-				for(CDogFightFighter fighter : fighters)
+		RuntimeException pending = null;
+		for (var fighters : m_fighters.values()) {
+			for (var fighter : fighters) {
+				try {
 					fighter.deleteMe();
+				} catch (RuntimeException failure) {
+					// A late notification failure must not strand other fighters.
+					if (CWorld.getInstance().findObject(fighter.getId()) == fighter) {
+						if (pending == null) pending = failure;
+						else if (pending != failure) pending.addSuppressed(failure);
+					} else {
+						java.util.logging.Logger.getLogger(DogFightGame.class.getName()).log(
+								java.util.logging.Level.WARNING, "Fighter cleanup failed " + fighter.getId(), failure);
+					}
+				} finally {
+					fighter.set_dead_notify(null);
+				}
 			}
 		}
-		m_fighters.clear();
+		// Keep the roster available for a retry if world removal itself failed.
+		if (pending != null) throw pending;
+		synchronized (m_fighter_dead_lock) {
+			m_ended_handler = null;
+			m_fighters.clear();
+			m_down_fighters.clear();
+			m_all_fighters.clear();
+		}
 	}
 }
 

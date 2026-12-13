@@ -1,7 +1,6 @@
 package l1j.server.server.model.Instance;
 
 import l1j.server.server.datatables.CObjectDB;
-import java.util.List;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -97,8 +96,7 @@ public class CSummon extends CNPC {
 		}
 		
 		master.addPet(this);
-		Object aobj[] = master.getPetList().values().toArray();
-		SC_ReturnedStat.sendPetParty((User) master, (aobj.length + 1) * 3, getId(), true);
+		SC_ReturnedStat.sendPetParty(master, (master.getPetList().size() + 1) * 3, getId(), true);
 		
 		CNPC Npc = (CNPC) this;
 		Npc.startAI();
@@ -173,8 +171,7 @@ public class CSummon extends CNPC {
 				onPerceive(pc);
 		}
 		master.addPet(this);
-		Object aobj[] = master.getPetList().values().toArray();
-		SC_ReturnedStat.sendPetParty((User) master, (aobj.length + 1) * 3, getId(), true);
+		SC_ReturnedStat.sendPetParty(master, (master.getPetList().size() + 1) * 3, getId(), true);
 
 		armLifetimeTimer();
 	}
@@ -379,26 +376,42 @@ public class CSummon extends CNPC {
 
 	public synchronized void returnToNature() {
         if (_destroyed || isDead() || isDeathProcessing()) return;
-		_isReturnToNature = true;
-		if (!_tamed) {
-			CInventory targetInventory = _master.getInventory();
-			final CInventory source = getInventoryIfPresent();
-			List<CItem> items = source == null ? List.of() : source.getItems();
-			for (CItem item : items) {
-				if(item == null) continue;
-				if (_master.getInventory().CheckAddable( item, item.getCount()) == CInventory.OK) {
-					source.tradeItem(item, item.getCount(), targetInventory);
-					SC_ServerMessage.send(((User) _master), 143, getName(), item.getLogName());
-				} else {
-					targetInventory = CWorld.getInstance().getInventory(getX(), getY(), getMapId());
-					source.tradeItem(item, item.getCount(), targetInventory);
-				}
-			}
-			deleteMe();
-		} else {
-			liberate();
-		}
-	}
+        if (_tamed) {
+            liberate();
+            return;
+        }
+        if (!returnSummonItems()) return;
+        _isReturnToNature = true;
+        deleteMe();
+    }
+
+    // A refused transfer must leave this live summon and its remaining stacks
+    // available for a later return. Never redirect an admitted owner's stack
+    // to the ground just because an earlier stack did not fit.
+    private boolean returnSummonItems() {
+        final CInventory source = getInventoryIfPresent();
+        if (source == null || source.getItems().isEmpty()) return true;
+        final User owner = _master;
+        if (owner == null || owner.isLogoutComplete()) return false;
+        final var bag = owner.getInventory();
+        for (CItem item : source.getItems()) {
+            if (item == null) return false;
+            final int count = item.getCount();
+            if (count <= 0) return false;
+            final boolean fits = bag.CheckAddableTransfer(item, count) == CInventory.OK;
+            final CInventory target = fits ? bag : CWorld.getInstance().getInventory(getX(), getY(), getMapId());
+            if (source.tradeItem(item, count, target) == null || source.GetByServerID(item.getId()) == item)
+                return false;
+            if (fits) {
+                try {
+                    SC_ServerMessage.send(owner, 143, getName(), item.getLogName());
+                } catch (RuntimeException failure) {
+                    LOG.log(Level.WARNING, "Summon return notification failed", failure);
+                }
+            }
+        }
+        return source.getItems().isEmpty();
+    }
 
     @Override
     public synchronized void deleteMe() {

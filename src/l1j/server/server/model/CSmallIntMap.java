@@ -3,7 +3,9 @@ package l1j.server.server.model;
 import java.util.AbstractCollection;
 import java.util.AbstractMap;
 import java.util.AbstractSet;
+import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.NoSuchElementException;
@@ -15,8 +17,10 @@ import java.util.Set;
  * Intended for per-character collections whose normal cardinality is 0~a few.
  * No hash table, no per-entry Node, and no stored Integer key objects.
  *
- * All operations are synchronized to preserve the cross-thread safety expected
- * from the ConcurrentHashMap instances this replaces.
+ * Iterators see the members present when iteration starts. Callbacks can
+ * remove their own actor without skipping the entry swapped into its slot.
+ * Share the value array across reads and detach on the next write. Never
+ * hold the collection lock across actor callbacks.
  */
 public final class CSmallIntMap<V> extends AbstractMap<Integer, V> {
 
@@ -26,6 +30,7 @@ public final class CSmallIntMap<V> extends AbstractMap<Integer, V> {
     private int[] keys;
     private Object[] values;
     private int size;
+    private boolean sharedValues;
 
     private transient Set<Map.Entry<Integer, V>> entrySet;
     private transient Collection<V> valuesView;
@@ -54,6 +59,8 @@ public final class CSmallIntMap<V> extends AbstractMap<Integer, V> {
             if (keys[i] == key) {
                 @SuppressWarnings("unchecked")
                 final V old = (V) values[i];
+                if (old == value) return old;
+                detachValues();
                 values[i] = value;
                 return old;
             }
@@ -165,40 +172,43 @@ public final class CSmallIntMap<V> extends AbstractMap<Integer, V> {
 
     @Override
     public synchronized void clear() {
-        for (int i = 0; i < size; i++) {
-            values[i] = null;
-        }
-        size = 0;
-
-        if (keys.length > 8) {
+        if (sharedValues || keys.length > 8) {
             keys = EMPTY_KEYS;
             values = EMPTY_VALUES;
+            sharedValues = false;
+        } else {
+            Arrays.fill(values, 0, size, null);
         }
+        size = 0;
     }
 
     @Override
     public Collection<V> values() {
-        Collection<V> view = valuesView;
-        if (view == null) {
-            view = new Values();
-            valuesView = view;
+        synchronized (this) {
+            if (valuesView == null) valuesView = new Values();
+            return valuesView;
         }
-        return view;
     }
 
     @Override
     public Set<Map.Entry<Integer, V>> entrySet() {
-        Set<Map.Entry<Integer, V>> set = entrySet;
-        if (set == null) {
-            set = new Entries();
-            entrySet = set;
+        synchronized (this) {
+            if (entrySet == null) entrySet = new Entries();
+            return entrySet;
         }
-        return set;
+    }
+
+    private void detachValues() {
+        if (sharedValues) {
+            values = values.clone();
+            sharedValues = false;
+        }
     }
 
     private void ensureCapacity(int needed) {
         final int current = keys.length;
         if (needed <= current) {
+            detachValues();
             return;
         }
 
@@ -215,9 +225,15 @@ public final class CSmallIntMap<V> extends AbstractMap<Integer, V> {
 
         keys = newKeys;
         values = newValues;
+        sharedValues = false;
     }
 
     private void removeAt(int index, int oldSize) {
+        if (oldSize == 1 && sharedValues) {
+            clear();
+            return;
+        }
+        detachValues();
         final int last = oldSize - 1;
         if (index != last) {
             keys[index] = keys[last];
@@ -240,36 +256,37 @@ public final class CSmallIntMap<V> extends AbstractMap<Integer, V> {
 
         @Override
         public Iterator<V> iterator() {
-            return new ValueIterator();
+            synchronized (CSmallIntMap.this) {
+                if (size == 0) return Collections.emptyIterator();
+                sharedValues = true;
+                return new ValueIterator<>(values, size);
+            }
+        }
+
+        @Override
+        public Object[] toArray() {
+            synchronized (CSmallIntMap.this) {
+                return Arrays.copyOf(values, size);
+            }
         }
     }
 
-    private final class ValueIterator implements Iterator<V> {
+    private static final class ValueIterator<E> implements Iterator<E> {
+        private final Object[] snapshot;
+        private final int end;
         private int index;
 
-        @Override
-        public boolean hasNext() {
-            synchronized (CSmallIntMap.this) {
-                return index < size;
-            }
+        ValueIterator(Object[] snapshot, int end) {
+            this.snapshot = snapshot;
+            this.end = end;
         }
 
-        @Override
-        public V next() {
-            synchronized (CSmallIntMap.this) {
-                if (index >= size) {
-                    throw new NoSuchElementException();
-                }
+        @Override public boolean hasNext() { return index < end; }
 
-                @SuppressWarnings("unchecked")
-                final V value = (V) values[index++];
-                return value;
-            }
-        }
-
-        @Override
-        public void remove() {
-            throw new UnsupportedOperationException();
+        @Override @SuppressWarnings("unchecked")
+        public E next() {
+            if (!hasNext()) throw new NoSuchElementException();
+            return (E) snapshot[index++];
         }
     }
 
@@ -286,37 +303,31 @@ public final class CSmallIntMap<V> extends AbstractMap<Integer, V> {
 
         @Override
         public Iterator<Map.Entry<Integer, V>> iterator() {
-            return new EntryIterator();
+            synchronized (CSmallIntMap.this) {
+                if (size == 0) return Collections.emptyIterator();
+                sharedValues = true;
+                return new EntryIterator<>(Arrays.copyOf(keys, size), values);
+            }
         }
     }
 
-    private final class EntryIterator implements Iterator<Map.Entry<Integer, V>> {
+    private static final class EntryIterator<E> implements Iterator<Map.Entry<Integer, E>> {
+        private final int[] keys;
+        private final Object[] values;
         private int index;
 
-        @Override
-        public boolean hasNext() {
-            synchronized (CSmallIntMap.this) {
-                return index < size;
-            }
+        EntryIterator(int[] keys, Object[] values) {
+            this.keys = keys;
+            this.values = values;
         }
 
-        @Override
-        public Map.Entry<Integer, V> next() {
-            synchronized (CSmallIntMap.this) {
-                if (index >= size) {
-                    throw new NoSuchElementException();
-                }
+        @Override public boolean hasNext() { return index < keys.length; }
 
-                final int key = keys[index];
-                @SuppressWarnings("unchecked")
-                final V value = (V) values[index++];
-                return new SimpleImmutableEntry<Integer, V>(key, value);
-            }
-        }
-
-        @Override
-        public void remove() {
-            throw new UnsupportedOperationException();
+        @Override @SuppressWarnings("unchecked")
+        public Map.Entry<Integer, E> next() {
+            if (!hasNext()) throw new NoSuchElementException();
+            int slot = index++;
+            return new SimpleImmutableEntry<>(keys[slot], (E) values[slot]);
         }
     }
 }

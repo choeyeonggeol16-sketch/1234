@@ -555,7 +555,10 @@ public class CPet extends CNPC{
     private volatile CompanionStatEffect m_stat_effect;
     private boolean m_is_teleporting;
     private long m_pink_name_millis;
-    private ConcurrentHashMap<Integer, CEffectTrigger> m_triggers;
+    // Buff expiry can race replacement or retirement. Detach under this
+    // short lock, then dispose world objects outside the trigger lock.
+    private final Object triggerLock = new Object();
+    private volatile ConcurrentHashMap<Integer, CEffectTrigger> m_triggers;
     private CPet(){
         super(null);
     
@@ -566,7 +569,6 @@ public class CPet extends CNPC{
         m_pink_name_millis = 0;
         m_combo_count = 0;
         m_name_changed_count = 0;
-        m_triggers = new ConcurrentHashMap<Integer, CEffectTrigger>();
     }
     
     public void set_control_object_id(int control_object_id){
@@ -852,25 +854,50 @@ public class CPet extends CNPC{
         return m_pink_name_millis;
     }
     public void add_trigger(CEffectTrigger trigger){
-        m_triggers.put(trigger.get_identity(), trigger);
+        final int identity = trigger.get_identity();
+        final CEffectTrigger displaced;
+        synchronized (triggerLock) {
+            if (retiring || isDestroyed()) {
+                // Ownership was already handed to this method by the publisher.
+                displaced = trigger;
+            } else {
+                if (m_triggers == null) m_triggers = new ConcurrentHashMap<>();
+                displaced = m_triggers.put(identity, trigger);
+                if (displaced == trigger) return;
+            }
+        }
+        if (displaced != null) displaced.dispose();
     }
     public void remove_trigger(int identity){
-        CEffectTrigger trigger = m_triggers.remove(identity);
-        if(trigger != null){
-            trigger.dispose();
+        final CEffectTrigger trigger;
+        synchronized (triggerLock) {
+            if (m_triggers == null) return;
+            trigger = m_triggers.remove(identity);
+            if (m_triggers.isEmpty()) m_triggers = null;
         }
+        if (trigger != null) trigger.dispose();
     }
     public void remove_triggers(){
-         ArrayList<CEffectTrigger> triggers = get_triggers();
-         m_triggers.clear();
-         if(triggers != null){
-             for(CEffectTrigger trigger : triggers){
-                    trigger.dispose();
-                }
-         }
+        final ConcurrentHashMap<Integer, CEffectTrigger> detached;
+        synchronized (triggerLock) {
+            detached = m_triggers;
+            m_triggers = null;
+        }
+        if (detached == null) return;
+        RuntimeException first = null;
+        for (CEffectTrigger trigger : detached.values()) {
+            try { trigger.dispose(); }
+            catch (RuntimeException failure) {
+                if (first == null) first = failure;
+                else if (first != failure) first.addSuppressed(failure);
+            }
+        }
+        if (first != null) throw first;
     }
     public ArrayList<CEffectTrigger> get_triggers(){
-        return m_triggers.size() <= 0 ? null : new ArrayList<CEffectTrigger>(m_triggers.values());
+        synchronized (triggerLock) {
+            return m_triggers == null ? null : new ArrayList<>(m_triggers.values());
+        }
     }
     
     public int get_pink_name_remain_seconds(){
@@ -1172,7 +1199,7 @@ public class CPet extends CNPC{
     
     // This instance may never write after retirement starts. The existing
     // instance monitor orders all pet writes against the retirement transaction.
-    private boolean retiring;
+    private volatile boolean retiring;
     private boolean retirementCleanupPending;
     private boolean retirementSaved;
     private boolean trainingRetirement;
@@ -1467,23 +1494,34 @@ public class CPet extends CNPC{
 
     @Override
     public void searchTargetItem() {
-        if (m_master == null) return;
+        if (retiring || isDestroyed() || m_master == null) return;
         CNpcGetItemAction.searchTarget(this, 10);
+    }
+
+    @Override
+    public void pickupTargetItem(CItem targetItem) {
+        // A pending AI action must finish before the final inventory check,
+        // or observe retirement before it takes anything from the ground.
+        synchronized (this) {
+            if (retiring || isDestroyed() || m_master == null) return;
+            super.pickupTargetItem(targetItem);
+        }
     }
 
     private void find_items() {
         searchTargetItem();
     }
     
-    private void do_drain_items(){
+    private synchronized void do_drain_items(){
+        if (retiring || isDestroyed() || m_master == null) return;
         final CInventory source = getInventoryIfPresent();
         if (source == null) return;
         CUserInventory master_inventory = m_master.getInventory();
         List<CItem> items = source.getItems();
         for(CItem item : items){
-            if(master_inventory.CheckAddable(item, item.getCount()) == CInventory.OK){
-                source.tradeItem(item,  item.getCount(), master_inventory);
-                SC_ServerMessage.send(m_master, 143, getName(), item.getLogName());
+            if(master_inventory.CheckAddableTransfer(item, item.getCount()) == CInventory.OK){
+                if (source.tradeItem(item, item.getCount(), master_inventory) != null)
+                    SC_ServerMessage.send(m_master, 143, getName(), item.getLogName());
             }else{
                 source.tradeItem(item,  item.getCount(), CWorld.getInstance().getInventory(getX(), getY(), getMapId()));
             }
@@ -1491,9 +1529,8 @@ public class CPet extends CNPC{
     }
     
     private CInventory find_drop_inventory(){
-        if(m_master != null){
-            return m_master.getInventory();
-        }
+        final User owner = m_master;
+        if (owner != null && !owner.isLogoutComplete()) return owner.getInventory();
         CWorldObject obj = CWorld.getInstance().findObject(m_master_id);
         if(obj != null && obj instanceof User){
             User pc = (User)obj;
@@ -1505,33 +1542,74 @@ public class CPet extends CNPC{
                 CWorld.getInstance().getInventory(getX(), getY(), getMapId());
     }
     
-    private void do_drop_items(){
-        final CInventory source = getInventoryIfPresent();
-        if (source == null) return;
-        List<CItem> items = source.getItems();
-        if(items == null || items.size() <= 0)
-            return;
+    private static final class LootPending extends IllegalStateException {
+        private static final long serialVersionUID = 1L;
+        LootPending(int id) { super("Companion loot transfer pending " + id); }
+    }
 
-        CInventory target_inventory = find_drop_inventory();		
-        if(target_inventory == null){
-            for(CItem item : items){
-                try {
-                    CCachedItem.Store(m_master_id, item);
-                } catch (Exception e) {
-                    e.printStackTrace();
+    private void do_drop_items() {
+        final CInventory source = getInventoryIfPresent();
+        if (source == null || source.getItems().isEmpty()) return;
+        final CInventory target = find_drop_inventory();
+        for (CItem item : source.getItems()) {
+            if (target == null) {
+                // A previously queued stack must not be submitted again if a later
+                // item fails. Match clearItems' world cleanup only after acceptance.
+                synchronized (source) {
+                    if (source.GetByServerID(item.getId()) != item) continue;
+                    try {
+                        CCachedItem.Store(m_master_id, item);
+                    } catch (java.util.concurrent.RejectedExecutionException busy) {
+                        throw new LootPending(item.getId());
+                    } catch (Exception failure) {
+                        throw new IllegalStateException("Companion item submission failed " + item.getId(), failure);
+                    }
+                    source.Pop(item);
                 }
+                CWorld.getInstance().removeObject(item);
+                continue;
             }
-            source.clearItems();
-        }else{
-            for(CItem item : items){
-                if (source.tradeItem(item, item.getCount(), target_inventory) != null || !trainingRetirement) continue;
-                // A forced or replaced owner can have its inventory fenced.
-                // Preserve remaining loot on the pet's tile if transfer is refused.
+            final int count = item.getCount();
+            final boolean full = target instanceof CUserInventory bag
+                    && bag.CheckAddableTransfer(item, count, false) != CInventory.OK;
+            if (full || source.tradeItem(item, count, target) == null) {
+                // Normal returns wait out transient owner locks. Training already
+                // uses the pet tile when the former owner cannot receive loot.
+                if (!full && !trainingRetirement) throw new LootPending(item.getId());
                 var ground = CWorld.getInstance().getInventory(getX(), getY(), getMapId());
-                if (ground == target_inventory || source.tradeItem(item, item.getCount(), ground) == null) {
-                    throw new IllegalStateException("Unable to transfer retiring companion loot: " + item.getId());
+                if (ground == target || source.tradeItem(item, count, ground) == null)
+                    throw new LootPending(item.getId());
+            }
+            if (source.GetByServerID(item.getId()) == item) throw new LootPending(item.getId());
+        }
+        if (!source.getItems().isEmpty()) throw new LootPending(getId());
+    }
+
+    private volatile boolean lootRetryQueued;
+    private byte lootRetryStep;
+
+    // Called with the companion monitor held. The timer captures the world
+    // generation only, so a replacement pet with the same numeric ID is safe.
+    private void retryLootRemoval() {
+        if (lootRetryQueued) return;
+        final long identity = CWorld.getInstance().smartIdOf(this);
+        if (identity == 0L) return;
+        final long delay = 250L << lootRetryStep;
+        if (lootRetryStep < 5) lootRetryStep++;
+        lootRetryQueued = true;
+        if (CWorldWork.schedule(() -> {
+            if (CWorld.getInstance().findObjectBySmartId(identity) instanceof CPet pet) {
+                synchronized (pet) {
+                    pet.lootRetryQueued = false;
+                    if (pet.retirementCleanupPending && !pet.isDestroyed()) pet.deleteMe();
                 }
             }
+        }, delay, () -> {
+            if (CWorld.getInstance().findObjectBySmartId(identity) instanceof CPet pet)
+                pet.lootRetryQueued = false;
+        }) == null) {
+            lootRetryQueued = false;
+            COMPANION_LOG.warning("Companion loot retry unavailable " + getId());
         }
     }
     
@@ -1647,8 +1725,16 @@ public class CPet extends CNPC{
                 m_master = null;
             }
             pendingFollowTransfer = null;
-            remove_triggers();
+            try {
+                remove_triggers();
+            } catch (RuntimeException failure) {
+                COMPANION_LOG.log(Level.WARNING, "Companion effect cleanup failed " + getId(), failure);
+            }
             super.deleteMe();
+        } catch (LootPending busy) {
+            retirementCleanupPending = true;
+            retryLootRemoval();
+            return false;
         } catch (RuntimeException | Error failure) {
             retirementCleanupPending = !isDestroyed();
             throw failure;
@@ -1687,13 +1773,13 @@ public class CPet extends CNPC{
     
     @Override
     protected void on_moved(){
-        for(CEffectTrigger trigger : m_triggers.values())
+        final var triggers = m_triggers;
+        if (triggers == null) return;
+        for(CEffectTrigger trigger : triggers.values())
             trigger.do_move(getX(), getY(), getHeading());
     }
     
     public void on_attacked(){
-//		for(CEffectTrigger trigger : m_triggers.values())
-//			trigger.do_action(0);
     }
     
     @Override
@@ -1727,13 +1813,15 @@ public class CPet extends CNPC{
     
     @Override
     public boolean noTarget(){
-        if(m_master == null){
+        final User master = m_master;
+        if (retiring || isDestroyed()) return true;
+        if(master == null){
             deleteMe();
             return true;
         }
-        if (m_master.getMapId() != getMapId()) {
+        if (master.getMapId() != getMapId()) {
             // A map-changing owner must not leave an obsolete follow goal.
-            dPetDefault.follow(this, m_master);
+            dPetDefault.follow(this, master);
             return true;
         }
 
@@ -1748,8 +1836,8 @@ public class CPet extends CNPC{
         }
 
         final boolean awayFromMaster =
-                getTileLineDistance(m_master) > 2;
-        dPetDefault.follow(this, m_master);
+                getTileLineDistance(master) > 2;
+        dPetDefault.follow(this, master);
         if (awayFromMaster && m_command_state.equals(eCommand.TM_GetItem)) {
             do_drain_items();
         }
@@ -1837,21 +1925,24 @@ public class CPet extends CNPC{
     }
     @Override
     public void onGetItem(CItem item){
-        if(item == null || item.getItem() == null || m_master == null)
-            return;
-        final CInventory source = getInventoryIfPresent();
-        if (source == null) return;
-        CUserInventory master_inventory = m_master.getInventory();
-        if(master_inventory.CheckAddable(item, item.getCount()) == CInventory.OK){
-            source.tradeItem(item,  item.getCount(), master_inventory);
-            SC_ServerMessage.send(m_master, 143, getName(), item.getLogName());
-        }else{
-            source.tradeItem(item,  item.getCount(), CWorld.getInstance().getInventory(getX(), getY(), getMapId()));
+        synchronized (this) {
+            if (retiring || isDestroyed() || item == null || item.getItem() == null || m_master == null) return;
+            final CInventory source = getInventoryIfPresent();
+            if (source == null) return;
+            final CUserInventory bag = m_master.getInventory();
+            final int count = item.getCount();
+            if (bag.CheckAddableTransfer(item, count) == CInventory.OK) {
+                if (source.tradeItem(item, count, bag) != null)
+                    SC_ServerMessage.send(m_master, 143, getName(), item.getLogName());
+            } else {
+                source.tradeItem(item, count, CWorld.getInstance().getInventory(getX(), getY(), getMapId()));
+            }
         }
     }
-    
+
     @Override
     public boolean checkCondition(){
+        if (retiring || isDestroyed()) return true;
         if(m_master == null){
             deleteMe();
             return true;

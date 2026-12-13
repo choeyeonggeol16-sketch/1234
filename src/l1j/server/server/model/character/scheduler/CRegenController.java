@@ -345,12 +345,11 @@ public final class CRegenController {
     }
 
     private static void applyDollActionTick(User pc) {
-        if (pc == null || pc.getDollList() == null || pc.getDollList().isEmpty()) {
-            return;
-        }
-
-        CMagicDoll doll = pc.getDollList().values().iterator().next();
-        if (doll == null) return;
+        if (pc == null) return;
+        final var dolls = pc.getDollList().values().iterator();
+        if (!dolls.hasNext()) return;
+        final CMagicDoll doll = dolls.next();
+        if (doll.isDeleted()) return;
 
         final int actionId =
                 66 + GameRandom.nextInt(2);

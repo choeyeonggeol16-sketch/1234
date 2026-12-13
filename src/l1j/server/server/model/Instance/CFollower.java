@@ -89,7 +89,6 @@ public class CFollower extends CNPC {
 	public CFollower(CNPCClassConst template, CNPC target, User master) {
 		super(template);
 
-		_master = master;
 		setId(IdFactory.getInstance().nextId());
 
 		setMaster(master);
@@ -115,8 +114,13 @@ public class CFollower extends CNPC {
 
 	@Override
 	public synchronized void deleteMe() {
-		if (_master != null) _master.removeFollower(this);
-		super.deleteMe();
+        final User owner = _master;
+        try {
+            if (owner != null) owner.removeFollower(this);
+            super.deleteMe();
+        } finally {
+            _master = null;
+        }
 	}
 
 	@Override
@@ -126,40 +130,41 @@ public class CFollower extends CNPC {
 
 	@Override
 	public void onTalkAction(User player) {
-		if (isDead()) {
+		final User owner = _master;
+		if (owner == null || isDestroyed() || isDead()) {
 			return;
 		}
 		switch(getNpcTemplate(). get_npcId()){
 		case 71093:
-			if (_master.equals(player)) {
+			if (owner.equals(player)) {
 				SC_NPCTalkReturn.send(player, getId(), "searcherk2");
 			} else {
 				SC_NPCTalkReturn.send(player, getId(), "searcherk4");
 			}
 			break;
 		case 71094:
-			if (_master.equals(player)) {
+			if (owner.equals(player)) {
 				SC_NPCTalkReturn.send(player, getId(), "endiaq2");
 			} else {
 				SC_NPCTalkReturn.send(player, getId(), "endiaq4");
 			}
 			break;
 		case 71062:
-			if (_master.equals(player)) {
+			if (owner.equals(player)) {
 				SC_NPCTalkReturn.send(player, getId(), "kamit2");
 			} else {
 				SC_NPCTalkReturn.send(player, getId(), "kamit1");
 			}
 			break;
 		case 71075:
-			if (_master.equals(player)) {
+			if (owner.equals(player)) {
 				SC_NPCTalkReturn.send(player, getId(), "llizard2");
 			} else {
 				SC_NPCTalkReturn.send(player, getId(), "llizard1a");
 			}
 			break;
 		case 70957:
-			if (_master.equals(player)) {
+			if (owner.equals(player)) {
 				SC_NPCTalkReturn.send(player, getId(), "roi2");
 			} else {
 				SC_NPCTalkReturn.send(player, getId(), "roi2");
@@ -295,9 +300,12 @@ public class CFollower extends CNPC {
     public synchronized void onOwnerLogout() {
         if (isDestroyed()) return;
         setParalyzed(true);
-        if (questHandoff != HANDOFF_COMMITTED && questHandoff != HANDOFF_DURABLE)
-            spawn(getNpcTemplate().get_npcId(), getX(), getY(), getHeading(), getMapId());
-        deleteMe();
+        try {
+            if (questHandoff != HANDOFF_COMMITTED && questHandoff != HANDOFF_DURABLE)
+                spawn(getNpcTemplate().get_npcId(), getX(), getY(), getHeading(), getMapId());
+        } finally {
+            deleteMe();
+        }
     }
 
 	public void spawn(int npcId, int X, int Y, int H, short Map) {

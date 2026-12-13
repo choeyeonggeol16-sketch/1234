@@ -89,7 +89,7 @@ public class CDogFightFighter extends CNPC{
 	private int m_max_damage;
 	private int m_min_hit;
 	private int m_max_hit;
-	private IFighterDeadNotifyHandler m_dead_notify_handler;
+	private volatile IFighterDeadNotifyHandler m_dead_notify_handler;
 	private DogFightTriggerInfo m_trigger;
 	public CDogFightFighter() {
 		super(null);
@@ -241,8 +241,8 @@ public class CDogFightFighter extends CNPC{
 		setStatus(ActionCodes.ACTION_Die);
 		setCurrentHp(0);
 		send_action(ActionCodes.ACTION_Die);
-		if(m_dead_notify_handler != null)
-			m_dead_notify_handler.on_dead_fighter(this);
+		final var handler = m_dead_notify_handler;
+		if (handler != null) handler.on_dead_fighter(this);
 	}
 	
 	@Override

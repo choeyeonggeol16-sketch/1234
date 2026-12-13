@@ -1595,6 +1595,25 @@ public class User extends CCreature {
         }
 	}
 
+    // Each map supplies a stable snapshot. A failed callback must not prevent
+    // cleanup of the other actors belonging to this session.
+    private void releaseOwnedActors() {
+        for (CNPC npc : getPetList().values()) {
+            if (npc instanceof CSummon summon) {
+                try { summon.onDeath(null); }
+                catch (RuntimeException e) { _log.log(Level.WARNING, "Logout summon cleanup failed " + summon.getId(), e); }
+            }
+        }
+        for (CMagicDoll doll : getDollList().values()) {
+            try { doll.deleteDoll(false); }
+            catch (RuntimeException e) { _log.log(Level.WARNING, "Logout doll cleanup failed " + doll.getId(), e); }
+        }
+        for (CFollower follower : getFollowerList().values()) {
+            try { follower.onOwnerLogout(); }
+            catch (RuntimeException e) { _log.log(Level.WARNING, "Logout follower cleanup failed " + follower.getId(), e); }
+        }
+    }
+
 	public void quitGame() {
 		try {		
 			remove_companion();
@@ -1704,41 +1723,7 @@ public class User extends CCreature {
 		} catch (Exception e) {
 			e.printStackTrace();
 		}
-		// 애완동물을 월드 MAP상으로부터 지운다
-
-		try {
-			Object[] petList = getPetList().values().toArray();
-			for (Object petObject : petList) {
-				// 서먼
-				if (petObject instanceof CSummon) {
-					CSummon summon = (CSummon) petObject;
-					summon.onDeath(null);
-				}
-			}
-		} catch (Exception e) {
-			e.printStackTrace();
-		}
-		// 마법인형을 월드 맵상으로부터 지운다
-		try {
-			CMagicDoll doll = null;
-			for (Object dollObject : getDollList().values()) {
-				doll = (CMagicDoll) dollObject;
-				doll.deleteDoll(false);
-			}
-		} catch (Exception e) {
-			e.printStackTrace();
-		}
-		try {
-			CFollower follower = null;
-			for (Object followerObject : getFollowerList().values()) {
-				if (followerObject == null)
-					continue;
-				follower = (CFollower) followerObject;
-				follower.onOwnerLogout();
-			}
-		} catch (Exception e) {
-			e.printStackTrace();
-		}
+        releaseOwnedActors();
 
 		try {
 			UserMonsterBookDB.out(this);
@@ -2353,28 +2338,20 @@ public class User extends CCreature {
 		return AreaBasedRule.isInSameActiveSiege(pc, target);
 	}
 
-	public void setPetTarget(CCreature target) {
-		final var pets = getPetList();
-		if (pets.isEmpty()) return;
-		Object[] petList = pets.values().toArray();
-		CSummon summon = null;
-		for (Object pet : petList) {
-			if (pet == null)
-				continue;
-			if (pet instanceof CSummon) {
-				summon = (CSummon) pet;
-				summon.setMasterTarget(target);
-			}
-		}
-	}
+    public void setPetTarget(CCreature target) {
+        final var pets = _petlist;
+        if (pets == null) return;
+        for (CNPC npc : pets.values()) {
+            if (npc instanceof CSummon summon) summon.setMasterTarget(target);
+        }
+    }
 
-	public void set_pet_target(CCreature target) {
-		setPetTarget(target);
-		if (m_companion != null)
-			m_companion.set_target(target);
-	}
+    public void set_pet_target(CCreature target) {
+        setPetTarget(target);
+        final CPet companion = m_companion;
+        if (companion != null) companion.set_target(target);
+    }
 
-	
     public boolean isFloatingEye() {
 		return hasSkillEffect(CSkillId.STATUS_FLOATING_EYE) && isBlind();
 	}
@@ -6767,11 +6744,7 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 	public void removePet(CNPC npc) {
 	    final CSmallIntMap<CNPC> list = _petlist;
 
-	    if (list != null) {
-	        list.remove(npc.getId());
-	    }
-
-	    sendPetCtrlMenu(npc, true);
+	    if (list != null && list.remove(npc.getId(), npc)) sendPetCtrlMenu(npc, true);
 	}
 
 	public Map<Integer, CNPC> getPetList() {
@@ -6832,7 +6805,7 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 	    final CSmallIntMap<CFollower> list = _followerlist;
 
 	    if (list != null) {
-	        list.remove(follower.getId());
+	        list.remove(follower.getId(), follower);
 	    }
 	}
 
