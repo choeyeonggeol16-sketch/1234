@@ -1,9 +1,11 @@
 package l1j.server.server.model.world.instance.shared;
 
+import l1j.server.Config;
 import l1j.server.server.IdFactory;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_MoveChar;
 import l1j.server.server.model.network.core.sc.packet.SC_RemoveObject;
@@ -67,18 +69,25 @@ public class CEffectTrigger extends CWorldObject{
 	public void do_move(int x, int y, int h){
         final CWorld world = CWorld.getInstance();
         if (!world.moveVisibleObject(this, x, y, getMap())) return;
-        final l1j.server.server.model.network.core.broadcast.CSharedBroadcast.NativeWireWriter wire = SC_MoveChar.nativeWriter(getId(), x, y, h);
-        l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendWrittenRecipientsBestEffort(
-                world.getRecognizePlayer(this), wire);
+        broadcastEffect(world, SC_MoveChar.nativeWriter(getId(), x, y, h));
     }
 
-	public void do_action(int action){
-        final l1j.server.server.model.network.core.broadcast.CSharedBroadcast.NativeWireWriter wire = SC_DoActionGFX.nativeWriter(getId(), action);
-        l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendWrittenRecipientsBestEffort(
-                CWorld.getInstance().getRecognizePlayer(this), wire);
+    public void do_action(int action){
+        final var wire = SC_DoActionGFX.nativeWriter(getId(), action);
+        broadcastEffect(CWorld.getInstance(), wire);
     }
 
-	
+    private void broadcastEffect(CWorld world, CSharedBroadcast.NativeWireWriter wire) {
+        final int radius = Config.PC_RECOGNIZE_RANGE;
+        // Match getRecognizePlayer: only -1 means screen range here.
+        if (radius < -1) return;
+        final var recipients = world.borrowVisiblePlayerFast(this, radius);
+        try {
+            CSharedBroadcast.sendWrittenRecipientsBestEffort(recipients, wire);
+        } finally {
+            world.releaseVisiblePlayerFast(recipients);
+        }
+    }
 
 	@Override
 	public void onPerceive(User perceivedFrom) {
@@ -98,7 +107,7 @@ public class CEffectTrigger extends CWorldObject{
             for (User pc : CWorld.getInstance().getVisiblePlayer(this)) {
                 if (pc == null) continue;
                 pc.removeKnownObject(this);
-                l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(shared, pc);
+                CSharedBroadcast.sendRecipient(shared, pc);
             }
         }
     }

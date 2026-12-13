@@ -41,7 +41,6 @@ public class CControlTower extends CNPC {
 		super(template);
 	}
 
-	protected CCreature _lastattacker;
 	private int _castle_id;
 	protected int _crackStatus;
 
@@ -80,7 +79,6 @@ public class CControlTower extends CNPC {
                     if (Die()) {
                         try {
                             setStatus(36);
-                            _lastattacker = attacker;
                             _crackStatus = 0;
                         } finally {
                             DeathFinished(false);
@@ -218,9 +216,6 @@ public class CControlTower extends CNPC {
 							setStatus(
 									ActionCodes.ACTION_TowerCrack3);
 
-							setStatus(
-									ActionCodes.ACTION_TowerCrack3);
-
 							_crackStatus = 3;
 						}
 
@@ -235,9 +230,6 @@ public class CControlTower extends CNPC {
 							setStatus(
 									ActionCodes.ACTION_TowerCrack2);
 
-							setStatus(
-									ActionCodes.ACTION_TowerCrack2);
-
 							_crackStatus = 2;
 						}
 
@@ -247,9 +239,6 @@ public class CControlTower extends CNPC {
 
 							SC_DoActionGFX.broadcast(
 									this,
-									ActionCodes.ACTION_TowerCrack1);
-
-							setStatus(
 									ActionCodes.ACTION_TowerCrack1);
 
 							setStatus(
@@ -274,7 +263,6 @@ public class CControlTower extends CNPC {
         if (!Die()) return;
         try {
             setStatus(ActionCodes.ACTION_TowerDie);
-            _lastattacker = lastAttacker;
             _crackStatus = 0;
             SC_DoActionGFX.broadcast(this, ActionCodes.ACTION_TowerDie);
             if (!isSubTower()) {

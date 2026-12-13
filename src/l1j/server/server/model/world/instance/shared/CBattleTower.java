@@ -1,105 +1,102 @@
 package l1j.server.server.model.world.instance.shared;
 
-import java.util.LinkedList;
+import java.util.ArrayList;
+import java.util.List;
 
 import l1j.server.server.ActionCodes;
-import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.Instance.CControlTower;
 import l1j.server.server.model.CCreature;
+import l1j.server.server.model.Instance.CControlTower;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.shared.CObjectType;
 import l1j.server.server.shared.listener.DamageListener;
 import l1j.server.server.templates.CNPCClassConst;
+
 @SuppressWarnings("serial")
-public class CBattleTower extends CControlTower{
-	protected static final int[] CRACK_STATUS = new int[]{ActionCodes.ACTION_TowerCrack1, ActionCodes.ACTION_TowerCrack2, ActionCodes.ACTION_TowerCrack3};
+public class CBattleTower extends CControlTower {
+    protected static final int[] CRACK_STATUS = {
+        ActionCodes.ACTION_TowerCrack1, ActionCodes.ACTION_TowerCrack2, ActionCodes.ACTION_TowerCrack3
+    };
 
-	private LinkedList<DamageListener<CBattleTower>> _damage_listeners;
-	public CBattleTower(CNPCClassConst template) {
-		super(template);
-		_damage_listeners = new LinkedList<DamageListener<CBattleTower>>();
-	}
+    // The usual single listener owns the match. Never keep it on a retired tower.
+    private volatile List<DamageListener<CBattleTower>> _damage_listeners = List.of();
 
-	public void add_damage_listeners(DamageListener<CBattleTower> listener){
-		if(_damage_listeners == null)
-			_damage_listeners = new LinkedList<DamageListener<CBattleTower>>();
-		_damage_listeners.add(listener);
-	}
+    public CBattleTower(CNPCClassConst template) {
+        super(template);
+    }
 
-	private void on_death(){
-		if(_damage_listeners != null){
-			for(DamageListener<CBattleTower> listener : _damage_listeners)
-				listener.on_daed(_lastattacker, this);
-			_damage_listeners.clear();
-			_damage_listeners = null;
-		}
-	}
+    public synchronized void add_damage_listeners(DamageListener<CBattleTower> listener) {
+        if (isDestroyed() || isDead()) return;
+        if (_damage_listeners.isEmpty()) {
+            _damage_listeners = List.of(listener);
+        } else {
+            var next = new ArrayList<>(_damage_listeners);
+            next.add(listener);
+            _damage_listeners = List.copyOf(next);
+        }
+    }
 
-	protected void do_crack_status(int status){
-		int act = CRACK_STATUS[status - 1];
-		SC_DoActionGFX.broadcast(this, act);
-		setStatus(act);
-		_crackStatus = status;
-	}
+    @Override
+    public void deleteMe() {
+        try {
+            super.deleteMe();
+        } finally {
+            synchronized (this) {
+                _damage_listeners = List.of();
+            }
+        }
+    }
 
-	protected void do_death(User pc){
-		_crackStatus = 0;
-		set_death(pc);
-	}
+    protected void do_crack_status(int status) {
+        int act = CRACK_STATUS[status - 1];
+        SC_DoActionGFX.broadcast(this, act);
+        setStatus(act);
+        _crackStatus = status;
+    }
 
-	protected void set_death(User pc){
-		setDead(true);
-		setStatus(ActionCodes.ACTION_TowerDie);
-		_lastattacker = pc;
-		SC_DoActionGFX.broadcast(this, ActionCodes.ACTION_TowerDie);
-		on_death();
-	}
+    protected void do_death(User pc) {
+        _crackStatus = 0;
+        set_death(pc);
+    }
 
-	@Override
-	public void receiveDamage(CCreature attacker, int damage){
-		if(!attacker.instanceOf(CObjectType.PC) || attacker == null)
-			return;
+    protected void set_death(User pc) {
+        final List<DamageListener<CBattleTower>> listeners;
+        synchronized (this) {
+            if (isDead() || isDestroyed()) return;
+            listeners = _damage_listeners;
+            _damage_listeners = List.of();
+            setDead(true);
+            setStatus(ActionCodes.ACTION_TowerDie);
+        }
+        // The notification can end the match and remove this tower synchronously.
+        SC_DoActionGFX.broadcast(this, ActionCodes.ACTION_TowerDie);
+        for (var listener : listeners) listener.on_daed(pc, this);
+    }
 
-		if(_damage_listeners != null){
-			for(DamageListener<CBattleTower> listener : _damage_listeners){
-				if(!listener.is_filter(attacker, this, damage))
-					return;
-			}
-		}
+    @Override
+    public void receiveDamage(CCreature attacker, int damage) {
+        if (!(attacker instanceof User pc) || !pc.instanceOf(CObjectType.PC) || isDestroyed() || isDead()) return;
+        final var listeners = _damage_listeners;
+        for (var listener : listeners) {
+            if (!listener.is_filter(attacker, this, damage)) return;
+        }
 
-		User pc = (User)attacker;
-		int currentHp = getCurrentHp();
-		if(currentHp > 0 && !isDead()){
-			int newHp = currentHp - damage;
-			setCurrentHp(newHp);
-			if(newHp <= 0){
-				if(!isDead()){
-					do_death(pc);
-				}
-				return;
-			}
-			int p = (int) (((double) newHp / (double) getMaxHp()) * 100D);
-			if(p <= 25){
-				if(_crackStatus != 3){
-					do_crack_status(3);
-				}
-			}else if(p <= 50){
-				if(_crackStatus != 2){
-					do_crack_status(2);
-				}
-			}else if(p <= 75){
-				if(_crackStatus != 1){
-					do_crack_status(1);
-				}				
-			}
-			if(_damage_listeners != null){
-				for(DamageListener<CBattleTower> listener : _damage_listeners){
-					listener.on_damage(attacker, this, damage);
-				}
-			}
-		}else if(!isDead()){
-			do_death(pc);
-		}
-	}
-
+        int currentHp = getCurrentHp();
+        if (isDestroyed() || isDead()) return;
+        if (currentHp <= 0) {
+            do_death(pc);
+            return;
+        }
+        int newHp = currentHp - damage;
+        setCurrentHp(newHp);
+        if (newHp <= 0) {
+            if (!isDead()) do_death(pc);
+            return;
+        }
+        int p = (int) (((double) newHp / (double) getMaxHp()) * 100D);
+        int crack = p <= 25 ? 3 : p <= 50 ? 2 : p <= 75 ? 1 : 0;
+        if (crack != 0 && _crackStatus != crack) do_crack_status(crack);
+        if (isDestroyed() || isDead()) return;
+        for (var listener : listeners) listener.on_damage(attacker, this, damage);
+    }
 }
