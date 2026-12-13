@@ -1,0 +1,4 @@
+PASS 32 viewers, 10 ranges, move/action order, nested and failed callbacks hash=7546091583111027581
+ALLOC triggerAction bytes=672000 runs=[288000, 516192, 672000, 672000, 672312]
+ALLOC triggerMove bytes=384000 runs=[384000, 384000, 384000, 384000, 384448]
+PASS 12000 actions and 12000 moves per run, 32 viewers each

@@ -1,0 +1,3 @@
+PASS craft staged rows, cancellation, duplicate descriptions, debit order=[1, 1, 3, 1, 2, 4, 4, 1, 2, 2]
+PASS craft parse, first consumption, reset, explicit and fallback inheritance
+PASS craft assertions=25

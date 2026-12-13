@@ -1,0 +1,25 @@
+PASS migration verified for 1685 Java files, changed 133 and npc.tsv impl only (17 signs, 8 towers)
+PASS unique case-insensitive Java filenames, all 16 types renamed, zero declarations containing Instance
+PASS old tokens restricted to CObjectDB string aliases: ['CCompanion', 'CNpcCashShop', 'CSignboard', 'CTower', 'MessengerInstance']
+PASS subsequent changes only in ['CBattleTower.java', 'CControlTower.java', 'CEffectTrigger.java']
+CCompanion -> CPet 245
+CGuardNpc -> CGuardNPC 4
+CNpcCashShop -> CNPCCashShop 6
+CSignboard -> CSignBoard 12
+CTower -> CControlTower 25
+DollActivationInfo -> CDollActivationInfo 6
+MessengerInstance -> CMessenger 15
+DogFightInstance -> CDogFightFighter 123
+CInstanceEvents -> CInstantZoneEvents 67
+CInstanceWork -> CInstantZoneWork 91
+GludioInstanceDungeon -> CGludioDungeon 18
+CInstanceTower -> CBattleTower 26
+EffectTriggerInstance -> CEffectTrigger 28
+TemporaryRemovedItemInstance -> RemovedItemData 6
+InstanceObserver -> IInstantZoneObserver 22
+AbstractInstanceObservable -> CInstantZoneObservable 7
+HasItemInstance -> Have 4
+sendNew_namechat_isntance -> sendNameChat 4
+new_namechat_isntance -> newNameChat 1
+MJCompanionInstance -> CPet 2
+Renamed type tokens (includes declarations, imports and references) 701

@@ -1,0 +1,4 @@
+before	after
+HasItemInstance	Have
+sendNew_namechat_isntance	sendNameChat
+new_namechat_isntance	newNameChat

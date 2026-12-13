@@ -1,0 +1,3 @@
+PASS javap -public 1642 public types, 20105 -> 20106 public members
+PASS all declarations accounted for after name mapping. CBattleTower adds deleteMe override, synchronizes listener registration.
+Scope excludes protected fields. CControlTower._lastattacker was removed.

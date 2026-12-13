@@ -1,0 +1,17 @@
+owner	before	after
+l1j.server.server.model.Instance	CCompanion	CPet
+l1j.server.server.model.Instance	CGuardNpc	CGuardNPC
+l1j.server.server.model.Instance	CNpcCashShop	CNPCCashShop
+l1j.server.server.model.Instance	CSignboard	CSignBoard
+l1j.server.server.model.Instance	CTower	CControlTower
+l1j.server.server.model.Instance	DollActivationInfo	CDollActivationInfo
+l1j.server.server.model.Instance	MessengerInstance	CMessenger
+l1j.server.server.model.character.combat.arena.dogfight.instance	DogFightInstance	CDogFightFighter
+l1j.server.server.model.world.instance	CInstanceEvents	CInstantZoneEvents
+l1j.server.server.model.world.instance	CInstanceWork	CInstantZoneWork
+l1j.server.server.model.world.instance.dungeon.gludio	GludioInstanceDungeon	CGludioDungeon
+l1j.server.server.model.world.instance.shared	CInstanceTower	CBattleTower
+l1j.server.server.model.world.instance.shared	EffectTriggerInstance	CEffectTrigger
+l1j.server.server.packets.Protocol.MainServer.Proto.Craft.CraftInputItemSlotInfo	TemporaryRemovedItemInstance	RemovedItemData
+l1j.server.server.shared.listener	InstanceObserver	IInstantZoneObserver
+l1j.server.server.shared.observer	AbstractInstanceObservable	CInstantZoneObservable

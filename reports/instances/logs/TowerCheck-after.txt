@@ -1,0 +1,7 @@
+OBSERVATION battle-death attacker=false listeners=0
+OBSERVATION battle-death-delete attacker=false listeners=0
+OBSERVATION callback-failure attacker=false listeners=0
+OBSERVATION direct-delete attacker=false listeners=0
+OBSERVATION guardian-death attacker=false listeners=0
+OBSERVATION subtower-death attacker=false listeners=0
+PASS user damage, non-user ignored, two veto positions, crack thresholds, listener order and identity, death, callback failure, direct deletion and control towers

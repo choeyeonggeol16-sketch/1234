@@ -1,0 +1,28 @@
+before
+ActorPacketCheck
+PASS fighter bytes=81 SHA256=1b91735332d4a97982eb73554b9732adaf3ad240531ba584931efc05a6c5af67
+PASS fighter-timer bytes=85 SHA256=274564c0db50d67fe0bc502934575c5a438ece7b00ba1c293c5fa266973fa1f0
+PASS fighter 33 death calls, 1 death callback, 1 action
+PASS fighter-dead bytes=85 SHA256=dccd7f116e45a9ca9dbc40a54c4b49b78fe422c3bc953830bb59bf9d7a8a1651
+PASS messenger-false bytes=92 SHA256=bf98ef9583b4f19d3774d680c7572794a162e547325559cdbc4070bf3ef15cf6
+PASS messenger-true bytes=92 SHA256=10c3e80aea563dca85d6242db9271b158ff78e98c0f6016723e3065e2ba41369
+PASS trigger bytes=101 SHA256=8928c525edcaa57c65b7ac24b18720449525f1d14722ddc7b1cec6a888b4d853
+PASS pet bytes=150 SHA256=f42e091e6a3e6df04ec12b88cfbc7752e7647241c5304dc76831af97018d5714
+PASS pet-ratio bytes=150 SHA256=20707c8d2fe1856baae141c7290ac2b41688e4f25e32b0895e461a09fc74b700
+PASS actor frames=8 bytes=836
+after
+ActorPacketCheck
+PASS fighter bytes=81 SHA256=1b91735332d4a97982eb73554b9732adaf3ad240531ba584931efc05a6c5af67
+PASS fighter-timer bytes=85 SHA256=274564c0db50d67fe0bc502934575c5a438ece7b00ba1c293c5fa266973fa1f0
+PASS fighter 33 death calls, 1 death callback, 1 action
+PASS fighter-dead bytes=85 SHA256=dccd7f116e45a9ca9dbc40a54c4b49b78fe422c3bc953830bb59bf9d7a8a1651
+PASS messenger-false bytes=92 SHA256=bf98ef9583b4f19d3774d680c7572794a162e547325559cdbc4070bf3ef15cf6
+PASS messenger-true bytes=92 SHA256=10c3e80aea563dca85d6242db9271b158ff78e98c0f6016723e3065e2ba41369
+PASS trigger bytes=101 SHA256=8928c525edcaa57c65b7ac24b18720449525f1d14722ddc7b1cec6a888b4d853
+PASS pet bytes=150 SHA256=f42e091e6a3e6df04ec12b88cfbc7752e7647241c5304dc76831af97018d5714
+PASS pet-ratio bytes=150 SHA256=20707c8d2fe1856baae141c7290ac2b41688e4f25e32b0895e461a09fc74b700
+PASS actor frames=8 bytes=836
+after
+TowerRetirementCheck
+PASS 100 four-way death races with reentrant removal, 100 registration/removal races, no listeners retained
+PASS matching actor packet digests and fighter notifications

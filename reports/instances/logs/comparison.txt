@@ -1,0 +1,81 @@
+Results /tmp/rkern-instances-0ptldvap
+COMPILED before 1685
+PASS before ActorFactoryCheck
+PASS before TowerCheck
+PASS before TriggerCheck
+PASS before CraftSlotCheck
+PASS before RegistryLiveCheck
+PASS before CellLiveCheck
+PASS before InventoryLiveCheck
+PASS before DelayLiveCheck
+PASS before KnownLiveCheck
+PASS before AiLiveCheck
+PASS before PathLiveCheck
+PASS before NpcTextCheck
+PASS before FieldsCheck
+PASS before MobSkillCheck
+PASS before PortalCheck
+PASS before ShopDataCheck
+PASS before DesireCheck
+PASS before ObjectDbCheck
+PASS before ItemStatsCheck
+PASS before SpriteCheck
+PASS before TileCapacity
+PASS before BookIndexCheck
+PASS before BookWireCheck
+PASS before AllDefinitions
+PASS before ScriptCheck
+COMPILED after 1685
+PASS after ActorFactoryCheck
+PASS after TowerCheck
+PASS after TriggerCheck
+PASS after CraftSlotCheck
+PASS after RegistryLiveCheck
+PASS after CellLiveCheck
+PASS after InventoryLiveCheck
+PASS after DelayLiveCheck
+PASS after KnownLiveCheck
+PASS after AiLiveCheck
+PASS after PathLiveCheck
+PASS after NpcTextCheck
+PASS after FieldsCheck
+PASS after MobSkillCheck
+PASS after PortalCheck
+PASS after ShopDataCheck
+PASS after DesireCheck
+PASS after ObjectDbCheck
+PASS after ItemStatsCheck
+PASS after SpriteCheck
+PASS after TileCapacity
+PASS after BookIndexCheck
+PASS after BookWireCheck
+PASS after AllDefinitions
+PASS after ScriptCheck
+MATCH ActorFactoryCheck
+MATCH TowerCheck
+MATCH TriggerCheck
+MATCH CraftSlotCheck
+MATCH RegistryLiveCheck
+MATCH CellLiveCheck
+MATCH InventoryLiveCheck
+MATCH DelayLiveCheck
+MATCH KnownLiveCheck
+MATCH AiLiveCheck
+MATCH PathLiveCheck
+MATCH NpcTextCheck
+MATCH FieldsCheck
+MATCH MobSkillCheck
+MATCH PortalCheck
+MATCH ShopDataCheck
+MATCH DesireCheck
+MATCH ObjectDbCheck
+MATCH ItemStatsCheck
+MATCH SpriteCheck
+MATCH TileCapacity
+MATCH BookIndexCheck
+MATCH BookWireCheck
+MATCH AllDefinitions
+MATCH ScriptCheck
+ALLOC triggerMove bytes= 4992000 -> 384000 bytes, saved 4608000 (92.31%)
+ALLOC triggerAction bytes= 5245560 -> 672000 bytes, saved 4573560 (87.19%)
+PASS all 25 comparisons

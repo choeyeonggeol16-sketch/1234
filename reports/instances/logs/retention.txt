@@ -1,0 +1,6 @@
+before
+OBSERVATION heldTowers=300 liveAttackers=100 liveDeletedListeners=100 liveFailedListeners=100 eachOutOf=100
+PASS expected weak reference counts for this build
+after
+OBSERVATION heldTowers=300 liveAttackers=0 liveDeletedListeners=0 liveFailedListeners=0 eachOutOf=100
+PASS expected weak reference counts for this build

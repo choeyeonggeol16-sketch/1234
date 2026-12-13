@@ -1,0 +1,3 @@
+observerCycles=200 liftAndChestRetained=0 observers=0
+cancelCycles=200 pendingEvents=0 zones=0
+retiredWeakRefs=1400 aliveAfterGC=0
