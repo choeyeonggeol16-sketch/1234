@@ -60,7 +60,9 @@ public final class CDefinitionScript {
             if (index == null || !keyColumns.add(index)) throw new IOException(source + ": invalid primary key");
             keyIndexes[i] = index;
         }
-        HashSet<List<String>> seen = keys.length == 0 ? null : new HashSet<>();
+        // Every row in this file uses the same key shape. Keep the decoded
+        // strings as-is so "01" and "1" remain distinct primary keys.
+        HashSet<Object> seen = keys.length == 0 ? null : new HashSet<>();
         ArrayList<String[]> values = new ArrayList<>();
         String line;
         int lineNo = displayHeader == null ? 2 : 3;
@@ -70,11 +72,18 @@ public final class CDefinitionScript {
             if (fields.length != columns.length) throw new IOException(source + ":" + lineNo + " wrong field count");
             for (int i = 0; i < fields.length; i++) fields[i] = decode(fields[i], source, lineNo);
             if (seen != null) {
-                ArrayList<String> key = new ArrayList<>(keys.length);
                 for (int index : keyIndexes) {
                     if (fields[index] == null) throw new IOException(source + ":" + lineNo + " null primary key");
-                    key.add(fields[index]);
                 }
+                Object key = switch (keyIndexes.length) {
+                    case 1 -> fields[keyIndexes[0]];
+                    case 2 -> List.of(fields[keyIndexes[0]], fields[keyIndexes[1]]);
+                    default -> {
+                        var parts = new ArrayList<String>(keyIndexes.length);
+                        for (int index : keyIndexes) parts.add(fields[index]);
+                        yield parts;
+                    }
+                };
                 if (!seen.add(key)) throw new IOException(source + ":" + lineNo + " duplicate primary key");
             }
             values.add(fields);
@@ -358,12 +367,29 @@ public final class CDefinitionScript {
         private SQLException invalid(int c, String s, RuntimeException error) {
             return new SQLException(source + ":" + (position + (displayHeader == null ? 3 : 4)) + " invalid value in column " + c + ": " + s, error);
         }
+        private static long parseIntegral(String value) {
+            // Up to 18 decimal digits always fit in a signed long. Let the
+            // original conversion handle signs alone, fractions and overflow.
+            boolean negative = value.startsWith("-");
+            int start = negative || value.startsWith("+") ? 1 : 0;
+            int digits = value.length() - start;
+            if (digits > 0 && digits <= 18) {
+                long number = 0;
+                for (int i = start; i < value.length(); i++) {
+                    int digit = value.charAt(i) - '0';
+                    if (digit < 0 || digit > 9) break;
+                    number = number * 10 + digit;
+                    if (i == value.length() - 1) return negative ? -number : number;
+                }
+            }
+            return new BigDecimal(value).setScale(0, java.math.RoundingMode.DOWN).longValueExact();
+        }
+
         private long integral(int column, long min, long max) throws SQLException {
             String s = getString(column);
             if (s == null || s.isEmpty()) return 0;
             try {
-                BigDecimal d = new BigDecimal(s.trim());
-                long v = d.setScale(0, java.math.RoundingMode.DOWN).longValueExact();
+                long v = parseIntegral(s.trim());
                 if (v < min || v > max) throw new ArithmeticException("range");
                 return v;
             } catch (RuntimeException e) { throw invalid(column, s, e); }

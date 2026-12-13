@@ -29,12 +29,7 @@ public final class TileOccupancyNpc {
 
     private static final class MapContext extends TileOccupancyContext {
         MapContext(CMap terrain) {
-            super(terrain, initialCapacity(terrain), 1024);
-        }
-
-        private static int initialCapacity(CMap terrain) {
-            final long area = (long) terrain.getWidth() * terrain.getHeight();
-            return Math.min(4096, Math.max(256, (int) Math.min(Integer.MAX_VALUE, area / 8)));
+            super(terrain, 64, 4096);
         }
 
         @Override

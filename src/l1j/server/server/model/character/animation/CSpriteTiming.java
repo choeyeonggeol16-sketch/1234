@@ -121,6 +121,7 @@ public final class CSpriteTiming {
             if (shared == current) shared = current.clone();
             shared[i] = canonical;
         }
+        shared = interner.shareTable(shared);
         if (shared != current) actions = shared;
     }
 

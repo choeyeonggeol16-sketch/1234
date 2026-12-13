@@ -7,42 +7,70 @@ import l1j.server.server.model.Instance.User;
  */
 public final class SpecialStats {
 
-    private final int[] _resist = new int[6]; 
-    private final int[] _pierce = new int[6];
+    // Keep the legacy wire slot zero in both groups, even though eKind starts at one.
+    private static final int GROUP_SIZE = 6;
+    private static final eKind[] KINDS = eKind.values();
+
+    // Only templates with a positive option need storage. Load-time writes publish
+    // a complete snapshot so readers can share it without locking or copying.
+    private volatile int[] options;
 
     public void putResist(int wireValue, int v) {
-        if (v > 0) _resist[wireValue] = v;
-    }
-    public void putPierce(int wireValue, int v) {
-        if (v > 0) _pierce[wireValue] = v;
+        if (v > 0) put(0, wireValue, v);
     }
 
-    public int getResist(eKind kind)      { return _resist[kind.value()]; }
-    public int getPierce(eKind kind)      { return _pierce[kind.value()]; }
+    public void putPierce(int wireValue, int v) {
+        if (v > 0) put(GROUP_SIZE, wireValue, v);
+    }
+
+    private synchronized void put(int group, int wireValue, int value) {
+        if (wireValue < 0 || wireValue >= GROUP_SIZE) {
+            throw new ArrayIndexOutOfBoundsException(
+                    "Index " + wireValue + " out of bounds for length " + GROUP_SIZE);
+        }
+        final int[] current = options;
+        final int[] updated = current == null ? new int[2 * GROUP_SIZE] : current.clone();
+        updated[group + wireValue] = value;
+        options = updated;
+    }
+
+    public int getResist(eKind kind) {
+        final int index = kind.value();
+        final int[] values = options;
+        return values == null ? 0 : values[index];
+    }
+
+    public int getPierce(eKind kind) {
+        final int index = kind.value();
+        final int[] values = options;
+        return values == null ? 0 : values[GROUP_SIZE + index];
+    }
 
     public boolean isEmpty() {
-        for (int v : _resist) if (v != 0) return false;
-        for (int v : _pierce) if (v != 0) return false;
-        return true;
+        return options == null;
     }
 
     /** 장착(+1)/해제(-1) — 캐릭터 Resistance에 그대로 흘려보냄 */
     public void equipTo(User pc, int sign) {
-        for (eKind k : eKind.values()) {
-            int v = _resist[k.value()];
+        final int[] values = options;
+        if (values == null) return;
+        for (eKind k : KINDS) {
+            int v = values[k.value()];
             if (v != 0) pc.AddSpecialResistance(k, v * sign);
         }
-        for (eKind k : eKind.values()) {
-            int v = _pierce[k.value()];
+        for (eKind k : KINDS) {
+            int v = values[GROUP_SIZE + k.value()];
             if (v != 0) pc.AddSpecialPierce(k, v * sign);
         }
     }
 
     /** 툴팁용 — 보유 저항 나열 */
     public void appendResistText(StringBuilder sb) {
+        final int[] values = options;
+        if (values == null) return;
         boolean first = true;
-        for (eKind k : eKind.values()) {
-            int v = _resist[k.value()];
+        for (eKind k : KINDS) {
+            int v = values[k.value()];
             if (v == 0) continue;
             if (!first) sb.append(", ");
             sb.append(label(k)).append("+").append(v);

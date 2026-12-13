@@ -16,10 +16,15 @@ abstract class TileOccupancyContext {
     final StampedLock lock = new StampedLock();
     private final Long2LongHashMap reserves;
 
-    TileOccupancyContext(CMap terrain, int initialCapacity, int reservationCapacity) {
+    // Keep full starting tables for maps of 512 x 512 tiles or larger.
+    // Smaller maps start at a fraction of that capacity. This is a sizing
+    // hint only: both primitive tables grow independently as occupancy rises.
+    TileOccupancyContext(CMap terrain, int tilesPerSlot, int maxInitialCapacity) {
         this.terrain = terrain;
-        cells = new Long2LongHashMap(initialCapacity, 0.5f, 0L);
-        reserves = new Long2LongHashMap(reservationCapacity, 0.5f, 0L);
+        final long area = (long) terrain.getWidth() * terrain.getHeight();
+        final int slots = Math.clamp(area / tilesPerSlot, 64, maxInitialCapacity);
+        cells = new Long2LongHashMap(slots, 0.5f, 0L);
+        reserves = new Long2LongHashMap(cells.capacity() / 4, 0.5f, 0L);
     }
 
     final long getKey(int x, int y) {

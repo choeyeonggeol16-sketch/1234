@@ -181,9 +181,17 @@ public final class CObjectDB {
             return holder;
         }
 
-        /** Complete both SQL reads and compile every definition before publication.
+        // Only used while compiling one reload. List equality includes order and repeated entries.
+        private record DropGroup(List<ItemDropStruct> items, ItemDropStruct adena) {
+            DropDefinition compile() {
+                return new DropDefinition(items.toArray(ItemDropStruct[]::new), adena);
+            }
+        }
+
+        /** Complete both reads and compile every definition before publication.
          * A failed read/compile leaves all old definitions intact. No old map is cleared. */
         private static synchronized void Load() {
+            final Map<ItemDropStruct, ItemDropStruct> records = new HashMap<>();
             final TIntObjectMap<ArrayList<ItemDropStruct>> normal = new TIntObjectHashMap<>(2048);
             final TIntObjectMap<ItemDropStruct> adena = new TIntObjectHashMap<>(1024);
             try {
@@ -195,22 +203,28 @@ public final class CObjectDB {
                             rows = new ArrayList<>(8);
                             normal.put(id, rows);
                         }
-                        rows.add(ReadDrop(rs));
+                        rows.add(ReadDrop(rs, records));
                     }
                 }
                 try (var rs = CDefinitionScript.open("droplist_adena")) {
-                    while (rs.next()) adena.put(rs.getInt("mobId"), ReadDrop(rs));
+                    while (rs.next()) adena.put(rs.getInt("mobId"), ReadDrop(rs, records));
                 }
             } catch (Exception failure) {
                 DatabaseFactory.logOperationFailure(CObjectDB.class, "Load", failure);
                 throw new IllegalStateException("NPC drop reload failed; previous definitions retained", failure);
             }
 
+            // The per-mob lists are complete and no longer mutated. Neither lookup table is retained.
+            final Map<DropGroup, DropDefinition> shared = new HashMap<>();
             final TIntObjectMap<DropDefinition> next = new TIntObjectHashMap<>(Math.max(16, normal.size() + adena.size()));
-            for (int id : normal.keys())
-                next.put(id, new DropDefinition(normal.get(id).toArray(ItemDropStruct[]::new), adena.get(id)));
+            for (int id : normal.keys()) {
+                DropGroup group = new DropGroup(normal.get(id), adena.get(id));
+                next.put(id, shared.computeIfAbsent(group, DropGroup::compile));
+            }
             for (int id : adena.keys()) {
-                if (!next.containsKey(id)) next.put(id, new DropDefinition(new ItemDropStruct[0], adena.get(id)));
+                if (next.containsKey(id)) continue;
+                DropGroup group = new DropGroup(List.of(), adena.get(id));
+                next.put(id, shared.computeIfAbsent(group, DropGroup::compile));
             }
             // Allocate any new holders before replacing a published definition.
             for (int id : next.keys()) Bind(id);
@@ -221,9 +235,12 @@ public final class CObjectDB {
             loaded = true;
         }
 
-        private static ItemDropStruct ReadDrop(CDefinitionScript.Rows rs) throws SQLException {
-            return new ItemDropStruct(rs.getInt("itemId"), rs.getInt("min"),
+        private static ItemDropStruct ReadDrop(CDefinitionScript.Rows rs,
+                Map<ItemDropStruct, ItemDropStruct> records) throws SQLException {
+            ItemDropStruct row = new ItemDropStruct(rs.getInt("itemId"), rs.getInt("min"),
                     rs.getInt("max"), rs.getInt("chance"));
+            ItemDropStruct previous = records.putIfAbsent(row, row);
+            return previous == null ? row : previous;
         }
 
         private static synchronized DropDefinition GetDropDefinition(int npcId) {
@@ -501,8 +518,11 @@ public final class CObjectDB {
         private final TIntObjectMap<List<CItemConstInfo>> descriptionItems;
         private final TIntObjectMap<TLongObjectMap<CItemConstInfo>> largeCraftGroups;
     	
-        private Map<String, List<CItemConstInfo>> _nameToItemsMap;
-        private Map<String, List<CItemConstInfo>> _nameWithoutSpaceToItemsMap;
+        // Keep the first match in template traversal order. Only exact names with
+        // multiple matches need a list. Space-insensitive lookups only use the first.
+        private final Map<String, CItemConstInfo> firstByName = new HashMap<>();
+        private final Map<String, CItemConstInfo> firstByCompactName = new HashMap<>();
+        private final Map<String, List<CItemConstInfo>> duplicateNames = new HashMap<>();
 
         public TIntObjectMap<CItemConstInfo> getAllTemplates() {
     		return _allTemplates;
@@ -770,8 +790,6 @@ public final class CObjectDB {
     		_allTemplates.putAll(_weapons);
     		_allTemplates.putAll(_armors);
     		
-    		_nameToItemsMap = new HashMap<>();
-    		_nameWithoutSpaceToItemsMap = new HashMap<>();
             final TIntObjectMap<List<CItemConstInfo>> descriptions = new TIntObjectHashMap<>(_allTemplates.size());
     		
     		int[] keys = _allTemplates.keys();
@@ -788,13 +806,20 @@ public final class CObjectDB {
                 }
                 matching.add(item);
 
-                if (item.getName() == null) continue;
-    			
-    			_nameToItemsMap.computeIfAbsent(item.getName(), k -> new ArrayList<>()).add(item);
-    			
-    			String noSpaceKey = item.getName().replace(" ", "").toLowerCase();
-    			_nameWithoutSpaceToItemsMap.computeIfAbsent(noSpaceKey, k -> new ArrayList<>()).add(item);
-    		}
+                final String name = item.getName();
+                if (name == null) continue;
+                final CItemConstInfo first = firstByName.putIfAbsent(name, item);
+                if (first != null) {
+                    List<CItemConstInfo> matches = duplicateNames.get(name);
+                    if (matches == null) {
+                        matches = new ArrayList<>(2);
+                        matches.add(first);
+                        duplicateNames.put(name, matches);
+                    }
+                    matches.add(item);
+                }
+                firstByCompactName.putIfAbsent(compactName(name), item);
+            }
             var entries = descriptions.iterator();
             while (entries.hasNext()) {
                 entries.advance();
@@ -841,12 +866,19 @@ public final class CObjectDB {
     		return CObjectDB.CreateItem(temp);
     	}
 
+        private static String compactName(String name) {
+            return name.replace(" ", "").toLowerCase();
+        }
+
         public ArrayList<CItemConstInfo> findItemByName(String name) {
-    		if (name == null || _nameToItemsMap == null)
-    			return new ArrayList<>(0);
-            List<CItemConstInfo> list = _nameToItemsMap.get(name);
-    		return list != null ? new ArrayList<>(list) : new ArrayList<>(0);
-    	}
+            List<CItemConstInfo> matches = duplicateNames.get(name);
+            if (matches != null) return new ArrayList<>(matches);
+            CItemConstInfo item = firstByName.get(name);
+            if (item == null) return new ArrayList<>(0);
+            ArrayList<CItemConstInfo> result = new ArrayList<>(1);
+            result.add(item);
+            return result;
+        }
 
         public CItem createItem(String itemName) {
     		return createItem(getTemplate(findItemIdByName(itemName)));
@@ -1128,19 +1160,15 @@ public final class CObjectDB {
             return descriptionItems.get(itemDescId);
     	}
 
-    	public int findItemIdByName(String name) {
-    		if (name == null || _nameToItemsMap == null)
-    			return 0;
-            List<CItemConstInfo> list = _nameToItemsMap.get(name);
-    		return (list != null && !list.isEmpty()) ? list.get(0).getItemId() : 0;
-    	}
+        public int findItemIdByName(String name) {
+            CItemConstInfo item = firstByName.get(name);
+            return item == null ? 0 : item.getItemId();
+        }
 
-    	public int findItemIdByNameWithoutSpace(String name) {
-    		if (name == null || _nameWithoutSpaceToItemsMap == null)
-    			return 0;
-            List<CItemConstInfo> list = _nameWithoutSpaceToItemsMap.get(name.replace(" ", "").toLowerCase());
-    		return (list != null && !list.isEmpty()) ? list.get(0).getItemId() : 0;
-    	}
+        public int findItemIdByNameWithoutSpace(String name) {
+            CItemConstInfo item = name == null ? null : firstByCompactName.get(compactName(name));
+            return item == null ? 0 : item.getItemId();
+        }
 
     	public String findItemIdByName(int itemid) {
             CItemConstInfo item = _allTemplates.get(itemid);

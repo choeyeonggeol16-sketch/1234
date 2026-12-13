@@ -2,11 +2,9 @@ package l1j.server.server.model.monsterbook;
 
 import java.sql.ResultSet;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import gnu.trove.map.hash.TIntObjectHashMap;
 import gnu.trove.set.hash.TIntHashSet;
 
 import l1j.server.server.model.monsterbook.MonsterBookCard;
@@ -64,8 +62,8 @@ public class UserMonsterBook {
     private final int persistenceGeneration = UserMonsterBookDB.generation();
 
     int persistenceGeneration() { return persistenceGeneration; }
-    private TIntObjectHashMap<UserCard> _progresses;
-    private TIntObjectHashMap<CompletedAchievement> _achievements;
+    private BookIndex<UserCard> _progresses;
+    private BookIndex<CompletedAchievement> _achievements;
     private volatile ArrayList<MonsterBookV2Info.DeckT> _decks;
     private volatile long _decks_version;
     private volatile int _bit;   // 도메인 내부 has_* 용도로만 유지 (realloc_decks에서 사용)
@@ -149,21 +147,15 @@ public class UserMonsterBook {
         try (ProtoWriter w = ProtoWriter.borrow()) {
             if(has_object_id())
                 w.uint32(1, _object_id);
-            if (_progresses != null){
-                int[] ids = sortedKeys(_progresses);
-                for (int id : ids) {
-                    UserCard p = _progresses.get(id);
+            if (_progresses != null) {
+                for (int i = 0; i < _progresses.size(); i++) {
                     w.msg(2);
-                    p.saveBody(w);
+                    _progresses.at(i).saveBody(w);
                     w.end();
                 }
             }
-            if (_achievements != null){
-                int[] ids = sortedKeys(_achievements);
-                for (int id : ids) {
-                    CompletedAchievement a = _achievements.get(id);
-                    WriteAchievement(w, a);
-                }
+            if (_achievements != null) {
+                for (int i = 0; i < _achievements.size(); i++) WriteAchievement(w, _achievements.at(i));
             }
             if(has_decks()){
                 for(MonsterBookV2Info.DeckT d : _decks){
@@ -220,10 +212,9 @@ public class UserMonsterBook {
     boolean MergeChangedCards(UserMonsterBook changes) {
         boolean modified = false;
         if (changes._progresses != null) {
-            for (var it = changes._progresses.iterator(); it.hasNext();) {
-                it.advance();
-                UserCard incoming = it.value();
-                UserCard saved = get_progress(it.key());
+            for (int i = 0; i < changes._progresses.size(); i++) {
+                UserCard incoming = changes._progresses.at(i);
+                UserCard saved = get_progress(incoming.get_criteria_id());
                 if (saved != null && (saved.get_current_ahcievement_level() > incoming.get_current_ahcievement_level()
                         || saved.getCurrentQuantity() >= incoming.getCurrentQuantity())) continue;
                 add_progresses(incoming);
@@ -231,10 +222,10 @@ public class UserMonsterBook {
             }
         }
         if (changes._achievements != null) {
-            for (var it = changes._achievements.iterator(); it.hasNext();) {
-                it.advance();
-                if (get_achievement(it.key()) != null) continue;
-                add_achievements(it.value());
+            for (int i = 0; i < changes._achievements.size(); i++) {
+                CompletedAchievement incoming = changes._achievements.at(i);
+                if (get_achievement(incoming.get_achievement_id()) != null) continue;
+                add_achievements(incoming);
                 modified = true;
             }
         }
@@ -251,12 +242,6 @@ public class UserMonsterBook {
         if (m_bNeedFullUpdate) return;
         if (m_CardsToDB == null) m_CardsToDB = new TIntHashSet(4);
         m_CardsToDB.add(id);
-    }
-
-    private static int[] sortedKeys(TIntObjectHashMap<?> index) {
-        int[] ids = index.keys();
-        Arrays.sort(ids);
-        return ids;
     }
 
     // ─────────────────────────────────────────────
@@ -489,7 +474,7 @@ public class UserMonsterBook {
     public synchronized int[] resetProgress() {
         if (m_PendingAchievementId != 0)
             throw new IllegalStateException("Monster book reward is pending");
-        final int[] ids = _progresses == null ? new int[0] : sortedKeys(_progresses);
+        final int[] ids = _progresses == null ? new int[0] : _progresses.keys();
         _progresses = null;
         _achievements = null;
         if (m_DirtyCriteria != null) m_DirtyCriteria.clear();
@@ -512,15 +497,15 @@ public class UserMonsterBook {
 
         synchronized (this) {
             if (_progresses != null) {
-                for (int id : sortedKeys(_progresses)) {
-                    UserCard progress = _progresses.get(id);
+                for (int i = 0; i < _progresses.size(); i++) {
+                    UserCard progress = _progresses.at(i);
                     criteriaBatch.add(new SC_ADD_CRITERIA_PROGRESS_BATCH.Progress(
                             progress.get_criteria_id(), progress.getCurrentQuantity()));
                 }
             }
             if (_achievements != null) {
-                for (int id : sortedKeys(_achievements))
-                    achievementBatch.add(SC_ADD_COMPLETED_ACHIEVEMENT_BATCH.Achievement.of(_achievements.get(id)));
+                for (int i = 0; i < _achievements.size(); i++)
+                    achievementBatch.add(SC_ADD_COMPLETED_ACHIEVEMENT_BATCH.Achievement.of(_achievements.at(i)));
             }
         }
 
@@ -549,7 +534,7 @@ public class UserMonsterBook {
         return _progresses != null ? _progresses.get(criteria_id) : null;
     }
     public synchronized void add_progresses(UserCard progress){
-        if (_progresses == null) _progresses = new TIntObjectHashMap<>();
+        if (_progresses == null) _progresses = new BookIndex<>();
         // Explicit object replacements can reset a stage. Only insertions
         // and the monotonic kill path are eligible for incremental merging.
         if (_progresses.put(progress.get_criteria_id(), progress) != null) RequireFullUpdate();
@@ -559,7 +544,7 @@ public class UserMonsterBook {
         return _achievements != null ? _achievements.get(achievement_id) : null;
     }
     public synchronized void add_achievements(CompletedAchievement achievement){
-        if (_achievements == null) _achievements = new TIntObjectHashMap<>();
+        if (_achievements == null) _achievements = new BookIndex<>();
         if (_achievements.put(achievement.get_achievement_id(), achievement) != null) {
             RequireFullUpdate();
             return;

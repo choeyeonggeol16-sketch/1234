@@ -4,7 +4,9 @@ import l1j.server.server.model.item.CDefinitionScript;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
 
 import l1j.server.server.shared.frame.FrameElement;
 
@@ -69,6 +71,16 @@ public final class CActionTiming {
     public static final class LoadInterner {
         private final HashMap<TimingKey, CActionTiming> timings = new HashMap<>();
         private final HashMap<LevelKey, double[]> levels = new HashMap<>();
+
+        private final HashMap<List<CActionTiming>, CActionTiming[]> tables = new HashMap<>();
+
+        CActionTiming[] shareTable(CActionTiming[] actions) {
+            if (actions.length == 0) return actions;
+            // Canonical entries use identity equality. The list view includes null slots and
+            // their positions. Published tables are never edited, even on a later override.
+            CActionTiming[] previous = tables.putIfAbsent(Arrays.asList(actions), actions);
+            return previous == null ? actions : previous;
+        }
 
         CActionTiming share(CActionTiming timing) {
             double[] sharedLevels = timing.levelMillis;

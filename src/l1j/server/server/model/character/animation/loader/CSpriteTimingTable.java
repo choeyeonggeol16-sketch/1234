@@ -32,10 +32,33 @@ public final class CSpriteTimingTable {
     public static final int DEFAULT_SPRITE_ID = 1120;
     private static final int LEVEL_LIMIT = 128;
     private static final Logger LOG = Logger.getLogger(CSpriteTimingTable.class.getName());
-    private static final SpriteData EMPTY = new SpriteData(new TIntObjectHashMap<>(), new int[LEVEL_LIMIT]);
+    private static final SpriteData EMPTY = new SpriteData(new CSpriteTiming[0], null, new int[LEVEL_LIMIT]);
     private static final CSpriteTimingTable INSTANCE = new CSpriteTimingTable();
 
-    private record SpriteData(TIntObjectMap<CSpriteTiming> sprites, int[] levelIndices) {}
+    /** Each published generation retains one index. Dense IDs need no hash keys or bucket states. */
+    private record SpriteData(CSpriteTiming[] byId, TIntObjectMap<CSpriteTiming> sparse, int[] levelIndices) {
+        static SpriteData freeze(TIntObjectMap<CSpriteTiming> sprites, int[] levels) {
+            var interner = new CActionTiming.LoadInterner();
+            int limit = 0;
+            boolean dense = true;
+            for (CSpriteTiming sprite : sprites.valueCollection()) {
+                sprite.shareLoadedTimings(interner);
+                int id = sprite.getSpriteId();
+                // External scripts can use arbitrary signed IDs. Bound space by row count.
+                if (id < 0 || id >= 2L * sprites.size() || id == Integer.MAX_VALUE) dense = false;
+                else limit = Math.max(limit, id + 1);
+            }
+            if (!dense) return new SpriteData(null, sprites, levels);
+            CSpriteTiming[] byId = new CSpriteTiming[limit];
+            for (CSpriteTiming sprite : sprites.valueCollection()) byId[sprite.getSpriteId()] = sprite;
+            return new SpriteData(byId, null, levels);
+        }
+
+        CSpriteTiming find(int id) {
+            if (byId == null) return sparse.get(id);
+            return id >= 0 && id < byId.length ? byId[id] : null;
+        }
+    }
 
     private volatile SpriteData spriteData = EMPTY;
     private volatile TIntLongMap spellDelays;
@@ -98,11 +121,8 @@ public final class CSpriteTimingTable {
             loadActionRates(document, sprites);
             loadExceptionActionRates(document, sprites);
         }
-        // Final values only: normal XML rates and exception overrides are already applied.
-        // The maps are local to this load, never retained by the published generation.
-        var interner = new CActionTiming.LoadInterner();
-        for (CSpriteTiming sprite : sprites.valueCollection()) sprite.shareLoadedTimings(interner);
-        return new SpriteData(sprites, levelIndices);
+        // Intern only after all XML rates and exception overrides have been applied.
+        return SpriteData.freeze(sprites, levelIndices);
     }
 
     private TIntObjectMap<CSpriteTiming> loadBaseSprites(int[] levelIndices) throws SQLException {
@@ -159,11 +179,6 @@ public final class CSpriteTimingTable {
                 .parsing(((Element) ((NodeList) doc.getElementsByTagName("Sprite")).item(0)).getAttribute("target"),
                         ",", ArrangeParseeFactory.createIntArrange())
                 .result();
-    }
-
-    private CSpriteTiming getFrom(TIntObjectMap<CSpriteTiming> sprInfos, int n) {
-        final CSpriteTiming sInfo = sprInfos.get(n);
-        return sInfo == null ? sprInfos.get(DEFAULT_SPRITE_ID) : sInfo;
     }
 
     private void loadActionRates(Document doc, TIntObjectMap<CSpriteTiming> sprInfos) {
@@ -229,13 +244,15 @@ public final class CSpriteTimingTable {
     }
 
     public CSpriteTiming get(int spriteId) {
-        return getFrom(spriteData.sprites(), spriteId);
+        SpriteData current = spriteData;
+        CSpriteTiming sprite = current.find(spriteId);
+        return sprite != null ? sprite : current.find(DEFAULT_SPRITE_ID);
     }
 
     public CSpriteTiming refresh(CSpriteTiming held) {
         SpriteData current = spriteData;
         if (held.belongsTo(current.levelIndices())) return held;
-        CSpriteTiming replacement = current.sprites().get(held.getSpriteId());
+        CSpriteTiming replacement = current.find(held.getSpriteId());
         return replacement == null ? held : replacement;
     }
 

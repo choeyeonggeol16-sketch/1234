@@ -50,7 +50,7 @@ public final class TileOccupancy {
 
     private static final class MapContext extends TileOccupancyContext {
         MapContext(CMap terrain) {
-            super(terrain, 2048, 512);
+            super(terrain, 128, 2048);
         }
 
         @Override
