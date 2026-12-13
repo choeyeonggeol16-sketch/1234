@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -25,19 +26,50 @@ import l1j.server.server.model.world.event.CEventManager;
 public final class CReservationAnnounceTimer extends CEvent {
     private static final Logger LOG = Logger.getLogger(CReservationAnnounceTimer.class.getName());
     private static final String ID = "reservation-announcements";
+    private static final String CALENDAR_ID = ID + "-calendar";
     private final List<Group> groups;
+    private final boolean calendar;
 
     private record Message(String text, String type) {}
+
+    // Optional Unix seconds in the table, milliseconds in the wall-clock event.
+    // The interval is anchored to the start, even after missed ticks or restart.
+    private record Window(long start, long end) {
+        private static long seconds(String value) {
+            // The generic numeric reader truncates fractions. Two fractions
+            // below one must never turn a dated row into a permanent notice.
+            return value == null || value.isEmpty() ? 0L : Long.parseLong(value.trim());
+        }
+
+        static Window read(CDefinitionScript.Rows rows) throws SQLException {
+            long start = seconds(rows.getString("startDate"));
+            long end = seconds(rows.getString("endDate"));
+            if (start == 0 && end == 0) return null;
+            if (start <= 0 || end <= start)
+                throw new SQLException("Invalid announcement window for id " + rows.getInt("id"));
+            return new Window(Math.multiplyExact(start, 1000L), Math.multiplyExact(end, 1000L));
+        }
+
+        long deadline(long now, long interval, boolean initial) {
+            if (now < start) return start;
+            long remainder = (now - start) % interval;
+            if (initial && remainder == 0) return now;
+            // Waking at the exclusive end releases the last message references.
+            return now + Math.min(end - now, interval - remainder);
+        }
+    }
 
     private static final class Group implements Comparable<Group> {
         final int id;
         final long interval;
+        final Window window;
         final ArrayList<Message> messages = new ArrayList<>();
         long next;
         int cursor;
         boolean initialized;
 
-        Group(int id, long interval) {
+        Group(int id, long interval, Window window) {
+            this.window = window;
             this.id = id;
             this.interval = interval;
         }
@@ -48,33 +80,54 @@ public final class CReservationAnnounceTimer extends CEvent {
         }
     }
 
-    private CReservationAnnounceTimer(List<Group> groups) {
-        super(ID, Type.ET_ANNOUNCE, false);
+    private CReservationAnnounceTimer(List<Group> groups, boolean calendar) {
+        super(calendar ? CALENDAR_ID : ID, Type.ET_ANNOUNCE, calendar);
+        this.calendar = calendar;
         this.groups = groups;
     }
 
     public static boolean Reload() {
         final var groups = new LinkedHashMap<Integer, Group>();
         try (var rows = CDefinitionScript.open("servermacro")) {
+            final boolean dates = rows.hasColumn("startDate");
+            if (dates != rows.hasColumn("endDate"))
+                throw new SQLException("Use startDate and endDate together");
             while (rows.next()) {
                 final int id = rows.getInt("id");
                 final long delay = Math.max(1_000L, TimeUnit.SECONDS.toMillis(rows.getLong("delay")));
-                final Group group = groups.computeIfAbsent(id, key -> new Group(key, delay));
+                final Window window = dates ? Window.read(rows) : null;
+                final Group group = groups.computeIfAbsent(id, key -> new Group(key, delay, window));
+                if (!Objects.equals(window, group.window) || (window != null && group.interval != delay))
+                    throw new SQLException("Inconsistent scheduled announcement for id " + id);
                 group.messages.add(new Message(rows.getString("message"), rows.getString("type")));
             }
-            return CEventManager.getInstance().ReloadAll(ID, groups.isEmpty() ? List.of()
-                    : List.of(new CReservationAnnounceTimer(new ArrayList<>(groups.values()))), () -> {});
+            // One atomic reload, separate clocks. Existing interval-only rows
+            // continue to use monotonic time and ignore wall-clock corrections.
+            final var regular = new ArrayList<Group>();
+            final var dated = new ArrayList<Group>();
+            for (Group group : groups.values())
+                (group.window == null ? regular : dated).add(group);
+            final var events = new ArrayList<CEvent>(2);
+            if (!regular.isEmpty()) events.add(new CReservationAnnounceTimer(regular, false));
+            if (!dated.isEmpty()) events.add(new CReservationAnnounceTimer(dated, true));
+            return CEventManager.getInstance().ReloadAll(ID, events, () -> {});
         } catch (SQLException | RuntimeException failure) {
             LOG.log(Level.WARNING, "Could not reload scheduled server announcements", failure);
             return false;
         }
     }
 
+    private boolean expire(long now) {
+        if (calendar) groups.removeIf(group -> now >= group.window.end);
+        return groups.isEmpty();
+    }
+
     @Override protected long Init(long now) {
+        if (expire(now)) return DONE;
         for (Group group : groups) {
             if (!group.initialized) {
                 group.initialized = true;
-                group.next = now + group.interval;
+                group.next = calendar ? group.window.deadline(now, group.interval, true) : now + group.interval;
             }
         }
         Collections.sort(groups);
@@ -87,7 +140,8 @@ public final class CReservationAnnounceTimer extends CEvent {
         for (Group group : old.groups) byId.put(group.id, group);
         for (Group group : groups) {
             final Group prior = byId.get(group.id);
-            if (prior != null && group.interval == prior.interval && group.messages.equals(prior.messages)) {
+            if (prior != null && group.interval == prior.interval && Objects.equals(group.window, prior.window)
+                    && group.messages.equals(prior.messages)) {
                 group.initialized = prior.initialized;
                 group.next = prior.next;
                 group.cursor = prior.cursor;
@@ -103,9 +157,10 @@ public final class CReservationAnnounceTimer extends CEvent {
     }
 
     @Override protected long DoTickAction(long now) {
+        if (expire(now)) return DONE;
         for (Group group : groups) {
             if (group.next > now) break;
-            group.next = now + group.interval;
+            group.next = calendar ? group.window.deadline(now, group.interval, false) : now + group.interval;
             final Message message = group.messages.get(group.cursor);
             group.cursor = (group.cursor + 1) % group.messages.size();
             try {
