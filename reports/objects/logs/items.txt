@@ -1,0 +1,160 @@
+== before l1j.server.server.model.Instance.ItemMemoryCheck ==
+JVM=21.0.13.1+2-LTS after=false warmup=1000
+ALLOC mode=EMPTY items=128 batches=2000 bytes=58448000 B/batch=29224.000 B/item=228.3125
+CHECK mode=EMPTY checksum=956345c5f3ed87d0 image=065a939738d0f001 dirty=0
+SHAPE mode=EMPTY pageRows=0 pages=0 intWords=0 expanded=0 absent=128
+ALLOC mode=BASIC items=128 batches=2000 bytes=78928000 B/batch=39464.000 B/item=308.3125
+CHECK mode=BASIC checksum=660fa40bdf155030 image=b315ed2953a998c3 dirty=0
+SHAPE mode=BASIC pageRows=0 pages=0 intWords=0 expanded=128 absent=0
+ALLOC mode=PLAIN items=128 batches=2000 bytes=78928000 B/batch=39464.000 B/item=308.3125
+CHECK mode=PLAIN checksum=660fa40bdf155030 image=3fdd9e2903df3474 dirty=0
+SHAPE mode=PLAIN pageRows=0 pages=0 intWords=0 expanded=128 absent=0
+ALLOC mode=MIXED items=128 batches=2000 bytes=79984000 B/batch=39992.000 B/item=312.4375
+CHECK mode=MIXED checksum=660fa40bdf155030 image=4001a5bbe579f876 dirty=0
+SHAPE mode=MIXED pageRows=0 pages=0 intWords=0 expanded=128 absent=0
+ALLOC mode=EXTENDED items=128 batches=2000 bytes=83056000 B/batch=41528.000 B/item=324.4375
+CHECK mode=EXTENDED checksum=660fa40bdf155030 image=5e2a5d7a04cc7879 dirty=0
+SHAPE mode=EXTENDED pageRows=0 pages=0 intWords=0 expanded=128 absent=0
+ALLOC mode=FRESH items=128 batches=2000 bytes=78928000 B/batch=39464.000 B/item=308.3125
+CHECK mode=FRESH checksum=f07100c4676f9540 image=3fdd9e2903df3474 dirty=128
+SHAPE mode=FRESH pageRows=0 pages=0 intWords=0 expanded=128 absent=0
+PASS mode=BASIC items=128 columns=18 change/revert and lazy status update
+PASS mode=PLAIN items=128 columns=18 change/revert and lazy status update
+PASS mode=MIXED items=128 columns=18 change/revert and lazy status update
+PASS mode=EXTENDED items=128 columns=18 change/revert and lazy status update
+PASS weak references, container and 127 siblings cleared with one survivor, survivor and its backing cleared after final release
+PASS item memory
+== after l1j.server.server.model.Instance.ItemMemoryCheck ==
+JVM=21.0.13.1+2-LTS after=true warmup=1000
+ALLOC mode=EMPTY items=128 batches=2000 bytes=58448000 B/batch=29224.000 B/item=228.3125
+CHECK mode=EMPTY checksum=956345c5f3ed87d0 image=065a939738d0f001 dirty=0
+SHAPE mode=EMPTY pageRows=0 pages=0 intWords=0 expanded=0 absent=128
+ALLOC mode=BASIC items=128 batches=2000 bytes=61776000 B/batch=30888.000 B/item=241.3125
+CHECK mode=BASIC checksum=660fa40bdf155030 image=b315ed2953a998c3 dirty=0
+SHAPE mode=BASIC pageRows=128 pages=8 intWords=384 expanded=0 absent=0
+ALLOC mode=PLAIN items=128 batches=2000 bytes=71280000 B/batch=35640.000 B/item=278.4375
+CHECK mode=PLAIN checksum=660fa40bdf155030 image=3fdd9e2903df3474 dirty=0
+SHAPE mode=PLAIN pageRows=128 pages=8 intWords=1568 expanded=0 absent=0
+ALLOC mode=MIXED items=128 batches=2000 bytes=74320000 B/batch=37160.000 B/item=290.3125
+CHECK mode=MIXED checksum=660fa40bdf155030 image=4001a5bbe579f876 dirty=0
+SHAPE mode=MIXED pageRows=96 pages=8 intWords=1175 expanded=32 absent=0
+ALLOC mode=EXTENDED items=128 batches=2000 bytes=83056000 B/batch=41528.000 B/item=324.4375
+CHECK mode=EXTENDED checksum=660fa40bdf155030 image=5e2a5d7a04cc7879 dirty=0
+SHAPE mode=EXTENDED pageRows=0 pages=0 intWords=0 expanded=128 absent=0
+ALLOC mode=FRESH items=128 batches=2000 bytes=58448000 B/batch=29224.000 B/item=228.3125
+CHECK mode=FRESH checksum=f07100c4676f9540 image=3fdd9e2903df3474 dirty=128
+SHAPE mode=FRESH pageRows=0 pages=0 intWords=0 expanded=0 absent=128
+PASS mode=BASIC items=128 columns=18 change/revert and lazy status update
+PASS mode=PLAIN items=128 columns=18 change/revert and lazy status update
+PASS mode=MIXED items=128 columns=18 change/revert and lazy status update
+PASS mode=EXTENDED items=128 columns=18 change/revert and lazy status update
+PASS weak references, container and 127 siblings cleared with one survivor, survivor and its backing cleared after final release
+PASS duplicate initialization rejected, shared page excluded from Java serialization
+PASS item memory
+== after l1j.server.server.model.Instance.ItemMemoryCheck ==
+JVM=21.0.13.1+2-LTS after=true warmup=1000
+ALLOC mode=EMPTY items=128 batches=2000 bytes=58448000 B/batch=29224.000 B/item=228.3125
+CHECK mode=EMPTY checksum=956345c5f3ed87d0 image=065a939738d0f001 dirty=0
+SHAPE mode=EMPTY pageRows=0 pages=0 intWords=0 expanded=0 absent=128
+ALLOC mode=BASIC items=128 batches=2000 bytes=61776000 B/batch=30888.000 B/item=241.3125
+CHECK mode=BASIC checksum=660fa40bdf155030 image=b315ed2953a998c3 dirty=0
+SHAPE mode=BASIC pageRows=128 pages=8 intWords=384 expanded=0 absent=0
+ALLOC mode=PLAIN items=128 batches=2000 bytes=71280000 B/batch=35640.000 B/item=278.4375
+CHECK mode=PLAIN checksum=660fa40bdf155030 image=3fdd9e2903df3474 dirty=0
+SHAPE mode=PLAIN pageRows=128 pages=8 intWords=1568 expanded=0 absent=0
+ALLOC mode=MIXED items=128 batches=2000 bytes=74320000 B/batch=37160.000 B/item=290.3125
+CHECK mode=MIXED checksum=660fa40bdf155030 image=4001a5bbe579f876 dirty=0
+SHAPE mode=MIXED pageRows=96 pages=8 intWords=1175 expanded=32 absent=0
+ALLOC mode=EXTENDED items=128 batches=2000 bytes=83056000 B/batch=41528.000 B/item=324.4375
+CHECK mode=EXTENDED checksum=660fa40bdf155030 image=5e2a5d7a04cc7879 dirty=0
+SHAPE mode=EXTENDED pageRows=0 pages=0 intWords=0 expanded=128 absent=0
+ALLOC mode=FRESH items=128 batches=2000 bytes=58448000 B/batch=29224.000 B/item=228.3125
+CHECK mode=FRESH checksum=f07100c4676f9540 image=3fdd9e2903df3474 dirty=128
+SHAPE mode=FRESH pageRows=0 pages=0 intWords=0 expanded=0 absent=128
+PASS mode=BASIC items=128 columns=18 change/revert and lazy status update
+PASS mode=PLAIN items=128 columns=18 change/revert and lazy status update
+PASS mode=MIXED items=128 columns=18 change/revert and lazy status update
+PASS mode=EXTENDED items=128 columns=18 change/revert and lazy status update
+PASS weak references, container and 127 siblings cleared with one survivor, survivor and its backing cleared after final release
+PASS duplicate initialization rejected, shared page excluded from Java serialization
+PASS item memory
+== before l1j.server.server.model.Instance.ItemMemoryCheck ==
+JVM=21.0.13.1+2-LTS after=false warmup=1000
+ALLOC mode=EMPTY items=128 batches=2000 bytes=58448000 B/batch=29224.000 B/item=228.3125
+CHECK mode=EMPTY checksum=956345c5f3ed87d0 image=065a939738d0f001 dirty=0
+SHAPE mode=EMPTY pageRows=0 pages=0 intWords=0 expanded=0 absent=128
+ALLOC mode=BASIC items=128 batches=2000 bytes=78928000 B/batch=39464.000 B/item=308.3125
+CHECK mode=BASIC checksum=660fa40bdf155030 image=b315ed2953a998c3 dirty=0
+SHAPE mode=BASIC pageRows=0 pages=0 intWords=0 expanded=128 absent=0
+ALLOC mode=PLAIN items=128 batches=2000 bytes=78928000 B/batch=39464.000 B/item=308.3125
+CHECK mode=PLAIN checksum=660fa40bdf155030 image=3fdd9e2903df3474 dirty=0
+SHAPE mode=PLAIN pageRows=0 pages=0 intWords=0 expanded=128 absent=0
+ALLOC mode=MIXED items=128 batches=2000 bytes=79984000 B/batch=39992.000 B/item=312.4375
+CHECK mode=MIXED checksum=660fa40bdf155030 image=4001a5bbe579f876 dirty=0
+SHAPE mode=MIXED pageRows=0 pages=0 intWords=0 expanded=128 absent=0
+ALLOC mode=EXTENDED items=128 batches=2000 bytes=83056000 B/batch=41528.000 B/item=324.4375
+CHECK mode=EXTENDED checksum=660fa40bdf155030 image=5e2a5d7a04cc7879 dirty=0
+SHAPE mode=EXTENDED pageRows=0 pages=0 intWords=0 expanded=128 absent=0
+ALLOC mode=FRESH items=128 batches=2000 bytes=78928000 B/batch=39464.000 B/item=308.3125
+CHECK mode=FRESH checksum=f07100c4676f9540 image=3fdd9e2903df3474 dirty=128
+SHAPE mode=FRESH pageRows=0 pages=0 intWords=0 expanded=128 absent=0
+PASS mode=BASIC items=128 columns=18 change/revert and lazy status update
+PASS mode=PLAIN items=128 columns=18 change/revert and lazy status update
+PASS mode=MIXED items=128 columns=18 change/revert and lazy status update
+PASS mode=EXTENDED items=128 columns=18 change/revert and lazy status update
+PASS weak references, container and 127 siblings cleared with one survivor, survivor and its backing cleared after final release
+PASS item memory
+== before l1j.server.server.model.Instance.ItemMemoryCheck ==
+JVM=21.0.13.1+2-LTS after=false warmup=1000
+ALLOC mode=EMPTY items=128 batches=2000 bytes=58448000 B/batch=29224.000 B/item=228.3125
+CHECK mode=EMPTY checksum=956345c5f3ed87d0 image=065a939738d0f001 dirty=0
+SHAPE mode=EMPTY pageRows=0 pages=0 intWords=0 expanded=0 absent=128
+ALLOC mode=BASIC items=128 batches=2000 bytes=78928000 B/batch=39464.000 B/item=308.3125
+CHECK mode=BASIC checksum=660fa40bdf155030 image=b315ed2953a998c3 dirty=0
+SHAPE mode=BASIC pageRows=0 pages=0 intWords=0 expanded=128 absent=0
+ALLOC mode=PLAIN items=128 batches=2000 bytes=78928000 B/batch=39464.000 B/item=308.3125
+CHECK mode=PLAIN checksum=660fa40bdf155030 image=3fdd9e2903df3474 dirty=0
+SHAPE mode=PLAIN pageRows=0 pages=0 intWords=0 expanded=128 absent=0
+ALLOC mode=MIXED items=128 batches=2000 bytes=79984000 B/batch=39992.000 B/item=312.4375
+CHECK mode=MIXED checksum=660fa40bdf155030 image=4001a5bbe579f876 dirty=0
+SHAPE mode=MIXED pageRows=0 pages=0 intWords=0 expanded=128 absent=0
+ALLOC mode=EXTENDED items=128 batches=2000 bytes=83056000 B/batch=41528.000 B/item=324.4375
+CHECK mode=EXTENDED checksum=660fa40bdf155030 image=5e2a5d7a04cc7879 dirty=0
+SHAPE mode=EXTENDED pageRows=0 pages=0 intWords=0 expanded=128 absent=0
+ALLOC mode=FRESH items=128 batches=2000 bytes=78928000 B/batch=39464.000 B/item=308.3125
+CHECK mode=FRESH checksum=f07100c4676f9540 image=3fdd9e2903df3474 dirty=128
+SHAPE mode=FRESH pageRows=0 pages=0 intWords=0 expanded=128 absent=0
+PASS mode=BASIC items=128 columns=18 change/revert and lazy status update
+PASS mode=PLAIN items=128 columns=18 change/revert and lazy status update
+PASS mode=MIXED items=128 columns=18 change/revert and lazy status update
+PASS mode=EXTENDED items=128 columns=18 change/revert and lazy status update
+PASS weak references, container and 127 siblings cleared with one survivor, survivor and its backing cleared after final release
+PASS item memory
+== after l1j.server.server.model.Instance.ItemMemoryCheck ==
+JVM=21.0.13.1+2-LTS after=true warmup=1000
+ALLOC mode=EMPTY items=128 batches=2000 bytes=58448000 B/batch=29224.000 B/item=228.3125
+CHECK mode=EMPTY checksum=956345c5f3ed87d0 image=065a939738d0f001 dirty=0
+SHAPE mode=EMPTY pageRows=0 pages=0 intWords=0 expanded=0 absent=128
+ALLOC mode=BASIC items=128 batches=2000 bytes=61776000 B/batch=30888.000 B/item=241.3125
+CHECK mode=BASIC checksum=660fa40bdf155030 image=b315ed2953a998c3 dirty=0
+SHAPE mode=BASIC pageRows=128 pages=8 intWords=384 expanded=0 absent=0
+ALLOC mode=PLAIN items=128 batches=2000 bytes=71280000 B/batch=35640.000 B/item=278.4375
+CHECK mode=PLAIN checksum=660fa40bdf155030 image=3fdd9e2903df3474 dirty=0
+SHAPE mode=PLAIN pageRows=128 pages=8 intWords=1568 expanded=0 absent=0
+ALLOC mode=MIXED items=128 batches=2000 bytes=74320000 B/batch=37160.000 B/item=290.3125
+CHECK mode=MIXED checksum=660fa40bdf155030 image=4001a5bbe579f876 dirty=0
+SHAPE mode=MIXED pageRows=96 pages=8 intWords=1175 expanded=32 absent=0
+ALLOC mode=EXTENDED items=128 batches=2000 bytes=83056000 B/batch=41528.000 B/item=324.4375
+CHECK mode=EXTENDED checksum=660fa40bdf155030 image=5e2a5d7a04cc7879 dirty=0
+SHAPE mode=EXTENDED pageRows=0 pages=0 intWords=0 expanded=128 absent=0
+ALLOC mode=FRESH items=128 batches=2000 bytes=58448000 B/batch=29224.000 B/item=228.3125
+CHECK mode=FRESH checksum=f07100c4676f9540 image=3fdd9e2903df3474 dirty=128
+SHAPE mode=FRESH pageRows=0 pages=0 intWords=0 expanded=0 absent=128
+PASS mode=BASIC items=128 columns=18 change/revert and lazy status update
+PASS mode=PLAIN items=128 columns=18 change/revert and lazy status update
+PASS mode=MIXED items=128 columns=18 change/revert and lazy status update
+PASS mode=EXTENDED items=128 columns=18 change/revert and lazy status update
+PASS weak references, container and 127 siblings cleared with one survivor, survivor and its backing cleared after final release
+PASS duplicate initialization rejected, shared page excluded from Java serialization
+PASS item memory
+PASS completed items

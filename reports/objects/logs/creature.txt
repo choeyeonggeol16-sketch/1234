@@ -1,0 +1,27 @@
+== before CreatureDataCheck ==
+LAYOUT CItem=224 LastStatus=80 CNPCEvent=32
+SIZE CWorldObject shallow=  48 B allocated=48.00 B/actor n=16384
+SIZE CCreature    shallow= 536 B allocated=536.04 B/actor n=16384
+SIZE CNPC         shallow=1048 B allocated=1048.08 B/actor n=16384
+SIZE CMonster     shallow=1128 B allocated=1128.07 B/actor n=16384
+SIZE User shallow=1528 B optional=0 B activeShallowPlusModifiers=1528 B
+PASS zero writes, passive bonus, clamp/undo, skill channels, reset, user notices and packet
+PASS 40000 mixed signed/overflow/interleaved stat updates
+PASS same-build state serialization (omit original nonserializable CMap), UID=1
+PARALLEL rounds=100 workers=8 writes/round=12000 mismatchRounds=6
+DIGEST d262d1dce4483fd8b0af4cbf912f59176aea98a8d11d6a22301cb05f421ff58f
+PASS before functional checks
+== after CreatureDataCheck ==
+LAYOUT CItem=224 LastStatus=80 CNPCEvent=32
+SIZE CWorldObject shallow=  48 B allocated=48.00 B/actor n=16384
+SIZE CCreature    shallow= 456 B allocated=456.04 B/actor n=16384
+SIZE CNPC         shallow= 968 B allocated=968.08 B/actor n=16384
+SIZE CMonster     shallow=1048 B allocated=1048.02 B/actor n=16384
+SIZE User shallow=1448 B optional=96 B activeShallowPlusModifiers=1544 B
+PASS zero writes, passive bonus, clamp/undo, skill channels, reset, user notices and packet
+PASS 40000 mixed signed/overflow/interleaved stat updates
+PASS same-build state serialization (omit original nonserializable CMap), UID=1
+PARALLEL rounds=100 workers=8 writes/round=12000 mismatchRounds=0
+DIGEST d262d1dce4483fd8b0af4cbf912f59176aea98a8d11d6a22301cb05f421ff58f
+PASS after functional checks
+PASS completed creature

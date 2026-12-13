@@ -1,0 +1,49 @@
+== before ItemLoadCheck ==
+PASS new item defaults, partial and full ACK, mutable public status identity
+PASS login rows=257 masks=18 changes/reversions=4626 combined masks, null/empty, timestamps, pet join, public status
+PASS 1024 integer attribute combinations and 33 adjacent fully populated rows
+PASS concurrent public view and count ACK, rows=257
+PASS H2 partial ACK 18/18, reverted in flight, remaining dirty, sibling isolation, full ACK and reload
+PASS retained one item plus a pending snapshot, released siblings=256/256
+PASS isolated H2 via CWareHouse.loadItemSnapshot and CCachedItem.Save
+== after ItemLoadCheck ==
+PASS new item defaults, partial and full ACK, mutable public status identity
+PASS login rows=257 masks=18 changes/reversions=4626 combined masks, null/empty, timestamps, pet join, public status
+PASS 1024 integer attribute combinations and 33 adjacent fully populated rows
+PASS concurrent public view and count ACK, rows=257
+PASS H2 partial ACK 18/18, reverted in flight, remaining dirty, sibling isolation, full ACK and reload
+PASS retained one item plus a pending snapshot, released siblings=256/256
+PASS isolated H2 via CWareHouse.loadItemSnapshot and CCachedItem.Save
+== after ItemLoadCheck ==
+PASS new item defaults, partial and full ACK, mutable public status identity
+PASS login rows=257 masks=18 changes/reversions=4626 combined masks, null/empty, timestamps, pet join, public status
+PASS 1024 integer attribute combinations and 33 adjacent fully populated rows
+PASS concurrent public view and count ACK, rows=257
+PASS H2 partial ACK 18/18, reverted in flight, remaining dirty, sibling isolation, full ACK and reload
+PASS retained one item plus a pending snapshot, released siblings=256/256
+PASS isolated H2 via CWareHouse.loadItemSnapshot and CCachedItem.Save
+== before ItemLoadCheck ==
+PASS new item defaults, partial and full ACK, mutable public status identity
+PASS login rows=257 masks=18 changes/reversions=4626 combined masks, null/empty, timestamps, pet join, public status
+PASS 1024 integer attribute combinations and 33 adjacent fully populated rows
+PASS concurrent public view and count ACK, rows=257
+PASS H2 partial ACK 18/18, reverted in flight, remaining dirty, sibling isolation, full ACK and reload
+PASS retained one item plus a pending snapshot, released siblings=256/256
+PASS isolated H2 via CWareHouse.loadItemSnapshot and CCachedItem.Save
+== before ItemLoadCheck ==
+PASS new item defaults, partial and full ACK, mutable public status identity
+PASS login rows=257 masks=18 changes/reversions=4626 combined masks, null/empty, timestamps, pet join, public status
+PASS 1024 integer attribute combinations and 33 adjacent fully populated rows
+PASS concurrent public view and count ACK, rows=257
+PASS H2 partial ACK 18/18, reverted in flight, remaining dirty, sibling isolation, full ACK and reload
+PASS retained one item plus a pending snapshot, released siblings=256/256
+PASS isolated H2 via CWareHouse.loadItemSnapshot and CCachedItem.Save
+== after ItemLoadCheck ==
+PASS new item defaults, partial and full ACK, mutable public status identity
+PASS login rows=257 masks=18 changes/reversions=4626 combined masks, null/empty, timestamps, pet join, public status
+PASS 1024 integer attribute combinations and 33 adjacent fully populated rows
+PASS concurrent public view and count ACK, rows=257
+PASS H2 partial ACK 18/18, reverted in flight, remaining dirty, sibling isolation, full ACK and reload
+PASS retained one item plus a pending snapshot, released siblings=256/256
+PASS isolated H2 via CWareHouse.loadItemSnapshot and CCachedItem.Save
+PASS completed load

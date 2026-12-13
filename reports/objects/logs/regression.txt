@@ -1,0 +1,87 @@
+PASS npc 5000 only implementation labels changed
+PASS trap 83 only implementation labels changed
+before 1697 sources compiled
+after 1697 sources compiled
+Compiled isolated checks
+PASS before CatalogEquivalence
+PASS before GiftTest
+PASS before WindowCheck
+PASS before RewardRows
+PASS before RowsCheck
+PASS before EffectCheck
+PASS before PacketCheck
+PASS before RouteCheck
+PASS before CardCheck
+PASS after CatalogEquivalence
+PASS before RankingTest
+PASS after GiftTest
+PASS after WindowCheck
+PASS after RowsCheck
+PASS after RewardRows
+PASS after PacketCheck
+PASS after EffectCheck
+PASS after RouteCheck
+PASS after RankingTest
+PASS after CardCheck
+PASS after LegacyCatalog
+PASS after PartyBoardTest
+PASS after RaceQuit
+PASS after RaceRetention
+PASS after RankReload
+PASS after RankRetention
+PASS after GroundTest
+PASS after GrantTest
+PASS after RaceConcurrent
+PASS after TimerTest-normal
+PASS after TimerTest-near
+PASS after GiveUiTest
+PASS after TimerTest-far
+PASS after PrideTest
+PASS after InnKeyTest
+PASS after TicketTest
+PASS after ProtectionTest
+PASS after WarehouseTest
+PASS after RaceTest
+PASS after ManagerListTest
+PASS after WorldEventTest
+PASS after NpcLifecycle
+PASS after ZoneTest
+PASS after CacheOwnershipTest
+PASS after PoolCheck
+PASS after ScratchCheck
+PASS after AdditionalScratch
+PASS after GroundEdges
+PASS after DisplayTest
+PASS after off-MarketEquivalence
+PASS after off-LargeMarket
+PASS after off-PledgeTest
+PASS after off-PledgeSize
+PASS after off-ShopEquivalence
+PASS after off-RaceEquivalence
+PASS after off-AttendanceCatalogCheck
+PASS after off-RaceTest
+PASS after RecipeCheck
+PASS after AuctionEquivalence
+PASS after MonsterBookCheck
+PASS after JoinCheck
+PASS after BoxCheck
+PASS after AuctionSnapshotTest
+PASS after EnchantCheck
+MATCH EffectCheck.log ff4bd1b5eae380137d74fc12fb2f2ee16aa43b4ffcda61de6f98f6630fb898d6
+MATCH RankingTest.log c64c4740825b1691bcb39d569234c866869283025081cf14d1c5917b624efae2
+MATCH RowsCheck.log bd8dd60590d19db5283f87fb4dbeacc0c71e326ee08b5b10a5f0a95610dd6fb4
+MATCH GiftTest.log 9e6c3ec83e7c9746d194ed2d940e01c72799a60ab6d30168fceb84cb4293e619
+MATCH CatalogEquivalence.log 32557164b7161a81c7ffe0c160ededddc72c5f3342c350db550e17edc928f482
+MATCH WindowCheck.log eb9b91cecade217138a1fd5d90d0d7a764033fe8e497bbe188dd88335fd44fc3
+MATCH RewardRows.log e072187d8889286fe561b87eb9aa2a6253518b37293c08695d4d3c659ffc66eb
+MATCH PacketCheck.log 683f1dc63a123ee2e3fb9ed16b60169b54028c4ae3f6513b20d9a6b6345f6865
+MATCH LegacyCatalog.log 32557164b7161a81c7ffe0c160ededddc72c5f3342c350db550e17edc928f482
+MATCH rewards.bin 7b16864f553963ed69d4942fe8c9bccc8aa5b4efd74488b5756fcbb82ed8aec4
+MATCH trace.bin 7086835ca1a9da3c521b3e25456c11f3ef20aeb70a78da98680b7bbf964cb88f
+MATCH after.txt 378675b4e864fd7a8bef4c7c557016a0156f7e886284a5fcfb0fe3e945e64760
+PASS 14 prior behavior logs matched c5e0713
+PASS total JVM runs 64
+PASS 1669 retained files, 17769 public members after name mapping, 28 merged files
+potions | OK 36 | 835c198 SHA-256 de9654c86c488163099262a63fbc4bf0272c620cbaa306cdb31f3f02d95baa3e
+smaller | PASS command calls=112 | 835c198 SHA-256 361c12fccd27dfb7ff82498663aa8ea46f2863fee1fea2333cd613775b5abcd3
+tile | PASS total assertions=3665 | 835c198 SHA-256 83293716b9d4021868e43591cec139e53be13917730ffbbf74a65f9b85c0739d

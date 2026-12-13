@@ -1,0 +1,15 @@
+== before PageLifetimeCheck ==
+RETAINED promoted=0 pages=0 mutable=128 bytes=10240
+RETAINED promoted=8 pages=0 mutable=128 bytes=10240
+RETAINED promoted=64 pages=0 mutable=128 bytes=10240
+RETAINED promoted=120 pages=0 mutable=128 bytes=10240
+RETAINED promoted=128 pages=0 mutable=128 bytes=10240
+PASS no original page retained after all 128 mutable views opened, inventory still reachable
+== after PageLifetimeCheck ==
+RETAINED promoted=0 pages=8 mutable=0 bytes=1664
+RETAINED promoted=8 pages=8 mutable=8 bytes=2304
+RETAINED promoted=64 pages=8 mutable=64 bytes=6784
+RETAINED promoted=120 pages=8 mutable=120 bytes=11264
+RETAINED promoted=128 pages=0 mutable=128 bytes=10240
+PASS no original page retained after all 128 mutable views opened, inventory still reachable
+PASS completed pages

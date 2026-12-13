@@ -1,0 +1,29 @@
+== before EventDataCheck ==
+RESULT drain cloak+0 attack death, XP hate=-2147483629, drop count=1, drop hate=-2147483629, damage=0, first=true
+RESULT drain cloak+1 attack death, XP hate=-2147483592, drop count=1, drop hate=-2147483592, damage=37, first=true
+RESULT owner cloak+0 attack death, XP hate=-2147483629, drop count=1, drop hate=-2147483629, damage=0, first=true
+RESULT owner cloak+1 attack death, XP hate=-2147483592, drop count=1, drop hate=-2147483592, damage=37, first=true
+PASS event order, legacy payload, clamped damage, chain release
+PASS death hits 0,37,max, signed hate -4, first bonus retained
+PASS live hits 0,37,max, signed hate -4, first bonus retained
+PASS damage boundaries and release, direct and clan
+RESULT signed hate -2147483648 recorded=0 damage=0
+RESULT signed hate 2097152048 recorded=48 damage=48
+RESULT signed hate 2113929298 recorded=0 damage=0
+PASS 5000 FIFO, rejection, lease reset, pet orders excluded
+PASS before
+== after EventDataCheck ==
+RESULT drain cloak+0 attack death, XP hate=0, drop count=0, drop hate=0, damage=0, first=false
+RESULT drain cloak+1 attack death, XP hate=47, drop count=1, drop hate=47, damage=37, first=true
+RESULT owner cloak+0 attack death, XP hate=0, drop count=0, drop hate=0, damage=0, first=false
+RESULT owner cloak+1 attack death, XP hate=47, drop count=1, drop hate=47, damage=37, first=true
+PASS event order, legacy payload, clamped damage, chain release
+PASS death hits 0,37,max, signed hate -4, first bonus retained
+PASS live hits 0,37,max, signed hate -4, first bonus retained
+PASS damage boundaries and release, direct and clan
+RESULT signed hate -2147483648 recorded=-2147483648 damage=0
+RESULT signed hate 2097152048 recorded=2097152048 damage=0
+RESULT signed hate 2113929298 recorded=2113929298 damage=0
+PASS 5000 FIFO, rejection, lease reset, pet orders excluded
+PASS after
+PASS completed event

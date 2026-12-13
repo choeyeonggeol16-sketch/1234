@@ -1,0 +1,19 @@
+PASS javap -public retained 1650 public types and 20184 members
+Added 1 public types and 16 public members
++ public final class l1j.server.server.model.Instance.CItemFactory {
++ public final class l1j.server.server.model.Instance.CItemFactory { public static l1j.server.server.model.Instance.CItem Add(int, l1j.server.server.templates.CItemConstInfo);
++ public final class l1j.server.server.model.Instance.CItemFactory { public static void InitInventory(java.util.ArrayList<l1j.server.server.model.Instance.CItem>);
++ public final class l1j.server.server.model.npc.ai.CNPCEvent { public byte GetEventID();
++ public final class l1j.server.server.model.npc.ai.CNPCEvent { public int GetDamage();
++ public final class l1j.server.server.model.npc.ai.CNPCEvent { public static final byte AIR_FOOD;
++ public final class l1j.server.server.model.npc.ai.CNPCEvent { public static final byte AIR_LAND;
++ public final class l1j.server.server.model.npc.ai.CNPCEvent { public static final byte ATTACKED;
++ public final class l1j.server.server.model.npc.ai.CNPCEvent { public static final byte CLAN_ATTACKED;
++ public final class l1j.server.server.model.npc.ai.CNPCEvent { public static final byte CLOAK_FOCUS;
++ public final class l1j.server.server.model.npc.ai.CNPCEvent { public static final byte GROUP_LINK;
++ public final class l1j.server.server.model.npc.ai.CNPCEvent { public static final byte HATE;
++ public final class l1j.server.server.model.npc.ai.CNPCEvent { public static final byte HIDE;
++ public final class l1j.server.server.model.npc.ai.CNPCEvent { public static final byte INVISIBILITY;
++ public final class l1j.server.server.model.npc.ai.CNPCEvent { public static final byte PET_COMMAND;
++ public final class l1j.server.server.model.npc.ai.CNPCEvent { public static final byte SEE_CREATURE;
++ public final class l1j.server.server.model.npc.ai.NpcEventFactory { public static l1j.server.server.model.npc.ai.CNPCEvent CreateCloakFocusEvent(l1j.server.server.model.Instance.CMonster, l1j.server.server.model.Instance.User);

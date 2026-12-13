@@ -1,0 +1,10 @@
+ae0bd9d6af405b75e60c9e03e248ec3f22325f4d28aa0a1930d3f7fe69ffa6d1  src/l1j/server/server/datatables/CObjectDB.java
+f1f0ee39a103f6d7bfb86f48fad579af9b1279f1b8c549a69599442f68556393  src/l1j/server/server/model/CCreature.java
+410683a67fce90e24470d0d94bb31b595ee765d6536ddb6d11e2a342716f2d45  src/l1j/server/server/model/Instance/CItem.java
+2738826e03e5ff9f265c645589a26933961069641e1bedde99a54908b1f84f24  src/l1j/server/server/model/Instance/CItemFactory.java
+258ebffab5ec4a24f4d6f58130c4077284602f9675a98402b5ab08591fbbbd3f  src/l1j/server/server/model/Instance/CNPC.java
+8ec45b2d469bee19df0e38171f8b8b211d1d4cd26fbfe8a91ef574b0ba668cba  src/l1j/server/server/model/npc/ai/CNPCEvent.java
+e41fe9e887f6a7b2593c0b216b4c071eb55dc9254aed61f68dae252622e96a1b  src/l1j/server/server/model/npc/ai/NpcEventFactory.java
+3c1db8d43142c96cbd6d95f4ffa2410c80148284679909488cc3607536ab0cd0  src/l1j/server/server/model/npc/ai/action/CNpcAI.java
+fce4b3d1e47009d6d0a998f2e3a8eb16714be6b2f5b3d1688ebe3ca5f922bfcf  src/l1j/server/server/storage/cached/CCachedItem.java
+8c6a4ebc947bc742c60108a504146b8c79314da453416aa189dc29368b826521  src/l1j/server/server/storage/cached/CWareHouse.java

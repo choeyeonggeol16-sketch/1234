@@ -1,0 +1,5 @@
+== before ItemCreateCheck ==
+PASS 4096 create, publish, detached copy and remove cycles, world count restored
+== after ItemCreateCheck ==
+PASS 4096 create, publish, detached copy and remove cycles, world count restored
+PASS completed create
