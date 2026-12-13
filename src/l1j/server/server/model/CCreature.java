@@ -39,6 +39,7 @@ import l1j.server.server.model.character.transform.CTransform;
 import l1j.server.server.model.character.transform.TransformType;
 import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_ChangeShape;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_Lawful;
@@ -344,6 +345,7 @@ public class CCreature extends CWorldObject {
             _ncPassingCount = 0;
         }
         _ncAttackLeaderId = null;
+        abnormalVisualEffects = null;
 		clearSkillEffectTimer();
 		final CKnownObjectContainer known = KNOWN_CONTAINER.getAndSet(this, CKnownObjectContainer.CLOSED);
 		if (known != null && known != CKnownObjectContainer.CLOSED) known.close();
@@ -1288,9 +1290,69 @@ public class CCreature extends CWorldObject {
 		CKnownObjectContainer.releasePlayers(players);
 	}
 
+    private static final AtomicReferenceFieldUpdater<CCreature, long[]> VISUAL_EFFECTS =
+            AtomicReferenceFieldUpdater.newUpdater(CCreature.class, long[].class, "abnormalVisualEffects");
+    private static final VarHandle VISUAL_SLOT = MethodHandles.arrayElementVarHandle(long[].class);
+    private transient volatile long[] abnormalVisualEffects;
+
+    public final boolean SetAbnormalVisualEffect(int effectId, int gfx, int durationMs) {
+        final int slot = switch (effectId) {
+            case 9415 -> 0;
+            case 9416 -> 1;
+            case 81162 -> 2;
+            case 81168 -> 3;
+            case 81182 -> 4;
+            case 200020 -> 5;
+            case 551162 -> 6;
+            case 771162 -> 7;
+            case 881162 -> 8;
+            case 900055 -> 9;
+            case 50000066 -> 10;
+            case 460000353 -> 11;
+            default -> -1;
+        };
+        if (slot < 0 || gfx <= 0 || gfx > 0xffff) return false;
+        if (durationMs <= 0) return true;
+        long[] effects = abnormalVisualEffects;
+        if (effects == null) {
+            final long[] created = new long[12];
+            effects = VISUAL_EFFECTS.compareAndSet(this, null, created) ? created : abnormalVisualEffects;
+            if (effects == null) return true;
+        }
+        final long until = System.nanoTime() / 1_000_000L + durationMs;
+        final long value = (until << 16) | gfx;
+        for (;;) {
+            final long previous = (long) VISUAL_SLOT.getAcquire(effects, slot);
+            if ((previous & 0xffff) == gfx && (previous >> 16) >= until) return true;
+            if (VISUAL_SLOT.compareAndSet(effects, slot, previous, value)) return true;
+        }
+    }
+
+    private void SendAbnormalVisualEffectInfo(User viewer) {
+        final long[] effects = abnormalVisualEffects;
+        if (effects == null || viewer == this) return;
+        final long now = System.nanoTime() / 1_000_000L;
+        for (int slot = 0; slot < effects.length; slot++) {
+            final long record = (long) VISUAL_SLOT.getAcquire(effects, slot);
+            if (record == 0 || (record >> 16) <= now) continue;
+            final int gfx = (int) record & 0xffff;
+            if (!hasEarlierVisual(effects, slot, gfx, now))
+                CSharedBroadcast.SendSkillEffect(viewer, this, SC_SkillSound.nativeWriter(getId(), gfx));
+        }
+    }
+
+    private static boolean hasEarlierVisual(long[] effects, int slot, int gfx, long now) {
+        for (int i = 0; i < slot; i++) {
+            final long earlier = (long) VISUAL_SLOT.getAcquire(effects, i);
+            if ((earlier & 0xffff) == gfx && (earlier >> 16) > now) return true;
+        }
+        return false;
+    }
+
 	public void addKnownObject(CWorldObject obj) {
 		if (obj == null) return;
-		knownContainer(true).add(obj);
+		if (knownContainer(true).add(obj) && this instanceof User viewer && obj instanceof CCreature target)
+			target.SendAbnormalVisualEffectInfo(viewer);
 	}
 	public void removeKnownObject(CWorldObject obj) {
 		forgetKnownObject(obj);
@@ -1608,6 +1670,7 @@ public class CCreature extends CWorldObject {
 
 	public void setDead(boolean flag) {
 		_isDead = flag;
+		if (flag) abnormalVisualEffects = null;
 	}
 
 	public int getStatus() {

@@ -54,42 +54,49 @@ public class CEffect extends CNPC {
     }
 
     private void applyFireWallDamage() {
-        for (CWorldObject obj : CWorld.getInstance().getClusterGrid().queryNearby(this, 0)) {
-            if (_destroyed) {
-                return;
-            }
-            if (obj == null
-                    || obj.getMapId() != getMapId()
-                    || obj.getX() != getX()
-                    || obj.getY() != getY()) {
-                continue;
-            }
-
-            if (obj instanceof User) {
-                User pc = (User) obj;
-                if (pc.isDead()) {
+        final var grid = CWorld.getInstance().getClusterGrid();
+        final var nearby = grid.borrowNearby(this, 0);
+        try {
+            for (int index = 0; index < nearby.size(); index++) {
+                final CWorldObject obj = nearby.get(index);
+                if (_destroyed) {
+                    return;
+                }
+                if (obj == null
+                        || obj.getMapId() != getMapId()
+                        || obj.getX() != getX()
+                        || obj.getY() != getY()) {
                     continue;
                 }
 
-                if (pc.getZoneType() == 1) {
-                    int castleId = CCastleLocation.getCastleIdByArea(pc);
-                    if (castleId <= 0 || !CCastleSiegeManager.getInstance().isNowWar(castleId)) {
+                if (obj instanceof User) {
+                    User pc = (User) obj;
+                    if (pc.isDead()) {
                         continue;
                     }
+
+                    if (pc.getZoneType() == 1) {
+                        int castleId = CCastleLocation.getCastleIdByArea(pc);
+                        if (castleId <= 0 || !CCastleSiegeManager.getInstance().isNowWar(castleId)) {
+                            continue;
+                        }
+                    }
+
+                    final int damage = CSkillEffect_i_m_attack.calcFireWallDamage(CSkillDB.getInstance(), pc);
+                    if (damage > 0) pc.receiveDamageWithMotion(this, damage, true);
+
+                } else if (obj instanceof CMonster) {
+                    CMonster mob = (CMonster) obj;
+                    if (mob.isDead() || mob.getHiddenStatus() != HIDDEN_STATUS_NONE) {
+                        continue;
+                    }
+
+                    final int damage = CSkillEffect_i_m_attack.calcFireWallDamage(CSkillDB.getInstance(), mob);
+                    if (damage > 0) mob.receiveDamageWithMotion(this, damage);
                 }
-
-                final int damage = CSkillEffect_i_m_attack.calcFireWallDamage(CSkillDB.getInstance(), pc);
-                if (damage > 0) pc.receiveDamageWithMotion(this, damage, true);
-
-            } else if (obj instanceof CMonster) {
-                CMonster mob = (CMonster) obj;
-                if (mob.isDead() || mob.getHiddenStatus() != HIDDEN_STATUS_NONE) {
-                    continue;
-                }
-
-                final int damage = CSkillEffect_i_m_attack.calcFireWallDamage(CSkillDB.getInstance(), mob);
-                if (damage > 0) mob.receiveDamageWithMotion(this, damage);
             }
+        } finally {
+            grid.releaseNearby(nearby);
         }
     }
 

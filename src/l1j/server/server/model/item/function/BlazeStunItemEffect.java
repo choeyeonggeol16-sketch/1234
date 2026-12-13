@@ -8,6 +8,7 @@ import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.action.CCreatureController;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.CSkillUse;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
@@ -17,7 +18,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.model.world.effect.CEffectSpawn;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.utils.eKind;
 
@@ -106,12 +106,12 @@ final class BlazeStunItemEffect {
                             }
                             int 요정 = (int)((double)엘븐스트라이크시간 * Config.리버레이션절감);
                             if (member.hasSkillEffect(CSkillId.리버레이션)) {
-                                CEffectSpawn.getInstance().spawnEffect(460000353, 요정, member.getX(), member.getY(), member.getMapId());
+                                CCreatureController.ActionBroadcastSkillUse(member, 460000353, 요정);
                                 member.setSkillEffect(CSkillId.SHOCK_STUN, 요정);
                                 SC_Paralysis.send(member, SC_Paralysis.TYPE_STUN, true);
                                 pc.setSkillEffect(CSkillId.엘븐스트라이크대기, 15 * 1000);
                             } else {
-                                CEffectSpawn.getInstance().spawnEffect(460000353, 엘븐스트라이크시간, member.getX(), member.getY(), member.getMapId());
+                                CCreatureController.ActionBroadcastSkillUse(member, 460000353, 엘븐스트라이크시간);
                                 member.setSkillEffect(CSkillId.SHOCK_STUN, 엘븐스트라이크시간);
                                 pc.setSkillEffect(CSkillId.엘븐스트라이크대기, 15 * 1000);
                             }
@@ -130,11 +130,11 @@ final class BlazeStunItemEffect {
                             }
                             int 요정 = (int)((double)엘븐스트라이크시간 * Config.리버레이션절감);
                             if (member.hasSkillEffect(CSkillId.리버레이션)) {
-                                CEffectSpawn.getInstance().spawnEffect(460000353, 요정, member.getX(), member.getY(), member.getMapId());
+                                CCreatureController.ActionBroadcastSkillUse(member, 460000353, 요정);
                                 member.setSkillEffect(CSkillId.SHOCK_STUN, 요정);
                                 pc.setSkillEffect(CSkillId.엘븐스트라이크대기, 15 * 1000);
                             } else {
-                                CEffectSpawn.getInstance().spawnEffect(460000353, 엘븐스트라이크시간, member.getX(), member.getY(), member.getMapId());
+                                CCreatureController.ActionBroadcastSkillUse(member, 460000353, 엘븐스트라이크시간);
                                 member.setSkillEffect(CSkillId.SHOCK_STUN, 엘븐스트라이크시간);
                                 pc.setSkillEffect(CSkillId.엘븐스트라이크대기, 15 * 1000);
                             }

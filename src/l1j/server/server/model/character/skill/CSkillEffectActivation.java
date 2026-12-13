@@ -25,6 +25,7 @@ import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CSummon;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.action.CActiveMultiHit;
+import l1j.server.server.model.character.action.CCreatureController;
 import l1j.server.server.model.character.effect.paralysis.CurseParalysis;
 import l1j.server.server.model.character.effect.poison.DamagePoison;
 import l1j.server.server.model.character.effect.poison.ParalysisPoison;
@@ -73,7 +74,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_TrueTargetNew;
 import l1j.server.server.model.network.core.sc.packet.SC_UseAttackSkill;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.npc.ai.NpcEventFactory;
-import l1j.server.server.model.world.effect.CEffectSpawn;
 import l1j.server.server.model.world.siege.CCastleSiegeManager;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI.eDurationShowType;
@@ -477,11 +477,6 @@ CSharedBroadcast.sendRecipient(targetShared,pri);
 	    return HandlerResult.HANDLED;
 	}
 
-	private static void spawnEffectAtTarget(final CCreature target, final int effectId, final int durationMs) {
-		if (target == null) return;
-		CEffectSpawn.getInstance().spawnEffect(effectId, durationMs, target.getX(), target.getY(), target.getMapId());
-	}
-
 	private static boolean admitNpcControl(CSkillUse cast, CNPC npc, int durationMs) {
 		final int resolved = DurationResolver.INSTANCE.resolveDurationMs(cast);
 		final int duration = resolved > 0 ? resolved : durationMs;
@@ -491,7 +486,7 @@ CSharedBroadcast.sendRecipient(targetShared,pri);
 	private static HandlerResult applyStunLikeEffect(CSkillUse cast, CCreature target, int durationMs, int effectId) {
 		if (target instanceof CNPC npc && !admitNpcControl(cast, npc, durationMs))
 			return HandlerResult.CONTINUE;
-		spawnEffectAtTarget(target, effectId, durationMs);
+		CCreatureController.ActionBroadcastSkillUse(target, effectId, durationMs);
 		if (target instanceof User pc) SC_Paralysis.send(pc, SC_Paralysis.TYPE_STUN, true);
 		return HandlerResult.HANDLED;
 	}
@@ -537,7 +532,7 @@ CSharedBroadcast.sendRecipient(targetShared,pri);
                     ? HandlerResult.HANDLED_WITHOUT_TIMER : HandlerResult.CONTINUE;
         }
         if (target instanceof CNPC npc && npc.trySetSkillEffect(skillId, duration)) {
-            spawnEffectAtTarget(npc, 81162, duration);
+            CCreatureController.ActionBroadcastSkillUse(npc, 81162, duration);
         }
         return HandlerResult.HANDLED_WITHOUT_TIMER;
     }
@@ -546,7 +541,7 @@ CSharedBroadcast.sendRecipient(targetShared,pri);
             boolean partyMember) {
         if (pc.isDead() || pc.getCurrentHp() <= 0 || pc.isLogoutStarted()) return;
         pc.skillEffectSetFromOwner(skillId, duration);
-        spawnEffectAtTarget(pc, 81162, duration);
+        CCreatureController.ActionBroadcastSkillUse(pc, 81162, duration);
         SC_Paralysis.send(pc, SC_Paralysis.TYPE_STUN, true);
     }
 
@@ -1501,7 +1496,7 @@ CSharedBroadcast.sendRecipient(targetShared,pri);
 			int option, int gfx, boolean partyMember) {
 		if (durationMs <= 0 || pc.isDead()) return;
 		pc.skillEffectSetFromOwner(CSkillId.POWERRIP, durationMs);
-		spawnEffectAtTarget(pc, 9415, durationMs);
+		CCreatureController.ActionBroadcastSkillUse(pc, 9415, durationMs);
 		SC_Paralysis.send(pc, SC_Paralysis.TYPE_RIP, true);
 	}
 
@@ -1512,7 +1507,7 @@ CSharedBroadcast.sendRecipient(targetShared,pri);
 			pc.skillEffectRemoveFromOwner(CSkillId.DESPERADO, true);
 		pc.Desperadolevel = attackerLevel;
 		pc.skillEffectSetFromOwner(CSkillId.DESPERADO, durationMs);
-		spawnEffectAtTarget(pc, gfx, durationMs);
+		CCreatureController.ActionBroadcastSkillUse(pc, gfx, durationMs);
 		SC_Paralysis.send(pc, SC_Paralysis.TYPE_PERADO, true);
 	}
 
@@ -1520,7 +1515,7 @@ CSharedBroadcast.sendRecipient(targetShared,pri);
 			int option, int gfx, boolean partyMember) {
 		if (durationMs <= 0 || pc.isDead()) return;
 		pc.skillEffectSetFromOwner(CSkillId.STATUS_FREEZE, durationMs);
-		spawnEffectAtTarget(pc, 81182, durationMs);
+		CCreatureController.ActionBroadcastSkillUse(pc, 81182, durationMs);
 		sendSkillSoundOnce(pc, 4184);
 		SC_Paralysis.send(pc, SC_Paralysis.TYPE_BIND, true);
 	}
@@ -1544,7 +1539,7 @@ CSharedBroadcast.sendRecipient(targetShared,pri);
 			if (!npc.trySetSkillEffect(CSkillId.POWERRIP, dur)) {
 				throw new RejectedExecutionException("NPC POWERRIP admission exhausted");
 			}
-			spawnEffectAtTarget(target, 9415, dur);
+			CCreatureController.ActionBroadcastSkillUse(target, 9415, dur);
 			return HandlerResult.HANDLED;
 		}
 
@@ -2072,20 +2067,12 @@ CSharedBroadcast.sendRecipient(targetShared,pri);
 			return submitContextBuff(pc, CSkillId.DESPERADO, shockDur,
 					user.getLevel(), effectNpcId, null)
 					? HandlerResult.HANDLED_WITHOUT_TIMER : HandlerResult.CONTINUE;
-		} else if (target instanceof CMonster
-				|| target instanceof CSummon
-
-				|| target instanceof CPet) {
-
-			CNPC npc = (CNPC) target;
-			if (!npc.trySetSkillEffect(CSkillId.DESPERADO, shockDur)) {
-				throw new RejectedExecutionException("NPC DESPERADO admission exhausted");
-			}
-			spawnEffectAtTarget(target, effectNpcId, shockDur);
-		} else {
-			spawnEffectAtTarget(target, effectNpcId, shockDur);
 		}
-
+		if ((target instanceof CMonster || target instanceof CSummon || target instanceof CPet)
+				&& !((CNPC) target).trySetSkillEffect(CSkillId.DESPERADO, shockDur)) {
+			throw new RejectedExecutionException("NPC DESPERADO admission exhausted");
+		}
+		CCreatureController.ActionBroadcastSkillUse(target, effectNpcId, shockDur);
 		return HandlerResult.HANDLED;
 	}
 
@@ -2117,7 +2104,7 @@ CSharedBroadcast.sendRecipient(targetShared,pri);
 			if (!npc.trySetSkillEffect(CSkillId.STATUS_FREEZE, shockDur)) {
 				throw new RejectedExecutionException("NPC STATUS_FREEZE admission exhausted");
 			}
-			spawnEffectAtTarget(cha, 81182, shockDur);
+			CCreatureController.ActionBroadcastSkillUse(cha, 81182, shockDur);
 			sendSkillSoundBroadcast(npc, 4184);
 			return HandlerResult.HANDLED;
 		}
@@ -2179,7 +2166,7 @@ CSharedBroadcast.sendRecipient(targetShared,pri);
 			if (!canFreezeNpc(npc) || npcDuration <= 0 || !npc.trySetSkillEffect(id, npcDuration))
 				return HandlerResult.HANDLED_WITHOUT_TIMER;
 		}
-		if (ice) spawnEffectAtTarget(target, 81168, visual > 0 ? visual : duration);
+		if (ice) CCreatureController.ActionBroadcastSkillUse(target, 81168, visual > 0 ? visual : duration);
 		sendFreeze(target);
 		return HandlerResult.HANDLED;
 	}
@@ -2588,7 +2575,7 @@ private static void sendIvenBuffIcon(final User pc, final int skillId, final int
 		if ((target instanceof CMonster || target instanceof CSummon
 				 || target instanceof CPet)
 				&& !admitNpcControl(su, (CNPC) target, duration)) return HandlerResult.CONTINUE;
-		CEffectSpawn.getInstance().spawnEffect(81162, effectDuration, target.getX(), target.getY(), target.getMapId());
+		CCreatureController.ActionBroadcastSkillUse(target, 81162, effectDuration);
 		if (target instanceof User pc) SC_Paralysis.send(pc, SC_Paralysis.TYPE_STUN, true);
 		return HandlerResult.HANDLED;
 	}

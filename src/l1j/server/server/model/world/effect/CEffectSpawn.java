@@ -6,7 +6,6 @@ import l1j.server.server.IdFactory;
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CEffect;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillDB;
@@ -17,16 +16,13 @@ import l1j.server.server.templates.CNPCClassConst;
 
 public class CEffectSpawn {
 
-    private static CEffectSpawn _instance;
+    private static final CEffectSpawn INSTANCE = new CEffectSpawn();
 
     private CEffectSpawn() {
     }
 
     public static CEffectSpawn getInstance() {
-        if (_instance == null) {
-            _instance = new CEffectSpawn();
-        }
-        return _instance;
+        return INSTANCE;
     }
 
     public CEffect spawnEffect(int npcid, int time, int locX, int locY, short mapId) {
@@ -132,16 +128,18 @@ public class CEffectSpawn {
                 break;
             }
 
-            for (CWorldObject obj : CWorld.getInstance().getClusterGrid().queryNearby(effect, 0)) {
-                if (obj instanceof CEffect && obj != effect) {
-                    CEffect npc = (CEffect) obj;
-                    if (npc.getNpcTemplate().get_npcId() == 81157
-                            && npc.getMapId() == effect.getMapId()
-                            && npc.getX() == x
-                            && npc.getY() == y) {
-                        npc.deleteMe();
+            final var grid = CWorld.getInstance().getClusterGrid();
+            final var nearby = grid.borrowNearby(effect, 0);
+            try {
+                for (int index = 0; index < nearby.size(); index++) {
+                    if (nearby.get(index) instanceof CEffect other && other != effect
+                            && other.getNpcId() == 81157 && other.getMapId() == effect.getMapId()
+                            && other.getX() == x && other.getY() == y) {
+                        other.deleteMe();
                     }
                 }
+            } finally {
+                grid.releaseNearby(nearby);
             }
             if (targetX == x && targetY == y) {
                 break;

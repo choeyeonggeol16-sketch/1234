@@ -19,6 +19,7 @@ import l1j.server.server.model.CWorld;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.character.ItemSkill.Doll.MagicDollCombatProcs;
 import l1j.server.server.model.character.TileOccupancy.TileOccupancyNpc;
+import l1j.server.server.model.character.action.CCreatureController;
 import l1j.server.server.model.character.combat.CItemTriggerSkills;
 import l1j.server.server.model.character.combat.attack.CEnchantedWeaponMagic;
 import l1j.server.server.model.character.combat.attack.CWeaponProcHit;
@@ -57,7 +58,6 @@ import l1j.server.server.model.npc.spawn.boss.CBossNpcMakerDB;
 import l1j.server.server.model.world.CWorldWork;
 import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.world.door.CDoorDB;
-import l1j.server.server.model.world.effect.CEffectSpawn;
 import l1j.server.server.packets.Protocol.MainServer.PlaySupport.PlaySupport2019;
 import l1j.server.server.shared.CObjectType;
 import l1j.server.server.shared.GameRandom;
@@ -725,7 +725,7 @@ public class CMonster extends CNPC {
                 && Pearl.getCurrentHp() > 0) {
             Pap.applyNpcHpDelta(3000);
             SC_SkillSound.broadcast(Pearl, Pearl.getId(), 233);
-            CEffectSpawn.getInstance().spawnEffect(900055, 1 * 1000, Pap.getX(), Pap.getY(), Pap.getMapId());
+            CCreatureController.ActionBroadcastSkillUse(Pap, 900055, 1 * 1000);
         } else if (Pap != null && Pap.getCurrentHp() > 0 && Pearl.getNpcTemplate().get_gfxid() == 7805
                 && Pearl.getCurrentHp() > 0) {
             Pap.setMoveSpeed(1);

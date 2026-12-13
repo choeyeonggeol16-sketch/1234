@@ -7,10 +7,10 @@ import l1j.server.Config;
 import l1j.server.server.ActionCodes;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.Instance.CEffect;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.action.CCreatureController;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.core.sc.packet.SC_AttackPacket;
@@ -20,7 +20,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.model.world.effect.CEffectSpawn;
 import l1j.server.server.shared.GameRandom;
 
 final class ShadowBindingItemEffect {
@@ -91,10 +90,10 @@ final class ShadowBindingItemEffect {
                             int 요정 = (int)((double)Config.쉐도우제약 * Config.리버레이션절감);
                             if (member.hasSkillEffect(CSkillId.리버레이션)) {
                                 member.setSkillEffect(STATUS_FREEZE, 요정);
-                                CEffectSpawn.getInstance().spawnEffect(771162, 요정, member.getX(), member.getY(), member.getMapId());
+                                CCreatureController.ActionBroadcastSkillUse(member, 771162, 요정);
                             } else {
                                 member.setSkillEffect(STATUS_FREEZE, Config.쉐도우제약);
-                                CEffectSpawn.getInstance().spawnEffect(771162, Config.쉐도우제약, member.getX(), member.getY(), member.getMapId());
+                                CCreatureController.ActionBroadcastSkillUse(member, 771162, Config.쉐도우제약);
                             }
                             SC_Paralysis.send(member, SC_Paralysis.TYPE_BIND, true);
                         } else {
@@ -111,10 +110,10 @@ final class ShadowBindingItemEffect {
                             int 요정 = (int)((double)Config.쉐도우제약 * Config.리버레이션절감);
                             if (member.hasSkillEffect(CSkillId.리버레이션)) {
                                 member.setSkillEffect(STATUS_FREEZE, 요정);
-                                CEffectSpawn.getInstance().spawnEffect(771162, 요정, member.getX(), member.getY(), member.getMapId());
+                                CCreatureController.ActionBroadcastSkillUse(member, 771162, 요정);
                             } else {
                                 member.setSkillEffect(STATUS_FREEZE, Config.쉐도우제약);
-                                CEffectSpawn.getInstance().spawnEffect(771162, Config.쉐도우제약, member.getX(), member.getY(), member.getMapId());
+                                CCreatureController.ActionBroadcastSkillUse(member, 771162, Config.쉐도우제약);
                             }
                             SC_Paralysis.send(member, SC_Paralysis.TYPE_BIND, true);
                         } else {
@@ -168,8 +167,6 @@ final class ShadowBindingItemEffect {
                     pc.TeleportToLocation(member1.getX(), member1.getY(), member1.getMapId(), pc.getHeading(), 169, false, false);
                     SC_EffectLocation.send(pc, pc.getX(), pc.getY(), 2235);
                     SC_EffectLocation.broadcast(pc, pc.getX(), pc.getY(), 2235);
-                    SC_SkillSound.send(member1, member1.getId(), 12531);
-                    SC_SkillSound.broadcast(member1, member1.getId(), 12531);
                     pc.setCurrentMp(pc.getCurrentMp() - 15);
                     pc.setSkillEffect(CSkillId.쉐도우대기, Config.쉐도우대기 * 1000);
                     int qq = Config.쉐도우몬스터;
@@ -177,9 +174,9 @@ final class ShadowBindingItemEffect {
                     if (랜덤1 <= qq) {
                         member1.setSkillEffect(STATUS_FREEZE, Config.쉐도우제약);
                         SC_Paralysis.send(member1, SC_Paralysis.TYPE_BIND, true);
-                        @SuppressWarnings("unused")
-                        CEffect eff12 = CEffectSpawn.getInstance().spawnEffect(771162, Config.쉐도우제약, member1.getX(), member1.getY(), member1.getMapId());
+                        CCreatureController.ActionBroadcastSkillUse(member1, 771162, Config.쉐도우제약);
                     } else {
+                        SC_SkillSound.broadcast(member1, member1.getId(), 12531);
                     }
                     if (pc.isGm()) {
                         pc.sendPackets("제약: 확률[" + 랜덤1 + "]  확률범위[1~" + Config.쉐도우몬스터 + "]");

@@ -14,6 +14,7 @@ import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CSummon;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.action.CCreatureController;
 import l1j.server.server.model.character.combat.attack.CAttackHelper;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.CSkillUse;
@@ -24,7 +25,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.model.world.effect.CEffectSpawn;
 import l1j.server.server.shared.GameRandom;
 
 final class ElvenStrikeItemEffect {
@@ -103,7 +103,7 @@ final class ElvenStrikeItemEffect {
                     if (againstNpc) {
                         if (몬스터 <= Config.엘븐스트라이크몬스터) {
                         member.setSkillEffect(STATUS_FREEZE, 엘븐스트라이크시간);
-                        CEffectSpawn.getInstance().spawnEffect(551162, 엘븐스트라이크시간, member.getX(), member.getY(), member.getMapId());
+                        CCreatureController.ActionBroadcastSkillUse(member, 551162, 엘븐스트라이크시간);
                         SC_Paralysis.send(member, SC_Paralysis.TYPE_BIND, true);
                     } else {
                         pc.sendPackets("마법 사용: 실패(성공하지 못함)");
@@ -122,10 +122,10 @@ final class ElvenStrikeItemEffect {
                             int 요정 = (int)((double)엘븐스트라이크시간 * Config.리버레이션절감);
                             if (member.hasSkillEffect(CSkillId.리버레이션)) {
                                 member.setSkillEffect(STATUS_FREEZE, 요정);
-                                CEffectSpawn.getInstance().spawnEffect(551162, 요정, member.getX(), member.getY(), member.getMapId());
+                                CCreatureController.ActionBroadcastSkillUse(member, 551162, 요정);
                             } else {
                                 member.setSkillEffect(STATUS_FREEZE, 엘븐스트라이크시간);
-                                CEffectSpawn.getInstance().spawnEffect(551162, 엘븐스트라이크시간, member.getX(), member.getY(), member.getMapId());
+                                CCreatureController.ActionBroadcastSkillUse(member, 551162, 엘븐스트라이크시간);
                             }
                             SC_Paralysis.send(member, SC_Paralysis.TYPE_BIND, true);
                         } else {

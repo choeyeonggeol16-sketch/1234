@@ -9,6 +9,7 @@ import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.action.CAttackAction;
+import l1j.server.server.model.character.action.CCreatureController;
 import l1j.server.server.model.character.effect.poison.DamagePoison;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.CSkillInfo;
@@ -22,7 +23,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
 import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.npc.ai.CNPCServer;
-import l1j.server.server.model.world.effect.CEffectSpawn;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.utils.GameUtils;
 
@@ -165,8 +165,7 @@ public final class CWeaponProcSpecial {
         }
         if (skill == CSkillId.STATUS_FREEZE) {
             if (target instanceof User pc) SC_Paralysis.send(pc, SC_Paralysis.TYPE_BIND, true);
-            CEffectSpawn.getInstance().spawnEffect(HOLD_GROUND_EFFECT, duration,
-                    target.getX(), target.getY(), target.getMapId());
+            CCreatureController.ActionBroadcastSkillUse(target, HOLD_GROUND_EFFECT, duration);
         }
         if (definition.effectId() > 0) SC_SkillSound.sendAndBroadcast(target, definition.effectId());
     }

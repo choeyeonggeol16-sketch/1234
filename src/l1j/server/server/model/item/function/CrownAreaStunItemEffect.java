@@ -13,15 +13,14 @@ import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.CSummon;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.action.CCreatureController;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillIconGFX;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.model.world.effect.CEffectSpawn;
 import l1j.server.server.shared.GameRandom;
 
 final class CrownAreaStunItemEffect {
@@ -75,11 +74,9 @@ final class CrownAreaStunItemEffect {
                         if ((pc.getClanid() > 0 && (pc.getClanid() == target.getClanid())) || target.isGm()) {
                         } else {
                             if (CCreatureSkillMod.CanReceiveCrownStun(target)) {
-                                CEffectSpawn.getInstance().spawnEffect(81162, _shockStunDuration, target.getX(), target.getY(), target.getMapId());
+                                CCreatureController.ActionBroadcastSkillUse(target, 81162, _shockStunDuration);
                                 SC_Paralysis.send(target, SC_Paralysis.TYPE_STUN, true);
                                 target.setSkillEffect(SHOCK_STUN, _shockStunDuration);
-                                SC_SkillSound.send(target, target.getId(), 15101);
-                                SC_SkillSound.broadcast(target, target.getId(), 15101);
                             }
                         }
                     } else if (obj instanceof CMonster || obj instanceof CSummon) {
@@ -87,9 +84,7 @@ final class CrownAreaStunItemEffect {
                         if (!targetnpc.trySetSkillEffect(SHOCK_STUN, _shockStunDuration)) {
                             throw new RejectedExecutionException("NPC SHOCK_STUN admission exhausted");
                         }
-                        CEffectSpawn.getInstance().spawnEffect(81162, _shockStunDuration, targetnpc.getX(),
-                                targetnpc.getY(), targetnpc.getMapId());
-                        SC_SkillSound.broadcast(targetnpc, obj.getId(), 15101);
+                        CCreatureController.ActionBroadcastSkillUse(targetnpc, 81162, _shockStunDuration);
                     }
                 }
             }

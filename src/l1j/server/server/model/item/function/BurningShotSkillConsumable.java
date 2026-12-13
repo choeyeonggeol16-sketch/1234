@@ -4,8 +4,8 @@ package l1j.server.server.model.item.function;
 import static l1j.server.server.model.character.skill.CSkillId.STATUS_FREEZE;
 
 import l1j.server.Config;
-import l1j.server.server.model.Instance.CEffect;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.action.CCreatureController;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.CSkillUse;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
@@ -14,7 +14,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_MpUpdate;
 import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.model.world.effect.CEffectSpawn;
 
 final class BurningShotSkillConsumable {
     private BurningShotSkillConsumable() {}
@@ -51,7 +50,7 @@ final class BurningShotSkillConsumable {
                         SC_SkillSound.send(pc, pc.getId(), 10909);
                         SC_SkillSound.broadcast(pc, pc.getId(), 10909);
                         pc.applySkillModifierFromOwner(CSkillId.버닝샷, 0);
-                        CEffect eff1 = CEffectSpawn.getInstance().spawnEffect(881162, Config.버닝샷 * 1000, pc.getX(), pc.getY(), pc.getMapId());
+                        CCreatureController.ActionBroadcastSkillUse(pc, 881162, Config.버닝샷 * 1000);
                         SC_MpUpdate.send(pc, pc.getCurrentMp(), pc.getMaxMp());
                         pc.sendPackets("버닝샷: 기본 데미지 +" + A + "%,전체내성 +3,PVP대미지감소+8,   지속시간 동안 이동 및 귀환 불가, 활 사거리 감소");
                         CSkillUse.cast(pc, CSkillId.보조버프, pc.getId(), pc.getX(), pc.getY(), null, 0, CSkillUse.TYPE_SPELLSC);

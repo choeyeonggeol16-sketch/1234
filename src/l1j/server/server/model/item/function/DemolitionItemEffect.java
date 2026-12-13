@@ -9,6 +9,7 @@ import l1j.server.server.model.CWorld;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.action.CCreatureController;
 import l1j.server.server.model.character.effect.poison.DamagePoison;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
@@ -129,12 +130,12 @@ final class DemolitionItemEffect {
                         if (member.hasSkillEffect(CSkillId.리버레이션)) {
                             DamagePoison.doInfection(pc, member, 800, pc.getLevel() * 2 / Config.데몰리션대미지, true, 요정);
                             CEffectSpawn.getInstance().spawnEffect(9418, 요정, member.getX(), member.getY(), member.getMapId());
-                            CEffectSpawn.getInstance().spawnEffect(881162, 요정, member.getX(), member.getY(), member.getMapId());
+                            CCreatureController.ActionBroadcastSkillUse(member, 881162, 요정);
                             member.setSkillEffect(STATUS_FREEZE, 요정);
                         } else {
                             DamagePoison.doInfection(pc, member, 800, pc.getLevel() * 2 / Config.데몰리션대미지, true, 데몰리션시간);
                             CEffectSpawn.getInstance().spawnEffect(9418, 데몰리션시간, member.getX(), member.getY(), member.getMapId());
-                            CEffectSpawn.getInstance().spawnEffect(881162, 데몰리션시간, member.getX(), member.getY(), member.getMapId());
+                            CCreatureController.ActionBroadcastSkillUse(member, 881162, 데몰리션시간);
                             member.setSkillEffect(STATUS_FREEZE, 데몰리션시간);
                         }
                     } else {
