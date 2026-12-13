@@ -107,7 +107,7 @@ public final class BossTeleportInvites {
             final Invitation current = pc.bossTeleportInvitation();
             if (current != null && current.isFor(session, stamp) && !current.spawn.expired(now)) return;
             final Invitation next = new Invitation(spawn, session, stamp);
-            if (!pc.replaceBossTeleportInvitation(current, next)) return;
+            if (!install(pc, current, next)) return;
             try {
                 next.delivered = send(question, pc, session);
             } finally {
@@ -116,12 +116,30 @@ public final class BossTeleportInvites {
         }
     }
 
+    private static boolean install(User pc, Invitation current, Invitation next) {
+        if (pc.replaceBossTeleportInvitation(current, next)) return true;
+        // The heartbeat can clear an expired offer between the read and CAS.
+        // Retry only an empty slot, while still owning the same session.
+        return current != null && current.spawn.expired(System.nanoTime())
+                && eligible(pc, next.session, next.sessionStamp)
+                && pc.replaceBossTeleportInvitation(null, next);
+    }
+
     private static boolean send(CAsyncSendConstBuffer buffer, User pc, CUserSocket session) {
         try {
             return buffer.sendBestEffort(session, pc.getId());
         } catch (RuntimeException failure) {
             LOG.log(Level.FINE, "Boss teleport notice could not be sent", failure);
             return false;
+        }
+    }
+
+    /** Reuse the character heartbeat for unanswered offers. A newer offer may
+     * replace the expired one while the controller is reading its deadline. */
+    public static void expirePending(User pc) {
+        final Invitation pending = pc.bossTeleportInvitation();
+        if (pending != null && pending.spawn.expired(System.nanoTime())) {
+            pc.replaceBossTeleportInvitation(pending, null);
         }
     }
 

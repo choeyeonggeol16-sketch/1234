@@ -1620,12 +1620,13 @@ public class User extends CCreature {
 		} catch (Exception e) {
 		}
 		if (!(noPlayerCK || noPlayerck2)) {
-
+			// The UI queue may outlive this character. Capture only the name.
+			final String departingName = getName();
 			SwingUtilities.invokeLater(() -> {
 				try {
 					chocco.count -= 1;
 					chocco.label2.setText(" " + chocco.count);
-					chocco.userlist.remove(getName());
+					chocco.userlist.remove(departingName);
 				} catch (Throwable ignore) {}
 			});
 

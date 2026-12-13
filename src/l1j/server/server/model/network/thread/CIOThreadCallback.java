@@ -32,6 +32,7 @@ import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CNpcMaker;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.CPledge;
+import l1j.server.server.model.npc.spawn.boss.BossTeleportInvites;
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.character.action.CCreatureController;
@@ -1338,6 +1339,7 @@ public final class CIOThreadCallback {
 
 		/** User::TimerExpired-style heartbeat, dispatched by the existing CIO owner. */
 		private void TimerExpired(User pc) {
+			BossTeleportInvites.expirePending(pc);
 			try {
 				try {
 					pc.getRegenController().TimerExpired();
