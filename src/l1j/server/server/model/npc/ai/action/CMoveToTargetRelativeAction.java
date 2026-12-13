@@ -126,6 +126,13 @@ public final class CMoveToTargetRelativeAction {
     static boolean GetMeleeAttackPosition(
             final CMonster monster,
             final CCreature target) {
+        return GetMeleeAttackPosition(monster, target, null);
+    }
+
+    static boolean GetMeleeAttackPosition(
+            final CMonster monster,
+            final CCreature target,
+            final PathFinder scannedRoute) {
 
         if (monster.getMap() == null) {
             return false;
@@ -145,6 +152,7 @@ public final class CMoveToTargetRelativeAction {
         for (int h = 0; h < 8; h++) {
             final int x = tx + DX[h];
             final int y = ty + DY[h];
+            if (scannedRoute != null && scannedRoute.bodyRouteDistanceTo(x, y) <= 0) continue;
             if (CMoveToTargetActionBase.isUsableMeleeSlot(target, x, y)
                     && !CMoveToTargetRelativeAction.rejectedMeleeAttackPosition(
                             monster, target, x, y, nowMs)
@@ -156,8 +164,10 @@ public final class CMoveToTargetRelativeAction {
             return false;
         }
 
-        final PathFinder pathFinder = AstarProvider.get();
-        pathFinder.scanBodyRouteToMeleeRing(monster, tx, ty, openSlotMask);
+        final PathFinder pathFinder = scannedRoute != null ? scannedRoute : AstarProvider.get();
+        if (scannedRoute == null) {
+            pathFinder.scanBodyRouteToMeleeRing(monster, tx, ty, openSlotMask);
+        }
         final boolean recovering = CNpcController.currentAction(monster)
                 == CNpcController.ACTION_MOVE_AROUND_NATIVE
                 && monster._desireBlockedAttackTargetId == target.getId();

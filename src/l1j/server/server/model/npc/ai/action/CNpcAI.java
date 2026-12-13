@@ -85,7 +85,10 @@ public final class CNpcAI {
                 return -1L;
             }
 
-            if (nowMs < npc._nextAllowedTickMs) {
+            if (nowMs < npc._nextAllowedTickMs
+                    && !(npc instanceof CMonster monster && monster.canStartInitialChase()
+                        && CCreatureSkillMod.CanMoveNpc(npc)
+                        && CDesirePQ.topState(monster, nowMs) == CDesirePQ.PS_ATTACK)) {
                 return npc._nextAllowedTickMs;
             }
 

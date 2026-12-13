@@ -468,6 +468,7 @@ public class CNPC extends CCreature {
         _aiBlockedTargetId = 0;
         _aiBlockedType = 0;
         _nextAllowedTickMs = now + 1000L;
+        if (this instanceof CMonster monster) monster.recordAiStart(_nextAllowedTickMs);
         _aiEngineDeadlineMs = _nextAllowedTickMs;
         CNPCServer.getInstance().register(this);
     }

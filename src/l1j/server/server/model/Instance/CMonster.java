@@ -87,6 +87,9 @@ public class CMonster extends CNPC {
 
     public final long _desireCreatedAtMs = System.currentTimeMillis();
 
+    private long _initialAiDeadlineMs;
+    private boolean _firstChaseStepPending = true;
+
     public int _desireMoveAroundCounter = -1;
 
     public long _desireMoveAroundDecisionAtMs = 0L;
@@ -168,6 +171,30 @@ public class CMonster extends CNPC {
 			}
 		}
 	}
+
+    final void recordAiStart(long deadlineMs) {
+        _initialAiDeadlineMs = _initialAiDeadlineMs == 0L ? deadlineMs : -1L;
+    }
+
+    public final boolean canStartInitialChase() {
+        if (_initialAiDeadlineMs <= 0L || _initialAiDeadlineMs != _nextAllowedTickMs
+                || !isMovable() || !isActionable()) return false;
+        final CCreature target = getTarget();
+        return target != null && !target.isDead() && target.getCurrentHp() > 0
+                && target.getMapId() == getMapId() && canSeeCombatTarget(target)
+                && !isAttackPosition(target, getAttackRange());
+    }
+
+    public final boolean isInitialChaseWindow() {
+        return _initialAiDeadlineMs > 0L && System.currentTimeMillis() < _initialAiDeadlineMs;
+    }
+
+    public final void applyFirstChaseDelay() {
+        if (!_firstChaseStepPending) return;
+        _firstChaseStepPending = false;
+        _initialAiDeadlineMs = -1L;
+        setSleepTime(Math.max(1_000L, getSleepTime()));
+    }
 
 	@Override
 	public void onNpcAI() {

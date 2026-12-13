@@ -109,16 +109,9 @@ public final class CNpcMoveToTargetAction {
 
         final int actionGeneration = creature.npcActionGeneration();
 
-        boolean lostReservedSlot = false;
         if (creature instanceof CMonster monster
                 && target != null && creature.getTarget() == target) {
-            final boolean hadSlot = monster._desireResumeAttackPos != 0
-                    && monster._desireResumeAttackTargetId == target.getId()
-                    && monster._desireResumeAttackTerrain == monster.getMap()
-                    && monster._desireResumeAttackTargetPos
-                        == (((target.getX() & 0xffff) << 16) | (target.getY() & 0xffff));
             discardObsoleteAttackSlot(monster, target);
-            lostReservedSlot = hadSlot && monster._desireResumeAttackPos == 0;
         }
 
         if (target == null || creature.isDead()
@@ -143,14 +136,12 @@ public final class CNpcMoveToTargetAction {
             return CNpcController.RESULT_INVALID;
         }
 
-        if (lostReservedSlot && creature instanceof CMonster monster)
-            return reblockReservedChase(monster, target, actionGeneration, false);
-
         if (creature instanceof CMonster) {
             CDesirePQ.boostExecutedAttack((CMonster) creature, target);
         }
 
-        if (tryCombatAbility
+        final boolean openingStep = creature instanceof CMonster monster && monster.isInitialChaseWindow();
+        if (tryCombatAbility && !openingStep
                 && CNpcAttackAction.tryCombatAbility(
                         creature,
                         target)) {
@@ -175,7 +166,7 @@ public final class CNpcMoveToTargetAction {
             return CNpcController.RESULT_RUNNING;
         }
 
-        if (CNpcMoveToTargetAction.tryMoveToTargetTeleport(
+        if (!openingStep && CNpcMoveToTargetAction.tryMoveToTargetTeleport(
                 creature,
                 target)) {
             return CNpcController.RESULT_RUNNING;
@@ -201,32 +192,9 @@ public final class CNpcMoveToTargetAction {
             final long passing = SetMoving.getPassingDestination(
                     monster, target, System.currentTimeMillis());
             if (passing != SetMoving.NO_POS) {
-                final int wx = SetMoving.unpackX(passing);
-                final int wy = SetMoving.unpackY(passing);
-                if (wx == monster.getX() && wy == monster.getY()) {
-                    SetMoving.clearPassingDestination(monster);
-                } else {
-                    final int beforeX = monster.getX();
-                    final int beforeY = monster.getY();
-                    final byte code = SetMoving.tickToPoint(monster, wx, wy);
-                    if (monster.isDead() || monster.getTarget() != target
-                            || monster.npcActionGeneration() != actionGeneration
-                            || CNpcController.currentAction(monster) != expectedAction) {
-                        SetMoving.clearPassingDestination(monster);
-                        return CNpcController.RESULT_INVALID;
-                    }
-                    if (code == SetMoving.RUNNING) {
-                        if (beforeX != monster.getX() || beforeY != monster.getY()) {
-                            UpdateAttackLeaderRelated(monster, target);
-                        }
-                        return CNpcController.RESULT_RUNNING;
-                    }
-                    SetMoving.clearPassingDestination(monster);
-                    if (code != SetMoving.AT_DISTANCE) {
-                        CNpcController.sleep(monster, DYNAMIC_BLOCK_RETRY_MS);
-                        return CNpcController.RESULT_RUNNING;
-                    }
-                }
+                final byte result = stepPassingDestination(monster, target, actionGeneration,
+                        expectedAction, SetMoving.unpackX(passing), SetMoving.unpackY(passing));
+                if (result >= 0) return result;
             }
         }
 
@@ -250,6 +218,7 @@ public final class CNpcMoveToTargetAction {
                 && creature.npcActionGeneration() == actionGeneration
                 && CNpcController.currentAction(creature) == expectedAction) {
             final CMonster monster = (CMonster) creature;
+            monster.applyFirstChaseDelay();
             UpdateAttackLeaderRelated(monster, target);
             if (SetMoving.reportChaseStep(monster, target,
                     stepBeforeX, stepBeforeY, creature.getX(), creature.getY())) {
@@ -636,7 +605,34 @@ public final class CNpcMoveToTargetAction {
         }
         SetMoving.setPassingDestination(monster, target,
                 x, y, System.currentTimeMillis() + PASSING_INTENT_MS);
-        CNpcController.sleep(monster, 100L);
+        return stepPassingDestination(monster, target, generation, expectedAction, x, y);
+    }
+
+    private static byte stepPassingDestination(final CMonster monster, final CCreature target,
+            final int generation, final byte expectedAction, final int x, final int y) {
+        final int beforeX = monster.getX();
+        final int beforeY = monster.getY();
+        if (beforeX == x && beforeY == y) {
+            SetMoving.clearPassingDestination(monster);
+            return -1;
+        }
+        final byte code = SetMoving.tickToPoint(monster, x, y);
+        if (monster.isDead() || monster.getTarget() != target
+                || monster.npcActionGeneration() != generation
+                || CNpcController.currentAction(monster) != expectedAction) {
+            SetMoving.clearPassingDestination(monster);
+            return CNpcController.RESULT_INVALID;
+        }
+        if (code == SetMoving.RUNNING) {
+            if (beforeX != monster.getX() || beforeY != monster.getY()) {
+                monster.applyFirstChaseDelay();
+                UpdateAttackLeaderRelated(monster, target);
+            }
+            return CNpcController.RESULT_RUNNING;
+        }
+        SetMoving.clearPassingDestination(monster);
+        if (code == SetMoving.AT_DISTANCE) return -1;
+        CNpcController.sleep(monster, DYNAMIC_BLOCK_RETRY_MS);
         return CNpcController.RESULT_RUNNING;
     }
 
@@ -659,8 +655,7 @@ public final class CNpcMoveToTargetAction {
             final CCreature target,
             final int actionGeneration) {
 
-        final int packed =
-                monster._desireResumeAttackPos;
+        int packed = monster._desireResumeAttackPos;
 
         if (packed == 0
                 || monster._desireResumeAttackTargetId
@@ -675,10 +670,8 @@ public final class CNpcMoveToTargetAction {
             return -1;
         }
 
-        final int slotX =
-                (packed >>> 16) & 0xffff;
-        final int slotY =
-                packed & 0xffff;
+        int slotX = (packed >>> 16) & 0xffff;
+        int slotY = packed & 0xffff;
 
         if (monster._desireResumeAttackTerrain != monster.getMap()
                 || monster._desireResumeAttackTargetPos
@@ -691,7 +684,7 @@ public final class CNpcMoveToTargetAction {
                 || !CMoveToTargetActionBase.isUsableMeleeSlot(target, slotX, slotY)) {
 
             clearReservedAttackSlot(monster);
-            return reblockReservedChase(monster, target, actionGeneration, false);
+            return -1;
         }
 
         if (!COLLISION.reserveNpcMove(
@@ -702,20 +695,29 @@ public final class CNpcMoveToTargetAction {
                 RESERVED_SLOT_CLAIM_MS)) {
 
             clearReservedAttackSlot(monster);
-            return reblockReservedChase(monster, target, actionGeneration, false);
+            return -1;
         }
 
         final int oldX = monster.getX();
         final int oldY = monster.getY();
-        final byte move =
-                SetMoving.tickToReservedAttackSlot(
-                        monster,
-                        target,
-                        target.getX(),
-                        target.getY(),
-                        slotX,
-                        slotY,
-                        actionGeneration);
+        final int tx = target.getX();
+        final int ty = target.getY();
+        byte move = SetMoving.tickToReservedAttackSlot(
+                monster, target, tx, ty, slotX, slotY, actionGeneration);
+        if (move == SetMoving.DYNAMIC_BLOCKED
+                && monster.npcActionGeneration() == actionGeneration
+                && monster.getTarget() == target && monster._desireResumeAttackPos == packed
+                && monster.getX() == oldX && monster.getY() == oldY
+                && target.getX() == tx && target.getY() == ty) {
+            final PathFinder scannedRoute = AstarProvider.get();
+            if (CMoveToTargetRelativeAction.GetMeleeAttackPosition(monster, target, scannedRoute)) {
+                packed = monster._desireResumeAttackPos;
+                slotX = packed >>> 16;
+                slotY = packed & 0xffff;
+                move = SetMoving.tickToReservedAttackSlot(
+                        monster, target, tx, ty, slotX, slotY, actionGeneration, scannedRoute);
+            }
+        }
 
         final boolean stepped = oldX != monster.getX()
                 || oldY != monster.getY();

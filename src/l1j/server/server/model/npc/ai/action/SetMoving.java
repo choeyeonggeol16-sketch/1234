@@ -179,6 +179,15 @@ public final class SetMoving {
             final int slotY,
             final int generation) {
 
+        return tickToReservedAttackSlot(creature, target, targetX, targetY,
+                slotX, slotY, generation, null);
+    }
+
+    static byte tickToReservedAttackSlot(
+            final CNPC creature, final CCreature target,
+            final int targetX, final int targetY,
+            final int slotX, final int slotY,
+            final int generation, final PathFinder scannedRoute) {
         if (!reservedChaseStillCurrent(creature, target, targetX,
                 targetY, slotX, slotY, generation)) {
             return INVALID;
@@ -192,8 +201,8 @@ public final class SetMoving {
         if (CNpcController.currentAction(creature) != CNpcController.ACTION_MOVE_AROUND_NATIVE) {
             prepareMoveKey(creature, pointKey(creature.getMapId(), slotX, slotY));
         }
-        final PathFinder pathFinder = AstarProvider.get();
-        pathFinder.scanBodyRoute(creature, slotX, slotY, true);
+        final PathFinder pathFinder = scannedRoute != null ? scannedRoute : AstarProvider.get();
+        if (scannedRoute == null) pathFinder.scanBodyRoute(creature, slotX, slotY, true);
         final int heading = pathFinder.bodyRouteFirstHeadingTo(slotX, slotY);
         if (!reservedChaseStillCurrent(creature, target, targetX,
                 targetY, slotX, slotY, generation)) {
@@ -218,6 +227,12 @@ public final class SetMoving {
         if (!CNpcMoveAction.moveOneStep(creature, heading)) {
             CNpcController.sleep(creature, CALC_MID_MIN_MS);
             return RUNNING;
+        }
+        if (creature instanceof CMonster monster && monster.npcActionGeneration() == generation
+                && !monster.isDead() && monster.getTarget() == target
+                && monster.getMap() == monster._desireResumeAttackTerrain
+                && monster.getX() == sx + DX[heading] && monster.getY() == sy + DY[heading]) {
+            monster.applyFirstChaseDelay();
         }
         if (!reservedChaseStillCurrent(creature, target, targetX,
                 targetY, slotX, slotY, generation)) {
