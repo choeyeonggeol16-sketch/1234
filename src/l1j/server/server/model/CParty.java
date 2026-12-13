@@ -1,6 +1,7 @@
 package l1j.server.server.model;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.IntUnaryOperator;
@@ -64,7 +65,19 @@ public class CParty {
             this.leader = leader;
             players = new User[slots.length];
             for (int i = 0; i < slots.length; i++) players[i] = slots[i].player;
-            view = List.of(players);
+            // List.of stores at most two elements inline. For larger groups
+            // use a read-only view over the private, never-mutated array.
+            view = players.length <= 2 ? List.of(players)
+                    : Collections.unmodifiableList(Arrays.asList(players));
+        }
+
+        // A leader change publishes a new identity for outstanding operations,
+        // but the member order, sessions and mark slots stay the same.
+        private Roster(Roster current, User leader) {
+            this.leader = leader;
+            slots = current.slots;
+            players = current.players;
+            view = current.view;
         }
 
         int indexOf(User player) {
@@ -214,9 +227,19 @@ public class CParty {
                 party = new CParty();
                 added = new Roster(new Slot[] {new Slot(inviter), new Slot(replier)}, inviter);
                 party.SetRoutingType(partyType);
+                final int previousType = inviter.getPartyType();
                 inviter.setPartyType(partyType);
                 inviter.setParty(party);
                 replier.setParty(party);
+                // Logout can miss a not-yet-published party on either player.
+                // Once both references are visible, any later leave serializes
+                // on MEMBERSHIP and will observe the completed roster.
+                if (inviter.isLogoutStarted() || replier.isLogoutStarted()) {
+                    inviter.setParty(null);
+                    replier.setParty(null);
+                    inviter.setPartyType(previousType);
+                    return null;
+                }
                 party.roster = added;
             } else {
                 party = existing;
@@ -356,7 +379,7 @@ public class CParty {
         synchronized (MEMBERSHIP) {
             Roster current = roster;
             if (requester != current.leader || pc == null || current.indexOf(pc) < 0) return;
-            roster = changed = new Roster(current.slots, pc);
+            roster = changed = new Roster(current, pc);
         }
         if (roster == changed) {
             broadcastSnapshot(changed, SC_PARTY_MEMBER_LIST_CHANGE.encodeLeaderChange(pc.getName()));

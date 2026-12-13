@@ -30,6 +30,12 @@ public class CChatParty {
             added = Arrays.copyOf(current, current.length + 1);
             added[current.length] = pc;
             pc.setChatParty(this);
+            // Logout may already have looked for a party before this write.
+            // Do not publish the stale member or send a join notification.
+            if (pc.isLogoutStarted()) {
+                pc.setChatParty(null);
+                return;
+            }
             members = added;
         }
         CSharedBroadcast.sendWrittenArrayBestEffort(added, SC_ServerMessage.nativeWriter(424, pc.getName()));

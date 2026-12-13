@@ -387,7 +387,15 @@ public class CPledge {
         for (ClanMember member : members) {
             final User pc = FindOnlineMember(member);
             if (pc == null) continue;
-            if (online == null) online = new User[members.length];
+            if (online == null) {
+                // Use the online index only for sizing. A concurrent login or
+                // clan change must not truncate the roster-ordered snapshot.
+                final int candidates = members.length == 1 ? 1
+                        : CWorld.getInstance().getOnlineClanCandidateCount(getClanId());
+                online = new User[Math.clamp(candidates, 1, members.length)];
+            } else if (count == online.length) {
+                online = Arrays.copyOf(online, members.length);
+            }
             online[count++] = pc;
         }
         if (count == 0) return EMPTY_ONLINE;
