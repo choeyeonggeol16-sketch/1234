@@ -1864,7 +1864,7 @@ CSharedBroadcast.sendRecipient(targetShared,pri);
         sendRestatBuffNoti(pc, effect, duration, 2357, 10, 1084, 1084, 2200, false);
         SC_PacketBox.send(pc, SC_PacketBox.ER_UpDate, pc.getTotalER());
         SC_OwnCharStatus.send(pc);
-        if (gfx > 0) SC_SkillSound.broadcastFast(pc, pc.getId(), gfx);
+        if (gfx > 0) sendSkillSoundOnce(pc, gfx);
     }
 
     static HandlerResult castNpcDisease(CSkillUse su, CCreature target,

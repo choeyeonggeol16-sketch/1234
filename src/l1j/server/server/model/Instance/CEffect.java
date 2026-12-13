@@ -6,8 +6,6 @@ import l1j.server.server.model.CWorld;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.character.skill.CSkillDB;
 import l1j.server.server.model.character.skill.CSkillEffect_i_m_attack;
-import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
-import l1j.server.server.model.network.core.sc.packet.SC_RemoveObject;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.world.siege.CCastleSiegeManager;
 import l1j.server.server.templates.CNPCClassConst;
@@ -111,22 +109,7 @@ public class CEffect extends CNPC {
             final var inventory = getInventoryIfPresent();
             if (inventory != null) inventory.clearItems();
             allTargetClear();
-            CWorld.getInstance().removeVisibleObject(this);
-            CWorld.getInstance().removeObject(this);
-            try (var shared = new CAsyncSendConstBuffer(
-                    SC_RemoveObject.nativeWriter(getId()), Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-                try (var neighbors = CWorld.getInstance().GetNeighborUsers(this, -1)) {
-                    for (int index = 0; index < neighbors.size(); index++) {
-                        final User pc = neighbors.get(index);
-                        if (pc == null) continue;
-                        pc.removeKnownObject(this);
-                        final var client = pc.getNetConnection();
-                        if (client != null && client.isConnected() && client.isClientConnected()) {
-                            shared.send(client, pc.getId());
-                        }
-                    }
-                }
-            }
+            CWorld.getInstance().leaveAndRemoveObject(this);
         } finally {
             _master = null;
             removeAllKnownObjects();

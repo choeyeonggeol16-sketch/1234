@@ -9,7 +9,6 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.Config;
-import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CParty;
 import l1j.server.server.model.CWorld;
@@ -22,11 +21,9 @@ import l1j.server.server.model.character.skill.CNpcDeathExplosion;
 import l1j.server.server.model.character.skill.CSkillEffect_i_heal;
 import l1j.server.server.model.character.skill.CSkillInfo;
 import l1j.server.server.model.item.proc.CWeaponEnchantMagic.Definition;
-import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ChangeHeading;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.npc.CDoppelganger;
@@ -35,18 +32,10 @@ import l1j.server.server.model.world.effect.CEffectSpawn;
 public final class CCreatureController {
 
     public static void ActionBroadcastSkillUse(CCreature target, int effectId, int durationMs) {
-        if (target == null) return;
-        final var template = CObjectDB.GetNPC(effectId);
-        if (template == null) return;
-        final int gfx = template.get_gfxid();
-        if (gfx == 17235 || !"CEffect".equals(template.getImpl())
-                || !target.SetAbnormalVisualEffect(effectId, gfx, durationMs)) {
-            CEffectSpawn.getInstance().spawnEffect(effectId, durationMs,
-                    target.getX(), target.getY(), target.getMapId());
-            return;
-        }
-        CSharedBroadcast.BroadcastSkillEffect(target,
-                SC_SkillSound.nativeWriter(target.getId(), gfx));
+        if (target == null || durationMs <= 0 || !target.isPublishedIn(target.getMap())
+                || CWorld.getInstance().findObject(target.getId()) != target) return;
+        CEffectSpawn.getInstance().spawnEffect(effectId, durationMs,
+                target.getX(), target.getY(), target.getMapId());
     }
 
     public static final byte ACTION_NONE                = 0;

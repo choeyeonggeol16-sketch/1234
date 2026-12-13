@@ -316,11 +316,6 @@ public final class CSharedBroadcast {
 
     private static CAsyncSendConstBuffer sendWrittenOptionalTo(CAsyncSendConstBuffer shared,
             User pc, NativeWireWriter writer, CMap terrain, CWorldObject anchor, Integer teamId) {
-        return sendWrittenOptionalTo(shared, pc, writer, terrain, anchor, teamId, -1);
-    }
-
-    private static CAsyncSendConstBuffer sendWrittenOptionalTo(CAsyncSendConstBuffer shared,
-            User pc, NativeWireWriter writer, CMap terrain, CWorldObject anchor, Integer teamId, int radius) {
         final CUserSocket socket;
         final int recipient;
         try {
@@ -339,7 +334,7 @@ public final class CSharedBroadcast {
                 shared=first;
             }
             if (terrain == null && anchor == null) shared.sendBestEffort(socket, recipient);
-            else shared.sendScoped(socket, pc, terrain, anchor, radius, teamId, true);
+            else shared.sendScoped(socket, pc, terrain, anchor, -1, teamId, true);
         } catch(RuntimeException failure) {
             if(shared!=null && !shared.hasFrozenSource()) {
                 if(first!=null) {
@@ -484,11 +479,11 @@ public final class CSharedBroadcast {
     }
 
     public static void sendWrittenSelfAndVisibleBestEffort(CCreature anchor, NativeWireWriter writer) {
-        sendSelfAndVisible(anchor, writer, true, false);
+        sendSelfAndVisible(anchor, writer, true);
     }
 
     public static void sendWrittenSelfAndVisible(CCreature anchor, NativeWireWriter writer) {
-        sendSelfAndVisible(anchor, writer, false, false);
+        sendSelfAndVisible(anchor, writer, false);
     }
 
     private static CAsyncSendConstBuffer sendNeighbor(CAsyncSendConstBuffer shared, User pc,
@@ -497,52 +492,16 @@ public final class CSharedBroadcast {
                 : sendWrittenTo(shared, pc, writer, terrain, anchor, null);
     }
 
-    public static void BroadcastSkillEffect(CCreature target, NativeWireWriter writer) {
-        if (target == null || !target.isPublishedIn(target.getMap())
-                || CWorld.getInstance().findObject(target.getId()) != target) return;
-        sendSelfAndVisible(target, writer, true, true);
-    }
-
-    private static int effectRadius() {
-        final int range = Config.PC_RECOGNIZE_RANGE;
-        return range == -1 ? Point.SCREEN_RADIUS : range;
-    }
-
-    private static boolean canSeeEffect(User viewer, CCreature target, CMap terrain) {
-        return viewer != null && viewer.knownsObject(target) && viewer.canSeeObject(target)
-                && target.isPublishedIn(terrain)
-                && !(target instanceof User pc && pc.isGmInvis());
-    }
-
-    public static void SendSkillEffect(User viewer, CCreature target, NativeWireWriter writer) {
-        final CMap terrain = target.getMap();
-        if (!canSeeEffect(viewer, target, terrain)
-                || CWorld.getInstance().findObject(target.getId()) != target) return;
-        try {
-            closeOptional(sendWrittenOptionalTo(null, viewer, writer, terrain, target, null, effectRadius()));
-        } catch (UnavailableOptionalSource ignored) {
-        }
-    }
-
-    private static void sendSelfAndVisible(CCreature anchor, NativeWireWriter writer,
-            boolean optional, boolean knownOnly) {
+    private static void sendSelfAndVisible(CCreature anchor, NativeWireWriter writer, boolean optional) {
         if (anchor == null || writer == null) return;
         final CMap terrain = anchor.getMap();
         CAsyncSendConstBuffer shared = null;
         try {
             if (anchor instanceof User pc)
                 shared = sendNeighbor(shared, pc, writer, terrain, anchor, optional);
-            final int radius = knownOnly ? effectRadius() : -1;
-            try (var viewers = CWorld.getInstance().GetNeighborUsers(anchor, radius)) {
-                for (int i = 0; i < viewers.size(); i++) {
-                    final User viewer = viewers.get(i);
-                    if (knownOnly) {
-                        if (canSeeEffect(viewer, anchor, terrain))
-                            shared = sendWrittenOptionalTo(shared, viewer, writer, terrain, anchor, null, radius);
-                    } else {
-                        shared = sendNeighbor(shared, viewer, writer, terrain, anchor, optional);
-                    }
-                }
+            try (var viewers = CWorld.getInstance().GetNeighborUsers(anchor, -1)) {
+                for (int i = 0; i < viewers.size(); i++)
+                    shared = sendNeighbor(shared, viewers.get(i), writer, terrain, anchor, optional);
             }
         } catch (UnavailableOptionalSource invalid) {
             if (!optional) throw invalid;

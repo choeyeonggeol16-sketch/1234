@@ -7,7 +7,6 @@ import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.CEffect;
-import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillDB;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.map.CMap;
@@ -47,16 +46,6 @@ public class CEffectSpawn {
             if (!world.storeAndEnterWorldIfAbsent(effect)) return null;
             if (effect.isDestroyed() || world.findObject(effect.getId()) != effect) return null;
 
-            try (var neighbors = world.GetNeighborUsers(effect, -1)) {
-                for (int index = 0; index < neighbors.size(); index++) {
-                    final User pc = neighbors.get(index);
-                    if (pc != null && !effect.isDestroyed()) {
-                        effect.onPerceive(pc);
-                    }
-                }
-            }
-
-            if (effect.isDestroyed() || world.findObject(effect.getId()) != effect) return null;
             effect.startDamageTimer();
 
             if (template.get_gfxid() == 17235) {
