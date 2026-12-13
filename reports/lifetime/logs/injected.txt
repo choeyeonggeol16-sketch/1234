@@ -1,0 +1,46 @@
+== before / PetOfflineCheck ==
+java.util.concurrent.RejectedExecutionException: expected second admission refusal
+	at PetOfflineCheck.lambda$run$0(PetOfflineCheck.java:78)
+	at l1j.server.server.storage.cached.CCachedItem.Store(CCachedItem.java:9)
+	at l1j.server.server.model.Instance.CPet.do_drop_items(CPet.java:1519)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at PetOfflineCheck.drop(PetOfflineCheck.java:31)
+	at PetOfflineCheck.run(PetOfflineCheck.java:82)
+	at PetOfflineCheck.main(PetOfflineCheck.java:107)
+
+== after / OwnerRosterCheck ==
+Dec 13, 2026 3:34:54 PM l1j.server.server.model.Instance.User releaseOwnedActors
+WARNING: Logout follower cleanup failed 268435464
+java.lang.IllegalStateException: injected respawn failure
+	at OwnerRosterCheck$Escort.spawn(OwnerRosterCheck.java:38)
+	at l1j.server.server.model.Instance.CFollower.onOwnerLogout(CFollower.java:305)
+	at l1j.server.server.model.Instance.User.releaseOwnedActors(User.java:1612)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at OwnerRosterCheck.logoutActors(OwnerRosterCheck.java:62)
+	at OwnerRosterCheck.exercise(OwnerRosterCheck.java:82)
+	at OwnerRosterCheck.main(OwnerRosterCheck.java:137)
+
+== after / PetRetirementCheck ==
+Dec 13, 2026 3:34:45 PM l1j.server.server.model.Instance.CPet retryLootRemoval
+WARNING: Companion loot retry unavailable 570003
+
+== after / SummonCheck ==
+Dec 13, 2026 3:34:50 PM l1j.server.server.model.Instance.CSummon returnSummonItems
+WARNING: Summon return notification failed
+java.lang.IllegalStateException: injected notice error
+	at SummonCheck$Token.getLogName(SummonCheck.java:31)
+	at l1j.server.server.model.Instance.CSummon.returnSummonItems(CSummon.java:407)
+	at l1j.server.server.model.Instance.CSummon.returnToNature(CSummon.java:383)
+	at SummonCheck.exercise(SummonCheck.java:169)
+	at SummonCheck.main(SummonCheck.java:180)
+
+== after / DogRetirementCheck ==
+Dec 13, 2026 3:34:37 PM l1j.server.server.model.character.combat.arena.dogfight.game.DogFightGame dispose
+WARNING: Fighter cleanup failed 81000
+java.lang.IllegalStateException: injected
+	at DogRetirementCheck$Fighter.deleteMe(DogRetirementCheck.java:36)
+	at l1j.server.server.model.character.combat.arena.dogfight.game.DogFightGame.dispose(DogFightGame.java:301)
+	at DogRetirementCheck.exercise(DogRetirementCheck.java:110)
+	at DogRetirementCheck.main(DogRetirementCheck.java:41)

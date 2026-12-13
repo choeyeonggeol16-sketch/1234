@@ -1,0 +1,2 @@
+PASS javap -public 1642 public types and 20106 existing public members preserved
+PASS one explicit override of inherited CNPC method on CPet: public void pickupTargetItem(l1j.server.server.model.Instance.CItem);

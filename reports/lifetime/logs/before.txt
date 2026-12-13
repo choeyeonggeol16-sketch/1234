@@ -1,0 +1,72 @@
+== OwnerRosterCheck ==
+OBSERVATION respawnFailure=false worldFollowers=2 worldDolls=2 followerOwners=4
+OBSERVATION respawnFailure=true worldFollowers=4 worldDolls=2 followerOwners=4
+OBSERVATION staleRemovalKeptReplacement=false
+ALLOC targetDispatch bytes=960000 samples=[960000, 960000, 960000, 960000, 960000]
+OBSERVATION bulkSummonsRemaining=2
+PASS 2 owner cleanup scenarios, stale IDs, four target recipients and mass removal
+
+== RosterMapCheck ==
+OBSERVATION iterationAfterClear=0 entriesAfterClear=0
+PASS 120000 map operations vs HashMap, 30 controlled iterator mutations
+
+== PetTriggerCheck ==
+SIZE emptyTriggerFields bytes=64 petShallowBytes=1168
+OBSERVATION replacementOrphan=1
+SIZE clearedTriggerFields bytes=64 petShallowBytes=1168
+PASS pet duplicate identity, snapshot, individual removal and bulk retirement
+OBSERVATION concurrentOrphans=30
+OBSERVATION lateAccepted=1
+PASS pet 10 rounds x 4 publishers, one active identity per round
+
+== PetLootCheck ==
+OBSERVATION latePickupEntered=1 lateAIPayoutsAttempted=2
+PASS active pickup enters normal rights check, pending stack remains intact
+PASS owner receives both stacks in order, empty second pass
+OBSERVATION ordinaryReturnedWithLoot=1
+OBSERVATION fullBagToGround=0
+OBSERVATION groundRefusalReturnedWithLoot=1
+OBSERVATION groundRetryDelivered=0
+OBSERVATION partialReturnedWithLoot=1
+OBSERVATION orderedRetry=0
+PASS ordinary refusal retains failed row, retries never double credit
+PASS training refusal, failed ground and retry, one delivery
+
+== PetRetirementCheck ==
+OBSERVATION ownerUnsafeClear=1
+OBSERVATION ownerRetryQueued=0
+OBSERVATION ownerDelivered=1
+PASS owner retirement finished, old world identity released
+OBSERVATION groundUnsafeClear=1
+OBSERVATION groundRetryQueued=0
+OBSERVATION groundDelivered=0
+PASS ground retirement finished, old world identity released
+OBSERVATION shutdownUnsafeClear=1
+OBSERVATION shutdownRetryQueued=0
+OBSERVATION shutdownDelivered=1
+PASS shutdown retirement finished, old world identity released
+
+== PetOfflineCheck ==
+OBSERVATION offlineRemainingAfterRefusal=0
+OBSERVATION offlineRefusedStillRegistered=0
+OBSERVATION offlineAccepted=2
+OBSERVATION offlineMissing=1
+OBSERVATION offlineDuplicateAdmissions=0
+PASS offline submission counts, source ownership and world identities checked
+
+== SummonCheck ==
+OBSERVATION equipment-gate destroyed=true retained=false notices=1
+OBSERVATION transfer-incompatible destroyed=true transfer=[owner8] retained=0 discarded=[]
+OBSERVATION full-then-allowed destroyed=true transfer=[ground1, ground2] retained=0 discarded=[]
+OBSERVATION owner-refusal destroyed=true transfer=[owner1] retained=0 discarded=[2]
+OBSERVATION ground-refusal destroyed=true transfer=[owner1] retained=0 discarded=[2]
+OBSERVATION no-progress destroyed=true transfer=[owner1] retained=0 discarded=[2]
+OBSERVATION notice-failure destroyed=false transfer=[owner6] retained=1 discarded=[]
+PASS ordinary return, full inventory, empty source, mixed admission, refusal, transfer progress and removal
+
+== DogRetirementCheck ==
+OBSERVATION skippedAfterNotificationFailure=1
+OBSERVATION skippedAfterWorldRemovalFailure=1
+PASS failed world removal keeps retry path, then both fighters gone
+OBSERVATION roster=12 downCorners=1 callbacks=12
+PASS 2 matches, 3 corners each, partial elimination, countdown rejection, 12 world removals, repeat dispose
