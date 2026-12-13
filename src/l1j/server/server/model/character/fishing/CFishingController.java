@@ -58,9 +58,9 @@ public final class CFishingController {
     public void StartFishing(User pc, int fishX, int fishY, int itemObjectId) {
         if (!CheckFishingCondition(pc) || !fishingMap(pc)) return;
         final CItem rod = pc.getInventory().GetByServerID(itemObjectId);
-        final RodSpec spec = rod == null ? null : getRod(rod.getItemId());
+        final CFishingRodInfo spec = rod == null ? null : FindFishingRod(rod.getItemId());
         final int seconds = spec == null ? 0 : spec.seconds();
-        if (spec == null || seconds <= 0 || rod.getCount() <= 0 || !hasCharge(rod)
+        if (spec == null || seconds <= 0 || rod.getCount() <= 0 || !spec.hasCharge(rod)
                 || (!spec.baitless() && pc.getInventory().GetUnequippedItemAmount(BAIT_ITEM_ID) <= 0)) {
             SC_ServerMessage.send(pc, 1137);
             return;
@@ -166,7 +166,7 @@ public final class CFishingController {
             return nextDelayMs(pc, nowMs);
         }
 
-        final RodSpec spec = getRod(rod.getItemId());
+        final CFishingRodInfo spec = FindFishingRod(rod.getItemId());
         if (spec == null || spec.seconds() <= 0) {
             EndFishing(pc);
             return -1L;
@@ -177,11 +177,10 @@ public final class CFishingController {
         return pc.isItemTransferBusy() ? TICK_MS : nextDelayMs(pc, nowMillis());
     }
 
-    private void PrepareRodCycle(final User pc, final CItem rod, RodSpec spec) {
+    private void PrepareRodCycle(final User pc, final CItem rod, CFishingRodInfo spec) {
         final long generation = pc.getFishingGeneration();
         final long cycleTime = pc.getFishingTime();
         final int nextSeconds = spec.seconds();
-        final int mode = spec.mode();
         final int charge = rod.getChargeCount();
         final boolean exchange = spec.requiresCharge() && charge <= 0;
         final CItem bait = spec.baitless() ? null
@@ -191,12 +190,12 @@ public final class CFishingController {
             return;
         }
         final int slots = pc.getInventory().getSize() - (bait != null && bait.getCount() == 1 ? 1 : 0);
-        final int rolled = exchange ? 0 : rollFishingDrop(mode, spec.expType());
+        final int rolled = exchange ? 0 : spec.rollFishingDrop();
         final int drop = rolled != 0 && slots > FISHING_MAX_SLOTS ? DROP_FULL : rolled;
 
         final var experience = exchange ? CFishingExpReward.NONE : CFishingExpReward.Prepare(pc, spec, drop);
         if (spec.unlimited() && drop <= 0 && experience.credit() == 0) {
-            FinishRodCycle(pc, rod, generation, cycleTime, nextSeconds, mode, false, drop, null, experience);
+            FinishRodCycle(pc, rod, generation, cycleTime, nextSeconds, spec, false, drop, null, experience);
             return;
         }
 
@@ -232,7 +231,7 @@ public final class CFishingController {
                     SC_SystemMessage.send(pc, "낚시 보상을 저장하지 못했습니다.");
                 }
             });
-            final Runnable finish = () -> FinishRodCycle(pc, rod, generation, cycleTime, nextSeconds, mode,
+            final Runnable finish = () -> FinishRodCycle(pc, rod, generation, cycleTime, nextSeconds, spec,
                     exchange, drop, specialName, experience);
             if (experience.credit() > 0) {
                 tx.commitAfterInventoryRelease(() -> pc.publishCommittedExperience(experience.credit()), finish);
@@ -246,7 +245,7 @@ public final class CFishingController {
     }
 
     private void FinishRodCycle(User pc, CItem rod, long generation, long cycleTime,
-            int nextSeconds, int mode, boolean exchange, int drop, String specialName, CFishingExpReward experience) {
+            int nextSeconds, CFishingRodInfo spec, boolean exchange, int drop, String specialName, CFishingExpReward experience) {
         final boolean active = sameCycle(pc, rod, generation, cycleTime);
         if (exchange) {
             if (active) EndFishing(pc);
@@ -261,7 +260,7 @@ public final class CFishingController {
             else if (drop == 0) SC_ServerMessage.send(pc, 1136);
         }
         if (drop > 0) notifyFishingReward(pc, drop, specialName);
-        if (active && mode == MODE_NORMAL) SC_ServerMessage.send(pc, 1147);
+        if (active && spec.normal()) SC_ServerMessage.send(pc, 1147);
     }
 
     private static boolean sameCycle(User pc, CItem rod, long generation, long cycleTime) {
@@ -293,7 +292,7 @@ public final class CFishingController {
     public void CancelFishing(User pc, int message, boolean forceIcon) {
         if (pc == null || (!pc.isFishing() && pc._fishingRod == null)) return;
         final CItem rod = pc._fishingRod;
-        final RodSpec spec = rod == null ? null : getRod(rod.getItemId());
+        final CFishingRodInfo spec = rod == null ? null : FindFishingRod(rod.getItemId());
         pc.setFishing(false);
         CIOThreadCallback.getInstance().stopFishing(pc);
 

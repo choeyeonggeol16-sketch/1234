@@ -25,8 +25,8 @@ record CFishingExpReward(int level, int before, int credit, List<Runnable> effec
     private static final Logger LOG = Logger.getLogger(CFishingExpReward.class.getName());
     static final CFishingExpReward NONE = new CFishingExpReward(0, 0, 0, List.of());
 
-    static CFishingExpReward Prepare(User pc, RodSpec rod, int drop) {
-        final boolean growth = rod.mode() == 0;
+    static CFishingExpReward Prepare(User pc, CFishingRodInfo rod, int drop) {
+        final boolean growth = rod.growth();
         final byte kind = rod.expType();
         if (!growth && (drop <= 0 || (kind != EXP_ANCIENT_SILVER && kind != EXP_ANCIENT_GOLD))) return NONE;
 

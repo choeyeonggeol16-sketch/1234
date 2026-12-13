@@ -35,8 +35,8 @@ public final class CFishingDB {
                 };
                 final int min = rows.getInt(2), max = rows.getInt(3);
                 if (min > max) throw new SQLException("Invalid fishing experience range: " + min + "-" + max);
-                definitions.get(type).add(new FishingExperience(min, max,
-                        rows.getDouble(4), rows.getDouble(5), rows.getDouble(6)));
+                appendExperience(definitions.get(type), min, max,
+                        rows.getDouble(4), rows.getDouble(5), rows.getDouble(6));
             }
         } catch (SQLException failure) {
             LOG.log(Level.WARNING, "Fishing experience reload failed", failure);
@@ -46,6 +46,23 @@ public final class CFishingDB {
         for (int i = 0; i < loaded.length; i++) loaded[i] = definitions.get(i).toArray(FishingExperience[]::new);
         experience = loaded;
         return true;
+    }
+
+    // Only consecutive equal bands can be joined without changing the first
+    // matching row of an overlapping or out-of-order administrator table.
+    private static void appendExperience(List<FishingExperience> rates, int min, int max,
+            double base, double multiplier, double ainRatio) {
+        if (!rates.isEmpty()) {
+            final FishingExperience last = rates.getLast();
+            if ((long) last.maxLevel() + 1 == min
+                    && Double.compare(last.baseExp(), base) == 0
+                    && Double.compare(last.multiplier(), multiplier) == 0
+                    && Double.compare(last.ainRatio(), ainRatio) == 0) {
+                min = last.minLevel();
+                rates.removeLast();
+            }
+        }
+        rates.add(new FishingExperience(min, max, base, multiplier, ainRatio));
     }
 
     static FishingExperience getExperience(int type, int level) {
@@ -60,8 +77,30 @@ public final class CFishingDB {
     public static final int FISHING_MAX_SLOTS = 164;
     static final int BAIT_ITEM_ID = 41295;
 
-    record RodSpec(int id, int configuredTier, int fixedSeconds, boolean baitless, boolean unlimited,
-            int replacement, int mode, byte expType) {
+    record CFishingRodInfo(int id, int configuredTier, int fixedSeconds, boolean baitless, boolean unlimited,
+            int replacement, CFishingDistributionInfo distribution, byte expType) {
+        boolean growth() {
+            return expType == EXP_GROWN_UP || expType == EXP_HIGH_GROWN_UP;
+        }
+
+        boolean normal() {
+            return distribution == DROP_NORMAL;
+        }
+
+        boolean hasCharge(CItem rod) {
+            return !requiresCharge() || rod.getChargeCount() > 0;
+        }
+
+        int rollFishingDrop() {
+            if (growth() && Config.FISH_COMS) {
+                final int chance = GameRandom.nextInt(1, 1001);
+                final boolean grown = expType == EXP_GROWN_UP;
+                final int limit = grown ? Config.Fishchance1 : Config.Fishchance;
+                return selectSpecialDrop(grown, chance, limit);
+            }
+            return distribution.selectDrop(GameRandom.nextInt(1, 10001));
+        }
+
         int seconds() {
             return switch (configuredTier) {
                 case 1 -> Config.FISH_TIME1;
@@ -105,7 +144,6 @@ public final class CFishingDB {
     static final int DROP_MSG_17524 = 9;
     static final int DROP_SPECIAL = 10;
     static final int DROP_FULL = -1;
-    static final int MODE_NORMAL = 7;
 
     static final String[] DROP_MESSAGES = {
             "$15564",
@@ -120,94 +158,107 @@ public final class CFishingDB {
             "$17524"
     };
 
-    static final int[] DROP_ANCIENT_SILVER = {
-            6000, 41297, DROP_MSG_15565,
-            8000, 41296, DROP_MSG_15564,
-            8040, 49092, DROP_MSG_RED,
-            8070, 41298, DROP_MSG_15566,
-            8350, 41296, DROP_MSG_15564,
-            8351, 41298, DROP_MSG_15566,
-            8352, 41300, DROP_MSG_17523
+    // Distribution entries are pairs of exclusive upper bound and the same
+    // packed item/message value consumed by the L1 inventory receipt.
+    private static final class CFishingDistributionInfo {
+        private final int[] pairs;
+
+        private CFishingDistributionInfo(int... pairs) {
+            this.pairs = pairs;
+        }
+
+        int selectDrop(int chance) {
+            for (int i = 0; i < pairs.length; i += 2) {
+                if (chance < pairs[i]) return pairs[i + 1];
+            }
+            return 0;
+        }
+    }
+
+    private static int reward(int item, int message) {
+        return (item << 4) | message;
+    }
+
+    private static final CFishingDistributionInfo DROP_ANCIENT_SILVER = new CFishingDistributionInfo(
+            6000, reward(41297, DROP_MSG_15565),
+            8000, reward(41296, DROP_MSG_15564),
+            8040, reward(49092, DROP_MSG_RED),
+            8070, reward(41298, DROP_MSG_15566),
+            8350, reward(41296, DROP_MSG_15564),
+            8351, reward(41298, DROP_MSG_15566),
+            8352, reward(41300, DROP_MSG_17523));
+
+    private static final CFishingDistributionInfo DROP_ANCIENT_GOLD = new CFishingDistributionInfo(
+            6000, reward(41297, DROP_MSG_15565),
+            8000, reward(41296, DROP_MSG_15564),
+            8020, reward(49092, DROP_MSG_RED),
+            8050, reward(41298, DROP_MSG_15566),
+            8350, reward(41296, DROP_MSG_15564),
+            8351, reward(49092, DROP_MSG_RED),
+            8352, reward(41300, DROP_MSG_17523));
+
+    private static final CFishingDistributionInfo DROP_GROW = new CFishingDistributionInfo(
+            6000, reward(41296, DROP_MSG_15564),
+            8000, reward(41297, DROP_MSG_15565),
+            8020, reward(41298, DROP_MSG_15566),
+            10001, reward(41296, DROP_MSG_15564));
+
+    private static final CFishingDistributionInfo DROP_HIGH_GROW = new CFishingDistributionInfo(
+            6000, reward(41296, DROP_MSG_15564),
+            8000, reward(41297, DROP_MSG_15565),
+            8020, reward(41298, DROP_MSG_15566),
+            8350, reward(49093, DROP_MSG_20462),
+            8370, reward(41298, DROP_MSG_15566),
+            10001, reward(41296, DROP_MSG_15564));
+
+    private static final CFishingDistributionInfo DROP_FROG_OR_REEL_HIGH = new CFishingDistributionInfo(
+            6000, reward(41296, DROP_MSG_15564),
+            8000, reward(41297, DROP_MSG_15565),
+            8020, reward(41298, DROP_MSG_15566),
+            8350, reward(41301, DROP_MSG_15815),
+            8351, reward(41299, DROP_MSG_17521),
+            8352, reward(41300, DROP_MSG_17523));
+
+    private static final CFishingDistributionInfo DROP_REEL_SILVER = new CFishingDistributionInfo(
+            4000, reward(41296, DROP_MSG_15564),
+            8000, reward(41297, DROP_MSG_15565),
+            8040, reward(41298, DROP_MSG_15566),
+            8350, reward(41301, DROP_MSG_15815),
+            8352, reward(41299, DROP_MSG_17521),
+            8353, reward(41303, DROP_MSG_17522));
+
+    private static final CFishingDistributionInfo DROP_REEL_GOLD = new CFishingDistributionInfo(
+            3500, reward(41297, DROP_MSG_15565),
+            8000, reward(41296, DROP_MSG_15564),
+            8050, reward(41298, DROP_MSG_15566),
+            8350, reward(41301, DROP_MSG_15815),
+            8352, reward(41300, DROP_MSG_17523),
+            8354, reward(41304, DROP_MSG_17524));
+
+    private static final CFishingDistributionInfo DROP_NORMAL = new CFishingDistributionInfo(
+            4000, reward(41296, DROP_MSG_15564),
+            8000, reward(41297, DROP_MSG_15565),
+            8010, reward(41298, DROP_MSG_15566),
+            8350, reward(41301, DROP_MSG_15815));
+
+    private static final CFishingRodInfo[] RODS = {
+        new CFishingRodInfo(9991,    0,  80, false, false, 9993,  DROP_FROG_OR_REEL_HIGH, EXP_NONE),
+        new CFishingRodInfo(41293,   0, 240, false, false, 0, DROP_NORMAL, EXP_NONE),
+        new CFishingRodInfo(41294,   0,  80, false, false, 41293, DROP_FROG_OR_REEL_HIGH, EXP_NONE),
+        new CFishingRodInfo(41305,   0,  80, false, false, 41293, DROP_REEL_SILVER, EXP_NONE),
+        new CFishingRodInfo(41306,   0,  80, false, false, 41293, DROP_REEL_GOLD, EXP_NONE),
+        new CFishingRodInfo(87058,   0,  90, true,  false, 41293, DROP_ANCIENT_SILVER, EXP_ANCIENT_SILVER),
+        new CFishingRodInfo(87059,   0,  90, true,  false, 41293, DROP_ANCIENT_GOLD, EXP_ANCIENT_GOLD),
+        new CFishingRodInfo(600229,  1,   0, true,  false, 41293, DROP_GROW, EXP_GROWN_UP),
+        new CFishingRodInfo(4100293, 2,   0, true,  false, 41293, DROP_HIGH_GROW, EXP_HIGH_GROWN_UP),
+        new CFishingRodInfo(4200293, 2,   0, true,  true,  0,     DROP_HIGH_GROW, EXP_HIGH_GROWN_UP)
     };
 
-    static final int[] DROP_ANCIENT_GOLD = {
-            6000, 41297, DROP_MSG_15565,
-            8000, 41296, DROP_MSG_15564,
-            8020, 49092, DROP_MSG_RED,
-            8050, 41298, DROP_MSG_15566,
-            8350, 41296, DROP_MSG_15564,
-            8351, 49092, DROP_MSG_RED,
-            8352, 41300, DROP_MSG_17523
-    };
-
-    static final int[] DROP_GROW = {
-            6000, 41296, DROP_MSG_15564,
-            8000, 41297, DROP_MSG_15565,
-            8020, 41298, DROP_MSG_15566,
-            10001, 41296, DROP_MSG_15564
-    };
-
-    static final int[] DROP_HIGH_GROW = {
-            6000, 41296, DROP_MSG_15564,
-            8000, 41297, DROP_MSG_15565,
-            8020, 41298, DROP_MSG_15566,
-            8350, 49093, DROP_MSG_20462,
-            8370, 41298, DROP_MSG_15566,
-            10001, 41296, DROP_MSG_15564
-    };
-
-    static final int[] DROP_FROG_OR_REEL_HIGH = {
-            6000, 41296, DROP_MSG_15564,
-            8000, 41297, DROP_MSG_15565,
-            8020, 41298, DROP_MSG_15566,
-            8350, 41301, DROP_MSG_15815,
-            8351, 41299, DROP_MSG_17521,
-            8352, 41300, DROP_MSG_17523
-    };
-
-    static final int[] DROP_REEL_SILVER = {
-            4000, 41296, DROP_MSG_15564,
-            8000, 41297, DROP_MSG_15565,
-            8040, 41298, DROP_MSG_15566,
-            8350, 41301, DROP_MSG_15815,
-            8352, 41299, DROP_MSG_17521,
-            8353, 41303, DROP_MSG_17522
-    };
-
-    static final int[] DROP_REEL_GOLD = {
-            3500, 41297, DROP_MSG_15565,
-            8000, 41296, DROP_MSG_15564,
-            8050, 41298, DROP_MSG_15566,
-            8350, 41301, DROP_MSG_15815,
-            8352, 41300, DROP_MSG_17523,
-            8354, 41304, DROP_MSG_17524
-    };
-
-    static final int[] DROP_NORMAL = {
-            4000, 41296, DROP_MSG_15564,
-            8000, 41297, DROP_MSG_15565,
-            8010, 41298, DROP_MSG_15566,
-            8350, 41301, DROP_MSG_15815
-    };
-
-    private static final RodSpec[] RODS = {
-        new RodSpec(9991,    0,  80, false, false, 9993,  4, EXP_NONE),
-        new RodSpec(41293,   0, 240, false, false, 0, MODE_NORMAL, EXP_NONE),
-        new RodSpec(41294,   0,  80, false, false, 41293, 1, EXP_NONE),
-        new RodSpec(41305,   0,  80, false, false, 41293, 2, EXP_NONE),
-        new RodSpec(41306,   0,  80, false, false, 41293, 3, EXP_NONE),
-        new RodSpec(87058,   0,  90, true,  false, 41293, 5, EXP_ANCIENT_SILVER),
-        new RodSpec(87059,   0,  90, true,  false, 41293, 6, EXP_ANCIENT_GOLD),
-        new RodSpec(600229,  1,   0, true,  false, 41293, 0, EXP_GROWN_UP),
-        new RodSpec(4100293, 2,   0, true,  false, 41293, 0, EXP_HIGH_GROWN_UP),
-        new RodSpec(4200293, 2,   0, true,  true,  0,     0, EXP_HIGH_GROWN_UP)
-    };
-
-    static RodSpec getRod(int id) {
+    static CFishingRodInfo FindFishingRod(int id) {
         int first = 0, last = RODS.length - 1;
         while (first <= last) {
             int mid = (first + last) >>> 1;
-            RodSpec rod = RODS[mid];
+            CFishingRodInfo rod = RODS[mid];
             if (id == rod.id()) return rod;
             if (rod.id() < id) first = mid + 1;
             else last = mid - 1;
@@ -216,43 +267,11 @@ public final class CFishingDB {
     }
 
     public static boolean hasCharge(CItem item) {
-        RodSpec spec = getRod(item.getItemId());
-        return spec != null && (!spec.requiresCharge() || item.getChargeCount() > 0);
-    }
-
-    /** Packed reward: item ID in upper bits, existing message index in low four. */
-    private static int selectDrop(final int[] table, final int chance) {
-        for (int i = 0; i < table.length; i += 3) {
-            if (chance < table[i]) return (table[i + 1] << 4) | table[i + 2];
-        }
-        return 0;
+        CFishingRodInfo spec = FindFishingRod(item.getItemId());
+        return spec != null && spec.hasCharge(item);
     }
 
     private static int selectSpecialDrop(boolean grown, int chance, int limit) {
-        return chance < limit ? ((grown ? 667799 : 779988) << 4) | DROP_SPECIAL : 0;
+        return chance < limit ? reward(grown ? 667799 : 779988, DROP_SPECIAL) : 0;
     }
-
-    static int rollFishingDrop(int mode, byte expType) {
-        if (mode == 0 && Config.FISH_COMS) {
-            final int chance = GameRandom.nextInt(1, 1001);
-            final boolean grown = expType == EXP_GROWN_UP;
-            final int limit = grown ? Config.Fishchance1 : Config.Fishchance;
-            return selectSpecialDrop(grown, chance, limit);
-        }
-        return selectDrop(fishingRewardTable(mode, expType), GameRandom.nextInt(1, 10001));
-    }
-
-    private static int[] fishingRewardTable(int mode, byte expType) {
-        return switch (mode) {
-            case 0 -> expType == EXP_GROWN_UP ? DROP_GROW : DROP_HIGH_GROW;
-            case 1, 4 -> DROP_FROG_OR_REEL_HIGH;
-            case 2 -> DROP_REEL_SILVER;
-            case 3 -> DROP_REEL_GOLD;
-            case 5 -> DROP_ANCIENT_SILVER;
-            case 6 -> DROP_ANCIENT_GOLD;
-            case MODE_NORMAL -> DROP_NORMAL;
-            default -> throw new IllegalArgumentException("Invalid fishing reward mode: " + mode);
-        };
-    }
-
 }
