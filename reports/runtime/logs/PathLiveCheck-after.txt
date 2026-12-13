@@ -1,0 +1,7 @@
+SIZE path-fresh bytes=36208 objects=12
+SIZE path-direct bytes=36208 objects=12
+SIZE path-follow bytes=167376 objects=17
+SIZE path-chase bytes=101800 objects=15
+SIZE path-both bytes=232968 objects=20
+PASS direct, obstacle, first chase, 1000 route requests, 80688 BFS samples SHA256=2ca3d78a4cabce74985aba6b98796860604cd964bf99c0d9fe11b00552c54ec8
+PASS key boundaries, independent modes, slot collisions, invalidation, drift, arrival

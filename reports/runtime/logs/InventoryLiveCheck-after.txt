@@ -1,0 +1,11 @@
+SIZE cleanTracker bytes=40
+SIZE oneDirty bytes=40
+SIZE twoDirty bytes=384
+PASS revisions, duplicate IDs, rekey, independent snapshots, detach and clear
+PASS 5000 updates, 40000 selections, dirty snapshot order SHA256=e0e61f77bcc7d5b74b90d2a4538f2dd85ae4b0fba5f99ba1a162be2c5a1e17df
+PASS concurrent updates 100 rounds x 4 threads, all 64 dirty rows retained
+ALLOC oneDirtyCycle bytes=120000 runs=[120000, 120000, 120000, 120000, 120000]
+ALLOC unequipped5 bytes=2400000 runs=[2400000, 2400000, 2400000, 2400000, 2400000]
+ALLOC objects6 bytes=200000 runs=[200000, 200000, 200000, 200000, 200000]
+ALLOC missing5 bytes=0 runs=[0, 0, 0, 0, 0]
+ALLOC oneType bytes=400000 runs=[400000, 400000, 400000, 400000, 400000]

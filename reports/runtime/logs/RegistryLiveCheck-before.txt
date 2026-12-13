@@ -1,0 +1,12 @@
+SIZE empty bytes=80 maps=1 ids=0
+SIZE one bytes=4312 maps=1 ids=1
+SIZE fullLeaf bytes=4312 maps=1 ids=256
+SIZE twoRanges bytes=5376 maps=1 ids=257
+SIZE backToOneRange bytes=4312 maps=1 ids=256
+SIZE retired bytes=80 maps=1 ids=0
+SIZE mapObjects bytes=1870904 maps=292 ids=34238
+SIZE onePlayerPerMap bytes=1259104 maps=292 ids=292
+PASS simulated maps=292 registrations=34238
+PASS 30000 operations, signed boundaries, unsigned iteration, clear, retirement, old iterator, stripe stability
+PASS 4 lanes, 1000 concurrent directory promotions, removal, lookup and replacement rounds
+ALLOC oneRangeChurn bytes=42320000 cycles=10000 samples=[42320000, 42320000, 42320000, 42320000, 42320000]

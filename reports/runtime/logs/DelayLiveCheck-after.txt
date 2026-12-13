@@ -1,0 +1,10 @@
+SIZE empty bytes=40
+SIZE both1 bytes=120 skill=56 item=64
+SIZE both2 bytes=120 skill=56 item=64
+SIZE both4 bytes=168 skill=80 item=88
+SIZE both8 bytes=264 skill=128 item=136
+SIZE both65 bytes=3144 skill=1568 item=1576
+PASS invalid input, item template, active and expired retries, 65 live IDs, clear and refill
+PASS wraparound, rounding, remove, refill, 50000 operations SHA256=5230d71086f84d86c8a59df2aeef5d473b773f6f6a6a12b85b0deae203c1d5ed
+PASS 8 concurrent writers, 100 rounds, one winner for each deadline
+ALLOC growth bytes=4720000 samples=[4720000, 4720000, 4720000, 4720000, 4720000]

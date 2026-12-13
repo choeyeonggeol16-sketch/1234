@@ -1,0 +1,6 @@
+PASS items=6185 names=5676 duplicateNames=344 compactNames=5665 independent copies
+SIZE names bytes=459120 objects=12379 lists=344
+PASS mobs=1941 normal=25851 adena=1934 in source order, display IDs, live inventory
+SIZE drops bytes=366792 objects=7869 rows=3696 groups=1391
+PASS duplicate and reordered entries, adena only, failed reload, split and removal, old snapshot
+PASS SHA256=6d05d71d14795b7cb286c4efe2e2ebd8d8cf58c3f69a0356b31d37b8fa4f4987

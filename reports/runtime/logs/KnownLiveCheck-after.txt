@@ -1,0 +1,8 @@
+SIZE knownEmpty bytes=56 arrays=0 total=0 players=0
+SIZE knownSmall bytes=168 arrays=2 total=8 players=1
+SIZE knownMixed bytes=664 arrays=2 total=64 players=12
+SIZE knownCrowd bytes=2280 arrays=3 total=160 players=32
+SIZE knownDense bytes=8424 arrays=3 total=512 players=32
+ALLOC knownCycles bytes=2616000 rounds=500 total=160 users=32
+PASS wraparound collisions, identity, 20000 random edits with ordered snapshots, shrink, nested scans, views, close
+PASS 4 writers, 12800 adds and removals, 400 concurrent stable scans

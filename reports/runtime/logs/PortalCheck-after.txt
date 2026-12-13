@@ -1,0 +1,6 @@
+SIZE portals bytes=119984 exits=2210 objects=2213
+PASS clock=60 allowed=19942
+PASS clock=3600 allowed=19922
+PASS clock=6000 allowed=19940
+PASS rows=2884 attempts=60564 absent=8652 SHA256=4c85193bb73fb763cfd6ee11bd2b3f629de05f12c1d4834f8912e45778e70dd4
+PASS zero key, 16-bit collision last wins, map bounds, ticket distinction, failed reload, empty reload, old snapshot

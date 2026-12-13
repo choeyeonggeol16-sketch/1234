@@ -1,0 +1,103 @@
+Results /tmp/rkern-runtime-qr3sxmrt
+COMPILED before 1685
+PASS before RegistryLiveCheck
+PASS before CellLiveCheck
+PASS before InventoryLiveCheck
+PASS before DelayLiveCheck
+PASS before KnownLiveCheck
+PASS before AiLiveCheck
+PASS before PathLiveCheck
+PASS before NpcTextCheck
+PASS before FieldsCheck
+PASS before MobSkillCheck
+PASS before PortalCheck
+PASS before ShopDataCheck
+PASS before DesireCheck
+PASS before ObjectDbCheck
+PASS before ItemStatsCheck
+PASS before SpriteCheck
+PASS before TileCapacity
+PASS before BookIndexCheck
+PASS before BookWireCheck
+PASS before AllDefinitions
+PASS before ScriptCheck
+COMPILED after 1685
+PASS after RegistryLiveCheck
+PASS after CellLiveCheck
+PASS after InventoryLiveCheck
+PASS after DelayLiveCheck
+PASS after KnownLiveCheck
+PASS after AiLiveCheck
+PASS after PathLiveCheck
+PASS after NpcTextCheck
+PASS after FieldsCheck
+PASS after MobSkillCheck
+PASS after PortalCheck
+PASS after ShopDataCheck
+PASS after DesireCheck
+PASS after ObjectDbCheck
+PASS after ItemStatsCheck
+PASS after SpriteCheck
+PASS after TileCapacity
+PASS after BookIndexCheck
+PASS after BookWireCheck
+PASS after AllDefinitions
+PASS after ScriptCheck
+MATCH RegistryLiveCheck
+MATCH CellLiveCheck
+MATCH InventoryLiveCheck
+MATCH DelayLiveCheck
+MATCH KnownLiveCheck
+MATCH AiLiveCheck
+MATCH PathLiveCheck
+MATCH NpcTextCheck
+MATCH FieldsCheck
+MATCH MobSkillCheck
+MATCH PortalCheck
+MATCH ShopDataCheck
+MATCH DesireCheck
+MATCH ObjectDbCheck
+MATCH ItemStatsCheck
+MATCH SpriteCheck
+MATCH TileCapacity
+MATCH BookIndexCheck
+MATCH BookWireCheck
+MATCH AllDefinitions
+MATCH ScriptCheck
+SIZE one bytes= 4312 -> 1144 bytes, saved 3168 (73.47%)
+SIZE fullLeaf bytes= 4312 -> 1144 bytes, saved 3168 (73.47%)
+SIZE mapObjects bytes= 1870904 -> 1563608 bytes, saved 307296 (16.43%)
+SIZE onePlayerPerMap bytes= 1259104 -> 334048 bytes, saved 925056 (73.47%)
+SIZE cells4096 bytes= 393216 -> 327680 bytes, saved 65536 (16.67%)
+SIZE oneDirty bytes= 376 -> 40 bytes, saved 336 (89.36%)
+SIZE both1 bytes= 144 -> 120 bytes, saved 24 (16.67%)
+SIZE both8 bytes= 312 -> 264 bytes, saved 48 (15.38%)
+SIZE knownSmall bytes= 248 -> 168 bytes, saved 80 (32.26%)
+SIZE knownMixed bytes= 1192 -> 664 bytes, saved 528 (44.30%)
+SIZE knownCrowd bytes= 3320 -> 2280 bytes, saved 1040 (31.33%)
+SIZE knownDense bytes= 12536 -> 8424 bytes, saved 4112 (32.80%)
+SIZE combat bytes= 232 -> 208 bytes, saved 24 (10.34%)
+SIZE crowded97 bytes= 1464 -> 1320 bytes, saved 144 (9.84%)
+SIZE path-fresh bytes= 236288 -> 36208 bytes, saved 200080 (84.68%)
+SIZE path-direct bytes= 236288 -> 36208 bytes, saved 200080 (84.68%)
+SIZE path-follow bytes= 236288 -> 167376 bytes, saved 68912 (29.16%)
+SIZE path-chase bytes= 236288 -> 101800 bytes, saved 134488 (56.92%)
+SIZE path-both bytes= 236288 -> 232968 bytes, saved 3320 (1.41%)
+ALLOC oneRangeChurn bytes= 42320000 -> 10640000 bytes, saved 31680000 (74.86%)
+ALLOC cellMoves bytes= 12288000 -> 0 bytes, saved 12288000 (100.00%)
+ALLOC oneDirtyCycle bytes= 1840000 -> 120000 bytes, saved 1720000 (93.48%)
+ALLOC unequipped5 bytes= 4054112 -> 2400000 bytes, saved 1654112 (40.80%)
+ALLOC objects6 bytes= 2280000 -> 200000 bytes, saved 2080000 (91.23%)
+ALLOC missing5 bytes= 1640000 -> 0 bytes, saved 1640000 (100.00%)
+ALLOC oneType bytes= 1200000 -> 400000 bytes, saved 800000 (66.67%)
+ALLOC growth bytes= 5760000 -> 4720000 bytes, saved 1040000 (18.06%)
+ALLOC knownCycles bytes= 4048000 -> 2616000 bytes, saved 1432000 (35.38%)
+ALLOC pqCycles bytes= 2320000 -> 2080000 bytes, saved 240000 (10.34%)
+OTHER cleanTracker 32 -> 40 bytes
+OTHER twoDirty 376 -> 384 bytes
+OTHER retiredBuckets 0 -> 2560 bytes
+OTHER empty 80 -> 80 bytes
+OTHER twoRanges 5376 -> 5376 bytes
+OTHER backToOneRange 4312 -> 4312 bytes
+OTHER retired 80 -> 80 bytes
+PASS all 21 comparisons

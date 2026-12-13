@@ -1,0 +1,5 @@
+SIZE generation=2095944 objects=36888 index=116400 actionArrays=3346 slots=143726 actionBytes=637432
+PASS sprites=29095 actions=79091 xml=false sha256=046715e1d4013ad3e2b1c97e0285e45032fe09dc9fdf11612f50a5296d3c445a
+PASS copy-on-write, concurrent override and walk fallback
+PASS sprites=29095 actions=79091 xml=true sha256=88275f8667944add613234e4657a386ea1fa3887c5e93d7d75aec20c4878f35a
+PASS sparse, negative, maximum ID, refresh, failed reload

@@ -1,0 +1,7 @@
+SIZE patrol bytes=120 arrays=0
+SIZE beforeHit bytes=208 arrays=3
+SIZE combat bytes=232 arrays=4
+ALLOC pqCycles bytes=2320000 cycles=10000 runs=[2320000, 2320000, 2320000, 2320000, 2320000]
+SIZE crowded97 bytes=1464 arrays=4
+PASS initial and repeated boosts, blocked switch, 97 targets, custom flags, invalidation, decay, all 256 immediate codes
+PASS mixed actions=12000 SHA256=b2a823d1bbb817726c155635f7bb44eb3fa5bc3e01178623cafc2112a848f35a

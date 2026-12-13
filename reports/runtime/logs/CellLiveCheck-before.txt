@@ -1,0 +1,5 @@
+SIZE cells4096 bytes=393216
+SIZE retiredBuckets bytes=0
+ALLOC cellMoves bytes=12288000 samples=[12288000, 12288000, 12288000, 12288000, 12288000]
+PASS 4000 mixed moves, dense shrink, exact tiles, movement snapshots=4000 orderHash=-4902759426952544510
+PASS 4 concurrent movers, 40000 transitions, empty membership and no stale references
