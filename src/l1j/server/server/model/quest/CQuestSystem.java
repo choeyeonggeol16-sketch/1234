@@ -60,11 +60,12 @@ public class CQuestSystem {
 	public static final int QUEST_SLOT_BADGE = 65;	// 휘장
 	public static final int QUEST_HAMO = 80;
 
-    private static final long[] EMPTY_QUESTS = new long[0];
+    private static final char[] EMPTY_QUESTS = new char[0];
     private final User _owner;
-    // Sorted packed rows: signed quest ID (high word), full int state (low word).
-    // null means not loaded. The backing array and count use the same monitor.
-    private long[] questRows;
+    // Sorted player progress only. One unsigned char per standard (ID, step)
+    // pair, or long[] for full signed int pairs. Keep one backing array and
+    // promote the entire index on the first wider write. null = not loaded.
+    private Object questRows;
     private int questCount;
 
     public CQuestSystem(User owner) {
@@ -113,17 +114,28 @@ public class CQuestSystem {
         if (pairs == null || (pairs.length & 1) != 0)
             throw new IllegalArgumentException("Invalid quest snapshot");
         final int count = pairs.length >>> 1;
-        final long[] loaded = count == 0 ? EMPTY_QUESTS : new long[count];
+        // Login can contain custom quest IDs and signed states. Pick the
+        // representation before allocating, so wide snapshots need one array too.
+        boolean compact = true;
+        for (int i = 0; i < pairs.length; i += 2) {
+            if (!fitsSmall(pairs[i], pairs[i + 1])) {
+                compact = false;
+                break;
+            }
+        }
+        final Object loaded = count == 0 ? EMPTY_QUESTS : compact ? new char[count] : new long[count];
         for (int i = 0; i < count; i++) {
             final int questId = pairs[i << 1];
             if (questId <= 0)
                 throw new IllegalArgumentException("Invalid quest ID: " + questId);
-            loaded[i] = PackQuest(questId, pairs[(i << 1) + 1]);
+            final int step = pairs[(i << 1) + 1];
+            putRow(loaded, i, questId, step);
         }
-        Arrays.sort(loaded);
+        if (loaded instanceof char[] small) Arrays.sort(small);
+        else Arrays.sort((long[]) loaded);
         for (int i = 1; i < count; i++) {
-            final int id = (int) (loaded[i] >>> 32);
-            if ((int) (loaded[i - 1] >>> 32) == id)
+            final int id = idAt(loaded, i);
+            if (idAt(loaded, i - 1) == id)
                 throw new IllegalArgumentException("Duplicate quest ID: " + id);
         }
         // Publish only after every row has been validated.
@@ -131,15 +143,31 @@ public class CQuestSystem {
         questCount = count;
     }
 
-    private static long PackQuest(int questId, int step) {
-        return ((long) questId << 32) | (step & 0xffffffffL);
+    private static boolean fitsSmall(int questId, int step) {
+        return ((questId | step) & ~0xff) == 0;
+    }
+
+    private static int idAt(Object rows, int i) {
+        return rows instanceof char[] small ? small[i] >>> 8 : (int) (((long[]) rows)[i] >>> 32);
+    }
+
+    private static void putRow(Object rows, int i, int questId, int step) {
+        if (rows instanceof char[] small) small[i] = (char) ((questId << 8) | step);
+        else ((long[]) rows)[i] = ((long) questId << 32) | (step & 0xffffffffL);
+    }
+
+    private static long[] widen(char[] small, int count, int capacity) {
+        long[] wide = new long[capacity];
+        for (int i = 0; i < count; i++)
+            putRow(wide, i, small[i] >>> 8, small[i] & 0xff);
+        return wide;
     }
 
     private int FindQuest(int questId) {
         int lo = 0, hi = questCount - 1;
         while (lo <= hi) {
             final int mid = (lo + hi) >>> 1;
-            final int id = (int) (questRows[mid] >>> 32);
+            final int id = idAt(questRows, mid);
             if (id < questId) lo = mid + 1;
             else if (id > questId) hi = mid - 1;
             else return mid;
@@ -150,23 +178,34 @@ public class CQuestSystem {
     // Cache-only mutation; callers publish after the existing durable write.
     private void SetSelectedQuest(int questId, int step) {
         final int index = FindQuest(questId);
-        final long row = PackQuest(questId, step);
+        final int capacity = Math.max(4, questCount + (questCount >>> 1) + 1);
+        if (questRows instanceof char[] small) {
+            if (!fitsSmall(questId, step))
+                questRows = widen(small, questCount, index < 0 ? capacity : questCount);
+            else if (index < 0 && questCount == small.length)
+                questRows = Arrays.copyOf(small, capacity);
+        } else if (index < 0 && questCount == ((long[]) questRows).length) {
+            questRows = Arrays.copyOf((long[]) questRows, capacity);
+        }
         if (index >= 0) {
-            questRows[index] = row;
+            putRow(questRows, index, questId, step);
             return;
         }
         final int at = ~index;
-        if (questCount == questRows.length)
-            questRows = Arrays.copyOf(questRows, Math.max(4, questCount + (questCount >>> 1) + 1));
         System.arraycopy(questRows, at, questRows, at + 1, questCount - at);
-        questRows[at] = row;
+        putRow(questRows, at, questId, step);
         questCount++;
+    }
+
+    private int loadedStep(int questId) {
+        final int index = FindQuest(questId);
+        if (index < 0) return 0;
+        return questRows instanceof char[] small ? small[index] & 0xff : (int) ((long[]) questRows)[index];
     }
 
     public final synchronized int get_step(int quest_id) {
         if (questRows == null) applySnapshot(readSnapshot(_owner.getId()));
-        final int index = FindQuest(quest_id);
-        return index < 0 ? 0 : (int) questRows[index];
+        return loadedStep(quest_id);
     }
 
     /** Shared SQL staging for quest-only and quest/item receipts. No I/O on the CIO owner. */
@@ -264,9 +303,7 @@ public class CQuestSystem {
     }
 
     private synchronized boolean MatchesLoadedStep(int questId, int expectedStep) {
-        if (questRows == null) return false;
-        final int index = FindQuest(questId);
-        return (index < 0 ? 0 : (int) questRows[index]) == expectedStep;
+        return questRows != null && loadedStep(questId) == expectedStep;
     }
 
     /** Standalone quest transition; the callback may send a reply, not start another receipt.
