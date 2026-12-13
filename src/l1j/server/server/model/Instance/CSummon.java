@@ -544,41 +544,36 @@ public class CSummon extends CNPC {
 		CAttackAction.attackPcNpc(attacker, this, false);
 	}
 
-	@Override
-	public void onTalkAction(User player) {
-		if (isDead()) {
-			return;
-		}
-		if (_master.equals(player)) {
-			SC_PetMenuPacket.sendTwice(player, this, 0);
-		}
-	}
+    @Override
+    public void onTalkAction(User player) {
+        if (player != null && _master == player && !_destroyed && !isDead()) {
+            SC_PetMenuPacket.sendTwice(player, this, 0);
+        }
+    }
 
-	@Override
-	public void onFinalAction(User player, String action) {
-		int status = ActionType(action);
-		if (status == 0) {
-			return;
-		}
-		if (status == 6) {
-			if (_tamed) {
-				liberate();
-			} else {
-				onDeath(null);
-			}
-		} else {
-			Object[] petList = _master.getPetList().values().toArray();
-			CSummon summon = null;
-			for (Object petObject : petList) {
-				if(petObject == null) continue;
-				if (petObject instanceof CSummon) {
-					summon = (CSummon) petObject;
-					summon.set_currentPetStatus(status);
-				} else {
-				}
-			}
-		}
-	}
+    @Override
+    public void onFinalAction(User player, String action) {
+        if (player == null || action == null) return;
+        final int status = ActionType(action);
+        if (status == 0) return;
+        synchronized (this) {
+            if (_master != player || _destroyed || isDead() || isDeathProcessing()) return;
+            if (status == 6) {
+                if (_tamed) liberate();
+                else onDeath(null);
+                return;
+            }
+        }
+        // Visit a stable roster without nesting different summon monitors.
+        for (var pet : player.getPetList().values()) {
+            if (pet instanceof CSummon summon) summon.applyOwnerCommand(player, status);
+        }
+    }
+
+    private synchronized void applyOwnerCommand(User owner, int status) {
+        if (_master == owner && !_destroyed && !isDead() && !isDeathProcessing())
+            set_currentPetStatus(status);
+    }
 
 	@Override
 	public void onPerceive(User perceivedFrom) {
@@ -620,15 +615,14 @@ public class CSummon extends CNPC {
 	@Override
 	public void setCurrentHp(int i) {
 		super.setCurrentHp(i);
-		if (_master instanceof User) {
-			User Master = (User) _master;
-			SC_HPMeter.send(Master, this);
-		}
-	}
+        final User owner = _master;
+        if (owner != null) SC_HPMeter.send(owner, this);
+    }
 
     @Override
     protected void onNpcAtomicHpChanged(int hp) {
-        if (_master instanceof User) SC_HPMeter.send((User) _master, this);
+        final User owner = _master;
+        if (owner != null) SC_HPMeter.send(owner, this);
     }
 
 	@Override
