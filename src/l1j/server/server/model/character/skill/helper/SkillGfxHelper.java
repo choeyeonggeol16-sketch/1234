@@ -17,6 +17,7 @@ import l1j.server.server.model.character.skill.passive.PassiveID;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_ChangeHeading;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
+import l1j.server.server.model.network.core.sc.packet.SC_EffectLocation;
 import l1j.server.server.model.network.core.sc.packet.SC_OnlyEffect;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_RangeSkill;
@@ -245,7 +246,9 @@ public final class SkillGfxHelper {
                     SC_DoActionGFX.broadcast(player, skill.getActionId());
                 }
 
-                if (skillId == CSkillId.COUNTER_MAGIC) {
+                if (skillId == CSkillId.STRIKER_GALE) {
+                    sendStrikerGaleImpact(player, target, castgfx);
+                } else if (skillId == CSkillId.COUNTER_MAGIC) {
                     sendSkillSoundToSelfAndWorld(player, targetId, castgfx);
 
                 } else if (skillId == CSkillId.TRUE_TARGET) {
@@ -300,8 +303,14 @@ public final class SkillGfxHelper {
 
             final int targetId = (target != null ? target.getId() : 0);
 
-            if (skillId == CSkillId.NPC_MURYAN_HOLD) {
+            if (skillId == CSkillId.NPC_MURYAN_HOLD || skillId == CSkillId.NPC_STRIKER_GALE) {
                 SC_DoActionGFX.broadcast(user, actionId);
+                return;
+            }
+
+            if (skillId == CSkillId.STRIKER_GALE) {
+                if (!(user instanceof CShopKeeper)) SC_DoActionGFX.broadcast(user, actionId);
+                if (arrSize > 0) sendStrikerGaleImpact(user, target, castgfx);
                 return;
             }
 
@@ -342,7 +351,7 @@ public final class SkillGfxHelper {
             if (skillId != CSkillId.TELEPORT && skillId != CSkillId.MASS_TELEPORT && skillId != CSkillId.TELEPORT_TO_MATHER) {
                 SC_DoActionGFX.broadcast(user, skill.getActionId());
 
-                if (skillId == CSkillId.NPC_DISEASE || skillId == CSkillId.NPC_STRIKER_GALE
+                if (skillId == CSkillId.NPC_DISEASE
                         || skillId == CSkillId.OMAN_CANCELLATION || skillId == CSkillId.ANTA_MESSAGE_1 || skillId == CSkillId.ANTA_CANCELLATION
                         || skillId == CSkillId.PAP_PREDICATE7 || skillId == CSkillId.PAP_PREDICATE11 || skillId == CSkillId.PAP_PREDICATE12
                         || skillId == CSkillId.BLACKELDER_DEATH_HELL || skillId == CSkillId.PHOENIX_CANCELLATION) {
@@ -352,6 +361,15 @@ public final class SkillGfxHelper {
                     SC_SkillSound.broadcastFast(user, targetId, castgfx);
                 }
             }
+        }
+    }
+
+    private static void sendStrikerGaleImpact(CCreature caster, CCreature target, int gfx) {
+        if (target == null || gfx <= 0 || caster.getMap() != target.getMap()) return;
+        final int x = target.getX(), y = target.getY();
+        SC_EffectLocation.sendAndBroadcast(target, x, y, gfx);
+        if (caster instanceof User pc && pc != target && !target.isInScreen(pc) && pc.isInScreen(x, y)) {
+            SC_EffectLocation.send(pc, x, y, gfx);
         }
     }
 

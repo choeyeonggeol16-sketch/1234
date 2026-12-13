@@ -1861,10 +1861,10 @@ CSharedBroadcast.sendRecipient(targetShared,pri);
         final int effect = CSkillId.STRIKER_GALE;
         pc.skillEffectSetFromOwner(effect, Math.clamp(duration * 1000L, 0, Integer.MAX_VALUE));
         if (!pc.hasSkillEffect(effect)) return;
-        sendRestatBuffNoti(pc, effect, duration, 2357, 10, 1084, 1084, 2200, false);
+        sendRestatBuffNoti(pc, effect, duration, 2357, 10, 1084, 0, 2200, false);
         SC_PacketBox.send(pc, SC_PacketBox.ER_UpDate, pc.getTotalER());
         SC_OwnCharStatus.send(pc);
-        if (gfx > 0) sendSkillSoundOnce(pc, gfx);
+        if (gfx > 0) SC_EffectLocation.sendAndBroadcast(pc, pc.getX(), pc.getY(), gfx);
     }
 
     static HandlerResult castNpcDisease(CSkillUse su, CCreature target,

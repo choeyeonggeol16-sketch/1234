@@ -529,7 +529,7 @@ public final class CSkillInfo {
                 fixed(RANGED_DAMAGE, 3), fixed(RANGED_HIT, 3), fixed(AC, -3), fixed(SP, 2));
         registerManagedPlayerBuff(SOUL_BARRIER, CSkillEffectActivation::startTimedInventoryIcon);
         registerManagedPlayerBuff(TITANL_RISING, CSkillEffectActivation::startTimedInventoryIcon);
-        registerNotifiedTimer(STRIKER_GALE, 2357, 10, 1084, 1084, 2200);
+        registerNotifiedTimer(STRIKER_GALE, 2357, 10, 1084, 0, 2200);
         registerNotifiedTimer(BLOW_ATTACK, 8843, 10, 5266, 5266, 5267);
         registerManagedPlayerBuff(BLESS_WEAPON, CSkillEffectActivation::startWeaponBuff, fixed(MELEE_DAMAGE, 2L << 32), fixed(MELEE_HIT, 2));
         registerManagedPlayerBuff(HOLY_WEAPON, CSkillEffectActivation::startWeaponBuff, fixed(MELEE_DAMAGE, 1L << 32), fixed(MELEE_HIT, 1));
