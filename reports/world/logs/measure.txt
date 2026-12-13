@@ -1,0 +1,23 @@
+PASS before WorldLoadCheck
+PASS after WorldLoadCheck
+MATCH WorldLoadCheck
+PASS before DedupWorldCheck
+PASS after DedupWorldCheck
+MATCH DedupWorldCheck
+PASS before DenseWorldCheck
+PASS after DenseWorldCheck
+MATCH DenseWorldCheck
+PASS comparisons 3
+PASS repeat 1 after WorldLoadCheck
+PASS repeat 1 before WorldLoadCheck
+PASS repeat 1 after DedupWorldCheck
+PASS repeat 1 before DedupWorldCheck
+PASS repeat 1 after DenseWorldCheck
+PASS repeat 1 before DenseWorldCheck
+PASS repeat 2 before WorldLoadCheck
+PASS repeat 2 after WorldLoadCheck
+PASS repeat 2 before DedupWorldCheck
+PASS repeat 2 after DedupWorldCheck
+PASS repeat 2 before DenseWorldCheck
+PASS repeat 2 after DenseWorldCheck
+PASS repeat JVMs 12

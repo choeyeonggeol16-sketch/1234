@@ -1,0 +1,225 @@
+== before IndexCostCheck repeat 1 ==
+OBSERVATION lock emptyPresence cellReads=49 indexReads=0 optimistic=0 cellWrites=0 indexWrites=0
+OBSERVATION lock emptyList cellReads=49 indexReads=0 optimistic=0 cellWrites=0 indexWrites=0
+OBSERVATION lock onePlayer cellReads=49 indexReads=0 optimistic=0 cellWrites=0 indexWrites=0
+OBSERVATION lock wholeRegion cellReads=16448 indexReads=0 optimistic=0 cellWrites=0 indexWrites=0
+OBSERVATION lock cellCrossing cellReads=0 indexReads=0 optimistic=0 cellWrites=2 indexWrites=0
+PASS measured actual cell and density locks, 16384 populated cells, 128 separate player cells
+
+== before IndexCostCheck repeat 2 ==
+OBSERVATION lock emptyPresence cellReads=49 indexReads=0 optimistic=0 cellWrites=0 indexWrites=0
+OBSERVATION lock emptyList cellReads=49 indexReads=0 optimistic=0 cellWrites=0 indexWrites=0
+OBSERVATION lock onePlayer cellReads=49 indexReads=0 optimistic=0 cellWrites=0 indexWrites=0
+OBSERVATION lock wholeRegion cellReads=16448 indexReads=0 optimistic=0 cellWrites=0 indexWrites=0
+OBSERVATION lock cellCrossing cellReads=0 indexReads=0 optimistic=0 cellWrites=2 indexWrites=0
+PASS measured actual cell and density locks, 16384 populated cells, 128 separate player cells
+
+== before PlayerIndexCheck repeat 1 ==
+PASS mixed cells, map identity, screen bounds, 1800 moves, ordinary and wide sight skips
+PASS 2050 same-cell players, oversized fallback, dense transitions, replacement and stale leave
+PASS mid-scan arrival in object-only cell, wide player result and sight prefix
+PASS 8 writers sharing a column, 100 enter/move/leave rounds, quiescent index reclamation
+PASS player order checks=5697 sha256=d56166b04b8ef541e822cf822dc7f7c4278d0bb470a2e931463d141127fc353e
+
+== before PlayerIndexCheck repeat 2 ==
+PASS mixed cells, map identity, screen bounds, 1800 moves, ordinary and wide sight skips
+PASS 2050 same-cell players, oversized fallback, dense transitions, replacement and stale leave
+PASS mid-scan arrival in object-only cell, wide player result and sight prefix
+PASS 8 writers sharing a column, 100 enter/move/leave rounds, quiescent index reclamation
+PASS player order checks=5697 sha256=d56166b04b8ef541e822cf822dc7f7c4278d0bb470a2e931463d141127fc353e
+
+== before WorldLoadCheck repeat 1 ==
+OBSERVATION world emptyScreen runs=25000 cpuNsPerScan=4700 bytesPerScan=0
+OBSERVATION world oneScreenPlayer runs=20000 cpuNsPerScan=2970 bytesPerScan=0
+OBSERVATION world mixedScreenCheck runs=25000 cpuNsPerScan=4367 bytesPerScan=0
+OBSERVATION world widePlayers128 runs=80 cpuNsPerScan=4576417 bytesPerScan=327864
+OBSERVATION world busyScreen runs=3000 cpuNsPerScan=16389 bytesPerScan=0
+OBSERVATION world busyPresence runs=20000 cpuNsPerScan=1680 bytesPerScan=0
+OBSERVATION world cellCrossingOnly runs=15000 cpuNsPerScan=663 bytesPerScan=120
+OBSERVATION world crossingAndRead runs=10000 cpuNsPerScan=3977 bytesPerScan=120
+PASS world cells=16384 players=513 mixedHits=248 busyCount=137 orderedHash=-8140607222733703019
+
+== before WorldLoadCheck repeat 2 ==
+OBSERVATION world emptyScreen runs=25000 cpuNsPerScan=2532 bytesPerScan=0
+OBSERVATION world oneScreenPlayer runs=20000 cpuNsPerScan=1832 bytesPerScan=0
+OBSERVATION world mixedScreenCheck runs=25000 cpuNsPerScan=2229 bytesPerScan=0
+OBSERVATION world widePlayers128 runs=80 cpuNsPerScan=5144567 bytesPerScan=327864
+OBSERVATION world busyScreen runs=3000 cpuNsPerScan=10794 bytesPerScan=0
+OBSERVATION world busyPresence runs=20000 cpuNsPerScan=946 bytesPerScan=0
+OBSERVATION world cellCrossingOnly runs=15000 cpuNsPerScan=367 bytesPerScan=120
+OBSERVATION world crossingAndRead runs=10000 cpuNsPerScan=2356 bytesPerScan=120
+PASS world cells=16384 players=513 mixedHits=248 busyCount=137 orderedHash=-8140607222733703019
+
+== before DedupWorldCheck repeat 1 ==
+PASS first order, retired ID replacement, nonpositive identities and prefix limits
+PASS nested collector, exception cleanup and 131080 scans through two stamp wraps
+PASS wraparound collisions, 512/1024/2048 boundaries and oversized duplicate fallback
+PASS movement ordered recipients, duplicate fallback and cleanup
+OBSERVATION mixed512 entries=512 iterations=1300 bytesPerScan=0 cpuNsPerScan=11118
+OBSERVATION mixed1536 entries=1536 iterations=600 bytesPerScan=29216 cpuNsPerScan=192853
+OBSERVATION limited entries=32 iterations=13000 bytesPerScan=0 cpuNsPerScan=1891
+OBSERVATION smallAfterCrowd entries=8 iterations=52000 bytesPerScan=0 cpuNsPerScan=544
+OBSERVATION moveCrowd entries=384 iterations=1200 bytesPerScan=0 cpuNsPerScan=15771
+OBSERVATION moveSparse entries=8 iterations=13000 bytesPerScan=0 cpuNsPerScan=890
+
+== before DedupWorldCheck repeat 2 ==
+PASS first order, retired ID replacement, nonpositive identities and prefix limits
+PASS nested collector, exception cleanup and 131080 scans through two stamp wraps
+PASS wraparound collisions, 512/1024/2048 boundaries and oversized duplicate fallback
+PASS movement ordered recipients, duplicate fallback and cleanup
+OBSERVATION mixed512 entries=512 iterations=1300 bytesPerScan=0 cpuNsPerScan=11030
+OBSERVATION mixed1536 entries=1536 iterations=600 bytesPerScan=29216 cpuNsPerScan=83506
+OBSERVATION limited entries=32 iterations=13000 bytesPerScan=0 cpuNsPerScan=1465
+OBSERVATION smallAfterCrowd entries=8 iterations=52000 bytesPerScan=0 cpuNsPerScan=402
+OBSERVATION moveCrowd entries=384 iterations=1200 bytesPerScan=0 cpuNsPerScan=10415
+OBSERVATION moveSparse entries=8 iterations=13000 bytesPerScan=0 cpuNsPerScan=714
+
+== before DenseWorldCheck repeat 1 ==
+PASS mask growth, swap-delete, replacement, stale leave, retraction, trap, family and ground boundary order
+PASS 64-slot visitor pages, nested callback, appended entries excluded and shrink during callback
+PASS two concurrent readers, 6000 cross-cell movements and final canonical order
+OBSERVATION dense size=128 type=characters cpuNsPerScan=609
+OBSERVATION dense size=128 type=family cpuNsPerScan=1330
+OBSERVATION dense size=128 type=trap cpuNsPerScan=234
+OBSERVATION dense size=1024 type=characters cpuNsPerScan=4037
+OBSERVATION dense size=1024 type=family cpuNsPerScan=5077
+OBSERVATION dense size=1024 type=trap cpuNsPerScan=1639
+OBSERVATION dense size=4096 type=characters cpuNsPerScan=13638
+OBSERVATION dense size=4096 type=family cpuNsPerScan=18303
+OBSERVATION dense size=4096 type=trap cpuNsPerScan=7522
+OBSERVATION dense size=128 familyGroundMapReads=126
+OBSERVATION dense size=1024 familyGroundMapReads=1008
+OBSERVATION dense size=4096 familyGroundMapReads=4032
+PASS dense mixed queries in 128, 1024 and 4096 slot cells
+
+== before DenseWorldCheck repeat 2 ==
+PASS mask growth, swap-delete, replacement, stale leave, retraction, trap, family and ground boundary order
+PASS 64-slot visitor pages, nested callback, appended entries excluded and shrink during callback
+PASS two concurrent readers, 6000 cross-cell movements and final canonical order
+OBSERVATION dense size=128 type=characters cpuNsPerScan=954
+OBSERVATION dense size=128 type=family cpuNsPerScan=756
+OBSERVATION dense size=128 type=trap cpuNsPerScan=284
+OBSERVATION dense size=1024 type=characters cpuNsPerScan=8258
+OBSERVATION dense size=1024 type=family cpuNsPerScan=6686
+OBSERVATION dense size=1024 type=trap cpuNsPerScan=2222
+OBSERVATION dense size=4096 type=characters cpuNsPerScan=31213
+OBSERVATION dense size=4096 type=family cpuNsPerScan=17980
+OBSERVATION dense size=4096 type=trap cpuNsPerScan=7575
+OBSERVATION dense size=128 familyGroundMapReads=126
+OBSERVATION dense size=1024 familyGroundMapReads=1008
+OBSERVATION dense size=4096 familyGroundMapReads=4032
+PASS dense mixed queries in 128, 1024 and 4096 slot cells
+
+== after IndexCostCheck repeat 1 ==
+OBSERVATION lock emptyPresence cellReads=1 indexReads=14 optimistic=0 cellWrites=0 indexWrites=0
+OBSERVATION lock emptyList cellReads=0 indexReads=14 optimistic=0 cellWrites=0 indexWrites=0
+OBSERVATION lock onePlayer cellReads=4 indexReads=14 optimistic=0 cellWrites=0 indexWrites=0
+OBSERVATION lock wholeRegion cellReads=128 indexReads=0 optimistic=32 cellWrites=0 indexWrites=0
+OBSERVATION lock cellCrossing cellReads=0 indexReads=0 optimistic=0 cellWrites=2 indexWrites=2
+PASS measured actual cell and density locks, 16384 populated cells, 128 separate player cells
+
+== after IndexCostCheck repeat 2 ==
+OBSERVATION lock emptyPresence cellReads=1 indexReads=14 optimistic=0 cellWrites=0 indexWrites=0
+OBSERVATION lock emptyList cellReads=0 indexReads=14 optimistic=0 cellWrites=0 indexWrites=0
+OBSERVATION lock onePlayer cellReads=4 indexReads=14 optimistic=0 cellWrites=0 indexWrites=0
+OBSERVATION lock wholeRegion cellReads=128 indexReads=0 optimistic=32 cellWrites=0 indexWrites=0
+OBSERVATION lock cellCrossing cellReads=0 indexReads=0 optimistic=0 cellWrites=2 indexWrites=2
+PASS measured actual cell and density locks, 16384 populated cells, 128 separate player cells
+
+== after PlayerIndexCheck repeat 1 ==
+PASS mixed cells, map identity, screen bounds, 1800 moves, ordinary and wide sight skips
+PASS 2050 same-cell players, oversized fallback, dense transitions, replacement and stale leave
+PASS mid-scan arrival in object-only cell, wide player result and sight prefix
+PASS 8 writers sharing a column, 100 enter/move/leave rounds, quiescent index reclamation
+PASS player order checks=5697 sha256=d56166b04b8ef541e822cf822dc7f7c4278d0bb470a2e931463d141127fc353e
+
+== after PlayerIndexCheck repeat 2 ==
+PASS mixed cells, map identity, screen bounds, 1800 moves, ordinary and wide sight skips
+PASS 2050 same-cell players, oversized fallback, dense transitions, replacement and stale leave
+PASS mid-scan arrival in object-only cell, wide player result and sight prefix
+PASS 8 writers sharing a column, 100 enter/move/leave rounds, quiescent index reclamation
+PASS player order checks=5697 sha256=d56166b04b8ef541e822cf822dc7f7c4278d0bb470a2e931463d141127fc353e
+
+== after WorldLoadCheck repeat 1 ==
+OBSERVATION world emptyScreen runs=25000 cpuNsPerScan=541 bytesPerScan=0
+OBSERVATION world oneScreenPlayer runs=20000 cpuNsPerScan=1241 bytesPerScan=0
+OBSERVATION world mixedScreenCheck runs=25000 cpuNsPerScan=742 bytesPerScan=0
+OBSERVATION world widePlayers128 runs=80 cpuNsPerScan=33403 bytesPerScan=2960
+OBSERVATION world busyScreen runs=3000 cpuNsPerScan=18863 bytesPerScan=0
+OBSERVATION world busyPresence runs=20000 cpuNsPerScan=146 bytesPerScan=0
+OBSERVATION world cellCrossingOnly runs=15000 cpuNsPerScan=1095 bytesPerScan=120
+OBSERVATION world crossingAndRead runs=10000 cpuNsPerScan=2628 bytesPerScan=120
+PASS world cells=16384 players=513 mixedHits=248 busyCount=137 orderedHash=-8140607222733703019
+
+== after WorldLoadCheck repeat 2 ==
+OBSERVATION world emptyScreen runs=25000 cpuNsPerScan=306 bytesPerScan=0
+OBSERVATION world oneScreenPlayer runs=20000 cpuNsPerScan=476 bytesPerScan=0
+OBSERVATION world mixedScreenCheck runs=25000 cpuNsPerScan=426 bytesPerScan=0
+OBSERVATION world widePlayers128 runs=80 cpuNsPerScan=10685 bytesPerScan=2960
+OBSERVATION world busyScreen runs=3000 cpuNsPerScan=8050 bytesPerScan=0
+OBSERVATION world busyPresence runs=20000 cpuNsPerScan=40 bytesPerScan=0
+OBSERVATION world cellCrossingOnly runs=15000 cpuNsPerScan=454 bytesPerScan=120
+OBSERVATION world crossingAndRead runs=10000 cpuNsPerScan=1330 bytesPerScan=120
+PASS world cells=16384 players=513 mixedHits=248 busyCount=137 orderedHash=-8140607222733703019
+
+== after DedupWorldCheck repeat 1 ==
+PASS first order, retired ID replacement, nonpositive identities and prefix limits
+PASS nested collector, exception cleanup and 131080 scans through two stamp wraps
+PASS wraparound collisions, 512/1024/2048 boundaries and oversized duplicate fallback
+OBSERVATION nestedMovement=preserved
+PASS movement ordered recipients, duplicate fallback and cleanup
+OBSERVATION mixed512 entries=512 iterations=1300 bytesPerScan=0 cpuNsPerScan=17048
+OBSERVATION mixed1536 entries=1536 iterations=600 bytesPerScan=0 cpuNsPerScan=45610
+OBSERVATION limited entries=32 iterations=13000 bytesPerScan=0 cpuNsPerScan=1729
+OBSERVATION smallAfterCrowd entries=8 iterations=52000 bytesPerScan=0 cpuNsPerScan=316
+OBSERVATION moveCrowd entries=384 iterations=1200 bytesPerScan=0 cpuNsPerScan=13192
+OBSERVATION moveSparse entries=8 iterations=13000 bytesPerScan=0 cpuNsPerScan=718
+
+== after DedupWorldCheck repeat 2 ==
+PASS first order, retired ID replacement, nonpositive identities and prefix limits
+PASS nested collector, exception cleanup and 131080 scans through two stamp wraps
+PASS wraparound collisions, 512/1024/2048 boundaries and oversized duplicate fallback
+OBSERVATION nestedMovement=preserved
+PASS movement ordered recipients, duplicate fallback and cleanup
+OBSERVATION mixed512 entries=512 iterations=1300 bytesPerScan=0 cpuNsPerScan=16512
+OBSERVATION mixed1536 entries=1536 iterations=600 bytesPerScan=0 cpuNsPerScan=61181
+OBSERVATION limited entries=32 iterations=13000 bytesPerScan=0 cpuNsPerScan=1618
+OBSERVATION smallAfterCrowd entries=8 iterations=52000 bytesPerScan=0 cpuNsPerScan=280
+OBSERVATION moveCrowd entries=384 iterations=1200 bytesPerScan=0 cpuNsPerScan=9585
+OBSERVATION moveSparse entries=8 iterations=13000 bytesPerScan=0 cpuNsPerScan=681
+
+== after DenseWorldCheck repeat 1 ==
+PASS mask growth, swap-delete, replacement, stale leave, retraction, trap, family and ground boundary order
+PASS 64-slot visitor pages, nested callback, appended entries excluded and shrink during callback
+PASS two concurrent readers, 6000 cross-cell movements and final canonical order
+OBSERVATION dense size=128 type=characters cpuNsPerScan=359
+OBSERVATION dense size=128 type=family cpuNsPerScan=212
+OBSERVATION dense size=128 type=trap cpuNsPerScan=31
+OBSERVATION dense size=1024 type=characters cpuNsPerScan=1742
+OBSERVATION dense size=1024 type=family cpuNsPerScan=714
+OBSERVATION dense size=1024 type=trap cpuNsPerScan=93
+OBSERVATION dense size=4096 type=characters cpuNsPerScan=9394
+OBSERVATION dense size=4096 type=family cpuNsPerScan=2136
+OBSERVATION dense size=4096 type=trap cpuNsPerScan=440
+OBSERVATION dense size=128 familyGroundMapReads=0
+OBSERVATION dense size=1024 familyGroundMapReads=0
+OBSERVATION dense size=4096 familyGroundMapReads=0
+PASS dense mixed queries in 128, 1024 and 4096 slot cells
+
+== after DenseWorldCheck repeat 2 ==
+PASS mask growth, swap-delete, replacement, stale leave, retraction, trap, family and ground boundary order
+PASS 64-slot visitor pages, nested callback, appended entries excluded and shrink during callback
+PASS two concurrent readers, 6000 cross-cell movements and final canonical order
+OBSERVATION dense size=128 type=characters cpuNsPerScan=242
+OBSERVATION dense size=128 type=family cpuNsPerScan=232
+OBSERVATION dense size=128 type=trap cpuNsPerScan=31
+OBSERVATION dense size=1024 type=characters cpuNsPerScan=1573
+OBSERVATION dense size=1024 type=family cpuNsPerScan=516
+OBSERVATION dense size=1024 type=trap cpuNsPerScan=99
+OBSERVATION dense size=4096 type=characters cpuNsPerScan=4998
+OBSERVATION dense size=4096 type=family cpuNsPerScan=1678
+OBSERVATION dense size=4096 type=trap cpuNsPerScan=885
+OBSERVATION dense size=128 familyGroundMapReads=0
+OBSERVATION dense size=1024 familyGroundMapReads=0
+OBSERVATION dense size=4096 familyGroundMapReads=0
+PASS dense mixed queries in 128, 1024 and 4096 slot cells

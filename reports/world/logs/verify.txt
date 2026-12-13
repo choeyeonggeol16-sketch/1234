@@ -1,0 +1,25 @@
+PASS before IndexCostCheck
+PASS after IndexCostCheck
+MATCH IndexCostCheck
+PASS before PlayerIndexCheck
+PASS after PlayerIndexCheck
+MATCH PlayerIndexCheck
+PASS before CellLiveCheck
+PASS after CellLiveCheck
+MATCH CellLiveCheck
+PASS before RegistryLiveCheck
+PASS after RegistryLiveCheck
+MATCH RegistryLiveCheck
+PASS before KnownLiveCheck
+PASS after KnownLiveCheck
+MATCH KnownLiveCheck
+PASS comparisons 5
+PASS repeat 1 after IndexCostCheck
+PASS repeat 1 before IndexCostCheck
+PASS repeat 1 after PlayerIndexCheck
+PASS repeat 1 before PlayerIndexCheck
+PASS repeat 2 before IndexCostCheck
+PASS repeat 2 after IndexCostCheck
+PASS repeat 2 before PlayerIndexCheck
+PASS repeat 2 after PlayerIndexCheck
+PASS repeat JVMs 8
