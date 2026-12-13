@@ -90,7 +90,7 @@ import l1j.server.server.model.npc.dialog.NPCTalkDataTable;
 import l1j.server.server.utils.SystemUtil;
 
 public class CServerManager extends JFrame {
-    static final String WINDOW_TITLE = "서버진단";
+    private static final String WINDOW_TITLE = "Lineage Server";
     private static final long serialVersionUID = 1L;
 
     private static final Color WIN_FACE = new Color(212, 208, 200);

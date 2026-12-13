@@ -57,7 +57,7 @@ final class CL2StatusWnd extends JDialog {
     private String before = "", comparison = "";
 
     CL2StatusWnd(CServerManager parent) {
-        super(parent, CServerManager.WINDOW_TITLE, false);
+        super(parent, "서버진단", false);
         worker.allowCoreThreadTimeOut(true);
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         setMinimumSize(new Dimension(640, 390));

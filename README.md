@@ -1,6 +1,6 @@
 # RKern 테스트 적용본 · 2026-12-14
 
-쇼크 스턴을 포함한 표시 효과 12종을 바꾼 [da44cfe](https://github.com/choeyeonggeol16-sketch/1234/commit/da44cfe6f11a7cea964b66a5a443243682921c2a) 기준이다. 매니저와 진단창의 제목은 `서버진단`이다. 실행 스크립트나 IDE에서 메인 클래스를 직접 지정할 때는 `l1j.server.swing.CServerManager`를 사용한다. SQL은 [DB 폴더](DB/)에 따로 모았다.
+쇼크 스턴을 포함한 표시 효과 12종을 바꾼 [da44cfe](https://github.com/choeyeonggeol16-sketch/1234/commit/da44cfe6f11a7cea964b66a5a443243682921c2a) 기준이다. 매니저창의 제목은 `Lineage Server`이고 성능 분석에서 여는 진단창의 제목은 `서버진단`이다. 실행 스크립트나 IDE에서 메인 클래스를 직접 지정할 때는 `l1j.server.swing.CServerManager`를 사용한다. SQL은 [DB 폴더](DB/)에 따로 모았다.
 
 **12월 13일 누적본 `34e2d5b` 이후의 DB라면 이번 변경에 추가로 실행할 SQL은 없다.** 버전이 불확실하면 [DB 적용 순서](DB/README.md)에 따라 먼저 `DB/00_check.sql`만 실행한다.
 
