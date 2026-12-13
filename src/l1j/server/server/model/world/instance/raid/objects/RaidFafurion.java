@@ -135,55 +135,50 @@ public class RaidFafurion extends RaidObject{
 			_sael1				= sp.spawnRandomBoss(mid);
 			sp					= createSpawn(RaidLoadManager.MRS_SP_SAEL2_ID, RaidNpcSpawn.ST_RECT, 1, 5, 0);
 			_sael2				= sp.spawnRandomBoss(mid);
-			scheduleProduct(this, RaidLoadManager.MRS_SP_PRODUCT_DESTTIME - 50);
+			try {
+				scheduleProduct(this, RaidLoadManager.MRS_SP_PRODUCT_DESTTIME - 50);
+			} catch (RuntimeException | Error failure) {
+				// This wave is already in the world. The combat loop can
+				// continue after rejection, so retire only its own products.
+				removeProducts(failure);
+				throw failure;
+			}
 		}
-		
+
 		@Override
 		public void run() {
-			if((_state & RS_START) == 0 || _boss == null || _boss.isDead())
-				return;
-			
-			CNPC npc = null;
-			if(_pearlList != null){
-				int size = _pearlList.size();
-				for(int i=0; i<size; i++){
-					npc = _pearlList.get(i);
-					if(npc != null){
-						npc.deleteMe();
-						npc = null;
-					}
-				}
-				_pearlList.clear();
+			if ((_state & RS_START) == 0 || _boss == null || _boss.isDead()) return;
+			Throwable failure = removeProducts(null);
+			if (failure instanceof RuntimeException ex) throw ex;
+			if (failure instanceof Error ex) throw ex;
+		}
+
+		private Throwable removeProducts(Throwable failure) {
+			if (_pearlList != null) {
+				for (CNPC npc : _pearlList) failure = removeProduct(npc, failure);
 				_pearlList = null;
 			}
-			
-			if(_torList != null){
-				int size = _torList.size();
-				for(int i=0; i<size; i++){
-					npc = _torList.get(i);
-					if(npc != null){
-						npc.deleteMe();
-						npc = null;
-					}
-				}
-				_torList.clear();
+			if (_torList != null) {
+				for (CNPC npc : _torList) failure = removeProduct(npc, failure);
 				_torList = null;
 			}
-			
-			if(_mystPearl != null){
-				_mystPearl.deleteMe();
-				_mystPearl = null;
+			failure = removeProduct(_mystPearl, failure);
+			failure = removeProduct(_sael1, failure);
+			failure = removeProduct(_sael2, failure);
+			_mystPearl = _sael1 = _sael2 = null;
+			return failure;
+		}
+
+		private static Throwable removeProduct(CNPC npc, Throwable failure) {
+			if (npc != null) {
+				try {
+					npc.deleteMe();
+				} catch (RuntimeException | Error cleanup) {
+					if (failure == null) return cleanup;
+					if (cleanup != failure) failure.addSuppressed(cleanup);
+				}
 			}
-			
-			if(_sael1 != null){
-				_sael1.deleteMe();
-				_sael1 = null;
-			}
-			
-			if(_sael2 != null){
-				_sael2.deleteMe();
-				_sael2 = null;
-			}
+			return failure;
 		}
 	}
 }

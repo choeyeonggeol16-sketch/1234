@@ -1,5 +1,6 @@
 package l1j.server.server.model.world.instance.raid;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -63,7 +64,10 @@ public abstract class RaidObject implements Runnable, CInstantZone.UserAdmission
 	protected int								_baseMapId;		// base map id.
 	protected volatile CMap 							_copyMap;		// copy map.
 	protected volatile ArrayList<User> 			_users;			// 현재 입장 유저 리스트.
-	protected User						_owner;			// 현재 인스턴스를 오픈한 유저
+    // Keep the opener through portal creation and admission only.
+    protected volatile User _owner;
+    private WeakReference<User> openedOwner;
+    private String openingName;
 	protected CRaidPortal				_portal;		// 포탈 인스턴스.
 	protected CRaidDoor				_door;			// 도어 인스턴스.
 	protected CNPC						_boss;			// 보스 몬스터.
@@ -139,6 +143,12 @@ public abstract class RaidObject implements Runnable, CInstantZone.UserAdmission
                 try {
                     init();
                     if (accept.getAsBoolean()) {
+                        final User opener = _owner;
+                        if (opener != null) {
+                            openingName = opener.getName();
+                            openedOwner = new WeakReference<>(opener);
+                            _owner = null;
+                        }
                         opened = true;
                         _state = RS_OPEN;
                         accepted[0] = true;
@@ -163,13 +173,22 @@ public abstract class RaidObject implements Runnable, CInstantZone.UserAdmission
 	 ********************************************** 기본 공용 메서드를 정의한다. **********************************************
 	 **/
 	/** 사이즈 오버를 통지한다. **/
-	public void notifySizeOver(){
-		if(_owner != null)
-			RaidMessage.RAID_OPEN_FAIL_SIZEOVER.sendMessage(_owner);
-	}
+    private User opener() {
+        User owner = _owner;
+        if (owner != null) return owner;
+        WeakReference<User> ref = openedOwner;
+        return ref == null ? null : ref.get();
+    }
+
+    public void notifySizeOver() {
+        User owner = opener();
+        if (owner != null) RaidMessage.RAID_OPEN_FAIL_SIZEOVER.sendMessage(owner);
+    }
 	
 	/** raid object dispose... **/
     protected void dispose() {
+        openedOwner = null;
+        openingName = null;
         _owner = null;
         _users = new ArrayList<>();
         _boss = null;
@@ -241,7 +260,11 @@ public abstract class RaidObject implements Runnable, CInstantZone.UserAdmission
         synchronized (_lock) {
             if (!enteringUsers.remove(pc) || !arrived || closing || _state == RS_RESET
                     || pc.getMap() != _copyMap || pc.isLogoutStarted()) return false;
-            var members = new ArrayList<>(_users);
+            // Readers can still hold the old snapshot. Copy once at its final size.
+            final var current = _users;
+            final int count = current.size();
+            var members = new ArrayList<User>(count + 1);
+            for (int i = 0; i < count; i++) members.add(current.get(i));
             members.add(pc);
             _users = members;
             return true;
@@ -255,11 +278,13 @@ public abstract class RaidObject implements Runnable, CInstantZone.UserAdmission
     @Override
     public void LeaveZoneWithoutTeleport(User pc) {
         synchronized (_lock) {
-            if (_users.contains(pc)) {
-                var members = new ArrayList<>(_users);
-                members.remove(pc);
-                _users = members;
-            }
+            final var current = _users;
+            final int at = current.indexOf(pc);
+            if (at < 0) return;
+            final int count = current.size();
+            var members = new ArrayList<User>(count - 1);
+            for (int i = 0; i < count; i++) if (i != at) members.add(current.get(i));
+            _users = members;
         }
     }
 
@@ -637,9 +662,10 @@ public abstract class RaidObject implements Runnable, CInstantZone.UserAdmission
 	 *  **/
 	@Override
 	public String toString(){
-        User owner = _owner;
+        User owner = opener();
+        String name = owner == null ? openingName : owner.getName();
         return "Dragon raid " + _type.getName() + ", map " + getCopyMapId() + ", state " + _state
-                + ", owner " + (owner == null ? "-" : owner.getName()) + ", members " + _users.size();
+                + ", owner " + (name == null ? "-" : name) + ", members " + _users.size();
     }
 
     protected boolean isInRaid() {
