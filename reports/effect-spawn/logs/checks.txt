@@ -1,0 +1,58 @@
+before EffectSpawnCheck
+OBSERVATION PERCEIVE retained=false returned=false notices=1 errorPropagated=false
+OBSERVATION PARTIAL retained=false returned=false notices=0 errorPropagated=false
+OBSERVATION NOTICE retained=false returned=false notices=1 errorPropagated=false
+OBSERVATION ERROR retained=false returned=false notices=1 errorPropagated=true
+OBSERVATION REPLACE retained=false returned=false notices=0 errorPropagated=false
+OBSERVATION RETIRE retained=false returned=false notices=1 errorPropagated=false
+OBSERVATION collision originalPreserved=true
+PASS effect spawn after six failures, collision and two normal lifetimes
+before FireWallCheck
+PASS fire wall target=3 maximum=8 duplicates=2 replaced=3 preserved=3
+PASS fire wall scheduled damage, adjacent exclusion and deletion
+before AllocationCheck
+SAMPLES [1095552, 1095360, 1144872, 1095432, 1095552]
+RESULT count=1000 ids=1000 worldEffects=1000 medianBytes=1095552 bytesPerCall=1095.552
+PASS burst cleanup
+before BroadcastCheck
+PASS delivery, six radii, filters, stale recipient, raw + large, self-first, 9 repeated nested sends
+PASS injected encoder and FIFO errors, single freeze, recovery and pooled release
+PASS reentrant nested sends, self precedes viewer snapshot, scratch LIFO reuse
+PASS nested first=513 last=1, peak cleanup, both policies
+PASS 8/128/512/513/2050 viewers, lookup order, 512 retention boundary
+PASS broadcast checks
+after EffectSpawnCheck
+OBSERVATION PERCEIVE retained=false returned=false notices=1 errorPropagated=false
+OBSERVATION PARTIAL retained=false returned=false notices=0 errorPropagated=false
+OBSERVATION NOTICE retained=false returned=false notices=1 errorPropagated=false
+OBSERVATION ERROR retained=false returned=false notices=1 errorPropagated=true
+OBSERVATION REPLACE retained=false returned=false notices=0 errorPropagated=false
+OBSERVATION RETIRE retained=false returned=false notices=1 errorPropagated=false
+OBSERVATION collision originalPreserved=true
+PASS effect spawn after six failures, collision and two normal lifetimes
+MATCH EffectSpawnCheck
+after FireWallCheck
+PASS fire wall target=3 maximum=8 duplicates=2 replaced=3 preserved=3
+PASS fire wall scheduled damage, adjacent exclusion and deletion
+MATCH FireWallCheck
+after AllocationCheck
+SAMPLES [24000, 24000, 24000, 24000, 24000]
+RESULT count=1000 ids=0 worldEffects=0 medianBytes=24000 bytesPerCall=24.0
+PASS burst cleanup
+after BroadcastCheck
+PASS delivery, six radii, filters, stale recipient, raw + large, self-first, 9 repeated nested sends
+PASS injected encoder and FIFO errors, single freeze, recovery and pooled release
+PASS reentrant nested sends, self precedes viewer snapshot, scratch LIFO reuse
+PASS nested first=513 last=1, peak cleanup, both policies
+PASS 8/128/512/513/2050 viewers, lookup order, 512 retention boundary
+PASS broadcast checks
+MATCH BroadcastCheck
+after ActorEffectCheck
+PASS 12 effects, one shared frame each, self + 2 known recipients, no extra IDs, NPCs or world objects
+PASS SHOCK_STUN handler x100, gfx=15101 each self=1 known=2, S_PARALYSE(22) target only, duration in [500,1000,2000,3000,4000] ms, zero IDs, no world entries
+PASS far, other map, unknown actor, stale session, GM invisible, broken receiver
+PASS same sprite replay once
+PASS delayed perception, duplicate known, expiration, long refresh, death reset
+PASS asymmetric viewport send and late entry
+PASS non-player target, unknown template, 5 functional fallbacks, no leaked shared source
+PASS caller allocation reduction 97.81%

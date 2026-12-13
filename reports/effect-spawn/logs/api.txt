@@ -1,0 +1,6 @@
+PASS javap -public retained 1651 public types and 20200 members
+Added 0 public types and 4 public members
++ public class l1j.server.server.model.CCreature extends l1j.server.server.model.CWorldObject { public final boolean SetAbnormalVisualEffect(int, int, int);
++ public final class l1j.server.server.model.character.action.CCreatureController { public static void ActionBroadcastSkillUse(l1j.server.server.model.CCreature, int, int);
++ public final class l1j.server.server.model.network.core.broadcast.CSharedBroadcast { public static void BroadcastSkillEffect(l1j.server.server.model.CCreature, l1j.server.server.model.network.core.broadcast.CSharedBroadcast$NativeWireWriter);
++ public final class l1j.server.server.model.network.core.broadcast.CSharedBroadcast { public static void SendSkillEffect(l1j.server.server.model.Instance.User, l1j.server.server.model.CCreature, l1j.server.server.model.network.core.broadcast.CSharedBroadcast$NativeWireWriter);

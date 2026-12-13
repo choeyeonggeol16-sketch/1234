@@ -1,0 +1,4 @@
+javac 21.0.13.1
+COMPILED before 1697
+COMPILED after 1697
+PASS 6 identical warnings after ignoring line numbers

@@ -1,0 +1,17 @@
+CHANGED l1j/server/server/model/CCreature.java
+CHANGED l1j/server/server/model/Instance/CEffect.java
+CHANGED l1j/server/server/model/Instance/CMonster.java
+CHANGED l1j/server/server/model/character/action/CCreatureController.java
+CHANGED l1j/server/server/model/character/combat/attack/CWeaponProcSpecial.java
+CHANGED l1j/server/server/model/character/skill/CSkillEffectActivation.java
+CHANGED l1j/server/server/model/item/function/BlazeStunItemEffect.java
+CHANGED l1j/server/server/model/item/function/BurningShotSkillConsumable.java
+CHANGED l1j/server/server/model/item/function/CrownAreaStunItemEffect.java
+CHANGED l1j/server/server/model/item/function/DemolitionItemEffect.java
+CHANGED l1j/server/server/model/item/function/ElvenStrikeItemEffect.java
+CHANGED l1j/server/server/model/item/function/ShadowBindingItemEffect.java
+CHANGED l1j/server/server/model/network/core/broadcast/CSharedBroadcast.java
+CHANGED l1j/server/server/model/world/effect/CEffectSpawn.java
+PASS same 1868 source paths and preserved first lines, modified 14 Java sources
+PASS 1697 distinct Korean headers, no body comments, GPL 2+ 82, GPL 3+ 1
+PASS 16549 => 16551 import lines, 0 => 0 wildcard imports, no duplicate imports or missing name uses
