@@ -1,5 +1,5 @@
 package l1j.server.server.model.world.instance.dungeon.valakasroom;
-import l1j.server.server.model.world.instance.CInstanceEvents;
+import l1j.server.server.model.world.instance.CInstantZoneEvents;
 
 
 import java.util.ArrayList;
@@ -37,7 +37,7 @@ public class ValakasReady {
 	private void runRaid() {
 		setting();
 		Running = true;
-		while(Running && !CInstanceEvents.isStopping() && !Thread.currentThread().isInterrupted()){
+		while(Running && !CInstantZoneEvents.isStopping() && !Thread.currentThread().isInterrupted()){
 			try {
 				switch(stage){
 				case READY_START:

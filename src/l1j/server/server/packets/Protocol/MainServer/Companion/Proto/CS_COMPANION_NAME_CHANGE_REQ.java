@@ -3,7 +3,7 @@ package l1j.server.server.packets.Protocol.MainServer.Companion.Proto;
 import java.util.HashMap;
 
 import l1j.server.server.BadNamesList;
-import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.companion.instance.CompanionNameHandler;
 import l1j.server.server.model.network.core.connection.CUserSocket;
@@ -66,7 +66,7 @@ public final class CS_COMPANION_NAME_CHANGE_REQ {
             User pc = client.getActiveChar();
             if (pc == null) return;
 
-            CCompanion companion = pc.get_companion();
+            CPet companion = pc.get_companion();
             if (companion == null) return;
 
             if (companion.get_name_changed_count() > 0) {

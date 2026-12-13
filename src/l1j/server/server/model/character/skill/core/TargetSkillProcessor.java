@@ -3,7 +3,7 @@ package l1j.server.server.model.character.skill.core;
 import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CSkillFunc;
 import l1j.server.server.model.world.door.CDoor;
-import l1j.server.server.model.Instance.CTower;
+import l1j.server.server.model.Instance.CControlTower;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.CSkillUse;
@@ -144,7 +144,7 @@ public enum TargetSkillProcessor {
         // =====================================================
         // Tower / Door 음수 damage 방지
         // =====================================================
-        if ((target instanceof CTower || target instanceof CDoor) && dmg < 0) {
+        if ((target instanceof CControlTower || target instanceof CDoor) && dmg < 0) {
             dmg = 0;
         }
 

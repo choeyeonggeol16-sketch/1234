@@ -9,7 +9,7 @@ import l1j.server.server.model.npc.ai.NpcEventFactory;
 import l1j.server.server.model.world.siege.War;
 import l1j.server.server.templates.CNPCClassConst;
 
-public class CCastleGuard extends CGuardNpc {
+public class CCastleGuard extends CGuardNPC {
 	/**
 	 * 
 	 */

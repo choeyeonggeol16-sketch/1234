@@ -10,7 +10,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.npc.ai.NpcEventFactory;
 import l1j.server.server.templates.CNPCClassConst;
 
-public class CGuard extends CGuardNpc {
+public class CGuard extends CGuardNPC {
 	/**
 	 * 
 	 */

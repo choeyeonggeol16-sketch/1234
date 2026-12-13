@@ -13,7 +13,7 @@ import l1j.server.server.model.Instance.CShopKeeper;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.Instance.CSignboard;
+import l1j.server.server.model.Instance.CSignBoard;
 import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CPledge;
 import l1j.server.server.model.npc.dialog.CNpcTalkData;
@@ -1291,7 +1291,7 @@ public final class SC_WorldPutObject {
             }
         }
 
-        if (npc instanceof CSignboard) {
+        if (npc instanceof CSignBoard) {
             return "";
         }
 
@@ -1322,7 +1322,7 @@ public final class SC_WorldPutObject {
             }
         }
 
-        if (npc instanceof CSignboard) {
+        if (npc instanceof CSignBoard) {
             return safeString(npc.getNameId());
         }
 

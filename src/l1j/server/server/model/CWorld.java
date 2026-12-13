@@ -14,7 +14,7 @@ import l1j.server.Config;
 import l1j.server.server.appcenter.AppCenterService;
 import l1j.server.server.datatables.CNpcMakerDB;
 import l1j.server.server.datatables.MapsTable;
-import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CFurniture;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.CNPC;
@@ -1302,7 +1302,7 @@ public final class CWorld {
     }
 
 
-    public Collection<CCompanion> getAllCompanions() {
+    public Collection<CPet> getAllCompanions() {
         return npcLookup.allCompanions;
     }
 

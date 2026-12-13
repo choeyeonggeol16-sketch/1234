@@ -9,10 +9,10 @@ import l1j.server.server.model.network.core.sc.packet.SC_MoveChar;
 import l1j.server.server.model.network.core.sc.packet.SC_RemoveObject;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_WORLD_PUT_OBJECT_NOTI;
 
-public class EffectTriggerInstance extends CWorldObject{
+public class CEffectTrigger extends CWorldObject{
 
-	public static EffectTriggerInstance newInstance(int identity, int sprite, int action, int x, int y, short map_id){
-		EffectTriggerInstance trigger = new EffectTriggerInstance();
+	public static CEffectTrigger newInstance(int identity, int sprite, int action, int x, int y, short map_id){
+		CEffectTrigger trigger = new CEffectTrigger();
 		trigger.set_identity(identity);
 		trigger.set_sprite(sprite);
 		trigger.set_action(action);
@@ -32,7 +32,7 @@ public class EffectTriggerInstance extends CWorldObject{
 	private int m_sprite;
 	private int m_action;
 
-	private EffectTriggerInstance(){
+	private CEffectTrigger(){
 		super();
 	}
 	public int get_identity(){

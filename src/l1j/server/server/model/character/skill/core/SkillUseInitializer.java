@@ -4,7 +4,7 @@ import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.CClanJoin;
-import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.CNPC;
@@ -181,7 +181,7 @@ public enum SkillUseInitializer {
         final CNPC targetNpc =
                 su.exTargetNpc();
 
-        if (targetNpc instanceof CCompanion) {
+        if (targetNpc instanceof CPet) {
             return !"buff".equals(skillTarget);
         }
 

@@ -1,16 +1,16 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.character.combat.arena.dogfight.instance.DogFightInstance;
+import l1j.server.server.model.character.combat.arena.dogfight.instance.CDogFightFighter;
 import l1j.server.server.model.npc.dialog.NPCTalkDataTable;
 import l1j.server.server.datatables.NpcMarkTable;
-import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CMagicDoll;
 import l1j.server.server.model.Instance.CFieldObject;
 import l1j.server.server.model.Instance.CShopKeeper;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.Instance.CSignboard;
+import l1j.server.server.model.Instance.CSignBoard;
 import l1j.server.server.model.Instance.CSummon;
 import l1j.server.server.model.CPledge;
 import l1j.server.server.model.npc.dialog.CNpcTalkData;
@@ -19,7 +19,7 @@ import l1j.server.server.model.character.animation.EActionCodes;
 import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.world.instance.shared.EffectTriggerInstance;
+import l1j.server.server.model.world.instance.shared.CEffectTrigger;
 import l1j.server.server.utils.GameUtils;
 
 /**
@@ -87,7 +87,7 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
             CNpcTalkData talkdata = NPCTalkDataTable.getInstance().getTemplate(npc.getNpcTemplate().get_npcId());
             return talkdata != null ? talkdata.getNormalAction() : "";
         }
-        if ((npc instanceof CSignboard))
+        if ((npc instanceof CSignBoard))
             return npc.getNameId();
         if ((npc.getTitle() != null) && (!npc.getTitle().isEmpty()))
             return npc.getTitle();
@@ -99,7 +99,7 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
             String clan_name = ((CShopKeeper) npc).getClanname();
             return GameUtils.isNullOrEmpty(clan_name) ? null : clan_name;
         }
-        else if((npc instanceof CSignboard))
+        else if((npc instanceof CSignBoard))
             return null;
         else if((npc.getNameId() != null) && (!npc.getNameId().isEmpty()))
             return npc.getNameId();
@@ -130,7 +130,7 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
 
     // ────────────── 팩토리 (server 시그니처 유지) ──────────────
 
-    public static SC_WORLD_PUT_OBJECT_NOTI newInstance(EffectTriggerInstance trigger){
+    public static SC_WORLD_PUT_OBJECT_NOTI newInstance(CEffectTrigger trigger){
         SC_WORLD_PUT_OBJECT_NOTI noti = new SC_WORLD_PUT_OBJECT_NOTI();
         noti.set_point(trigger.get_long_location_reverse());
         noti.set_objectnumber(trigger.getId());
@@ -165,7 +165,7 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
     }
 
     /** 원본 메서드명(오타 포함) 유지 — 호출부 호환용 */
-    public static SC_WORLD_PUT_OBJECT_NOTI new_namechat_isntance(CNPC npc, String name, boolean is_ghost){
+    public static SC_WORLD_PUT_OBJECT_NOTI newNameChat(CNPC npc, String name, boolean is_ghost){
         SC_WORLD_PUT_OBJECT_NOTI noti = new SC_WORLD_PUT_OBJECT_NOTI();
         noti.set_point(npc.getLongLocationReverse());
         noti.set_objectnumber(npc.getId());
@@ -197,7 +197,7 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
         return noti;
     }
 
-    public static SC_WORLD_PUT_OBJECT_NOTI newInstance(DogFightInstance dogfight){
+    public static SC_WORLD_PUT_OBJECT_NOTI newInstance(CDogFightFighter dogfight){
         SC_WORLD_PUT_OBJECT_NOTI noti = new SC_WORLD_PUT_OBJECT_NOTI();
         noti.set_point(dogfight.getLongLocationReverse());
         noti.set_objectnumber(dogfight.getId());
@@ -233,8 +233,8 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
 
     public static SC_WORLD_PUT_OBJECT_NOTI newInstance(CNPC npc){
         SC_WORLD_PUT_OBJECT_NOTI noti = new SC_WORLD_PUT_OBJECT_NOTI();
-        boolean is_companion = npc instanceof CCompanion;
-        CCompanion companion_instance = is_companion ? (CCompanion)npc : null;
+        boolean is_companion = npc instanceof CPet;
+        CPet companion_instance = is_companion ? (CPet)npc : null;
 
         noti.set_point(npc.getLongLocationReverse());
         noti.set_objectnumber(npc.getId());
@@ -789,7 +789,7 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
                 proto112_companion);
     }
 
-    public static boolean sendNewInstance(CUserSocket protoRecipient, EffectTriggerInstance trigger) {
+    public static boolean sendNewInstance(CUserSocket protoRecipient, CEffectTrigger trigger) {
         long notiWire_bit = 0;
                 int notiWire_point = 0;
                 int notiWire_objectnumber = 0;
@@ -875,11 +875,11 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
                         notiWire_npc_class_id, notiWire_companion);
     }
 
-    public static boolean sendNewInstance(User protoRecipient, EffectTriggerInstance trigger) {
+    public static boolean sendNewInstance(User protoRecipient, CEffectTrigger trigger) {
         return sendNewInstance(protoRecipient == null ? null : protoRecipient.getNetConnection(), trigger);
     }
 
-    public static boolean sendNew_namechat_isntance(CUserSocket protoRecipient, CNPC npc, String name, boolean is_ghost) {
+    public static boolean sendNameChat(CUserSocket protoRecipient, CNPC npc, String name, boolean is_ghost) {
         long notiWire_bit = 0;
                 int notiWire_point = 0;
                 int notiWire_objectnumber = 0;
@@ -963,11 +963,11 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
                         notiWire_npc_class_id, notiWire_companion);
     }
 
-    public static boolean sendNew_namechat_isntance(User protoRecipient, CNPC npc, String name, boolean is_ghost) {
-        return sendNew_namechat_isntance(protoRecipient == null ? null : protoRecipient.getNetConnection(), npc, name, is_ghost);
+    public static boolean sendNameChat(User protoRecipient, CNPC npc, String name, boolean is_ghost) {
+        return sendNameChat(protoRecipient == null ? null : protoRecipient.getNetConnection(), npc, name, is_ghost);
     }
 
-    public static boolean sendNewInstance(CUserSocket protoRecipient, DogFightInstance dogfight) {
+    public static boolean sendNewInstance(CUserSocket protoRecipient, CDogFightFighter dogfight) {
         long notiWire_bit = 0;
                 int notiWire_point = 0;
                 int notiWire_objectnumber = 0;
@@ -1053,7 +1053,7 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
                         notiWire_npc_class_id, notiWire_companion);
     }
 
-    public static boolean sendNewInstance(User protoRecipient, DogFightInstance dogfight) {
+    public static boolean sendNewInstance(User protoRecipient, CDogFightFighter dogfight) {
         return sendNewInstance(protoRecipient == null ? null : protoRecipient.getNetConnection(), dogfight);
     }
 
@@ -1115,8 +1115,8 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
                 int companionPvpRatio = 0;
 
 
-                boolean is_companion = npc instanceof CCompanion;
-                CCompanion companion_instance = is_companion ? (CCompanion)npc : null;
+                boolean is_companion = npc instanceof CPet;
+                CPet companion_instance = is_companion ? (CPet)npc : null;
 
                 { notiWire_bit |= 1L; notiWire_point = (npc.getLongLocationReverse()); }
                 { notiWire_bit |= 2L; notiWire_objectnumber = (npc.getId()); }

@@ -15,7 +15,7 @@ import java.util.logging.Logger;
 import l1j.server.Config;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.model.world.instance.CInstanceWork;
+import l1j.server.server.model.world.instance.CInstantZoneWork;
 import l1j.server.server.storage.CUserDb;
 import l1j.server.server.datatables.ClanTable;
 import l1j.server.server.model.world.door.CDoorDB;
@@ -24,7 +24,7 @@ import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.Instance.CFieldObject;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.Instance.CTower;
+import l1j.server.server.model.Instance.CControlTower;
 import l1j.server.server.model.CCastleLocation;
 import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CLocation;
@@ -142,7 +142,7 @@ public final class CCastle extends War {
     boolean hasGuardianTowerNear(User pc) {
         if (pc.isGmInvis() || pc.isGhost() || pc.isDead() || pc.isLogoutStarted()) return false;
         for (CWorldObject object : CWorld.getInstance().getClusterGrid().queryNearby(pc, GUARDIAN_TOWER_REVEAL_RANGE)) {
-            if (!(object instanceof CTower tower) || tower.isDestroyed() || tower.isDead()
+            if (!(object instanceof CControlTower tower) || tower.isDestroyed() || tower.isDead()
                     || tower.getCurrentHp() <= 0 || tower.getMap() != pc.getMap()) continue;
             if (tower.isSubTower()) {
                 if (_castleId == CCastleLocation.ADEN_CASTLE_ID
@@ -283,7 +283,7 @@ public final class CCastle extends War {
                     CSharedBroadcast.sendRecipientBestEffort(ownerShared, pc);
                 }
             }
-            evacuationRetry = CInstanceWork.scheduleRequired(() -> retryEvacuation(nextDefense, loc), 1000L);
+            evacuationRetry = CInstantZoneWork.scheduleRequired(() -> retryEvacuation(nextDefense, loc), 1000L);
         } catch (Exception failure) {
             _log.log(Level.WARNING, "Siege capture notices or evacuation failed", failure);
         }
@@ -295,7 +295,7 @@ public final class CCastle extends War {
             _log.log(Level.WARNING, "Siege structures could not be restored after capture", failure);
         }
         try {
-            CInstanceWork.execute(() -> {
+            CInstantZoneWork.execute(() -> {
                 if (!IsUnderSiege() || _defense != nextDefense) return;
                 byte[] injury = createInjury(nextDefense, SC_SIEGE_INJURY_TIME_NOIT.SiegeKind.DEFENCE);
                 if (injury != null) CSharedBroadcast.sendWrittenClanBestEffort(nextDefense, out -> out.put(injury));
@@ -445,7 +445,7 @@ public final class CCastle extends War {
         WorldStep step = worldStep;
         busy = true;
         try {
-            CInstanceWork.execute(() -> runWorldStep(step));
+            CInstantZoneWork.execute(() -> runWorldStep(step));
         } catch (RejectedExecutionException rejected) {
             retryTransition(rejected);
         }
@@ -656,7 +656,7 @@ public final class CCastle extends War {
 
     private void deleteTowers(Iterable<CWorldObject> objects) {
         for (CWorldObject object : objects) {
-            if (object instanceof CTower tower && CCastleLocation.checkInWarArea(_castleId, tower)) {
+            if (object instanceof CControlTower tower && CCastleLocation.checkInWarArea(_castleId, tower)) {
                 tower.deleteMe();
             }
         }
@@ -765,7 +765,7 @@ public final class CCastle extends War {
             }
             for (CWorldObject obj : fieldObjects()) {
                 if (!(obj instanceof CFieldObject || obj instanceof CCrown
-                        || obj instanceof CTower)) continue;
+                        || obj instanceof CControlTower)) continue;
                 CNPC npc = (CNPC) obj;
                 try {
                     if (CCastleLocation.checkInWarArea(_castleId, npc)) npc.deleteMe();

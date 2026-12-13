@@ -19,7 +19,7 @@ import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.model.world.instance.CInstanceWork;
+import l1j.server.server.model.world.instance.CInstantZoneWork;
 import l1j.server.server.model.world.instance.dungeon.time.loader.DungeonTimeInformationLoader;
 import l1j.server.server.model.world.instance.dungeon.time.loader.DungeonTimeProgressLoader;
 
@@ -90,7 +90,7 @@ public final class DungeonTimeUpdator implements CTimeListener {
                 && System.nanoTime() - resetRetryAfterNanos < 0)) return false;
         resetInProgress = true;
         try {
-            CInstanceWork.execute(() -> applyReset(time, scheduled));
+            CInstantZoneWork.execute(() -> applyReset(time, scheduled));
             return true;
         } catch (RejectedExecutionException failure) {
             resetInProgress = false;

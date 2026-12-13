@@ -13,7 +13,7 @@ import l1j.server.DatabaseFactory;
 import l1j.server.server.model.character.combat.arena.dogfight.DogFightSettings;
 import l1j.server.server.model.character.combat.arena.dogfight.game.DogFightGameManager;
 import l1j.server.server.logd.CLogD;
-import l1j.server.server.model.character.combat.arena.dogfight.instance.DogFightInstance;
+import l1j.server.server.model.character.combat.arena.dogfight.instance.CDogFightFighter;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
@@ -103,14 +103,14 @@ public class DogFightHistory {
         return m_winners_item_id.get(item_id);
     }
 
-    public DogFightInstance get_leader(int corner_id){
+    public CDogFightFighter get_leader(int corner_id){
         if(m_current_manager == null)
             return null;
         return m_current_manager.get_leader(corner_id);
     }
 
     public String get_leader_name(int corner_id){
-        DogFightInstance dogfight = get_leader(corner_id);
+        CDogFightFighter dogfight = get_leader(corner_id);
         return dogfight == null ? "" : dogfight.getName();
     }
 

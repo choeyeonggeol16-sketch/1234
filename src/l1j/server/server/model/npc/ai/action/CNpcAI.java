@@ -4,7 +4,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.ActionCodes;
-import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CGuardian;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.CNPC;
@@ -589,7 +589,7 @@ public final class CNpcAI {
             return;
         }
 
-        if (creature instanceof CCompanion
+        if (creature instanceof CPet
                 || creature instanceof CSummon) {
             CNpcController.submit(
                     creature,
@@ -779,8 +779,8 @@ public final class CNpcAI {
 
     private static void ApplyDeathContribution(CNPC npc, CCreature cha, int value) {
         if (value <= CNPC.HATE_EVENT_HIDE_DRAGON_FLY
-                || (npc instanceof CCompanion
-                    && (value == CCompanion.PET_ATTACK || value == CCompanion.PET_PULL_BACK))
+                || (npc instanceof CPet
+                    && (value == CPet.PET_ATTACK || value == CPet.PET_PULL_BACK))
                 || CNPC.isClanHateEvent(value)) return;
         final boolean attack = CNPC.isAttackHateEvent(value);
         AddContribution(npc, cha, attack ? CNPC.eventDamage(value) : value, attack);
@@ -850,8 +850,8 @@ public final class CNpcAI {
 
                 // Keep attack and recall in the same FIFO, including a batch detached
                 // before recall. A later order can select a new target in this batch.
-                if ((eventValue == CCompanion.PET_ATTACK || eventValue == CCompanion.PET_PULL_BACK)
-                        && npc instanceof CCompanion companion) {
+                if ((eventValue == CPet.PET_ATTACK || eventValue == CPet.PET_PULL_BACK)
+                        && npc instanceof CPet companion) {
                     if (companion.OnPetCommand(eventValue, cha)) {
                         changed = true;
                         realHateChanged = false;

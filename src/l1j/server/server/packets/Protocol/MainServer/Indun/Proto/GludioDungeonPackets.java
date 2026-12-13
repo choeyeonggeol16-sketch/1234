@@ -8,9 +8,9 @@ import java.util.logging.Logger;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.world.instance.dungeon.gludio.GludioInstanceDungeon;
-import l1j.server.server.model.world.instance.dungeon.gludio.GludioInstanceDungeon.Member;
-import l1j.server.server.model.world.instance.dungeon.gludio.GludioInstanceDungeon.Room;
+import l1j.server.server.model.world.instance.dungeon.gludio.CGludioDungeon;
+import l1j.server.server.model.world.instance.dungeon.gludio.CGludioDungeon.Member;
+import l1j.server.server.model.world.instance.dungeon.gludio.CGludioDungeon.Room;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoReader;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
@@ -19,7 +19,7 @@ import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
 public final class GludioDungeonPackets {
     private static final Logger LOGGER = Logger.getLogger(GludioDungeonPackets.class.getName());
     private static final Charset MS949 = Charset.forName("MS949");
-    private static final GludioInstanceDungeon DUNGEON = GludioInstanceDungeon.getInstance();
+    private static final CGludioDungeon DUNGEON = CGludioDungeon.getInstance();
     private GludioDungeonPackets() { }
 
     public static final int CS_ARENACO_BYPASS_INDUN_ROOM_LIST_REQ=0x08a3, SC_ARENACO_BYPASS_INDUN_ROOM_LIST_ACK=0x08a4;
@@ -202,8 +202,8 @@ public final class GludioDungeonPackets {
         if(w==null) return;
         try {
             w.int32(1,1);
-            w.msg(2).int32(1,GludioInstanceDungeon.MINOR).int32(2,DUNGEON.count(GludioInstanceDungeon.MINOR)).end();
-            w.msg(2).int32(1,GludioInstanceDungeon.NORMAL).int32(2,DUNGEON.count(GludioInstanceDungeon.NORMAL)).end();
+            w.msg(2).int32(1,CGludioDungeon.MINOR).int32(2,DUNGEON.count(CGludioDungeon.MINOR)).end();
+            w.msg(2).int32(1,CGludioDungeon.NORMAL).int32(2,DUNGEON.count(CGludioDungeon.NORMAL)).end();
             Proto.commit(w);
         } finally { Proto.abort(w); }
     }
@@ -229,7 +229,7 @@ public final class GludioDungeonPackets {
             w.int32(1,r==null?2:1);
             if(r!=null) {
                 w.msg(2).int32(1,r.minLevel).int32(2,1).int32(3,r.maximum)
-                 .int32(4,r.distribution).msg(5).int32(1,r.fee).int32(2,GludioInstanceDungeon.KEY_ITEM)
+                 .int32(4,r.distribution).msg(5).int32(1,r.fee).int32(2,CGludioDungeon.KEY_ITEM)
                  .end().int32(6,r.kind).bool(7,r.boost).end();
             }
             Proto.commit(w);

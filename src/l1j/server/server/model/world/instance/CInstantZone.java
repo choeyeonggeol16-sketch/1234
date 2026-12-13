@@ -277,7 +277,7 @@ public final class CInstantZone<T> {
         }
         final Future<?> scheduled;
         try {
-            scheduled = CInstanceEvents.schedule(() -> {
+            scheduled = CInstantZoneEvents.schedule(() -> {
                 synchronized (this) {
                     if (closing) return;
                     eventThread = Thread.currentThread();

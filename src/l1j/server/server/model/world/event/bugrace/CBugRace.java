@@ -18,14 +18,14 @@ import java.util.logging.Logger;
 
 import l1j.server.server.ActionCodes;
 import l1j.server.server.IdFactory;
-import l1j.server.server.model.world.instance.CInstanceWork;
+import l1j.server.server.model.world.instance.CInstantZoneWork;
 import l1j.server.server.datatables.RaceTable;
 import l1j.server.server.model.shop.ShopTable;
 import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.world.door.CDoorDB;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.Instance.MessengerInstance;
+import l1j.server.server.model.Instance.CMessenger;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.sc.packet.SC_AttackPacket;
 import l1j.server.server.model.world.event.CEvent;
@@ -110,7 +110,7 @@ public final class CBugRace extends CEvent {
         if (due > now) return due;
         if (!tickInFlight.compareAndSet(false, true)) return now + RETRY_MS;
         final int epoch = clockEpoch;
-        if (!CInstanceWork.tryExecute(() -> {
+        if (!CInstantZoneWork.tryExecute(() -> {
             try {
                 TimerCalled(epoch);
             } finally {
@@ -149,7 +149,7 @@ public final class CBugRace extends CEvent {
 	public int _currentBroadcastRacer;
 
 	CNPC[] _npc = new CNPC[3];
-	MessengerInstance _box_npc;
+	CMessenger _box_npc;
 
 	public int[] _ticketCount = new int[LANES];
 	private final DecimalFormat _df = new DecimalFormat("#.#", DecimalFormatSymbols.getInstance(Locale.ROOT));
@@ -371,8 +371,8 @@ public final class CBugRace extends CEvent {
 		final CNPC boxNpc =
 				CWorld.getInstance().findNpc(50000063);
 
-		if (boxNpc instanceof MessengerInstance) {
-			_box_npc = (MessengerInstance) boxNpc;
+		if (boxNpc instanceof CMessenger) {
+			_box_npc = (CMessenger) boxNpc;
 			_box_npc.set_is_ghost(true);
 		} else {
 			_box_npc = null;
@@ -921,7 +921,7 @@ public final class CBugRace extends CEvent {
             final int epoch = clockEpoch;
             final long delay = Math.max(1L, delayMs);
             due = System.currentTimeMillis() + delay;
-            timer = CInstanceWork.schedule(() -> run(epoch), delay);
+            timer = CInstantZoneWork.schedule(() -> run(epoch), delay);
             if (timer == null) due = Math.max(due, System.currentTimeMillis() + RETRY_MS);
         }
 

@@ -1,7 +1,7 @@
 package l1j.server.server.model;
 
 import l1j.server.Config;
-import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.Instance.CSummon;
 import l1j.server.server.model.character.skill.helper.SkillUseHelper;
@@ -81,7 +81,7 @@ public final class AreaBasedRule {
     }
 
     public static boolean isPlayerFollower(CCreature actor) {
-        return actor instanceof CSummon || actor instanceof CCompanion;
+        return actor instanceof CSummon || actor instanceof CPet;
     }
 
     /** The receiver supplies the raw combat tile for the legacy non-PvP check. */
@@ -101,7 +101,7 @@ public final class AreaBasedRule {
 
     public static User playerResponsibleFor(CCreature actor) {
         if (actor instanceof User pc) return pc;
-        if (actor instanceof CCompanion companion) return companion.get_master();
+        if (actor instanceof CPet companion) return companion.get_master();
         if (actor instanceof CSummon summon) return (User) summon.getMaster();
         return null;
     }

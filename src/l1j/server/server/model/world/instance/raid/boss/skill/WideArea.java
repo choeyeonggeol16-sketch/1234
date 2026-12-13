@@ -2,7 +2,7 @@ package l1j.server.server.model.world.instance.raid.boss.skill;
 
 import java.util.ArrayList;
 
-import l1j.server.server.model.world.instance.CInstanceEvents;
+import l1j.server.server.model.world.instance.CInstantZoneEvents;
 import l1j.server.server.model.world.instance.raid.RaidSpace;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
@@ -81,7 +81,7 @@ public class WideArea extends RaidBossSkill{
             int ry		= 0;
             // [TEST] S_EffectLocation 임시 주석 처리 - 3.8 미지원 effectId 크래시 원인 확인용
             long eff = 0L;
-            for(int z=_range; z>=1 && !CInstanceEvents.isStopping(); z-=3){
+            for(int z=_range; z>=1 && !CInstantZoneEvents.isStopping(); z-=3){
                 for(int i=1; i<=360; i += radX){
                     rx		= (int)(cx+Math.cos(i) * radX);
                     ry		= (int)(cy+Math.sin(i) * radY);

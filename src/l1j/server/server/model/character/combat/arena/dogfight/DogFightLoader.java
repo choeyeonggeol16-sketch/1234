@@ -11,9 +11,9 @@ import java.util.concurrent.RejectedExecutionException;
 import l1j.server.server.model.world.event.CEvent;
 import l1j.server.server.model.world.event.CEventManager;
 import l1j.server.server.model.world.event.CEventTimer;
-import l1j.server.server.model.world.instance.CInstanceWork;
+import l1j.server.server.model.world.instance.CInstantZoneWork;
 import l1j.server.server.model.Instance.CNPC;
-import l1j.server.server.model.Instance.MessengerInstance;
+import l1j.server.server.model.Instance.CMessenger;
 import l1j.server.server.model.CWorld;
 
 public class DogFightLoader {
@@ -34,15 +34,15 @@ public class DogFightLoader {
 		DogFightHistory.getInstance();
 		DogFightTicketIdManager.getInstance();
 		CNPC messenger = CWorld.getInstance().findNpc(DogFightSettings.MESSENGER_NPC_ID);
-		if(messenger != null && messenger instanceof MessengerInstance)
-			((MessengerInstance)messenger).set_current_message(DogFightSettings.MESSENGER_SELL_CLOSING_MESSAGE);
+		if(messenger != null && messenger instanceof CMessenger)
+			((CMessenger)messenger).set_current_message(DogFightSettings.MESSENGER_SELL_CLOSING_MESSAGE);
 	}
 	
     public void startAutomaticReservation() {
         if (!DogFightSettings.IS_ON_RUN || autoStart) return;
         autoStart = true;
         if (!CEventManager.getInstance().Reload(new CEventTimer(RESERVATION, CEvent.Type.ET_MATCH, 30_000L, 0L, () -> {
-            if (!CInstanceWork.tryExecute(this::startReservedMatches))
+            if (!CInstantZoneWork.tryExecute(this::startReservedMatches))
                 throw new RejectedExecutionException("Dogfight reservation admission unavailable");
         }))) autoStart = false;
     }

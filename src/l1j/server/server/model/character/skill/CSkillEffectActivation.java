@@ -14,7 +14,7 @@ import l1j.server.server.model.character.action.CActiveMultiHit;
 import l1j.server.server.model.world.siege.CCastleSiegeManager;
 import l1j.server.server.model.character.transform.CTransformDB;
 import l1j.server.server.model.character.skill.CSkillDB;
-import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CMagicDoll;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.CMonster;
@@ -879,7 +879,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 	static HandlerResult castGuardBreakOnNpc(CSkillUse su, CCreature target,
 			int undeadType, Iterator<?> targets) {
 		if (target instanceof CMonster || target instanceof CSummon
-				 || target instanceof CCompanion) {
+				 || target instanceof CPet) {
 			sendSkillSoundBroadcast(target, 9801);
 			return HandlerResult.HANDLED;
 		}
@@ -1699,7 +1699,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		} else if (target instanceof CMonster
 				|| target instanceof CSummon
 				
-				|| target instanceof CCompanion) {
+				|| target instanceof CPet) {
 
 			final CNPC npc = (CNPC) target;
 			if (!npc.trySetSkillEffect(CSkillId.POWERRIP, dur)) {
@@ -2282,7 +2282,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		} else if (target instanceof CMonster
 				|| target instanceof CSummon
 				
-				|| target instanceof CCompanion) {
+				|| target instanceof CPet) {
 
 			CNPC npc = (CNPC) target;
 			if (!npc.trySetSkillEffect(CSkillId.DESPERADO, shockDur)) {
@@ -2321,7 +2321,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		}
 
 		// NPC/소환/펫/동료
-		if (cha instanceof CMonster || cha instanceof CSummon  || cha instanceof CCompanion) {
+		if (cha instanceof CMonster || cha instanceof CSummon  || cha instanceof CPet) {
 			final CNPC npc = (CNPC) cha;
 
 			if (!npc.trySetSkillEffect(CSkillId.STATUS_FREEZE, shockDur)) {
@@ -2401,7 +2401,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 
 	private static boolean canFreezeNpc(CNPC target) {
 		return target instanceof CMonster || target instanceof CSummon
-				 || target instanceof CCompanion;
+				 || target instanceof CPet;
 	}
 
 	private static void sendFreeze(CCreature target) {
@@ -2826,7 +2826,7 @@ private static void sendIvenBuffIcon(final User pc, final int skillId, final int
 		final int effectDuration = primary.hasSkillEffect(CSkillId.리버레이션)
 				? (int) (duration * Config.리버레이션절감) : duration;
 		if ((target instanceof CMonster || target instanceof CSummon
-				 || target instanceof CCompanion)
+				 || target instanceof CPet)
 				&& !admitNpcControl(su, (CNPC) target, duration)) return HandlerResult.CONTINUE;
 		CEffectSpawn.getInstance().spawnEffect(81162, effectDuration, target.getX(), target.getY(), target.getMapId());
 		if (target instanceof User pc) SC_Paralysis.send(pc, SC_Paralysis.TYPE_STUN, true);

@@ -8,7 +8,7 @@ import java.util.HashMap;
 
 import l1j.server.DatabaseFactory;
 import l1j.server.server.model.character.combat.arena.dogfight.game.trigger.DogFightTriggerInfo;
-import l1j.server.server.model.character.combat.arena.dogfight.instance.DogFightInstance;
+import l1j.server.server.model.character.combat.arena.dogfight.instance.CDogFightFighter;
 import l1j.server.server.model.character.companion.basic.classinfo.CompanionClassInfo;
 import l1j.server.server.shared.ObjectWrapper;
 
@@ -194,8 +194,8 @@ public class DogFightFighterInfo {
 		return m_trigger;
 	}
 
-	public DogFightInstance create_fight_instance(CompanionClassInfo cInfo){
-		return DogFightInstance.newInstance(
+	public CDogFightFighter create_fight_instance(CompanionClassInfo cInfo){
+		return CDogFightFighter.newInstance(
 				cInfo,
 				String.format("[%s]#%d %s", get_corner_name(), cInfo.get_db_id(), cInfo.get_class_npc_name_id()), 
 				get_level(), 

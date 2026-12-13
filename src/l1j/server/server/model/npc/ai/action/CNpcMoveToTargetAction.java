@@ -3,7 +3,7 @@ package l1j.server.server.model.npc.ai.action;
 import l1j.server.server.shared.GameRandom;
 
 import l1j.server.server.model.Instance.CCastleGuard;
-import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CGuard;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.CNPC;
@@ -1109,7 +1109,7 @@ public final class CNpcMoveToTargetAction {
             final CNPC creature) {
 
         return creature instanceof CSummon
-                || creature instanceof CCompanion;
+                || creature instanceof CPet;
     }
 
     private static boolean isGuard(

@@ -5,10 +5,10 @@ import java.util.Iterator;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.CCastleLocation;
 import l1j.server.server.model.CCreature;
-import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.Instance.CTower;
+import l1j.server.server.model.Instance.CControlTower;
 import l1j.server.server.model.character.skill.CSkillEffectActivation.HandlerResult;
 import l1j.server.server.model.network.core.sc.packet.SC_MessageYN;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
@@ -44,13 +44,13 @@ final class CSkillEffect_i_resurrection {
                 if (!pc.getMap().isUseResurrection()) return false;
             }
         } else if (target instanceof CNPC npc) {
-            if (npc instanceof CTower || npc instanceof CDoor || npc.isDestroyed()
+            if (npc instanceof CControlTower || npc instanceof CDoor || npc.isDestroyed()
                     || npc.isDeathProcessing() || npc.getNpcTemplate() == null || npc.getNpcId() == 0
-                    || (!(npc instanceof CCompanion) && npc.getNpcTemplate().isCantResurrect())) {
+                    || (!(npc instanceof CPet) && npc.getNpcTemplate().isCantResurrect())) {
                 caster.sendPackets("부활 할 수 없습니다.");
                 return false;
             }
-            if (!(npc instanceof CCompanion)) return true;
+            if (!(npc instanceof CPet)) return true;
         } else {
             return false;
         }

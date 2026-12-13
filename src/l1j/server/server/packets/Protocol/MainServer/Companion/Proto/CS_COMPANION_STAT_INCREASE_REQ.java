@@ -1,6 +1,6 @@
 package l1j.server.server.packets.Protocol.MainServer.Companion.Proto;
 
-import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.companion.CompanionSettings;
 import l1j.server.server.model.character.companion.instance.CompanionUpdateFlag;
@@ -37,7 +37,7 @@ public final class CS_COMPANION_STAT_INCREASE_REQ {
             User pc = client.getActiveChar();
             if (pc == null) return;
 
-            CCompanion companion = pc.get_companion();
+            CPet companion = pc.get_companion();
             if (companion == null) return;
 
             if (companion.isDead()) {
@@ -77,7 +77,7 @@ public final class CS_COMPANION_STAT_INCREASE_REQ {
         }
     }
 
-    private static boolean valid_max_stat(User pc, CCompanion companion, int totalStat, int baseStat, int addedStat, String section) {
+    private static boolean valid_max_stat(User pc, CPet companion, int totalStat, int baseStat, int addedStat, String section) {
         int sumStat = totalStat + addedStat;
         if (sumStat > CompanionSettings.MAX_STAT) {
             SC_COMPANION_STATUS_NOTI.send(pc, companion, CompanionUpdateFlag.UPDATE_STATS);
@@ -100,7 +100,7 @@ public final class CS_COMPANION_STAT_INCREASE_REQ {
         return true;
     }
 
-    private static boolean valid_min_stat(User pc, CCompanion companion, int addedStat, String section) {
+    private static boolean valid_min_stat(User pc, CPet companion, int addedStat, String section) {
         if (addedStat < 0) {
             SC_COMPANION_STATUS_NOTI.send(pc, companion, CompanionUpdateFlag.UPDATE_STATS);
             pc.sendPackets("잘못된 스탯입니다.");

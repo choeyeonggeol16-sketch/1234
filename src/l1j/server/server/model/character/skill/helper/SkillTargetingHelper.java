@@ -2,7 +2,7 @@ package l1j.server.server.model.character.skill.helper;
 
 import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
@@ -69,7 +69,7 @@ public final class SkillTargetingHelper {
 
             if (cha instanceof User
                     || cha instanceof CSummon
-                    || cha instanceof CCompanion) {
+                    || cha instanceof CPet) {
 
                 return true;
             }
@@ -99,7 +99,7 @@ public final class SkillTargetingHelper {
             if (cha instanceof CMonster
                     || cha instanceof CNPC
                     || cha instanceof CSummon
-                    || cha instanceof CCompanion) {
+                    || cha instanceof CPet) {
 
                 ok = true;
             }
@@ -153,7 +153,7 @@ public final class SkillTargetingHelper {
             final CWorldObject obj) {
 
         return obj instanceof CSummon
-                || obj instanceof CCompanion;
+                || obj instanceof CPet;
     }
 
     public static boolean isPcOrControllable(
@@ -197,9 +197,9 @@ public final class SkillTargetingHelper {
                         : 0;
             }
 
-            if (obj instanceof CCompanion) {
+            if (obj instanceof CPet) {
 
-                return ((CCompanion) obj)
+                return ((CPet) obj)
                         .get_master_id();
             }
 

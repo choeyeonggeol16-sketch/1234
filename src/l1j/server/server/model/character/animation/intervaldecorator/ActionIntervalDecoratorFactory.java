@@ -3,8 +3,8 @@ package l1j.server.server.model.character.animation.intervaldecorator;
 import java.util.logging.Logger;
 
 import l1j.server.Config;
-import l1j.server.server.model.character.combat.arena.dogfight.instance.DogFightInstance;
-import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.character.combat.arena.dogfight.instance.CDogFightFighter;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CCreature;
 import l1j.server.server.model.character.skill.CSkillId;
@@ -114,10 +114,10 @@ public class ActionIntervalDecoratorFactory {
 	public static final ActionIntervalDecorator<CCreature> CHA_WALK_DECORATOR = new ActionIntervalDecorator<CCreature>(){
 		@Override
 		public double decoration(CCreature owner, double interval) {
-			if(owner instanceof CCompanion){
-				interval -= (interval * ((CCompanion) owner).get_movedelay_reduce() * 0.01);
-			}else if(owner instanceof DogFightInstance){
-				interval -= (interval * ((DogFightInstance) owner).get_movedelay_reduce() * 0.01);
+			if(owner instanceof CPet){
+				interval -= (interval * ((CPet) owner).get_movedelay_reduce() * 0.01);
+			}else if(owner instanceof CDogFightFighter){
+				interval -= (interval * ((CDogFightFighter) owner).get_movedelay_reduce() * 0.01);
 			}else{
 				if(owner.isHaste()) {
 					interval *= HASTE_WALK_ACCELERATION;
@@ -139,10 +139,10 @@ public class ActionIntervalDecoratorFactory {
 	public static final ActionIntervalDecorator<CCreature> CHA_ATT_DECORATOR = new ActionIntervalDecorator<CCreature>(){
 		@Override
 		public double decoration(CCreature owner, double interval) {
-			if(owner instanceof CCompanion){
-				interval -= (interval * ((CCompanion) owner).get_attackdelay_reduce() * 0.01);
-			}else if(owner instanceof DogFightInstance){
-				interval -= (interval * ((DogFightInstance) owner).get_attackdelay_reduce() * 0.01);
+			if(owner instanceof CPet){
+				interval -= (interval * ((CPet) owner).get_attackdelay_reduce() * 0.01);
+			}else if(owner instanceof CDogFightFighter){
+				interval -= (interval * ((CDogFightFighter) owner).get_attackdelay_reduce() * 0.01);
 			}else{
 				if(owner.isHaste()) {
 					interval *= HASTE_WALK_ACCELERATION;

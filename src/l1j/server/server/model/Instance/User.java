@@ -2739,13 +2739,13 @@ public class User extends CCreature {
 							set_instance_status(EPcStatus.WORLD);
 						}
 					}
-					CCompanion companion = attacker_pc.get_companion();
+					CPet companion = attacker_pc.get_companion();
 					if (companion != null && companion.get_command_state().equals(eCommand.TM_Aggressive)) {
 						if (getZoneType() == 0 && companion.getZoneType() == 0)
 							companion.do_pink_name();
 					}
-				} else if (attacker instanceof CCompanion) {
-					CCompanion companion = (CCompanion) attacker;
+				} else if (attacker instanceof CPet) {
+					CPet companion = (CPet) attacker;
 					if (getZoneType() == 0 && companion.getZoneType() == 0)
 						companion.do_pink_name();
 				}
@@ -3334,8 +3334,8 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 
 		if (lastAttacker instanceof User) {
 			attacker = (User) lastAttacker;
-		} else if (lastAttacker instanceof CCompanion) {
-			attacker = ((CCompanion) lastAttacker).get_master();
+		} else if (lastAttacker instanceof CPet) {
+			attacker = ((CPet) lastAttacker).get_master();
 		} else if (lastAttacker instanceof CSummon) {
 			attacker = (User) ((CSummon) lastAttacker).getMaster();
 		} else {
@@ -6246,26 +6246,26 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 	}
 
 	
-	private volatile CCompanion m_companion;
-    private static final AtomicReferenceFieldUpdater<User, CCompanion> COMPANION =
-            AtomicReferenceFieldUpdater.newUpdater(User.class, CCompanion.class, "m_companion");
+	private volatile CPet m_companion;
+    private static final AtomicReferenceFieldUpdater<User, CPet> COMPANION =
+            AtomicReferenceFieldUpdater.newUpdater(User.class, CPet.class, "m_companion");
 
-	public void set_companion(CCompanion companion) {
+	public void set_companion(CPet companion) {
 		if (companion != null)
 			remove_companion();
 		m_companion = companion;
 	}
 
-	public CCompanion get_companion() {
+	public CPet get_companion() {
 		return m_companion;
 	}
 
-	public void clear_companion(CCompanion exactPet) {
+	public void clear_companion(CPet exactPet) {
 		COMPANION.compareAndSet(this, exactPet, null);
 	}
 
 	public void remove_companion() {
-		final CCompanion companion = m_companion;
+		final CPet companion = m_companion;
 		if (companion == null) return;
 		companion.deleteMe();
 		clear_companion(companion);
@@ -7172,7 +7172,7 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 		if (obj instanceof CSummon) {
 			return true;
 		}
-		if (obj instanceof CCompanion) {
+		if (obj instanceof CPet) {
 			return true;
 		}
 

@@ -5,7 +5,7 @@ import l1j.server.server.shared.GameRandom;
 
 import l1j.server.server.model.world.instance.dungeon.hadin.HadinSystem;
 import l1j.server.server.model.world.residence.HouseTable;
-import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CHousekeeper;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.CShopKeeper;
@@ -108,7 +108,7 @@ final class NpcServiceHtmlCommands {
                 }
             }
         } else if(((CNPC) obj).getNpcTemplate().get_npcId() == 8500147 && s.equalsIgnoreCase("B")){
-            CCompanion companion = pc.get_companion();
+            CPet companion = pc.get_companion();
             if(companion == null){
                 pc.sendPackets("펫을 소환한 후 시도해주세요.");
                 return;
@@ -116,7 +116,7 @@ final class NpcServiceHtmlCommands {
             companion.do_traning(false);
             return;
         } else if(((CNPC) obj).getNpcTemplate().get_npcId() == 8500150){
-            CCompanion companion = pc.get_companion();
+            CPet companion = pc.get_companion();
             if(companion == null){
                 pc.sendPackets("펫을 소환한 후 시도해주세요.");
                 return;

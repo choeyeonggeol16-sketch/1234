@@ -6,7 +6,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.datatables.NoTradable;
-import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CMagicDoll;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
@@ -145,7 +145,7 @@ public final class CTrade {
                 || !source.getItem().isTradable() || source.getBless()>=128 || characterToken(source)
                 || NoTradable.blocksPlayerTransfer(from.isGm(), source.getItemId())
                 || !CPetDB.is_companion_oblivion(source.getId())) return false;
-        final CCompanion companion = from.get_companion();
+        final CPet companion = from.get_companion();
         if (companion != null && companion.get_control_object_id() == source.getId()) return false;
         for(Object value:from.getDollList().values())
             if(value instanceof CMagicDoll doll && doll.getItemObjId()==source.getId()) return false;

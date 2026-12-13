@@ -1,7 +1,7 @@
 package l1j.server.server.model.character.combat.arena;
 
 import l1j.server.server.model.network.thread.CServerTimer;
-import l1j.server.server.model.world.instance.CInstanceEvents;
+import l1j.server.server.model.world.instance.CInstantZoneEvents;
 import java.util.Calendar;
 import java.util.Collection;
 import java.util.HashMap;
@@ -10,7 +10,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
 
-import l1j.server.server.model.world.instance.CInstanceWork;
+import l1j.server.server.model.world.instance.CInstantZoneWork;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CParty;
 import l1j.server.server.model.CWorld;
@@ -191,7 +191,7 @@ public abstract class CombatObserver extends AbstractCopyMapObserver implements 
         }
         final TeamKda[] team_kda = _team_kda;
         final CParty[] parties	= _parties;
-        CInstanceWork.scheduleRequired(new Runnable(){
+        CInstantZoneWork.scheduleRequired(new Runnable(){
             @Override
             public void run(){
                 try{
@@ -273,7 +273,7 @@ public abstract class CombatObserver extends AbstractCopyMapObserver implements 
             long ready_seconds = _combat_info.get_ready_seconds();
             
             _start_sec = (System.currentTimeMillis() / 1000L) + ready_seconds;
-            readyTimer = CInstanceWork.scheduleRequired(this, ready_seconds * 1000L);
+            readyTimer = CInstantZoneWork.scheduleRequired(this, ready_seconds * 1000L);
         }
         return this;
     }
@@ -311,7 +311,7 @@ public abstract class CombatObserver extends AbstractCopyMapObserver implements 
         pc.TeleportToLocation(rt.x, rt.y, _copyMapId, pc.getHeading(), 169, true, false);
         
         final int enter_team_id = next_id;
-        CInstanceWork.scheduleRequired(new Runnable(){
+        CInstantZoneWork.scheduleRequired(new Runnable(){
             @Override
             public void run(){
                 if (disposalStarted || pc.getMap() != copyMap()) return;
@@ -422,7 +422,7 @@ public abstract class CombatObserver extends AbstractCopyMapObserver implements 
             } finally {
                    l1j.server.server.model.network.core.broadcast.CSharedBroadcast.closeOptional(sharedNotice);
                }
-        CInstanceWork.scheduleRequired(new Runnable(){
+        CInstantZoneWork.scheduleRequired(new Runnable(){
             @Override
             public void run(){
                 // Common arena UI packets: assemble each immutable frame once,
@@ -504,7 +504,7 @@ public abstract class CombatObserver extends AbstractCopyMapObserver implements 
             boolean is_live = is_live_team(team_id);
             if(!is_live && !is_disposing()){
                 set_status(EStatus.DISPOSING);
-                CInstanceWork.execute(new Runnable(){
+                CInstantZoneWork.execute(new Runnable(){
                     @Override
                     public void run(){
                         batch_quit();					
@@ -562,7 +562,7 @@ public abstract class CombatObserver extends AbstractCopyMapObserver implements 
         
         if(receiver.getNetConnection() == null || !receiver.getNetConnection().isConnected()){
             on_kill(attacker, receiver);
-            CInstanceWork.execute(new Runnable(){
+            CInstantZoneWork.execute(new Runnable(){
                 @Override
                 public void run(){
                     try{
@@ -632,7 +632,7 @@ public abstract class CombatObserver extends AbstractCopyMapObserver implements 
             _lock.lock();
             try {
                 if (is_running())
-                    finishTimer = CInstanceWork.scheduleRequired(
+                    finishTimer = CInstantZoneWork.scheduleRequired(
                             this::finishCombat, _combat_info.get_play_seconds() * 1000L);
             } finally {
                 _lock.unlock();
@@ -655,7 +655,7 @@ public abstract class CombatObserver extends AbstractCopyMapObserver implements 
     }
     
     protected void execute_traps(){
-        CInstanceEvents.start(new Runnable(){
+        CInstantZoneEvents.start(new Runnable(){
             @Override
             public void run(){
                 int sec = (int) _combat_info.get_play_seconds();
@@ -832,7 +832,7 @@ public abstract class CombatObserver extends AbstractCopyMapObserver implements 
             dispose_users();
             _box_attr = null;
             _team_box_attr = null;
-            CInstanceWork.scheduleRequired(this::closeCopyMap, CombatLoadManager.COMBAT_QUIT_DELAY_SECOND * 2000L);
+            CInstantZoneWork.scheduleRequired(this::closeCopyMap, CombatLoadManager.COMBAT_QUIT_DELAY_SECOND * 2000L);
             pending = true;
         } finally {
             if (!pending) closeImmediately();

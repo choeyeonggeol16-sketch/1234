@@ -12,7 +12,7 @@ import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.npc.ai.CDesireFactory;
 import l1j.server.server.model.npc.ai.CDesirePQ;
-import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.User;
 
 /**
@@ -513,9 +513,9 @@ public final class CNpcGetItemAction {
             return false;
         }
         if (!item.TryPickContributedItem(creature)) return false;
-        if (creature instanceof CCompanion) {
+        if (creature instanceof CPet) {
             final User master =
-                    ((CCompanion) creature).get_master();
+                    ((CPet) creature).get_master();
             return master != null && item.canPickByItemOwner(master, false);
         }
         return true;

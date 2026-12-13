@@ -4,7 +4,7 @@ import java.sql.Timestamp;
 import java.util.ArrayList;
 
 import l1j.server.server.ActionCodes;
-import l1j.server.server.model.world.instance.CInstanceEvents;
+import l1j.server.server.model.world.instance.CInstantZoneEvents;
 import l1j.server.server.model.world.instance.CInstantZone;
 import l1j.server.server.model.world.instance.dungeon.ice.CIceCaveSpawn;
 import l1j.server.server.datatables.ClanTable;
@@ -57,10 +57,10 @@ public final class Queen1 {
     
 
     void play() {
-        if (CInstanceEvents.isStopping() || Thread.currentThread().isInterrupted()) return;
+        if (CInstantZoneEvents.isStopping() || Thread.currentThread().isInterrupted()) return;
         FirstRoom = true;
         SpawnMonster();
-        while (!End && !CInstanceEvents.isStopping() && !Thread.currentThread().isInterrupted()) {
+        while (!End && !CInstantZoneEvents.isStopping() && !Thread.currentThread().isInterrupted()) {
             Check();
             if (End) break;
             if (FirstRoom) First();

@@ -23,7 +23,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.world.event.CEvent;
 import l1j.server.server.model.world.event.CEventManager;
-import l1j.server.server.model.world.instance.CInstanceWork;
+import l1j.server.server.model.world.instance.CInstantZoneWork;
 import l1j.server.server.model.world.instance.dungeon.tower.DominanceBoss;
 import l1j.server.server.model.world.instance.dungeon.tower.DominanceDataLoader;
 
@@ -165,7 +165,7 @@ public final class CReservationNPCSpawnTimer extends CEvent {
             if (published || cancelled || queued || (encounter != null && !encounter.isDone())
                     || (failures != 0 && System.nanoTime() - retryAt < 0)) return;
             queued = true;
-            if (!CInstanceWork.tryExecute(this::Start)) queued = false;
+            if (!CInstantZoneWork.tryExecute(this::Start)) queued = false;
         }
 
         private synchronized void Start() {

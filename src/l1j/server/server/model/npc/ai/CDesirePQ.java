@@ -3,7 +3,7 @@ package l1j.server.server.model.npc.ai;
 import l1j.server.server.shared.GameRandom;
 
 
-import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.CNPC;
@@ -531,8 +531,8 @@ public final class CDesirePQ {
         // adding the original target desire (0x00485D9D / 0x00485DCC).
         if (target instanceof CNPC) {
             final CCreature master;
-            if (target instanceof CCompanion) {
-                master = ((CCompanion) target).get_master();
+            if (target instanceof CPet) {
+                master = ((CPet) target).get_master();
             } else {
                 master = ((CNPC) target).getMaster();
             }

@@ -19,7 +19,7 @@ public class CraftInputItemSlotInfo {
     private int _bless;
     private CItem consumedItem;
 
-    private LinkedList<TemporaryRemovedItemInstance> _temporaryRemovedItems;
+    private LinkedList<RemovedItemData> _temporaryRemovedItems;
     private int _temporaryRemovedCount;
 
     public int get_input_slot_no()            { return _input_slot_no; }
@@ -63,8 +63,8 @@ public class CraftInputItemSlotInfo {
 
     public void addTemporaryRemovedItems(CItem item, int count){
         if(_temporaryRemovedItems == null)
-            _temporaryRemovedItems = new LinkedList<TemporaryRemovedItemInstance>();
-        _temporaryRemovedItems.add(new TemporaryRemovedItemInstance(item, count));
+            _temporaryRemovedItems = new LinkedList<RemovedItemData>();
+        _temporaryRemovedItems.add(new RemovedItemData(item, count));
         _temporaryRemovedCount += count;
     }
 
@@ -73,7 +73,7 @@ public class CraftInputItemSlotInfo {
     }
 
     public void doRemoved(CInventory inv){
-        for(TemporaryRemovedItemInstance removed : _temporaryRemovedItems){
+        for(RemovedItemData removed : _temporaryRemovedItems){
             if(_temporaryRemovedCount <= 0)
                 break;
 
@@ -122,10 +122,10 @@ public class CraftInputItemSlotInfo {
 
     public CItem consumedItem() { return consumedItem; }
 
-    public static class TemporaryRemovedItemInstance {
+    public static class RemovedItemData {
         public final CItem item;
         public final int count;
-        public TemporaryRemovedItemInstance(CItem item, int count){
+        public RemovedItemData(CItem item, int count){
             this.item = item;
             this.count = count;
         }

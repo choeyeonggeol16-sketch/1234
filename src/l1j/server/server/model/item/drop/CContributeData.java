@@ -7,7 +7,7 @@ import l1j.server.Config;
 import l1j.server.server.model.npc.spawn.boss.CBossNpcMakerDB;
 import l1j.server.server.model.CParty;
 import l1j.server.server.model.CCreature;
-import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
@@ -156,7 +156,7 @@ public final class CContributeData {
 
     private static boolean IsRouteCandidate(CCreature actor, CNPC victim, int hate) {
         return hate > 0
-                && !(Config.AUTO_LOOT == 0 && (actor instanceof CSummon || actor instanceof CCompanion))
+                && !(Config.AUTO_LOOT == 0 && (actor instanceof CSummon || actor instanceof CPet))
                 && actor.getMapId() == victim.getMapId()
                 && actor.getTileLineDistance(victim) <= Config.PARTY_LOOT_RANGE;
     }
@@ -255,7 +255,7 @@ public final class CContributeData {
 
     public static User GetUserOrMaster(CCreature creature) {
         if (creature instanceof User pc) return pc;
-        if (creature instanceof CCompanion companion) return companion.get_master();
+        if (creature instanceof CPet companion) return companion.get_master();
         if (creature instanceof CSummon summon) {
             final CCreature master = summon.getMaster();
             return master instanceof User pc ? pc : null;

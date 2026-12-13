@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.TimerTask;
 
 import l1j.server.server.ActionCodes;
-import l1j.server.server.model.world.instance.CInstanceEvents;
+import l1j.server.server.model.world.instance.CInstantZoneEvents;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_DisplayEffect;
@@ -254,7 +254,7 @@ try {
 			//		pc.sendPackets(s_quakeDisplay,false);
 			//}
 			
-			if (_state != RS_READY || CInstanceEvents.isStopping()) return;
+			if (_state != RS_READY || CInstantZoneEvents.isStopping()) return;
 			if(_bossSpawn != null){
 				_boss = _bossSpawn.spawnBoss(getCopyMapId());
 				createStartMeteor();
@@ -290,11 +290,11 @@ try {
 			if(_combos != null)
 				csize = _combos.size();
 			
-			while (_state == RS_START && !CInstanceEvents.isStopping()) {
+			while (_state == RS_START && !CInstantZoneEvents.isStopping()) {
 				Thread.sleep(RaidLoadManager.MRS_THREAD_CLOCK);
 				
 				// 한번 더 검사.
-				if (_state != RS_START || CInstanceEvents.isStopping())
+				if (_state != RS_START || CInstantZoneEvents.isStopping())
 					return;
 				
 				if(!isInRaid()){

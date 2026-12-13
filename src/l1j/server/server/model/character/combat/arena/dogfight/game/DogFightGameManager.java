@@ -5,10 +5,10 @@ import java.util.ArrayList;
 import l1j.server.server.model.character.combat.arena.dogfight.DogFightSettings;
 import l1j.server.server.model.character.combat.arena.dogfight.history.DogFightHistory;
 import l1j.server.server.model.character.combat.arena.dogfight.history.DogFightHistoryInfo;
-import l1j.server.server.model.character.combat.arena.dogfight.instance.DogFightInstance;
+import l1j.server.server.model.character.combat.arena.dogfight.instance.CDogFightFighter;
 import l1j.server.server.model.character.combat.arena.dogfight.instance.IFighterGameEndedHandler;
 import l1j.server.server.model.network.thread.CServerTimer;
-import l1j.server.server.model.world.instance.CInstanceWork;
+import l1j.server.server.model.world.instance.CInstantZoneWork;
 import l1j.server.server.shared.GameRandom;
 
 public class DogFightGameManager implements IFighterGameEndedHandler{
@@ -62,7 +62,7 @@ public class DogFightGameManager implements IFighterGameEndedHandler{
 	
     public synchronized void execute() {
         if (transition != null || m_current_game != null || !is_next_match()) return;
-        transition = CInstanceWork.scheduleRequired(this::startMatch, DogFightSettings.NEXT_MATCH_READY_SECONDS * 1_000L);
+        transition = CInstantZoneWork.scheduleRequired(this::startMatch, DogFightSettings.NEXT_MATCH_READY_SECONDS * 1_000L);
     }
 
     private synchronized void startMatch() {
@@ -80,7 +80,7 @@ public class DogFightGameManager implements IFighterGameEndedHandler{
 	}
 
 	@Override
-	public synchronized void on_ended(int winner_id, ArrayList<DogFightInstance> winners) {
+	public synchronized void on_ended(int winner_id, ArrayList<CDogFightFighter> winners) {
 		final DogFightGame finished = m_current_game;
 		if (finished == null || transition != null) return;
 		DogFightHistoryInfo hInfo = DogFightHistory.getInstance().get_current_history();
@@ -91,7 +91,7 @@ public class DogFightGameManager implements IFighterGameEndedHandler{
 			DogFightHistory.getInstance().update_game();			
 		}
         finished.set_fight(false);
-        transition = CInstanceWork.scheduleRequired(() -> finishMatch(finished), 5_000L);
+        transition = CInstantZoneWork.scheduleRequired(() -> finishMatch(finished), 5_000L);
     }
 
     private synchronized void finishMatch(DogFightGame finished) {
@@ -119,7 +119,7 @@ public class DogFightGameManager implements IFighterGameEndedHandler{
         DogFightHistory.getInstance().do_cancel_game();
     }
 
-	private String make_winners_name(ArrayList<DogFightInstance> winners){
+	private String make_winners_name(ArrayList<CDogFightFighter> winners){
 		int size = winners.size();
 		StringBuilder sb = new StringBuilder();
 		for(int i=0; i<size; ++i){
@@ -146,7 +146,7 @@ public class DogFightGameManager implements IFighterGameEndedHandler{
 		return m_current_game != null && m_current_game.is_run();
 	}
 	
-	public DogFightInstance get_leader(int corner_id){
+	public CDogFightFighter get_leader(int corner_id){
 		if(m_current_game == null)
 			return null;
 		

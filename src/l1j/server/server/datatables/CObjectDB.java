@@ -49,7 +49,7 @@ import l1j.server.server.model.npc.CDoppelganger;
 import l1j.server.server.model.npc.CIceMan;
 import l1j.server.server.model.npc.CTripleArrowArcher;
 import l1j.server.server.model.npc.ai.CClanHelpTable;
-import l1j.server.server.model.Instance.CNpcCashShop;
+import l1j.server.server.model.Instance.CNPCCashShop;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.CMerchant;
 import l1j.server.server.model.Instance.CPeople;
@@ -58,10 +58,10 @@ import l1j.server.server.model.world.instance.raid.CRaidDoor;
 import l1j.server.server.model.Instance.CRaidPortal;
 import l1j.server.server.model.Instance.CRequest;
 import l1j.server.server.model.Instance.CScarecrow;
-import l1j.server.server.model.Instance.CSignboard;
+import l1j.server.server.model.Instance.CSignBoard;
 import l1j.server.server.model.npc.teleport.CTeleporter;
-import l1j.server.server.model.Instance.CTower;
-import l1j.server.server.model.Instance.MessengerInstance;
+import l1j.server.server.model.Instance.CControlTower;
+import l1j.server.server.model.Instance.CMessenger;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.item.search.template.TableFindItemFilter;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Craft.CraftOutputItem;
@@ -367,9 +367,9 @@ public final class CObjectDB {
             case "CDoor", "L1Door", "L1DoorInstance" -> NPC_DOOR;
             case "CBoard", "L1Board", "L1BoardInstance" -> NPC_BOARD;
             case "CFurniture", "L1Furniture", "L1FurnitureInstance" -> NPC_FURNITURE;
-            case "CSignboard", "L1Signboard", "L1SignboardInstance" -> NPC_SIGNBOARD;
+            case "CSignBoard", "CSignboard", "L1Signboard", "L1SignboardInstance" -> NPC_SIGNBOARD;
             case "CScarecrow", "L1Scarecrow", "L1ScarecrowInstance" -> NPC_SCARECROW;
-            case "CTower", "L1Tower", "L1TowerInstance" -> NPC_TOWER;
+            case "CControlTower", "CTower", "L1Tower", "L1TowerInstance" -> NPC_TOWER;
             case "CQuest", "L1Quest", "L1QuestInstance" -> NPC_QUEST;
             case "CCata", "L1Cata", "L1CataInstance" -> NPC_CATA;
             case "CGuardian", "L1Guardian", "L1GuardianInstance" -> NPC_GUARDIAN;
@@ -378,7 +378,7 @@ public final class CObjectDB {
             case "CCrown", "L1Crown", "L1CrownInstance" -> NPC_CROWN;
             case "CAuctionBoard", "L1AuctionBoard", "L1AuctionBoardInstance" -> NPC_AUCTIONBOARD;
             case "CRequest", "L1Request", "L1RequestInstance" -> NPC_REQUEST;
-            case "CNpcCashShop", "L1NpcCashShop", "L1NpcCashShopInstance" -> NPC_NPCCASHSHOP;
+            case "CNPCCashShop", "CNpcCashShop", "L1NpcCashShop", "L1NpcCashShopInstance" -> NPC_NPCCASHSHOP;
             case "CMobTrap", "L1MobTrap", "L1MobTrapInstance" -> NPC_MOBTRAP;
             case "CMessenger", "Messenger", "MessengerInstance" -> NPC_MESSENGER;
             // These prototypes need a separate owner or are retired.
@@ -466,9 +466,9 @@ public final class CObjectDB {
             case NPC_DOOR -> new CDoor(template);
             case NPC_BOARD -> new CBoard(template);
             case NPC_FURNITURE -> new CFurniture(template);
-            case NPC_SIGNBOARD -> new CSignboard(template);
+            case NPC_SIGNBOARD -> new CSignBoard(template);
             case NPC_SCARECROW -> new CScarecrow(template);
-            case NPC_TOWER -> new CTower(template);
+            case NPC_TOWER -> new CControlTower(template);
             case NPC_QUEST -> new CQuest(template);
             case NPC_CATA -> new CCata(template);
             case NPC_GUARDIAN -> new CGuardian(template);
@@ -477,9 +477,9 @@ public final class CObjectDB {
             case NPC_CROWN -> new CCrown(template);
             case NPC_AUCTIONBOARD -> new CAuctionBoard(template);
             case NPC_REQUEST -> new CRequest(template);
-            case NPC_NPCCASHSHOP -> new CNpcCashShop(template);
+            case NPC_NPCCASHSHOP -> new CNPCCashShop(template);
             case NPC_MOBTRAP -> new CMobTrap(template);
-            case NPC_MESSENGER -> new MessengerInstance(template);
+            case NPC_MESSENGER -> new CMessenger(template);
             case NPC_CONTEXT_REQUIRED, NPC_UNSET -> {
                 LOG.log(Level.WARNING, "CreateNPC requires a specialized creation path: npcId="
                         + template.get_npcId() + ", impl=" + template.getImpl());

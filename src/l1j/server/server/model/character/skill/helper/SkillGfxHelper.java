@@ -2,7 +2,7 @@ package l1j.server.server.model.character.skill.helper;
 
 import l1j.server.server.ActionCodes;
 import l1j.server.server.model.AreaBasedRule;
-import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CShopKeeper;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
@@ -430,7 +430,7 @@ public final class SkillGfxHelper {
         if (cha instanceof CSummon pet) {
             return pet.isExsistMaster();
         }
-        return (cha instanceof CCompanion)
+        return (cha instanceof CPet)
                 || (cha instanceof CSupport);
     }
 

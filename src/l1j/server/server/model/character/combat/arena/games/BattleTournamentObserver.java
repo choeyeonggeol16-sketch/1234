@@ -1,12 +1,12 @@
 package l1j.server.server.model.character.combat.arena.games;
 
-import l1j.server.server.model.world.instance.CInstanceEvents;
+import l1j.server.server.model.world.instance.CInstantZoneEvents;
 import l1j.server.server.datatables.CObjectDB;
 import java.util.ArrayList;
 import java.util.function.BooleanSupplier;
 
 import l1j.server.server.IdFactory;
-import l1j.server.server.model.world.instance.CInstanceWork;
+import l1j.server.server.model.world.instance.CInstantZoneWork;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CParty;
@@ -80,7 +80,7 @@ public class BattleTournamentObserver extends CombatObserver{
 			long ready_seconds = _combat_info.get_ready_seconds();
 			
 			_start_sec = (System.currentTimeMillis() / 1000L) + ready_seconds;
-			CInstanceWork.scheduleRequired(this, ready_seconds * 1000L);
+			CInstantZoneWork.scheduleRequired(this, ready_seconds * 1000L);
 		}
 		return this;
 	}
@@ -252,7 +252,7 @@ public class BattleTournamentObserver extends CombatObserver{
 							}else{
 								set_is_last_level(true);
 								_areas[team_id][round_id + 1].do_complete();
-								CInstanceWork.scheduleRequired(new Runnable(){
+								CInstantZoneWork.scheduleRequired(new Runnable(){
 									@Override
 									public void run(){
 										enterZone(() -> {
@@ -273,14 +273,14 @@ public class BattleTournamentObserver extends CombatObserver{
 							.setMaxCount(1)
 							.setDice(-1)
 							.build(rt.x, rt.y, _copyMapId, -1);
-							CInstanceWork.scheduleRequired(
+							CInstantZoneWork.scheduleRequired(
 									BattleTournamentObserver.this::finishCombat,
 									CombatLoadManager.COMBAT_BT_MASTER_DEATH_DELAY * 1000L);
 							return t;
 						}
 						_areas[team_id][round_id].do_complete();
 						_areas[team_id][round_id + 1].do_ready();
-						CInstanceEvents.start(new Runnable(){
+						CInstantZoneEvents.start(new Runnable(){
 							@Override
 							public void run(){
 								try{
@@ -361,7 +361,7 @@ public class BattleTournamentObserver extends CombatObserver{
 		super.on_running();
 		_areas[0][0].do_ready();
 		_areas[1][0].do_ready();
-		CInstanceEvents.start(new Runnable(){
+		CInstantZoneEvents.start(new Runnable(){
 			@Override
 			public void run(){
 				try{

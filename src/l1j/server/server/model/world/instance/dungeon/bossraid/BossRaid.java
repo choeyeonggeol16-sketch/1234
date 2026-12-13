@@ -14,7 +14,7 @@ import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.world.cleanup.MapCleaner;
 import l1j.server.server.model.world.instance.CInstantZoneManager;
-import l1j.server.server.model.world.instance.CInstanceEvents;
+import l1j.server.server.model.world.instance.CInstantZoneEvents;
 import l1j.server.server.model.world.instance.CInstantZone;
 import l1j.server.server.model.world.instance.dungeon.ice.CIceCaveSpawn;
 import l1j.server.server.shared.GameRandom;
@@ -40,14 +40,14 @@ public final class BossRaid {
     }
 
     void play() {
-        if (CInstanceEvents.isStopping() || !CIceCaveSpawn.pause(3000L)) return;
+        if (CInstantZoneEvents.isStopping() || !CIceCaveSpawn.pause(3000L)) return;
         final int bossId = monsters[GameRandom.nextInt(monsters.length)];
         if (CObjectDB.GetNPC(bossId) == null)
             throw new IllegalStateException("Missing boss raid NPC template " + bossId);
         CSpawnUtil.spawn2(32801, 32797, (short) mapId, bossId, 0, 0, 0);
 
         final CWorld world = CWorld.getInstance();
-        for (int time = LIMIT_SECONDS - 1; time > 0 && !CInstanceEvents.isStopping();) {
+        for (int time = LIMIT_SECONDS - 1; time > 0 && !CInstantZoneEvents.isStopping();) {
             if (!CIceCaveSpawn.pause(1000L)) return;
             --time;
             if (time % 60 == 0) {

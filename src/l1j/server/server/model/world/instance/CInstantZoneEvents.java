@@ -15,15 +15,15 @@ import java.util.logging.Logger;
 import l1j.server.server.model.network.thread.CServerTimer;
 
 /** Lifetime of instance scripts which wait during their event loop. */
-public final class CInstanceEvents {
-    private static final Logger LOG = Logger.getLogger(CInstanceEvents.class.getName());
+public final class CInstantZoneEvents {
+    private static final Logger LOG = Logger.getLogger(CInstantZoneEvents.class.getName());
     private static final int MAX_EVENTS = 256;
     private static final Object LOCK = new Object();
     private static final Set<BlockingEvent> EVENTS = new HashSet<>();
     private static final ThreadLocal<Boolean> EVENT_THREAD = new ThreadLocal<>();
     private static volatile boolean closed;
 
-    private CInstanceEvents() {
+    private CInstantZoneEvents() {
     }
 
     public static Future<?> start(Runnable task) {

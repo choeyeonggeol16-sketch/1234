@@ -5,7 +5,7 @@ import l1j.server.server.model.network.thread.CServerTimer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.server.model.world.instance.CInstanceWork;
+import l1j.server.server.model.world.instance.CInstantZoneWork;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
@@ -34,7 +34,7 @@ public class InnRoom extends AbstractCopyMapObserver implements Runnable{
                     return null;
                 }
                 room.registered = true;
-                room._future = CInstanceWork.scheduleRequired(room, InnHelper.RENTAL_MINUTE * 60L * 1000L);
+                room._future = CInstantZoneWork.scheduleRequired(room, InnHelper.RENTAL_MINUTE * 60L * 1000L);
             }
             return room;
         } catch (RuntimeException e) {

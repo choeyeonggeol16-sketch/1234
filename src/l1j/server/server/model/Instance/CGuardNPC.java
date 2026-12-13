@@ -12,10 +12,10 @@ import l1j.server.server.model.npc.ai.action.dMoveTo;
 import l1j.server.server.templates.CNPCClassConst;
 
 /** Movement, aggro lifetime and castle ownership checks shared by both guard NPC types. */
-abstract class CGuardNpc extends CNPC {
+abstract class CGuardNPC extends CNPC {
     private static final long serialVersionUID = 1L;
 
-    CGuardNpc(CNPCClassConst template) {
+    CGuardNPC(CNPCClassConst template) {
         super(template);
     }
 

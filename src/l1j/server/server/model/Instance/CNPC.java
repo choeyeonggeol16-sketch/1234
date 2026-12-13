@@ -742,8 +742,8 @@ public class CNPC extends CCreature {
         }
 
 
-        if (t instanceof CCompanion
-                && ((CCompanion) t).isDestroyed()) {
+        if (t instanceof CPet
+                && ((CPet) t).isDestroyed()) {
             return false;
         }
 
@@ -1063,8 +1063,8 @@ public class CNPC extends CCreature {
         CCreature master = null;
         if (cha instanceof CSummon) {
             master = ((CSummon) cha).getMaster();
-        } else if (cha instanceof CCompanion) {
-            master = ((CCompanion) cha).get_master();
+        } else if (cha instanceof CPet) {
+            master = ((CPet) cha).get_master();
         } else if (cha instanceof CSupport) {
             master = ((CSupport) cha).getMaster();
         }
@@ -1401,7 +1401,7 @@ public class CNPC extends CCreature {
         } catch (RuntimeException failure) {
             DROP_LOG.log(java.util.logging.Level.WARNING, "NPC drop insertion failed: " + itemId, failure);
         } finally {
-            if (inventory == null || !inventory.HasItemInstance(item)) CWorld.getInstance().removeObject(item);
+            if (inventory == null || !inventory.Have(item)) CWorld.getInstance().removeObject(item);
         }
         return inventory;
     }
@@ -2395,7 +2395,7 @@ public class CNPC extends CCreature {
     }
 
     public final boolean waitingForOwnerTeleport() {
-        final CCreature master = this instanceof CCompanion follower ? follower.get_master() : _master;
+        final CCreature master = this instanceof CPet follower ? follower.get_master() : _master;
         return master instanceof User owner && owner.isFollowerTeleporting();
     }
 
@@ -2455,7 +2455,7 @@ public class CNPC extends CCreature {
         final int hp;
         // A companion's lethal HP change shares its regeneration monitor.
         final boolean monster = this instanceof CMonster;
-        if (monster || this instanceof CCompanion) {
+        if (monster || this instanceof CPet) {
             synchronized (this) {
                 if (_destroyed || isDead() || (monster && delta < 0 && dMoveTo.isReturningHome(this))) return -1;
                 hp = changeHpAtomic(delta);
@@ -2477,7 +2477,7 @@ public class CNPC extends CCreature {
         final long sourceLife = l1j.server.server.model.character.skill.CSkillEffect_i_heal.drainLifeOf(drainCaster);
         final long change;
         final boolean monster = this instanceof CMonster;
-        if (monster || this instanceof CCompanion) {
+        if (monster || this instanceof CPet) {
             synchronized (this) {
                 if (_destroyed || isDead() || (monster && dMoveTo.isReturningHome(this))) return -1;
                 change = changeHpAtomicPair(delta);
@@ -3054,7 +3054,7 @@ public class CNPC extends CCreature {
 
     public static final Class<?>[] OCCUPANCY_CLASSES = {
             CMonster.class, CSummon.class,  CCastleGuard.class, CGuardian.class, CGuard.class,
-            CShopKeeper.class, CTeleporter.class, CDwarf.class, CCompanion.class, CPeople.class
+            CShopKeeper.class, CTeleporter.class, CDwarf.class, CPet.class, CPeople.class
     };
     
     public boolean shouldUseNpcOccupancy() {
@@ -3086,7 +3086,7 @@ public class CNPC extends CCreature {
         final int mpInterval = template.get_mprinterval();
         _nextHprAt = hpInterval > 0 && template.get_hpr() > 0 ? now + hpInterval : 0L;
         _nextMprAt = mpInterval > 0 && template.get_mpr() > 0 ? now + mpInterval : 0L;
-        final long extra = this instanceof CCompanion companion
+        final long extra = this instanceof CPet companion
                 ? companion.startCompanionRegeneration(now) : 0L;
         _regenSmartId = (_nextHprAt != 0L || _nextMprAt != 0L || extra != 0L) ? smartId : 0L;
         if (_regenSmartId != 0L) CNPCServer.getInstance().register(this);
@@ -3097,7 +3097,7 @@ public class CNPC extends CCreature {
         _regenSmartId = 0L;
         _nextHprAt = 0L;
         _nextMprAt = 0L;
-        if (this instanceof CCompanion companion) companion.stopCompanionRegeneration();
+        if (this instanceof CPet companion) companion.stopCompanionRegeneration();
         // Recompute the existing wheel link, even when AI is asleep.
         CNPCServer.getInstance().register(this);
     }
@@ -3114,7 +3114,7 @@ public class CNPC extends CCreature {
         final long hp = _nextHprAt;
         final long mp = _nextMprAt;
         final long templateDeadline = hp == 0L ? mp : mp == 0L ? hp : Math.min(hp, mp);
-        if (this instanceof CCompanion companion) {
+        if (this instanceof CPet companion) {
             final long extra = companion.companionRegenerationDeadlineMs();
             if (extra != 0L && (templateDeadline == 0L || extra < templateDeadline)) return extra;
         }
@@ -3135,7 +3135,7 @@ public class CNPC extends CCreature {
             return;
         }
         final long smartId = _regenSmartId;
-        final CCompanion companion = this instanceof CCompanion companionNpc ? companionNpc : null;
+        final CPet companion = this instanceof CPet companionNpc ? companionNpc : null;
         final int companionGeneration = companion == null ? 0 : companion.companionRegenerationGeneration();
 
         if (_nextHprAt != 0L && nowMs >= _nextHprAt) {

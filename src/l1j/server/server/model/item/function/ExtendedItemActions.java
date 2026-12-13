@@ -2,7 +2,7 @@ package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.item.pride.PrideLoadManager;
 import l1j.server.server.model.Instance.CClanJoin;
-import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.action.listener.ActionListenerLinkageLoader;
@@ -45,7 +45,7 @@ public final class ExtendedItemActions {
             return;
         }
 
-        if(CCompanion.use_item(pc, item))
+        if(CPet.use_item(pc, item))
             return;
         CompanionPotionInfo pInfo = CompanionPotionInfo.get_potion_info(item.getItemId());
         if(pInfo != null){

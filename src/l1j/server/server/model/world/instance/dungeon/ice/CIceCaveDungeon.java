@@ -13,7 +13,7 @@ import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.world.door.CDoor;
-import l1j.server.server.model.world.instance.CInstanceEvents;
+import l1j.server.server.model.world.instance.CInstantZoneEvents;
 import l1j.server.server.model.world.instance.CInstantZone;
 import l1j.server.server.model.world.instance.CInstantZoneManager;
 import l1j.server.server.shared.GameRandom;
@@ -89,9 +89,9 @@ public final class CIceCaveDungeon {
     }
 
     private void play() {
-        if (CInstanceEvents.isStopping() || Thread.currentThread().isInterrupted()) return;
+        if (CInstantZoneEvents.isStopping() || Thread.currentThread().isInterrupted()) return;
         spawnMonsters();
-        while (!CInstanceEvents.isStopping() && !Thread.currentThread().isInterrupted()) {
+        while (!CInstantZoneEvents.isStopping() && !Thread.currentThread().isInterrupted()) {
             remainingSeconds--;
             final boolean finished = remainingSeconds == 0
                     || (remainingSeconds <= 3590 && CWorld.getInstance().getVisiblePlayers(mapId).isEmpty());

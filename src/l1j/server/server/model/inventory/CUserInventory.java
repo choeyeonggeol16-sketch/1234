@@ -856,7 +856,7 @@ public class CUserInventory extends CInventory {
                     "Dirty audit missed item {0}, columns {1}", item.getId(), columns);
         }
         // A full dirty image keeps reversions while earlier SQL is in flight.
-        return columns != 0 && HasItemInstance(item);
+        return columns != 0 && Have(item);
     }
 
 	@Override

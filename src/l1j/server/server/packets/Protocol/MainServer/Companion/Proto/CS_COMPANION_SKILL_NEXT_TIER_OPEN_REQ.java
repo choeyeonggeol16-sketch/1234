@@ -1,6 +1,6 @@
 package l1j.server.server.packets.Protocol.MainServer.Companion.Proto;
 
-import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.companion.basic.skills.CompanionClassSkillInfo;
 import l1j.server.server.model.character.companion.basic.skills.CompanionSkillTierOpenInfo;
@@ -33,7 +33,7 @@ public final class CS_COMPANION_SKILL_NEXT_TIER_OPEN_REQ {
             User pc = client.getActiveChar();
             if (pc == null) return;
 
-            CCompanion companion = pc.get_companion();
+            CPet companion = pc.get_companion();
             if (companion == null) return;
 
             int sourceTier = companion.get_tier();
@@ -83,7 +83,7 @@ public final class CS_COMPANION_SKILL_NEXT_TIER_OPEN_REQ {
     }
 
     /** 현재 티어 스킬들이 최소 인챈트 요건을 충족하는지 */
-    private static boolean check_enchant(CCompanion companion, int[] checkSkillsId, int minEnchant) {
+    private static boolean check_enchant(CPet companion, int[] checkSkillsId, int minEnchant) {
         for (int skillId : checkSkillsId) {
             SC_COMPANION_SKILL_NOTI.Skill sk = companion.find_skills(skillId);
             if (sk == null || sk.get_enchant() < minEnchant)

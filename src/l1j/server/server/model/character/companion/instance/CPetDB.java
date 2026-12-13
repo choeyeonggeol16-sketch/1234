@@ -6,7 +6,7 @@ import java.util.LinkedHashMap;
 import gnu.trove.map.hash.TIntObjectHashMap;
 import gnu.trove.set.hash.TIntHashSet;
 import l1j.server.DatabaseFactory;
-import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.storage.CacheD;
@@ -283,7 +283,7 @@ public final class CPetDB {
     }
 
     /** Publish after successful initial creation or a successful existing-row load. */
-    public static void activate(CCompanion instance) {
+    public static void activate(CPet instance) {
         int id = instance.get_control_object_id();
         CPetDB snapshot = fromInstance(instance, true);
         Stripe slot = stripe(stripes, id);
@@ -299,7 +299,7 @@ public final class CPetDB {
 
     /** Replace immutable card data; a delayed callback from a removed instance
      * cannot republish an active entry or clear the transfer guard. */
-    public static CPetDB update_cache(CCompanion instance, boolean summoned) {
+    public static CPetDB update_cache(CPet instance, boolean summoned) {
         if (!summoned) throw new IllegalArgumentException("Use finishRemoval for companion retirement");
         int id = instance.get_control_object_id();
         Stripe slot = stripe(stripes, id);
@@ -319,7 +319,7 @@ public final class CPetDB {
     /** Retire only this exact instance after persistence and world detachment.
      * On an uncertain write, keep a compact fail-closed marker, not a live NPC.
      */
-    public static void finishRemoval(CCompanion instance, User master, boolean saved) {
+    public static void finishRemoval(CPet instance, User master, boolean saved) {
         int id = instance.get_control_object_id();
         // If world retirement failed, retain the active guard. Recovery must
         // not reopen a second actor or a transferable necklace.
@@ -368,17 +368,17 @@ public final class CPetDB {
                 rs.getInt("level"), rs.getString("companion_name"), rs.getInt("elixir_use_count"),
                 rs.getInt("name_changed_count"));
     }
-    private static CPetDB fromInstance(CCompanion instance, boolean summoned) {
+    private static CPetDB fromInstance(CPet instance, boolean summoned) {
         return new CPetDB(summoned ? instance : null, instance.getId(), instance.get_control_object_id(),
                 summoned ? false : instance.get_is_oblivion(), instance.isDead(), summoned,
                 instance.getLevel(), instance.getName(), instance.get_elixir_use_count(), instance.get_name_changed_count());
     }
 
-    private final CCompanion source; // non-null only in an active entry
+    private final CPet source; // non-null only in an active entry
     private final int m_object_id, m_control_object_id, m_level, m_elixir_use_count, m_name_changed_count;
     private final boolean m_is_oblivion, m_is_dead, m_is_summoned;
     private final String m_name;
-    private CPetDB(CCompanion source, int objectId, int controlId, boolean oblivion,
+    private CPetDB(CPet source, int objectId, int controlId, boolean oblivion,
             boolean dead, boolean summoned, int level, String name, int elixirs, int nameChanges) {
         this.source = source;
         m_object_id = objectId; m_control_object_id = controlId;

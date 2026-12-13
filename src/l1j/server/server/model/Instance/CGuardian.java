@@ -295,8 +295,8 @@ public class CGuardian extends CNPC {
 		User player = null;
 		if (lastAttacker instanceof User) {
 			player = (User) lastAttacker;
-		} else if (lastAttacker instanceof CCompanion) {
-			player = ((CCompanion) lastAttacker).get_master();
+		} else if (lastAttacker instanceof CPet) {
+			player = ((CPet) lastAttacker).get_master();
 		} else if (lastAttacker instanceof CSummon) {
 			player = (User) ((CSummon) lastAttacker).getMaster();
 		}

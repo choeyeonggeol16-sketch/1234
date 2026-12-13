@@ -6073,7 +6073,7 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
         } else if (arg.equalsIgnoreCase("마법방어")) {
             reloadDefinition(gm, "마법 방어", () -> { GameUtils.loadSpellDef(); return true; });
         } else if (arg.equalsIgnoreCase("글루디오")) {
-            reloadDefinition(gm, "글루디오 던전 스폰", () -> l1j.server.server.model.world.instance.dungeon.gludio.GludioInstanceDungeon.getInstance().reloadSpawns());
+            reloadDefinition(gm, "글루디오 던전 스폰", () -> l1j.server.server.model.world.instance.dungeon.gludio.CGludioDungeon.getInstance().reloadSpawns());
         } else if (arg.equalsIgnoreCase("펫분류") || arg.equalsIgnoreCase("펫속성") || arg.equalsIgnoreCase("펫클래스")) {
             reloadDefinition(gm, "펫 클래스·분류·속성(재소환 후 적용)", () -> { l1j.server.server.model.character.companion.basic.classinfo.CompanionClassInfo.do_load(); return true; });
         } else if (arg.equalsIgnoreCase("펫클래스스킬")) {

@@ -8,9 +8,9 @@ import java.util.logging.Logger;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.world.instance.CInstantZoneManager;
-import l1j.server.server.shared.listener.InstanceObserver;
+import l1j.server.server.shared.listener.IInstantZoneObserver;
 
-public final class CopyMapObservable extends AbstractInstanceObservable<Short> {
+public final class CopyMapObservable extends CInstantZoneObservable<Short> {
     public static final int RESET_X = 33430;
     public static final int RESET_Y = 32823;
     public static final short RESET_MAPID = 4;
@@ -24,7 +24,7 @@ public final class CopyMapObservable extends AbstractInstanceObservable<Short> {
     private CopyMapObservable() {}
     public static CopyMapObservable getInstance() { return INSTANCE; }
 
-    @Override public Short register(Short template, InstanceObserver value) {
+    @Override public Short register(Short template, IInstantZoneObserver value) {
         if (stopped || template == null || !(value instanceof AbstractCopyMapObserver observer)) return null;
         final var zone = rooms.tryOpen(template, -1, FIRST, LAST);
         if (zone == null) return null;
@@ -43,18 +43,18 @@ public final class CopyMapObservable extends AbstractInstanceObservable<Short> {
         }
     }
 
-    @Override public InstanceObserver get(Short id) { return id == null ? null : rooms.get(id); }
+    @Override public IInstantZoneObserver get(Short id) { return id == null ? null : rooms.get(id); }
 
-    @Override public InstanceObserver remove(Short id) {
-        final InstanceObserver observer = get(id);
+    @Override public IInstantZoneObserver remove(Short id) {
+        final IInstantZoneObserver observer = get(id);
         if (observer != null) observer.notifyObservable();
         return observer;
     }
 
-    @Override public Collection<InstanceObserver> values() { return new ArrayList<>(rooms.values()); }
+    @Override public Collection<IInstantZoneObserver> values() { return new ArrayList<>(rooms.values()); }
     @Override public Collection<Short> keys() { return rooms.values().stream().map(o -> o._copyMapId).toList(); }
 
-    @Override public void onNotify(InstanceObserver observer, int reason) {
+    @Override public void onNotify(IInstantZoneObserver observer, int reason) {
         if (rooms.get(reason) == observer) observer.dispose();
     }
 

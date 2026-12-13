@@ -7,7 +7,7 @@ import l1j.server.server.model.character.combat.arena.dogfight.game.trigger.DogF
 import l1j.server.server.model.character.combat.arena.dogfight.game.trigger.DogFightTriggerInfo;
 import l1j.server.server.ActionCodes;
 import l1j.server.server.IdFactory;
-import l1j.server.server.model.world.instance.CInstanceWork;
+import l1j.server.server.model.world.instance.CInstantZoneWork;
 import l1j.server.server.datatables.ExpTable;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
@@ -21,10 +21,10 @@ import l1j.server.server.packets.Protocol.MainServer.Proto.SC_WORLD_PUT_OBJECT_N
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.templates.CNPCClassConst;
 import l1j.server.server.utils.GameUtils;
-public class DogFightInstance extends CNPC{
+public class CDogFightFighter extends CNPC{
 	private static final long serialVersionUID = 1L;
 
-	public static DogFightInstance newInstance(
+	public static CDogFightFighter newInstance(
 			CompanionClassInfo cInfo, 
 			String name, 
 			int level, 
@@ -43,7 +43,7 @@ public class DogFightInstance extends CNPC{
 			int max_hit,
 			DogFightTriggerInfo trigger
 			){
-		DogFightInstance dogfight = newInstance();
+		CDogFightFighter dogfight = newInstance();
 		dogfight.begin_update();
 		dogfight.setId(IdFactory.getInstance().nextId());
 		dogfight.set_class_info(cInfo);
@@ -73,8 +73,8 @@ public class DogFightInstance extends CNPC{
 		return dogfight;
 	}
 	
-	public static DogFightInstance newInstance(){
-		return new DogFightInstance();
+	public static CDogFightFighter newInstance(){
+		return new CDogFightFighter();
 	}
 	
 	private CompanionClassInfo m_class_info;
@@ -91,7 +91,7 @@ public class DogFightInstance extends CNPC{
 	private int m_max_hit;
 	private IFighterDeadNotifyHandler m_dead_notify_handler;
 	private DogFightTriggerInfo m_trigger;
-	public DogFightInstance() {
+	public CDogFightFighter() {
 		super(null);
 		m_death_lock = new Object();
 		m_is_non_update = true;
@@ -103,55 +103,55 @@ public class DogFightInstance extends CNPC{
 	public void end_update(){
 		m_is_non_update = false;
 	}
-	public DogFightInstance set_class_info(CompanionClassInfo cInfo){
+	public CDogFightFighter set_class_info(CompanionClassInfo cInfo){
 		m_class_info = cInfo;
         CNPCClassConst npc = CObjectDB.LoadNPC().getTemplate(cInfo.get_npc_id());
 		if(npc == null)
-			throw new IllegalArgumentException(String.format("DogFightInstance::set_class_info()... found companion npc template...class name %s, npc id : %d ", cInfo.get_class_name(), cInfo.get_npc_id()));
+			throw new IllegalArgumentException(String.format("CDogFightFighter::set_class_info()... found companion npc template...class name %s, npc id : %d ", cInfo.get_class_name(), cInfo.get_npc_id()));
 		CopyFrom(npc);
 		return this;
 	}
-	public DogFightInstance set_corner_id(int corner_id){
+	public CDogFightFighter set_corner_id(int corner_id){
 		m_corner_id = corner_id;
 		return this;
 	}
-	public DogFightInstance set_corner_name(String corner_name){
+	public CDogFightFighter set_corner_name(String corner_name){
 		m_corner_name = corner_name;
 		return this;
 	}
-	public DogFightInstance set_explosion_time_millis(int explosion_time_mills){
+	public CDogFightFighter set_explosion_time_millis(int explosion_time_mills){
 		m_explosion_time_mills = explosion_time_mills;
 		return this;
 	}
-	public DogFightInstance set_attackdelay_reduce(double attackdelay_reduce){
+	public CDogFightFighter set_attackdelay_reduce(double attackdelay_reduce){
 		m_attackdelay_reduce = attackdelay_reduce;
 		return this;
 	}
-	public DogFightInstance set_movedelay_reduce(double movedelay_reduce){
+	public CDogFightFighter set_movedelay_reduce(double movedelay_reduce){
 		m_movedelay_reduce = movedelay_reduce;
 		return this;
 	}
-	public DogFightInstance set_min_damage(int min_damage){
+	public CDogFightFighter set_min_damage(int min_damage){
 		m_min_damage = min_damage;
 		return this;
 	}
-	public DogFightInstance set_max_damage(int max_damage){
+	public CDogFightFighter set_max_damage(int max_damage){
 		m_max_damage = max_damage;
 		return this;
 	}
-	public DogFightInstance set_min_hit(int min_hit){
+	public CDogFightFighter set_min_hit(int min_hit){
 		m_min_hit = min_hit;
 		return this;
 	}
-	public DogFightInstance set_max_hit(int max_hit){
+	public CDogFightFighter set_max_hit(int max_hit){
 		m_max_hit = max_hit;
 		return this;
 	}
-	public DogFightInstance set_dead_notify(IFighterDeadNotifyHandler dead_notify_handler){
+	public CDogFightFighter set_dead_notify(IFighterDeadNotifyHandler dead_notify_handler){
 		m_dead_notify_handler = dead_notify_handler;
 		return this;
 	}
-	public DogFightInstance set_trigger(DogFightTriggerInfo trigger){
+	public CDogFightFighter set_trigger(DogFightTriggerInfo trigger){
 		m_trigger = trigger;
 		return this;
 	}
@@ -209,14 +209,14 @@ public class DogFightInstance extends CNPC{
 		if(!isAiRunning())
 			startAI();
 	}
-	public void set_targets(ArrayList<DogFightInstance> targets){
+	public void set_targets(ArrayList<CDogFightFighter> targets){
 		if(m_is_non_update)
 			return;
 		
 		GameRandom.shuffle(targets);
 		if(_target != null)
 			setHate(_target, 0);
-		for(DogFightInstance fighter : targets){
+		for(CDogFightFighter fighter : targets){
 			setHate(fighter, 0);
 			_target = fighter;
 		}
@@ -230,7 +230,7 @@ public class DogFightInstance extends CNPC{
 		}
 	}
 	
-	public void death(DogFightInstance last_attacker){
+	public void death(CDogFightFighter last_attacker){
 		synchronized(m_death_lock){
 			if(isDead())
 				return;
@@ -276,13 +276,13 @@ public class DogFightInstance extends CNPC{
 	
 	@Override
 	public void receiveDamage(CCreature attacker, int damage){
-		if(!(attacker instanceof DogFightInstance))
+		if(!(attacker instanceof CDogFightFighter))
 			return;
 		
 		if(m_is_non_update)
 			return;
 		
-		DogFightInstance attacker_dog = (DogFightInstance)attacker;
+		CDogFightFighter attacker_dog = (CDogFightFighter)attacker;
 		if(getCurrentHp() <= 0){
 			if(!isDead())
 				death(attacker_dog);
@@ -326,7 +326,7 @@ public class DogFightInstance extends CNPC{
 		
 		if(trigger.get_is_move_ended_send()){
 			if(sleeps > 0){
-				CInstanceWork.scheduleRequired(new Runnable(){
+				CInstantZoneWork.scheduleRequired(new Runnable(){
 					@Override
 					public void run(){
 						on_trigger_sended(trigger);

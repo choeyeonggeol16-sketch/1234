@@ -11,7 +11,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.IdFactory;
-import l1j.server.server.model.world.instance.CInstanceWork;
+import l1j.server.server.model.world.instance.CInstantZoneWork;
 import l1j.server.server.model.world.instance.CInstantZone;
 import l1j.server.server.model.world.instance.CInstantZoneManager;
 import l1j.server.server.model.Instance.CMonster;
@@ -29,14 +29,14 @@ import l1j.server.server.packets.Protocol.MainServer.Indun.Proto.GludioDungeonPa
 import l1j.server.server.templates.CNPCClassConst;
 
 /** The Orim/Gludio instance room, battle and map lifetime; the existing server owns all execution. */
-public final class GludioInstanceDungeon {
-    private static final Logger LOG = Logger.getLogger(GludioInstanceDungeon.class.getName());
+public final class CGludioDungeon {
+    private static final Logger LOG = Logger.getLogger(CGludioDungeon.class.getName());
     public static final int KEY_ITEM = 4200254;
     public static final int MINOR = 201, NORMAL = 202, DURATION_SECONDS = 900;
     private static final int FIRST_MAP = 14301, LAST_MAP = 14400, MAX_ROOMS = 100;
     private static final long SECOND = TimeUnit.SECONDS.toNanos(1);
-    private static final GludioInstanceDungeon INSTANCE = new GludioInstanceDungeon();
-    public static GludioInstanceDungeon getInstance() { return INSTANCE; }
+    private static final CGludioDungeon INSTANCE = new CGludioDungeon();
+    public static CGludioDungeon getInstance() { return INSTANCE; }
 
     public static final class Member {
         public final int charId;
@@ -93,7 +93,7 @@ public final class GludioInstanceDungeon {
     private int roomSequence=1;
     private volatile Spawn[] spawns;
     private volatile boolean initialized;
-    private GludioInstanceDungeon() {}
+    private CGludioDungeon() {}
 
     /** Reads the supplied SQL once. Missing map terrain is checked only at start, not at boot. */
     public synchronized void initialize() {
@@ -150,7 +150,7 @@ public final class GludioInstanceDungeon {
                 || (closed && (password==null || password.length()!=4))) return null;
         Room r=new Room(roomSequence++,kind,owner,minLevel,boost,closed,title,
                 password==null?"":password,max,fee,distribution);
-        r.idle=CInstanceWork.schedule(()->expire(r),600_000L);
+        r.idle=CInstantZoneWork.schedule(()->expire(r),600_000L);
         if(r.idle==null) return null;
         rooms.put(r.id,r);memberRooms.put(owner.getId(),r);
         return r;
@@ -437,7 +437,7 @@ public final class GludioInstanceDungeon {
 
     private void schedule(Room r) {
         if(r.ended) return;
-        if(CInstanceWork.schedule(r,1000L)==null) finish(r,"던전 스케줄 등록 실패로 종료되었습니다.");
+        if(CInstantZoneWork.schedule(r,1000L)==null) finish(r,"던전 스케줄 등록 실패로 종료되었습니다.");
     }
     private void spawnWalls(Room r) {
         for(int i=0;i<6;i++) r.guards[i]=spawn(r,50000221,32797+i,32851,0,null,null);
@@ -674,7 +674,7 @@ public final class GludioInstanceDungeon {
         }
     }
     private void scheduleCleanup(Room r,long delay) {
-        if (CInstanceWork.schedule(() -> cleanup(r), delay) == null) {
+        if (CInstantZoneWork.schedule(() -> cleanup(r), delay) == null) {
             LOG.warning("[Gludio-Indun] Cleanup timer refused for map=" + r.mapId);
             releaseMap(r);
         }

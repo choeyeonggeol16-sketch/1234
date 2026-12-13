@@ -4,7 +4,7 @@ import l1j.server.server.model.network.core.connection.CUserSocket;
 import java.util.ArrayList;
 import java.util.List;
 
-import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
@@ -86,7 +86,7 @@ public final class SC_COMPANION_BUFF_NOTI extends ProtoPacket {
     }
 
     /** 컴패니언 현재 버프 전체 통지 */
-    public static void send(User master, CCompanion companionInstance) {
+    public static void send(User master, CPet companionInstance) {
         if (master == null || companionInstance == null) return;
         List<Buff> notiWire_buffList = null;
         // The NPC owner can still be applying the effects admitted at summon.

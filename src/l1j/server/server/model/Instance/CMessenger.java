@@ -6,12 +6,12 @@ import l1j.server.server.model.network.core.sc.packet.SC_ChangeName;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_WORLD_PUT_OBJECT_NOTI;
 import l1j.server.server.templates.CNPCClassConst;
 
-public class MessengerInstance extends CNPC{
+public class CMessenger extends CNPC{
 	private static final long serialVersionUID = 1L;
 
 	private String m_current_message;
 	private boolean m_is_ghost;
-	public MessengerInstance(CNPCClassConst template) {
+	public CMessenger(CNPCClassConst template) {
 		super(template);
 		m_is_ghost = false;
 		m_current_message = "";
@@ -45,7 +45,7 @@ public class MessengerInstance extends CNPC{
 
 		perceivedFrom.addKnownObject(this);
 		
-		SC_WORLD_PUT_OBJECT_NOTI.sendNew_namechat_isntance(perceivedFrom, this, get_current_message(), is_ghost());
+		SC_WORLD_PUT_OBJECT_NOTI.sendNameChat(perceivedFrom, this, get_current_message(), is_ghost());
 	}
 	
 	@Override

@@ -3,7 +3,7 @@ package l1j.server.server.model.world.instance.raid.objects;
 import java.util.ArrayList;
 import java.util.TimerTask;
 
-import l1j.server.server.model.world.instance.CInstanceEvents;
+import l1j.server.server.model.world.instance.CInstantZoneEvents;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_NpcChatPacket;
@@ -47,12 +47,12 @@ public class RaidFafurion extends RaidObject{
 			if(_combos != null)
 				csize = _combos.size();
 			
-			while (_state == RS_START && !CInstanceEvents.isStopping()) {
+			while (_state == RS_START && !CInstantZoneEvents.isStopping()) {
 				try{
 					Thread.sleep(RaidLoadManager.MRS_THREAD_CLOCK);
 					
 					// 한번 더 검사.
-					if (_state != RS_START || CInstanceEvents.isStopping())
+					if (_state != RS_START || CInstantZoneEvents.isStopping())
 						return;
 					
 					if(!isInRaid()){

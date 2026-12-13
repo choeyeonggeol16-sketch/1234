@@ -1,6 +1,6 @@
 package l1j.server.server.packets.Protocol.MainServer.Companion.Proto;
 
-import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CWorldObject;
@@ -51,7 +51,7 @@ public final class CS_COMPANION_TM_COMMAND_REQ {
             User master = client.getActiveChar();
             if (master == null) return;
 
-            CCompanion companion = master.get_companion();
+            CPet companion = master.get_companion();
             if (companion == null) return;
 
             switch (command) {

@@ -18,7 +18,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_GameOver;
 import l1j.server.server.model.network.core.sc.packet.SC_GameStart;
 import java.util.ArrayList;
 
-import l1j.server.server.model.world.instance.CInstanceWork;
+import l1j.server.server.model.world.instance.CInstantZoneWork;
 import l1j.server.server.utils.GameUtils;
 import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.world.door.CDoorDB;
@@ -109,11 +109,11 @@ public class CRacing implements Runnable
 
 						npcBroadcast("잠시후 펫 레이싱을 진행하겠습니다.");
 
-						CInstanceWork.scheduleRequired(this, 60000L);
+						CInstantZoneWork.scheduleRequired(this, 60000L);
 					}
 					else
 					{
-						CInstanceWork.scheduleRequired(this, 1000L);
+						CInstantZoneWork.scheduleRequired(this, 1000L);
 					}
 				}
 				break;
@@ -133,7 +133,7 @@ public class CRacing implements Runnable
 						_executeStatus = EXECUTE_STATUS_NONE;					
 					}
 
-					CInstanceWork.scheduleRequired(this, 1000L);
+					CInstantZoneWork.scheduleRequired(this, 1000L);
 				}
 				break;
 
@@ -149,7 +149,7 @@ public class CRacing implements Runnable
 						_executeStatus = EXECUTE_STATUS_PROGRESS;
 					}
 
-					CInstanceWork.scheduleRequired(this, 1000L);
+					CInstantZoneWork.scheduleRequired(this, 1000L);
 				}
 				break;
 
@@ -161,11 +161,11 @@ public class CRacing implements Runnable
 						if( endCountDown() )
 						{
 							_executeStatus = EXECUTE_STATUS_FINALIZE;
-							CInstanceWork.scheduleRequired(this, 5 * 60 * 000L);
+							CInstantZoneWork.scheduleRequired(this, 5 * 60 * 000L);
 						}
 						else
 						{
-							CInstanceWork.scheduleRequired(this, 1000L);
+							CInstantZoneWork.scheduleRequired(this, 1000L);
 						}
 					}
 					else
@@ -180,7 +180,7 @@ public class CRacing implements Runnable
 							endGame();
 
 						}
-						CInstanceWork.scheduleRequired(this, 1000L);
+						CInstantZoneWork.scheduleRequired(this, 1000L);
 					}
 				}
 				break;
@@ -190,7 +190,7 @@ public class CRacing implements Runnable
 					_executeStatus = EXECUTE_STATUS_NONE;
 					setGameStatus(STATUS_NONE);
 
-					CInstanceWork.scheduleRequired(this, 1000L);
+					CInstantZoneWork.scheduleRequired(this, 1000L);
 				}
 				break;
 			}

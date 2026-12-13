@@ -2,7 +2,7 @@ package l1j.server.server.model.world.cleanup;
 
 import java.util.ArrayList;
 
-import l1j.server.server.model.world.instance.CInstanceWork;
+import l1j.server.server.model.world.instance.CInstantZoneWork;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.inventory.CInventory;
@@ -17,8 +17,8 @@ import l1j.server.server.shared.CObjectType;
 public final class MapCleaner implements Runnable {
     public static void cleanup(CMap map, MapCleanerFilter filter) {
         final MapCleaner cleaner = new MapCleaner(map, filter);
-        if (!CInstanceWork.tryExecute(cleaner) && !CInstanceWork.isClosed())
-            CInstanceWork.scheduleRequired(cleaner, 1L);
+        if (!CInstantZoneWork.tryExecute(cleaner) && !CInstantZoneWork.isClosed())
+            CInstantZoneWork.scheduleRequired(cleaner, 1L);
     }
 
     /** The zone owner retains its map ID through completion of this cleanup. */

@@ -111,7 +111,7 @@ public class CInventory extends CWorldObject {
         return _items.CountEquipped(type2, type, grade);
     }
 
-    public boolean HasItemInstance(CItem item) {
+    public boolean Have(CItem item) {
         return _items.Have(item);
     }
 

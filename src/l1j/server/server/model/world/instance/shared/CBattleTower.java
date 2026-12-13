@@ -4,31 +4,31 @@ import java.util.LinkedList;
 
 import l1j.server.server.ActionCodes;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.Instance.CTower;
+import l1j.server.server.model.Instance.CControlTower;
 import l1j.server.server.model.CCreature;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.shared.CObjectType;
 import l1j.server.server.shared.listener.DamageListener;
 import l1j.server.server.templates.CNPCClassConst;
 @SuppressWarnings("serial")
-public class CInstanceTower extends CTower{
+public class CBattleTower extends CControlTower{
 	protected static final int[] CRACK_STATUS = new int[]{ActionCodes.ACTION_TowerCrack1, ActionCodes.ACTION_TowerCrack2, ActionCodes.ACTION_TowerCrack3};
 
-	private LinkedList<DamageListener<CInstanceTower>> _damage_listeners;
-	public CInstanceTower(CNPCClassConst template) {
+	private LinkedList<DamageListener<CBattleTower>> _damage_listeners;
+	public CBattleTower(CNPCClassConst template) {
 		super(template);
-		_damage_listeners = new LinkedList<DamageListener<CInstanceTower>>();
+		_damage_listeners = new LinkedList<DamageListener<CBattleTower>>();
 	}
 
-	public void add_damage_listeners(DamageListener<CInstanceTower> listener){
+	public void add_damage_listeners(DamageListener<CBattleTower> listener){
 		if(_damage_listeners == null)
-			_damage_listeners = new LinkedList<DamageListener<CInstanceTower>>();
+			_damage_listeners = new LinkedList<DamageListener<CBattleTower>>();
 		_damage_listeners.add(listener);
 	}
 
 	private void on_death(){
 		if(_damage_listeners != null){
-			for(DamageListener<CInstanceTower> listener : _damage_listeners)
+			for(DamageListener<CBattleTower> listener : _damage_listeners)
 				listener.on_daed(_lastattacker, this);
 			_damage_listeners.clear();
 			_damage_listeners = null;
@@ -61,7 +61,7 @@ public class CInstanceTower extends CTower{
 			return;
 
 		if(_damage_listeners != null){
-			for(DamageListener<CInstanceTower> listener : _damage_listeners){
+			for(DamageListener<CBattleTower> listener : _damage_listeners){
 				if(!listener.is_filter(attacker, this, damage))
 					return;
 			}
@@ -93,7 +93,7 @@ public class CInstanceTower extends CTower{
 				}				
 			}
 			if(_damage_listeners != null){
-				for(DamageListener<CInstanceTower> listener : _damage_listeners){
+				for(DamageListener<CBattleTower> listener : _damage_listeners){
 					listener.on_damage(attacker, this, damage);
 				}
 			}

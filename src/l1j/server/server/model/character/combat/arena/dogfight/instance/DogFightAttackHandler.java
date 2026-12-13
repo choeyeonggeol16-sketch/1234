@@ -9,8 +9,8 @@ import l1j.server.server.shared.GameRandom;
 public final class DogFightAttackHandler {
 
 	public static int do_calculate_hit(AttackTargetDataType attack_object, CCreature attacker, CCreature target) {
-		if(attacker instanceof DogFightInstance && target instanceof DogFightInstance){
-			return ((DogFightInstance) attacker).get_next_hit();
+		if(attacker instanceof CDogFightFighter && target instanceof CDogFightFighter){
+			return ((CDogFightFighter) attacker).get_next_hit();
 		}
 		return 0;
 	}
@@ -20,12 +20,12 @@ public final class DogFightAttackHandler {
 	}
 
 	public static int do_calculate_damage(AttackTargetDataType attack_object, CCreature attacker, CCreature target) {
-		if(attacker instanceof DogFightInstance && target instanceof DogFightInstance){
+		if(attacker instanceof CDogFightFighter && target instanceof CDogFightFighter){
 			int added_percent = 100 - (int)attacker.getCurrentHpPercent();
 			
-			if(attacker instanceof DogFightInstance && target instanceof DogFightInstance){
-				DogFightInstance npc = (DogFightInstance) attacker;
-				DogFightInstance target_npc = (DogFightInstance) target;
+			if(attacker instanceof CDogFightFighter && target instanceof CDogFightFighter){
+				CDogFightFighter npc = (CDogFightFighter) attacker;
+				CDogFightFighter target_npc = (CDogFightFighter) target;
 				//System.out.println("공격자 : " + npc.getTotalPrice() + " || 타겟 : " + target_npc.getTotalPrice());
 				if(npc.getTotalPrice() > target_npc.getTotalPrice()) {
 					added_percent -= DogFightSettings.FAKE_SKILL_RATE;
@@ -44,7 +44,7 @@ public final class DogFightAttackHandler {
 				return GameRandom.next(skill.get_min_dmg(), skill.get_max_dmg());
 			}
 
-			return ((DogFightInstance) attacker).get_next_damage();
+			return ((CDogFightFighter) attacker).get_next_damage();
 		}
 		return 0;
 	}

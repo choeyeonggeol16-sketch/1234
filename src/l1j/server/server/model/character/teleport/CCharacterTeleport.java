@@ -7,7 +7,7 @@ import java.util.logging.Logger;
 
 import l1j.server.Config;
 import l1j.server.server.model.character.fishing.CFishingController;
-import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CMagicDoll;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
@@ -305,7 +305,7 @@ public final class CCharacterTeleport {
         final int ownerX = pc.getX(), ownerY = pc.getY();
         for (CNPC pet : pc.getPetList().values())
             postFollower(pc, pet, map, ownerX, ownerY, epoch, session, allowed);
-        final CCompanion companion = pc.get_companion();
+        final CPet companion = pc.get_companion();
         if (companion != null) postFollower(pc, companion, map, ownerX, ownerY, epoch, session, allowed);
         // Doll projection shares this PC owner; no NPC-owner handoff.
         for (Object value : pc.getDollList().values().toArray()) {
@@ -341,7 +341,7 @@ public final class CCharacterTeleport {
         if (identity == 0L) return;
         final CInstantZone<?> zone = CInstantZoneManager.destination(map.getId());
         final var engine = CNPCServer.getInstance();
-        if (allowed && !pc.isDead() && follower instanceof CCompanion companion && companion.getMap() != map
+        if (allowed && !pc.isDead() && follower instanceof CPet companion && companion.getMap() != map
                 && !companion.isDead() && companion.getCurrentHp() > 0) {
             final long ownerIdentity = world.smartIdOf(pc);
             if (ownerIdentity != 0L) {
@@ -373,10 +373,10 @@ public final class CCharacterTeleport {
             }
 
             private void move() {
-                if (follower instanceof CSummon || follower instanceof CCompanion)
+                if (follower instanceof CSummon || follower instanceof CPet)
                     follower.allTargetClear();
                 if (!allowed) {
-                    if (follower instanceof CCompanion) {
+                    if (follower instanceof CPet) {
                         final var client = pc.getNetConnection();
                         if (client != null) CIOThreadCallback.getInstance().completeSession(client, () -> {
                             synchronized (pc) {
@@ -392,7 +392,7 @@ public final class CCharacterTeleport {
                 }
                 CInstantZoneManager.enterDestination(map.getId(), zone, () -> {
                     if (isCancelled()) return;
-                    if (follower instanceof CCompanion companion) {
+                    if (follower instanceof CPet companion) {
                         CompanionTeleportHandler.TeleportCompanion(pc, companion, x, y, map);
                         return;
                     }
@@ -408,7 +408,7 @@ public final class CCharacterTeleport {
     /** One transfer alternates between the existing wheel and the companion's owner. */
     private static final class CompanionTransfer implements CIOThreadCallback.WheelTask, BooleanSupplier {
         private final User owner;
-        private final CCompanion companion;
+        private final CPet companion;
         private final CMap destination;
         private final CInstantZone<?> zone;
         private final int epoch;
@@ -420,7 +420,7 @@ public final class CCharacterTeleport {
         private boolean firstAttempt = true;
         private long retryMillis = 100L;
 
-        CompanionTransfer(User owner, CCompanion companion, CMap destination,
+        CompanionTransfer(User owner, CPet companion, CMap destination,
                 CInstantZone<?> zone, int epoch, int session, long ownerIdentity, long companionIdentity) {
             this.owner = owner;
             this.companion = companion;
@@ -521,7 +521,7 @@ public final class CCharacterTeleport {
     }
 
     private static boolean stillOwned(User pc, CNPC npc) {
-        if (npc instanceof CCompanion) return pc.get_companion() == npc;
+        if (npc instanceof CPet) return pc.get_companion() == npc;
         if (npc instanceof CSupport) return false;
         return pc.getPetList().get(npc.getId()) == npc;
     }

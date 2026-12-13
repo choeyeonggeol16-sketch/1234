@@ -6,7 +6,7 @@ import static l1j.server.server.model.character.skill.CSkillId.PHANTASM;
 import static l1j.server.server.model.character.skill.CSkillId.REDUCTION_ARMOR;
 
 import l1j.server.Config;
-import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CCreature;
@@ -30,16 +30,16 @@ public final class CompanionAttackHandler {
 	private static final CompanionSkillStats NO_SKILL = CompanionSkillEffect.newInstance();
 
 	public static int do_calculate_hit(AttackTargetDataType attack_object, CCreature attacker, CCreature target) {
-		if(attacker instanceof CCompanion){
-			return GetHitRatio((CCompanion)attacker, target);
+		if(attacker instanceof CPet){
+			return GetHitRatio((CPet)attacker, target);
 		}
 		return 0;
 	}
 
 
 	public static void on_hit_notify(AttackTargetDataType attack_object, CCreature attacker, CCreature target, boolean is_hit) {
-		if(attacker instanceof CCompanion){
-			CCompanion companion = (CCompanion)attacker;
+		if(attacker instanceof CPet){
+			CPet companion = (CPet)attacker;
 			if(is_hit && companion.get_is_combo_time()){
 				companion.increase_combo_count();
 			}else{
@@ -50,15 +50,15 @@ public final class CompanionAttackHandler {
 
 	public static int do_calculate_damage(AttackTargetDataType attack_object, CCreature attacker, CCreature target) {
 		int damage = 0;
-		if(attacker instanceof CCompanion){
-			CCompanion companion = (CCompanion)attacker;
+		if(attacker instanceof CPet){
+			CPet companion = (CPet)attacker;
 			damage = CalcFinalDamage(attack_object, companion, target);
 			companion.on_attacked();
 		}
 		return damage;
 	}
 	
-	private static int GetHitRatio(CCompanion attacker, CCreature target){
+	private static int GetHitRatio(CPet attacker, CCreature target){
 		if(!(target instanceof CMonster) && target.getZoneType() == -1)
 			return 0;
 		
@@ -83,7 +83,7 @@ public final class CompanionAttackHandler {
 		return IntRange.ensure((int)Math.round(hit), CompanionSettings.MINIMUM_HIT, CompanionSettings.MAXIMUM_HIT);
 	}
 	
-	private static int CalcFinalDamage(AttackTargetDataType attack_object, CCompanion attacker, CCreature target){
+	private static int CalcFinalDamage(AttackTargetDataType attack_object, CPet attacker, CCreature target){
 		if (!CCreatureSkillMod.CanGetDamageFromCompanion(target)) return 0;
 
 		double dmg = attacker.getLevel() * CompanionSettings.DMG_BY_LEVEL;

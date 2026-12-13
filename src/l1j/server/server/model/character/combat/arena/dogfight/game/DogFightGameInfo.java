@@ -7,7 +7,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Set;
 
-import l1j.server.server.model.character.combat.arena.dogfight.instance.DogFightInstance;
+import l1j.server.server.model.character.combat.arena.dogfight.instance.CDogFightFighter;
 import l1j.server.server.model.character.companion.basic.classinfo.CompanionClassInfo;
 
 public class DogFightGameInfo {
@@ -90,10 +90,10 @@ public class DogFightGameInfo {
 	public String get_corner_name(int corner_id){
 		return m_fighters_info.get(corner_id).get(0).get_corner_name();
 	}
-	public ArrayList<DogFightInstance> create_fighters(ArrayList<CompanionClassInfo> classes_info){
+	public ArrayList<CDogFightFighter> create_fighters(ArrayList<CompanionClassInfo> classes_info){
 		int classes_index = 0;
 		int classes_size = classes_info.size();
-		ArrayList<DogFightInstance> fighters = new ArrayList<DogFightInstance>();
+		ArrayList<CDogFightFighter> fighters = new ArrayList<CDogFightFighter>();
 		for(ArrayList<DogFightFighterInfo> fighters_info : m_fighters_info.values()){
 			for(DogFightFighterInfo fInfo : fighters_info)
 				fighters.add(fInfo.create_fight_instance(classes_info.get(++classes_index % classes_size)));

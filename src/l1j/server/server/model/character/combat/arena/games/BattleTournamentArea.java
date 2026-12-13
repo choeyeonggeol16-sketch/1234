@@ -1,6 +1,6 @@
 package l1j.server.server.model.character.combat.arena.games;
 
-import l1j.server.server.model.world.instance.CInstanceEvents;
+import l1j.server.server.model.world.instance.CInstantZoneEvents;
 import java.util.ArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
@@ -177,7 +177,7 @@ public class BattleTournamentArea implements MonsterDeathHandler{
 			final int spawns = (CWorld.getInstance().getVisiblePlayers(_terrain).size() / 2)
 					* CombatLoadManager.COMBAT_BT_MONSTER_PACK;
 			set_death_count(new AtomicInteger(spawns));
-			CInstanceEvents.start(() -> {
+			CInstantZoneEvents.start(() -> {
 				try {
 					for (int i = 0; i < spawns && spawnMonster(); i++) Thread.sleep(200L);
 				} catch (InterruptedException interrupted) {
@@ -256,7 +256,7 @@ public class BattleTournamentArea implements MonsterDeathHandler{
 		runOwned(() -> {
 			final CNPCClassConst npc = _boss_sbuilder == null ? null : _boss_sbuilder.getNpc();
 			if (npc == null) return false;
-			CInstanceEvents.start(() -> runBossCountdown(npc));
+			CInstantZoneEvents.start(() -> runBossCountdown(npc));
 			return true;
 		});
 	}
@@ -294,7 +294,7 @@ public class BattleTournamentArea implements MonsterDeathHandler{
 	private boolean onBossDeath(CMonster monster) {
 		return runOwned(() -> {
 			if (monster._destroyed || monster.getMap() != _terrain) return false;
-			CInstanceEvents.start(() -> finishBossDeath(monster));
+			CInstantZoneEvents.start(() -> finishBossDeath(monster));
 			return true;
 		});
 	}
@@ -322,7 +322,7 @@ public class BattleTournamentArea implements MonsterDeathHandler{
 			if (monster._destroyed || monster.getMap() != _terrain) return false;
 			deleteMonster(monster);
 			if (_death_count.decrementAndGet() <= 0) {
-				if (_drop_builders != null) CInstanceEvents.start(this::dropBonus);
+				if (_drop_builders != null) CInstantZoneEvents.start(this::dropBonus);
 				if (_boss_sbuilder == null) _clear_listener.on(new int[]{get_team_id(), get_round_id()});
 				else do_boss_spawn();
 			}

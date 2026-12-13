@@ -6,7 +6,7 @@ import gnu.trove.map.hash.TIntIntHashMap;
 
 import l1j.server.Config;
 import l1j.server.server.model.Instance.CCastleGuard;
-import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CGuard;
 import l1j.server.server.model.Instance.CGuardian;
 import l1j.server.server.model.Instance.CMonster;
@@ -513,7 +513,7 @@ public final class NpcEventFactory {
 						.findObject(occupierId);
 
 		if (!(obj instanceof CSummon)
-				&& !(obj instanceof CCompanion)) {
+				&& !(obj instanceof CPet)) {
 
 			return null;
 		}
@@ -904,7 +904,7 @@ public final class NpcEventFactory {
 		}
 
 		if (target instanceof CSummon
-				|| target instanceof CCompanion) {
+				|| target instanceof CPet) {
 			return true;
 		}
 

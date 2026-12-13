@@ -2,11 +2,11 @@ package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.character.combat.arena.stadium.StadiumManager;
 import l1j.server.server.ActionCodes;
-import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.Instance.CTower;
+import l1j.server.server.model.Instance.CControlTower;
 import l1j.server.server.model.CCastleLocation;
 import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CWorldObject;
@@ -81,7 +81,7 @@ final class ResurrectionConsumables {
                         }
                     }
                 } else if (resobject instanceof CNPC) {
-                    if (!(resobject instanceof CTower)) {
+                    if (!(resobject instanceof CControlTower)) {
                         CNPC npc = (CNPC) resobject;
                         int npcId = npc.getNpcId();
                         if (npcId == 0) {
@@ -89,7 +89,7 @@ final class ResurrectionConsumables {
                             return ItemActionResult.STOP;
                         }
 
-                        if (npc instanceof CCompanion) {
+                        if (npc instanceof CPet) {
                             if (CWorld.getInstance().hasOtherLivingPlayerAt(npc)) {
                                 SC_ServerMessage.send(pc, 592);
                                 return ItemActionResult.STOP;

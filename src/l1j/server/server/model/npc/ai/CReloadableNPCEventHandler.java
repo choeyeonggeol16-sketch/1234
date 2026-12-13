@@ -1,6 +1,6 @@
 package l1j.server.server.model.npc.ai;
 
-import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.CSummon;
 
@@ -30,7 +30,7 @@ final class CReloadableNPCEventHandler {
         final CNpcSpecialAction handler = InterlockedGetEventHandler().FindClass(template.get_npcId());
         // Tamed creatures can reuse a monster template. They retain their
         // companion/summon controller, as in the deferred constructor path.
-        return handler != null && !(npc instanceof CSummon) && !(npc instanceof CCompanion)
+        return handler != null && !(npc instanceof CSummon) && !(npc instanceof CPet)
                 && npc.getNpcTemplate() == template && handler.HandleEvent(npc, event);
     }
 }

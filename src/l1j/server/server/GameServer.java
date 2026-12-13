@@ -9,11 +9,11 @@ import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.session.CSessionLifecycle;
 import l1j.server.server.model.network.thread.CServerTimer;
 import l1j.server.server.model.world.CWorldWork;
-import l1j.server.server.model.world.instance.CInstanceEvents;
+import l1j.server.server.model.world.instance.CInstantZoneEvents;
 import l1j.server.server.model.world.instance.CInstantZoneManager;
 import l1j.server.server.model.world.instance.raid.RaidSpace;
 import l1j.server.server.shared.observer.CopyMapObservable;
-import l1j.server.server.model.world.instance.CInstanceWork;
+import l1j.server.server.model.world.instance.CInstantZoneWork;
 import l1j.server.server.storage.CCharacterSaveService;
 
 import l1j.server.Config;
@@ -71,7 +71,7 @@ import l1j.server.server.model.Attendance.AttendanceLoadManager;
 import l1j.server.server.model.monsterbook.MonsterBookManager;
 import l1j.server.server.model.Dungeon;
 import l1j.server.server.model.CSetting;
-import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CCastleLocation;
 import l1j.server.server.model.world.residence.CHouseLocation;
@@ -222,7 +222,7 @@ public class GameServer {
                     java.util.logging.Level.WARNING, "NPC 순찰 경로를 읽지 못해 기존 설정을 유지합니다.", invalid);
         }
         MobSkillTable.getInstance();
-		l1j.server.server.model.world.instance.dungeon.gludio.GludioInstanceDungeon.getInstance().initialize();
+		l1j.server.server.model.world.instance.dungeon.gludio.CGludioDungeon.getInstance().initialize();
 
 		// 패키지상점
 		NpcCashShopSpawnTable.getInstance();
@@ -525,7 +525,7 @@ public class GameServer {
 
     public void shutdown() {
         if (CIOThreadCallback.currentShardIndex() >= 0 || COwnedWork.onServiceWorker()
-                || CInstanceEvents.isEventThread()) {
+                || CInstantZoneEvents.isEventThread()) {
             shutdownWithCountdown(0);
             return;
         }
@@ -558,7 +558,7 @@ public class GameServer {
 	        CBossNpcMaker.stop();
 	        CClanBlessing.getInstance().stop();
 	        AppCenterService.stop();
-	        CCompanion.do_store_companions();
+	        CPet.do_store_companions();
 
             // The native transport is joined while CIO shard owners are still
             // alive. Never save or dispose a character while its RECV handler
@@ -571,15 +571,15 @@ public class GameServer {
             // owner threads, or the database that those callbacks may still use.
             RaidSpace.release();
             CopyMapObservable.getInstance().disposes();
-            CInstanceEvents.stop();
-            while (!CInstanceEvents.awaitTermination(30L, TimeUnit.SECONDS)) {
+            CInstantZoneEvents.stop();
+            while (!CInstantZoneEvents.awaitTermination(30L, TimeUnit.SECONDS)) {
                 System.err.println("[Instance] Waiting for running events to finish");
             }
             CInstantZoneManager.closePrepared();
             CServerTimer.stopOwnerSignals();
             CSessionLifecycle.stopAccepting();
             CCharacterSaveService.stopAccepting();
-            CInstanceWork.stopAccepting();
+            CInstantZoneWork.stopAccepting();
             CWorldWork.stopAccepting();
             while (!CSessionLifecycle.awaitDrained(30L, TimeUnit.SECONDS)) {
                 System.err.println("[Session] Waiting for accepted session transitions");
@@ -587,7 +587,7 @@ public class GameServer {
             while (!CCharacterSaveService.awaitDrained(30L, TimeUnit.SECONDS)) {
                 System.err.println("[CharacterSave] Waiting for accepted snapshots");
             }
-            while (!CInstanceWork.awaitDrained(30L, TimeUnit.SECONDS)) {
+            while (!CInstantZoneWork.awaitDrained(30L, TimeUnit.SECONDS)) {
                 System.err.println("[Instance] Waiting for accepted instance work");
             }
             while (!CWorldWork.awaitDrained(30L, TimeUnit.SECONDS)) {

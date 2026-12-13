@@ -1,6 +1,6 @@
 package l1j.server.server.packets.Protocol.MainServer.Companion.Proto;
 
-import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.companion.basic.classinfo.CompanionClassInfo;
 import l1j.server.server.model.character.companion.instance.CompanionUpdateFlag;
@@ -77,7 +77,7 @@ public final class SC_COMPANION_STATUS_NOTI extends ProtoPacket {
      * 구 시그니처 동일 — update_flag 기반 부분 갱신.
      * 컴패니언 라인 전체가 이 메서드를 통해 상태를 통지한다.
      */
-    public static void send(User master, CCompanion companionInstance, int updateFlag) {
+    public static void send(User master, CPet companionInstance, int updateFlag) {
         if (master == null || companionInstance == null) return;
 
         int notiWire_objId = 0;

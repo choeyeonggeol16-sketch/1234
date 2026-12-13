@@ -27,7 +27,7 @@ import l1j.server.server.model.character.post.PostUtil;
 import l1j.server.server.datatables.NoTradable;
 import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.inventory.CInventoryTransaction;
-import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CMagicDoll;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.character.companion.instance.CPetDB;
@@ -87,7 +87,7 @@ public final class CUserPacketHandler {
             SC_ServerMessage.send(pc, 125);
             return false;
         }
-        final CCompanion companion = pc.get_companion();
+        final CPet companion = pc.get_companion();
         if ((!pc.isGm() && item.getBless() >= 128)
                 || !CPetDB.is_companion_oblivion(item.getId())
                 || (companion != null && companion.get_control_object_id() == item.getId())) {

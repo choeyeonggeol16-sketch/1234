@@ -6,7 +6,7 @@ import static l1j.server.server.model.item.function.CreatureItemActions.*;
 
 import l1j.server.Config;
 import l1j.server.server.ActionCodes;
-import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.CNPC;
@@ -179,7 +179,7 @@ final class ElvenStrikeItemEffect {
         if (npc instanceof CMonster) return true;
         if (npc instanceof CSummon summon) {
             if (summon.getMaster() == pc) return false;
-        } else if (npc instanceof CCompanion companion) {
+        } else if (npc instanceof CPet companion) {
             if (companion.get_master_id() == pc.getId()) return false;
         } else return false;
         return pc.getZoneType() != 1 && npc.getZoneType() != 1

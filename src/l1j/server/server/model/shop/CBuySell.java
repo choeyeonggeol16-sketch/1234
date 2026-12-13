@@ -15,7 +15,7 @@ import it.unimi.dsi.fastutil.longs.Long2ObjectMaps;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import l1j.server.Config;
 import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.model.Instance.CNpcCashShop;
+import l1j.server.server.model.Instance.CNPCCashShop;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.CMerchant;
 import l1j.server.server.model.Instance.User;
@@ -103,7 +103,7 @@ public final class CBuySell {
     }
 
     public static CBuySell find_shop(CNPC npc) {
-        if (npc instanceof CNpcCashShop) return null;
+        if (npc instanceof CNPCCashShop) return null;
         int npcId = npc.getNpcId();
         CBuySell shop = npc instanceof CMerchant
                 ? NpcShopManager.getInstance().getShop(npcId) : ShopTable.getInstance().get(npcId);

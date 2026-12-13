@@ -3,13 +3,13 @@ package l1j.server.server.model.character.skill.core;
 
 import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.CCreature;
-import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.Instance.CSummon;
 import l1j.server.server.model.Instance.CSupport;
-import l1j.server.server.model.Instance.CTower;
+import l1j.server.server.model.Instance.CControlTower;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.CSkillUse;
 import l1j.server.server.model.character.skill.CSkillUse.FailReason;
@@ -42,8 +42,8 @@ public enum TargetRules {
 
         final int userId = (su.hdUser() != null ? su.hdUser().getId() : 0);
 
-        if (cha instanceof CCompanion) {
-            if (userId == ((CCompanion) cha).get_master_id()) return false;
+        if (cha instanceof CPet) {
+            if (userId == ((CPet) cha).get_master_id()) return false;
         }
 
         if (skillId == CSkillId.MASS_TELEPORT) {
@@ -66,7 +66,7 @@ public enum TargetRules {
             }
         }
 
-        if (cha instanceof CTower || cha instanceof CDoor) {
+        if (cha instanceof CControlTower || cha instanceof CDoor) {
             return true;
         }
 
@@ -123,6 +123,6 @@ public enum TargetRules {
         if (cha instanceof CSummon) {
             return ((CSummon) cha).isExsistMaster();
         }
-        return (cha instanceof CCompanion) || (cha instanceof CSupport);
+        return (cha instanceof CPet) || (cha instanceof CSupport);
     }
 }

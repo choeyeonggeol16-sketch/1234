@@ -3,7 +3,7 @@ package l1j.server.server.model.world.instance.dungeon.valakasroom;
 import java.util.ArrayList;
 
 import l1j.server.server.ActionCodes;
-import l1j.server.server.model.world.instance.CInstanceEvents;
+import l1j.server.server.model.world.instance.CInstantZoneEvents;
 import l1j.server.server.model.world.instance.CInstantZone;
 import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.Instance.CNPC;
@@ -49,7 +49,7 @@ public class ValakasStart {
 
 	private void runRaid() {
 		setting();
-		while (Running && !CInstanceEvents.isStopping() && !Thread.currentThread().isInterrupted()) {
+		while (Running && !CInstantZoneEvents.isStopping() && !Thread.currentThread().isInterrupted()) {
 			try {
 
 				if(NpcList != null){
@@ -144,7 +144,7 @@ public class ValakasStart {
 				Thread.currentThread().interrupt();
 			} catch (Exception e) {
 			} finally {
-				if (!CInstanceEvents.isStopping() && !Thread.currentThread().isInterrupted()) {
+				if (!CInstantZoneEvents.isStopping() && !Thread.currentThread().isInterrupted()) {
 					try { Thread.sleep(1500L); }
 					catch (InterruptedException stopping) { Thread.currentThread().interrupt(); }
 				}

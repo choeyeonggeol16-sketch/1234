@@ -1,6 +1,6 @@
 package l1j.server.server.model.world.instance.dungeon.tower.bosscontroller;
 
-import l1j.server.server.model.world.instance.CInstanceEvents;
+import l1j.server.server.model.world.instance.CInstantZoneEvents;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Collection;
@@ -160,7 +160,7 @@ public class DominanceFloorLv11 implements Runnable {
         Running = true;
         final long generation = ++eventGeneration;
         try {
-            return eventTask = CInstanceEvents.schedule(() -> runEvent(generation), 5_000L);
+            return eventTask = CInstantZoneEvents.schedule(() -> runEvent(generation), 5_000L);
         } catch (RuntimeException failure) {
             Running = false;
             throw failure;

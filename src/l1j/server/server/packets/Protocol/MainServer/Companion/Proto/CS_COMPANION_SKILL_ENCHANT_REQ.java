@@ -1,6 +1,6 @@
 package l1j.server.server.packets.Protocol.MainServer.Companion.Proto;
 
-import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.companion.basic.skills.CompanionClassSkillInfo;
 import l1j.server.server.model.character.companion.basic.skills.CompanionSkillEnchantInfo;
@@ -47,7 +47,7 @@ public final class CS_COMPANION_SKILL_ENCHANT_REQ {
             User pc = client.getActiveChar();
             if (pc == null) return;
 
-            CCompanion companion = pc.get_companion();
+            CPet companion = pc.get_companion();
             if (companion == null) {
                 SC_COMPANION_SKILL_ENCHANT_ACK.send(pc, skillId, eResult.NOTHING);
                 return;

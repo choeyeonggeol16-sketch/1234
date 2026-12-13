@@ -16,7 +16,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_HpUpdate;
 import l1j.server.Config;
 import l1j.server.server.model.CCreature;
 import l1j.server.server.model.character.transform.CTransform;
-import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
@@ -1147,7 +1147,7 @@ public final class CSkillEffectPumpEnd {
 			if (CCreatureSkillMod.IsSkillFreeze(skillId))
 				SC_Paralysis.send(pc, SC_Paralysis.TYPE_FREEZE, false);
 		} else if (target instanceof CMonster || target instanceof CSummon
-				 || target instanceof CCompanion) {
+				 || target instanceof CPet) {
 			SC_Poison.broadcastFast(target, target.getId(), 0);
 		}
 		return StopResult.HANDLED;
@@ -2115,7 +2115,7 @@ public final class CSkillEffectPumpEnd {
 	    if (cha instanceof CMonster
 	            || cha instanceof CSummon
 	            
-	            || cha instanceof CCompanion) {
+	            || cha instanceof CPet) {
 	        return StopResult.HANDLED;
 	    }
 

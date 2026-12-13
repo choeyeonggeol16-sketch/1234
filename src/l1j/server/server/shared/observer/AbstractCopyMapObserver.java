@@ -8,10 +8,10 @@ import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.world.cleanup.MapCleaner;
 import l1j.server.server.model.world.cleanup.MapCleanerFilterFactory;
 import l1j.server.server.model.world.instance.CInstantZone;
-import l1j.server.server.shared.listener.InstanceObserver;
+import l1j.server.server.shared.listener.IInstantZoneObserver;
 
-public abstract class AbstractCopyMapObserver implements InstanceObserver {
-    private AbstractInstanceObservable<?> observable;
+public abstract class AbstractCopyMapObserver implements IInstantZoneObserver {
+    private CInstantZoneObservable<?> observable;
     private volatile CInstantZone<AbstractCopyMapObserver> zone;
     protected short _sourceMapId;
     protected short _copyMapId;
@@ -24,8 +24,8 @@ public abstract class AbstractCopyMapObserver implements InstanceObserver {
         zone = lease;
     }
 
-    @Override public void setObservable(AbstractInstanceObservable<?> owner) { observable = owner; }
-    public AbstractInstanceObservable<?> getObservable() { return observable; }
+    @Override public void setObservable(CInstantZoneObservable<?> owner) { observable = owner; }
+    public CInstantZoneObservable<?> getObservable() { return observable; }
 
     @Override public void notifyObservable() { notifyObservable(_copyMapId); }
     @Override public void notifyObservable(int reason) {

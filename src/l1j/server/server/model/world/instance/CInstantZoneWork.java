@@ -6,12 +6,12 @@ import l1j.server.server.model.network.thread.CServerTimer;
 import l1j.server.server.task.COwnedWork;
 
 /** Finite instance actions that sweep a room, settle rewards, or access storage. */
-public final class CInstanceWork {
+public final class CInstantZoneWork {
     private static final COwnedWork WORK = new COwnedWork(
             "RKern-Instance-", Math.clamp(Runtime.getRuntime().availableProcessors(), 4, 16),
             16_384, 32_768);
 
-    private CInstanceWork() {
+    private CInstantZoneWork() {
     }
 
     public static void execute(Runnable task) {

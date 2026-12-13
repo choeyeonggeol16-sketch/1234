@@ -2,14 +2,14 @@ package l1j.server.server.model.character.combat.arena.games;
 
 import java.util.HashMap;
 
-import l1j.server.server.model.world.instance.CInstanceWork;
+import l1j.server.server.model.world.instance.CInstantZoneWork;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CCreature;
 import l1j.server.server.model.character.combat.arena.CombatInformation;
 import l1j.server.server.model.character.combat.arena.CombatObserver;
 import l1j.server.server.model.character.combat.statistics.shared.UserKda;
 import l1j.server.server.model.item.reward.AbstractReward;
-import l1j.server.server.model.world.instance.shared.CInstanceTower;
+import l1j.server.server.model.world.instance.shared.CBattleTower;
 import l1j.server.server.shared.EStatus;
 import l1j.server.server.shared.builder.TowerBuilder;
 import l1j.server.server.shared.listener.DamageListener;
@@ -28,7 +28,7 @@ public class BattleTowerObserver extends CombatObserver{
 		return new BattleTowerObserver();
 	}
 	
-	protected CInstanceTower[] _towers;
+	protected CBattleTower[] _towers;
 	protected BattleTowerObserver(){
 		super();
 	}
@@ -44,11 +44,11 @@ public class BattleTowerObserver extends CombatObserver{
 	protected void is_live_and_quit(int team_id){
 		try{
 			_lock.lock();
-			CInstanceTower tower = _towers[team_id];
+			CBattleTower tower = _towers[team_id];
 			boolean is_live = is_live_team(team_id);
 			if((tower == null || tower.isDead() || !is_live) && !is_disposing()){
 				set_status(EStatus.DISPOSING);
-				CInstanceWork.execute(new Runnable(){
+				CInstantZoneWork.execute(new Runnable(){
 					@Override
 					public void run(){
 						batch_quit();					
@@ -72,7 +72,7 @@ public class BattleTowerObserver extends CombatObserver{
 			deather_team_id = recordKillLocked(attacker, receiver);
 			if (deather_team_id < 0) return;
 			
-			CInstanceTower tower = _towers[deather_team_id];
+			CBattleTower tower = _towers[deather_team_id];
 			if(tower == null || tower.isDead())
 				return;
 			
@@ -87,20 +87,20 @@ public class BattleTowerObserver extends CombatObserver{
 		dispose_tower();
 		BattleTowerInformation t_info = (BattleTowerInformation)_combat_info;
 		HashMap<Integer, TowerBuilder> builders = t_info.get_t_builders();
-		_towers = new CInstanceTower[builders.size()];
+		_towers = new CBattleTower[builders.size()];
 		for(Integer team_id : builders.keySet()){
 			TowerBuilder builder = builders.get(team_id);
-			CInstanceTower tower = builder.set_map_id(_copyMapId).build();
+			CBattleTower tower = builder.set_map_id(_copyMapId).build();
 			_towers[team_id] = tower;
 			
-			tower.add_damage_listeners(new DamageListener<CInstanceTower>(){
+			tower.add_damage_listeners(new DamageListener<CBattleTower>(){
 				@Override
-				public boolean is_filter(CCreature attacker, CInstanceTower receiver, int damage) {
+				public boolean is_filter(CCreature attacker, CBattleTower receiver, int damage) {
 					UserKda attacker_kda = _user_kda_dictionary.get(attacker.getId());
 					return attacker_kda != null && attacker_kda.get_team_id() != team_id;
 				}
 				@Override
-				public Object on_damage(CCreature attacker, CInstanceTower receiver, int damage) {
+				public Object on_damage(CCreature attacker, CBattleTower receiver, int damage) {
 					UserKda attacker_kda = _user_kda_dictionary.get(attacker.getId());
 					
 					int rate_to_damage = (int) (damage * TOWER_DAMAGE_RATE);
@@ -114,7 +114,7 @@ public class BattleTowerObserver extends CombatObserver{
 					return BattleTowerObserver.this;
 				}
 				@Override
-				public Object on_daed(CCreature attacker, CInstanceTower deather) {
+				public Object on_daed(CCreature attacker, CBattleTower deather) {
 					UserKda attacker_kda = _user_kda_dictionary.get(attacker.getId());
 					attacker_kda.add_kill(TOWER_KILL_POINT);
 					is_live_and_quit(team_id);
@@ -129,7 +129,7 @@ public class BattleTowerObserver extends CombatObserver{
 		if(_towers != null){
 			int size = _towers.length;
 			for(int i=size - 1; i>=0; --i){
-				CInstanceTower tower = _towers[i];
+				CBattleTower tower = _towers[i];
 				if(tower != null){
 					tower.deleteMe();
 					_towers[i] = null;

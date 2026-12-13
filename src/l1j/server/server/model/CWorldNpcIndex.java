@@ -11,7 +11,7 @@ import java.util.Objects;
 import java.util.concurrent.ConcurrentSkipListMap;
 import gnu.trove.map.hash.TIntObjectHashMap;
 
-import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CFurniture;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.CMerchant;
@@ -45,7 +45,7 @@ final class CWorldNpcIndex {
 
     private final CIntRegistry<CNPC> byId = new CIntRegistry<>();
     private final CIntRegistry<CMerchant> shopsById = new CIntRegistry<>();
-    private final CIntRegistry<CCompanion> companionsById = new CIntRegistry<>();
+    private final CIntRegistry<CPet> companionsById = new CIntRegistry<>();
     private final CIntRegistry<CSummon> summonsById = new CIntRegistry<>();
     // Only live summon registrations. Keys are character IDs, values are
     // generation-qualified world IDs; neither one retains a disconnected PC.
@@ -53,7 +53,7 @@ final class CWorldNpcIndex {
     private static final long[] NO_SUMMONS = new long[0];
     final Collection<CNPC> all = Collections.unmodifiableCollection(byId.values());
     final Collection<CMerchant> allShops = Collections.unmodifiableCollection(shopsById.values());
-    final Collection<CCompanion> allCompanions = Collections.unmodifiableCollection(companionsById.values());
+    final Collection<CPet> allCompanions = Collections.unmodifiableCollection(companionsById.values());
     final Collection<CSummon> allSummons = Collections.unmodifiableCollection(summonsById.values());
     final CWorldFurniture furniture = new CWorldFurniture();
     private final IdentityHashMap<CNPC, Keys> registrations = new IdentityHashMap<>();
@@ -73,7 +73,7 @@ final class CWorldNpcIndex {
         }
         if (npc instanceof CSummon summon) summonsById.put(id, summon);
         else if (npc instanceof CMerchant shop) shopsById.put(id, shop);
-        else if (npc instanceof CCompanion companion) companionsById.put(id, companion);
+        else if (npc instanceof CPet companion) companionsById.put(id, companion);
     }
 
     boolean containsCompanion(int id) {
@@ -175,7 +175,7 @@ final class CWorldNpcIndex {
         removeKeys(npc);
         if (npc instanceof CSummon summon) summonsById.remove(id, summon);
         else if (npc instanceof CMerchant shop) shopsById.remove(id, shop);
-        else if (npc instanceof CCompanion companion) companionsById.remove(id, companion);
+        else if (npc instanceof CPet companion) companionsById.remove(id, companion);
     }
 
     private synchronized void removeKeys(CNPC npc) {

@@ -2,7 +2,7 @@ package l1j.server.server.model.character.skill;
 
 import l1j.server.server.model.character.skill.CSkillDB;
 import l1j.server.server.model.CCreature;
-import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.item.cooking.CookingEffectHandler;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus;
@@ -22,7 +22,7 @@ public final class CSkillStop {
 	}
 
 	public static void stopSkill(CCreature cha, int skillId) {
-		if (cha instanceof CCompanion npc) {
+		if (cha instanceof CPet npc) {
 			if (npc.on_buff_stopped(skillId)) {
 				return;
 			}

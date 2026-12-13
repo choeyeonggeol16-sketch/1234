@@ -4,7 +4,7 @@ import l1j.server.server.model.network.core.connection.CUserSocket;
 import java.util.ArrayList;
 import java.util.List;
 
-import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
@@ -86,7 +86,7 @@ public final class SC_COMPANION_SKILL_NOTI extends ProtoPacket {
     }
 
     /** 컴패니언 전체 스킬 통지 */
-    public static void send(User master, CCompanion companionInstance) {
+    public static void send(User master, CPet companionInstance) {
         send(master, companionInstance.get_all_skills());
     }
 

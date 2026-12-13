@@ -5,7 +5,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionShop;
 import l1j.server.server.templates.CNPCClassConst;
 
-public class CNpcCashShop extends CNPC {
+public class CNPCCashShop extends CNPC {
 	private static final long serialVersionUID = 1L;
 
 	private int _state = 0;
@@ -14,7 +14,7 @@ public class CNpcCashShop extends CNPC {
 	/**
 	 * @param template
 	 */
-	public CNpcCashShop(CNPCClassConst template) {
+	public CNPCCashShop(CNPCClassConst template) {
 		super(template);
 	}
 

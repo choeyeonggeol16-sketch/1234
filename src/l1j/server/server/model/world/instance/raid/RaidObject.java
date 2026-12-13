@@ -30,10 +30,10 @@ import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
-import l1j.server.server.model.world.instance.CInstanceEvents;
+import l1j.server.server.model.world.instance.CInstantZoneEvents;
 import l1j.server.server.model.world.instance.CInstantZone;
 import l1j.server.server.model.world.cleanup.MapCleaner;
-import l1j.server.server.model.world.instance.CInstanceWork;
+import l1j.server.server.model.world.instance.CInstantZoneWork;
 import l1j.server.server.model.world.instance.raid.boss.skill.RaidBossCombo;
 import l1j.server.server.model.world.instance.raid.boss.skill.RaidBossSkill;
 import l1j.server.server.model.world.instance.raid.compensator.CompensatorElement;
@@ -281,7 +281,7 @@ public abstract class RaidObject implements Runnable, CInstantZone.UserAdmission
             }
             try {
                 _type.move(pc, room.mapId());
-                if (launch) CInstanceEvents.start(() -> runActivity(() -> {
+                if (launch) CInstantZoneEvents.start(() -> runActivity(() -> {
                     try {
                         run();
                     } finally {
@@ -296,7 +296,7 @@ public abstract class RaidObject implements Runnable, CInstantZone.UserAdmission
     }
 
     void startEffect(CNPC caster, Runnable effect) {
-        CInstanceEvents.start(() -> runActivity(effect, caster, true));
+        CInstantZoneEvents.start(() -> runActivity(effect, caster, true));
     }
 
     protected void scheduleProduct(Runnable action, long delay) {
@@ -304,7 +304,7 @@ public abstract class RaidObject implements Runnable, CInstantZone.UserAdmission
             if (closing || _state != RS_START) return;
             final CNPC boss = _boss;
             final CServerTimer[] handle = new CServerTimer[1];
-            handle[0] = CInstanceWork.schedule(() -> {
+            handle[0] = CInstantZoneWork.schedule(() -> {
                 synchronized (_lock) { productTimers.remove(handle[0]); }
                 runActivity(action, boss, false);
             }, delay);
@@ -347,21 +347,21 @@ public abstract class RaidObject implements Runnable, CInstantZone.UserAdmission
     /** The same room event owns preparation and the subsequent combat loop. */
     @Override
     public void run() {
-        if (_state != RS_READY || CInstanceEvents.isStopping()) return;
+        if (_state != RS_READY || CInstantZoneEvents.isStopping()) return;
         readyRaid();
-        if (_state != RS_START || CInstanceEvents.isStopping()) return;
+        if (_state != RS_START || CInstantZoneEvents.isStopping()) return;
         try {
             Thread.sleep(RaidLoadManager.MRS_MESSAGE_DELAY);
         } catch (InterruptedException stopping) {
             Thread.currentThread().interrupt();
             return;
         }
-        if (_state == RS_START && !CInstanceEvents.isStopping()) runRaid();
+        if (_state == RS_START && !CInstantZoneEvents.isStopping()) runRaid();
     }
 
     protected final void enterCombatPhase() {
         synchronized (_lock) {
-            if (_state == RS_READY && !CInstanceEvents.isStopping()) _state = RS_START;
+            if (_state == RS_READY && !CInstantZoneEvents.isStopping()) _state = RS_START;
         }
     }
 
@@ -372,7 +372,7 @@ public abstract class RaidObject implements Runnable, CInstantZone.UserAdmission
 	protected void init(){
         ArrayList<RaidNpcSpawn> spawns = RaidSpawnLoader.getInstance().get(_type.getId());
         if (spawns != null) setSpawn(spawns);
-        expiry = CInstanceWork.schedule(this::closeRaid, _type.getRaidTime());
+        expiry = CInstantZoneWork.schedule(this::closeRaid, _type.getRaidTime());
         if (expiry == null) throw new RejectedExecutionException("Raid close deadline unavailable");
     }
 
@@ -451,7 +451,7 @@ public abstract class RaidObject implements Runnable, CInstantZone.UserAdmission
         try {
             final int copyMapId = getCopyMapId();
             boolean reachedBossArea = false;
-            while (!reachedBossArea && _state == RS_READY && !CInstanceEvents.isStopping()) {
+            while (!reachedBossArea && _state == RS_READY && !CInstantZoneEvents.isStopping()) {
                 Thread.sleep(500);
                 for (User player : _users) {
                     if (player == null) continue;
@@ -463,7 +463,7 @@ public abstract class RaidObject implements Runnable, CInstantZone.UserAdmission
                 }
             }
 
-            if (_state != RS_READY || CInstanceEvents.isStopping()) return;
+            if (_state != RS_READY || CInstantZoneEvents.isStopping()) return;
             for (int index = 0; index <= startMessages.length; index++) {
                 Thread.sleep(RaidLoadManager.MRS_MESSAGE_DELAY);
                 try (var shared = new CAsyncSendConstBuffer(
@@ -476,7 +476,7 @@ public abstract class RaidObject implements Runnable, CInstantZone.UserAdmission
                     }
                 }
             }
-            if (_state != RS_READY || CInstanceEvents.isStopping()) return;
+            if (_state != RS_READY || CInstantZoneEvents.isStopping()) return;
             if (_bossSpawn != null) _boss = _bossSpawn.spawnBoss(getCopyMapId());
             enterCombatPhase();
         } catch (InterruptedException stopping) {
@@ -492,9 +492,9 @@ public abstract class RaidObject implements Runnable, CInstantZone.UserAdmission
             final int skillCount = _skills == null ? 0 : _skills.size();
             final int comboCount = _combos == null ? 0 : _combos.size();
             int ticks = 0;
-            while (_state == RS_START && !CInstanceEvents.isStopping()) {
+            while (_state == RS_START && !CInstantZoneEvents.isStopping()) {
                 Thread.sleep(RaidLoadManager.MRS_THREAD_CLOCK);
-                if (_state != RS_START || CInstanceEvents.isStopping()) return;
+                if (_state != RS_START || CInstantZoneEvents.isStopping()) return;
                 if (!isInRaid()) {
                     requestReset();
                     return;

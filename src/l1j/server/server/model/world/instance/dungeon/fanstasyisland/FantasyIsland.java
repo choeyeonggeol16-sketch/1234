@@ -6,7 +6,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.server.model.world.instance.CInstanceEvents;
+import l1j.server.server.model.world.instance.CInstantZoneEvents;
 import l1j.server.server.model.world.instance.CInstantZone;
 import l1j.server.server.model.world.instance.CInstantZoneManager;
 import l1j.server.server.model.map.CMap;
@@ -64,7 +64,7 @@ public final class FantasyIsland implements Runnable {
     @Override
     public void run() {
         try {
-            if (!ownsPlayer() || pc.getMap() != entranceMap || CInstanceEvents.isStopping()
+            if (!ownsPlayer() || pc.getMap() != entranceMap || CInstantZoneEvents.isStopping()
                     || Thread.currentThread().isInterrupted()) return;
             began = true;
             BasicNpcList = FantasyIslandSpawn.getInstance().fillSpawnTable(_map, 0, true);
@@ -81,7 +81,7 @@ public final class FantasyIsland implements Runnable {
             if (!inside()) return;
 
             NpcList = FantasyIslandSpawn.getInstance().fillSpawnTable(_map, 1, true);
-            while (inside() && !CInstanceEvents.isStopping() && !Thread.currentThread().isInterrupted()) {
+            while (inside() && !CInstantZoneEvents.isStopping() && !Thread.currentThread().isInterrupted()) {
                 if (NpcList != null) NpcList.removeIf(npc -> npc == null || npc.isDead());
                 if (stage != END) {
                     if (unicorn.isDead()) {
@@ -387,7 +387,7 @@ public final class FantasyIsland implements Runnable {
 
     private void Sleep(int time) throws InterruptedException {
         Thread.sleep(time);
-        if (!inside() || CInstanceEvents.isStopping()) throw new InterruptedException("Player left Fantasy Island");
+        if (!inside() || CInstantZoneEvents.isStopping()) throw new InterruptedException("Player left Fantasy Island");
     }
 
     private boolean ownsPlayer() {

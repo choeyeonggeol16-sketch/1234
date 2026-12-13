@@ -9,7 +9,7 @@ import l1j.server.server.model.CWorld;
 import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
-import l1j.server.server.model.world.instance.CInstanceEvents;
+import l1j.server.server.model.world.instance.CInstantZoneEvents;
 
 /** Floors 1–10 have the same encounter flow and different client text IDs. */
 final class CDominanceFloor implements Runnable {
@@ -25,7 +25,7 @@ final class CDominanceFloor implements Runnable {
         this.floor = floor;
     }
 
-    Future<?> Start() { return CInstanceEvents.schedule(this, 5_000L); }
+    Future<?> Start() { return CInstantZoneEvents.schedule(this, 5_000L); }
 
     @Override public void run() {
         final var boss = attempt.Publish(ActionCodes.ACTION_Appear);

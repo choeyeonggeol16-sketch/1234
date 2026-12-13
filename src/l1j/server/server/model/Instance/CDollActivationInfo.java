@@ -4,7 +4,7 @@ import java.util.concurrent.atomic.AtomicIntegerFieldUpdater;
 import l1j.server.server.model.item.doll.CDoll;
 
 /** One activation's state; the shared template has no owner-specific data. */
-final class DollActivationInfo {
+final class CDollActivationInfo {
     private static final int ACTIVATING = 0;
     private static final int ACTIVE = 1;
     private static final int RETIRE_REQUESTED = 2;
@@ -13,8 +13,8 @@ final class DollActivationInfo {
     private static final int RETIRED_PUBLISHING = 5;
     private static final int REMOVAL_PENDING = 6;
     private static final int REMOVAL_CLAIMED = 7;
-    private static final AtomicIntegerFieldUpdater<DollActivationInfo> STATE =
-            AtomicIntegerFieldUpdater.newUpdater(DollActivationInfo.class, "state");
+    private static final AtomicIntegerFieldUpdater<CDollActivationInfo> STATE =
+            AtomicIntegerFieldUpdater.newUpdater(CDollActivationInfo.class, "state");
 
     final CDoll template;
     final int itemObjectId;
@@ -24,7 +24,7 @@ final class DollActivationInfo {
     boolean directOptionsApplied;
     private volatile int state;
 
-    DollActivationInfo(CDoll template, int itemObjectId, int itemLevel, long durationMillis) {
+    CDollActivationInfo(CDoll template, int itemObjectId, int itemLevel, long durationMillis) {
         this.template = java.util.Objects.requireNonNull(template);
         this.itemObjectId = itemObjectId;
         this.itemLevel = itemLevel;

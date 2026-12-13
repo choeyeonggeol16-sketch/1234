@@ -31,13 +31,13 @@ import l1j.server.server.model.world.siege.CCastle;
 import l1j.server.server.model.world.siege.CCastleSiegeManager;
 import l1j.server.server.templates.CNPCClassConst;
 
-public class CTower extends CNPC {
+public class CControlTower extends CNPC {
 
 	private static final long serialVersionUID = 1L;
 	private static final int ADEN_SUB_TOWER_FIRST = 81190;
 	private static final int ADEN_SUB_TOWER_LAST = 81193;
 
-	public CTower(CNPCClassConst template) {
+	public CControlTower(CNPCClassConst template) {
 		super(template);
 	}
 
@@ -168,9 +168,9 @@ public class CTower extends CNPC {
 
 				pc = (User) attacker;
 
-			} else if (attacker instanceof CCompanion) {
+			} else if (attacker instanceof CPet) {
 
-				pc = ((CCompanion) attacker).get_master();
+				pc = ((CPet) attacker).get_master();
 
 			} else if (attacker instanceof CSummon summon
 					&& summon.getMaster() instanceof User player) {
@@ -326,7 +326,7 @@ public class CTower extends CNPC {
 		int destroyed = 0;
 		for (int templateId = ADEN_SUB_TOWER_FIRST; templateId <= ADEN_SUB_TOWER_LAST; templateId++) {
 			for (CNPC npc : world.getNpcsByTemplateId(templateId)) {
-				if (npc instanceof CTower tower && tower.isSubTower() && tower.isDead()
+				if (npc instanceof CControlTower tower && tower.isSubTower() && tower.isDead()
 						&& ++destroyed == 3) {
 					return true;
 				}

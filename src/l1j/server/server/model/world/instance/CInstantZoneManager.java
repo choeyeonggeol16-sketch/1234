@@ -10,7 +10,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicIntegerArray;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.CMonster;
-import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.inventory.CGroundInventory;
@@ -67,7 +67,7 @@ public final class CInstantZoneManager<T> {
     }
 
     public static boolean isPlayerCompanion(CWorldObject obj) {
-        return obj instanceof CCompanion || (obj instanceof CNPC npc
+        return obj instanceof CPet || (obj instanceof CNPC npc
                 && npc.getMaster() instanceof User);
     }
 

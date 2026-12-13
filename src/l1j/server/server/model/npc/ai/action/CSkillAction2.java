@@ -16,7 +16,7 @@ import l1j.server.server.IdFactory;
 import l1j.server.server.datatables.MobSkillTable;
 import l1j.server.server.model.character.skill.CSkillDB;
 import l1j.server.server.model.character.skill.CSkillInfo;
-import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
@@ -875,7 +875,7 @@ public final class CSkillAction2 {
         final boolean playerSide =
                 (mainTarget instanceof User)
                 || (mainTarget instanceof CSummon)
-                || (mainTarget instanceof CCompanion);
+                || (mainTarget instanceof CPet);
 
         if (playerSide) {
             if (cha instanceof User) {
@@ -887,7 +887,7 @@ public final class CSkillAction2 {
                 }
 
                 if ((attacker instanceof CSummon)
-                        || (mainTarget instanceof CCompanion)) {
+                        || (mainTarget instanceof CPet)) {
 
                     if (attacker.getMaster() != null) {
                         if (cha.getId()
@@ -905,7 +905,7 @@ public final class CSkillAction2 {
             }
 
             return (cha instanceof CSummon)
-                    || (cha instanceof CCompanion);
+                    || (cha instanceof CPet);
         }
 
         return cha instanceof CMonster;
@@ -1176,7 +1176,7 @@ public final class CSkillAction2 {
                     if (!(obj instanceof CCreature cha)
                             || !(cha instanceof User
                                     || cha instanceof CSummon
-                                    || cha instanceof CCompanion)
+                                    || cha instanceof CPet)
                             || cha.isDead()) {
                         continue;
                     }

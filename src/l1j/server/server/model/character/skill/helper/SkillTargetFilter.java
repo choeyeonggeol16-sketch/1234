@@ -6,7 +6,7 @@ import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.Instance.CSupport;
-import l1j.server.server.model.Instance.CTower;
+import l1j.server.server.model.Instance.CControlTower;
 import l1j.server.server.model.CCastleLocation;
 import l1j.server.server.model.CCreature;
 import l1j.server.server.model.character.skill.CSkillId;
@@ -148,7 +148,7 @@ public enum SkillTargetFilter {
                     && skillId != CSkillId.GREATER_RESURRECTION && skillId != CSkillId.CALL_OF_NATURE) {
                 return false;
             }
-            if ((cha instanceof CTower || cha instanceof CDoor)) return false;
+            if ((cha instanceof CControlTower || cha instanceof CDoor)) return false;
         } else {
             if (skillId == CSkillId.CREATE_ZOMBIE || skillId == CSkillId.RESURRECTION
                     || skillId == CSkillId.GREATER_RESURRECTION || skillId == CSkillId.CALL_OF_NATURE) {

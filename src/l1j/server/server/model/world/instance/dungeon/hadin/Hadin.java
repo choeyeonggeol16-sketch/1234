@@ -1,5 +1,5 @@
 package l1j.server.server.model.world.instance.dungeon.hadin;
-import l1j.server.server.model.world.instance.CInstanceEvents;
+import l1j.server.server.model.world.instance.CInstantZoneEvents;
 import l1j.server.server.model.world.instance.CInstantZone;
 import l1j.server.server.model.world.instance.CInstantZoneManager;
 import l1j.server.server.model.network.core.sc.packet.SC_Door;
@@ -91,7 +91,7 @@ public final class Hadin implements Runnable {
     @Override
     public void run() {
         try {
-            if (CInstanceEvents.isStopping() || Thread.currentThread().isInterrupted()) return;
+            if (CInstantZoneEvents.isStopping() || Thread.currentThread().isInterrupted()) return;
             began = true;
             BasicNpcList = HadinSpawn.getInstance().fillSpawnTable(_map, 0, true);
             Hadin_Setting();
@@ -101,11 +101,11 @@ public final class Hadin implements Runnable {
             if (!zone.enter(this::enterParticipants) || list2.isEmpty()) return;
             int arrivalChecks = 0;
             while (!allArrived()) {
-                if (++arrivalChecks >= 10 || !Running || CInstanceEvents.isStopping()) return;
+                if (++arrivalChecks >= 10 || !Running || CInstantZoneEvents.isStopping()) return;
                 Sleep(1500);
             }
 
-            while (Running && !CInstanceEvents.isStopping() && !Thread.currentThread().isInterrupted()) {
+            while (Running && !CInstantZoneEvents.isStopping() && !Thread.currentThread().isInterrupted()) {
                 if (HT != null && HT.timerUnavailable()) return;
                 final var members = list2.iterator();
                 while (members.hasNext()) {

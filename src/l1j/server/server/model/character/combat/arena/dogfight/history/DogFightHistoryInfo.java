@@ -7,7 +7,7 @@ import l1j.server.server.model.character.combat.arena.dogfight.DogFightSettings;
 import l1j.server.server.model.character.combat.arena.dogfight.game.DogFightGame;
 import l1j.server.server.model.character.combat.arena.dogfight.game.DogFightGameInfo;
 import l1j.server.server.logd.CLogD;
-import l1j.server.server.model.character.combat.arena.dogfight.instance.DogFightInstance;
+import l1j.server.server.model.character.combat.arena.dogfight.instance.CDogFightFighter;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorld;
@@ -294,7 +294,7 @@ public class DogFightHistoryInfo {
 
 	            m_total_ticket_count += pair.value;
 	            int price = get_ticket_price() * pair.value;
-	            DogFightInstance fight = DogFightGame.getDogFight(tInfo.get_corner_id());
+	            CDogFightFighter fight = DogFightGame.getDogFight(tInfo.get_corner_id());
 	            if(fight != null){
 	                fight.addTotalPrice(price);
 	            }

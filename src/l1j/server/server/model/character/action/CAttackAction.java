@@ -10,12 +10,12 @@ import java.util.logging.Logger;
 import l1j.server.Config;
 import l1j.server.server.model.character.combat.arena.dogfight.DogFightSettings;
 import l1j.server.server.model.character.combat.arena.dogfight.instance.DogFightAttackHandler;
-import l1j.server.server.model.character.combat.arena.dogfight.instance.DogFightInstance;
+import l1j.server.server.model.character.combat.arena.dogfight.instance.CDogFightFighter;
 import l1j.server.server.ActionCodes;
 import l1j.server.server.datatables.WeaponAddDamage;
 import l1j.server.server.model.*;
 import l1j.server.server.model.Instance.CClanJoin;
-import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CGuardian;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.CMonster;
@@ -1232,7 +1232,7 @@ public final class CAttackAction extends CNewAction {
 		    return false; 
 		}
         
-        return (_npc instanceof CCompanion || _npc instanceof DogFightInstance)
+        return (_npc instanceof CPet || _npc instanceof CDogFightFighter)
                 ? do_calc_hit_companion(_npc)
                 : calcNpcPcHit();
     }
@@ -1243,7 +1243,7 @@ public final class CAttackAction extends CNewAction {
     
         if (!CAttackHelper.isAttackableNpcTarget(_targetNpc)) return false;
         
-        return (_npc instanceof CCompanion || _npc instanceof DogFightInstance)
+        return (_npc instanceof CPet || _npc instanceof CDogFightFighter)
                 ? do_calc_hit_companion(_npc)
                 : calcNpcNpcHit();
     }
@@ -1399,10 +1399,10 @@ public final class CAttackAction extends CNewAction {
 				dmg = calcPcNpcDamage(triggerItems);
 				break;
 			case NPC_PC:
-				dmg = (_npc instanceof CCompanion || _npc instanceof DogFightInstance) ? do_calc_damage_companion(_npc) : calcNpcPcDamage();
+				dmg = (_npc instanceof CPet || _npc instanceof CDogFightFighter) ? do_calc_damage_companion(_npc) : calcNpcPcDamage();
 				break;
 			case NPC_NPC:
-				dmg = (_npc instanceof CCompanion || _npc instanceof DogFightInstance) ? do_calc_damage_companion(_npc) : calcNpcNpcDamage();
+				dmg = (_npc instanceof CPet || _npc instanceof CDogFightFighter) ? do_calc_damage_companion(_npc) : calcNpcNpcDamage();
 				break;
 			default:
 				dmg = 0;
@@ -1884,8 +1884,8 @@ public final class CAttackAction extends CNewAction {
 	private boolean do_calc_hit_companion(CCreature attacker) {
 		int hit = CompanionAttackHandler.do_calculate_hit(this, attacker, _target);
 		hit += DogFightAttackHandler.do_calculate_hit(this, attacker, _target);
-		if (attacker instanceof DogFightInstance && _target instanceof DogFightInstance) {
-			if (((DogFightInstance) attacker).getTotalPrice() > ((DogFightInstance) _target).getTotalPrice()) {
+		if (attacker instanceof CDogFightFighter && _target instanceof CDogFightFighter) {
+			if (((CDogFightFighter) attacker).getTotalPrice() > ((CDogFightFighter) _target).getTotalPrice()) {
 				hit -= DogFightSettings.FAKE_HIT;
 			}
 		}
@@ -1899,8 +1899,8 @@ public final class CAttackAction extends CNewAction {
 	private int do_calc_damage_companion(CCreature attacker) {
 		int damage = CompanionAttackHandler.do_calculate_damage(this, attacker, _target);
 		damage += DogFightAttackHandler.do_calculate_damage(this, attacker, _target);
-		if (attacker instanceof DogFightInstance && _target instanceof DogFightInstance) {
-			if (((DogFightInstance) attacker).getTotalPrice() > ((DogFightInstance) _target).getTotalPrice()) {
+		if (attacker instanceof CDogFightFighter && _target instanceof CDogFightFighter) {
+			if (((CDogFightFighter) attacker).getTotalPrice() > ((CDogFightFighter) _target).getTotalPrice()) {
 				damage -= DogFightSettings.FAKE_DAMAGE;
 			}
 		}

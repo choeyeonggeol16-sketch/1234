@@ -5,7 +5,7 @@ import l1j.server.server.model.item.CDefinitionScript;
 import java.util.HashMap;
 
 import l1j.server.server.model.character.combat.arena.CombatInformation;
-import l1j.server.server.model.world.instance.shared.CInstanceTower;
+import l1j.server.server.model.world.instance.shared.CBattleTower;
 import l1j.server.server.shared.builder.TowerBuilder;
 
 public class BattleTowerInformation extends CombatInformation{
@@ -56,7 +56,7 @@ public class BattleTowerInformation extends CombatInformation{
 		return _t_builders;
 	}
 	
-	public CInstanceTower do_spawn_tower(Short map_id, int team_id){
+	public CBattleTower do_spawn_tower(Short map_id, int team_id){
 		return _t_builders.get(team_id).set_map_id(map_id).build();
 	}
 }

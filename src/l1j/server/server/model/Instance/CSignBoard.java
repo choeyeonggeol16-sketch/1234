@@ -21,13 +21,13 @@ package l1j.server.server.model.Instance;
 
 import l1j.server.server.templates.CNPCClassConst;
 
-public class CSignboard extends CNPC {
+public class CSignBoard extends CNPC {
 	/**
 	 * 
 	 */
 	private static final long serialVersionUID = 1L;
 
-	public CSignboard(CNPCClassConst template) {
+	public CSignBoard(CNPCClassConst template) {
 		super(template);
 	}
 

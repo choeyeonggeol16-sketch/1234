@@ -7,7 +7,7 @@ import java.util.logging.Logger;
 
 import l1j.server.server.model.network.thread.CServerTimer;
 import l1j.server.server.model.world.instance.CInstantZone;
-import l1j.server.server.model.world.instance.CInstanceWork;
+import l1j.server.server.model.world.instance.CInstantZoneWork;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.world.door.CDoor;
@@ -67,7 +67,7 @@ public class HadinTrap implements Runnable {
 		this.zone = zone;
 		_map = (short) zone.mapId();
 		doorList = new HashMap<String, CDoor>();
-		nextTick = CInstanceWork.scheduleRequired(this, 5000L);
+		nextTick = CInstantZoneWork.scheduleRequired(this, 5000L);
 	}
 
 	@Override
@@ -79,7 +79,7 @@ public class HadinTrap implements Runnable {
 			return;
 		}
 		if (Running) {
-			nextTick = CInstanceWork.schedule(this, 2000L);
+			nextTick = CInstantZoneWork.schedule(this, 2000L);
 			if (nextTick == null) {
 				timerUnavailable = true;
 				Running = false;

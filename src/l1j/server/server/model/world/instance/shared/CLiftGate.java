@@ -16,7 +16,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_RemoveObject;
 import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
 import l1j.server.server.shared.CObjectType;
-import l1j.server.server.model.world.instance.CInstanceWork;
+import l1j.server.server.model.world.instance.CInstantZoneWork;
 import l1j.server.server.utils.BytesOutputStream;
 
 public class CLiftGate extends CWorldObject{
@@ -232,7 +232,7 @@ public class CLiftGate extends CWorldObject{
 
 	public void takeClose(long l){
 		down();
-		CInstanceWork.scheduleRequired(new Runnable(){
+		CInstantZoneWork.scheduleRequired(new Runnable(){
 			@Override
 			public void run(){
 				up();

@@ -4,7 +4,7 @@ import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.network.core.sc.packet.SC_CharVisualUpdate;
 import java.util.ArrayList;
 
-import l1j.server.server.model.world.instance.CInstanceWork;
+import l1j.server.server.model.world.instance.CInstantZoneWork;
 import l1j.server.server.utils.GameUtils;
 import l1j.server.server.IdFactory;
 import l1j.server.server.model.world.door.CDoor;
@@ -64,9 +64,9 @@ public class CHauntedHouse implements Runnable {
 			case EXECUTE_STATUS_NONE: {
 				if (getHauntedHouseStatus() == STATUS_READY) {
 					_executeStatus = EXECUTE_STATUS_PREPARE;
-					CInstanceWork.scheduleRequired(this, 60000L);
+					CInstantZoneWork.scheduleRequired(this, 60000L);
 				} else {
-					CInstanceWork.scheduleRequired(this, 1000L);
+					CInstantZoneWork.scheduleRequired(this, 1000L);
 				}
 			}
 				break;
@@ -82,7 +82,7 @@ public class CHauntedHouse implements Runnable {
 					_executeStatus = EXECUTE_STATUS_NONE;
 				}
 
-				CInstanceWork.scheduleRequired(this, 1000L);
+				CInstantZoneWork.scheduleRequired(this, 1000L);
 			}
 				break;
 
@@ -96,7 +96,7 @@ public class CHauntedHouse implements Runnable {
 					_executeStatus = EXECUTE_STATUS_PROGRESS;
 				}
 
-				CInstanceWork.scheduleRequired(this, 1000L);
+				CInstantZoneWork.scheduleRequired(this, 1000L);
 			}
 				break;
 
@@ -105,9 +105,9 @@ public class CHauntedHouse implements Runnable {
 				if (getHauntedHouseStatus() == STATUS_CLEANUP) {
 					if (endCountDown()) {
 						_executeStatus = EXECUTE_STATUS_FINALIZE;
-						CInstanceWork.scheduleRequired(this, 5 * 60 * 000L);
+						CInstantZoneWork.scheduleRequired(this, 5 * 60 * 000L);
 					} else {
-						CInstanceWork.scheduleRequired(this, 1000L);
+						CInstantZoneWork.scheduleRequired(this, 1000L);
 					}
 				} else {
 					if (--_count == 0) {
@@ -119,7 +119,7 @@ public class CHauntedHouse implements Runnable {
 						endHauntedHouse();
 
 					}
-					CInstanceWork.scheduleRequired(this, 1000L);
+					CInstantZoneWork.scheduleRequired(this, 1000L);
 				}
 			}
 				break;
@@ -128,7 +128,7 @@ public class CHauntedHouse implements Runnable {
 				_executeStatus = EXECUTE_STATUS_NONE;
 				setHauntedHouseStatus(STATUS_NONE);
 
-				CInstanceWork.scheduleRequired(this, 1000L);
+				CInstantZoneWork.scheduleRequired(this, 1000L);
 			}
 				break;
 			}

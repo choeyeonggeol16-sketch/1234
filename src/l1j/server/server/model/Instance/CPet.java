@@ -56,7 +56,7 @@ import l1j.server.server.model.npc.ai.NpcEventFactory;
 import l1j.server.server.model.npc.ai.action.dFollow;
 import l1j.server.server.model.npc.ai.action.dPetDefault;
 import l1j.server.server.model.npc.ai.action.CNpcGetItemAction;
-import l1j.server.server.model.world.instance.shared.EffectTriggerInstance;
+import l1j.server.server.model.world.instance.shared.CEffectTrigger;
 import l1j.server.server.packets.Protocol.MainServer.Companion.Proto.CompanionT.eCommand;
 import l1j.server.server.packets.Protocol.MainServer.Companion.Proto.SC_COMPANION_BUFF_NOTI;
 import l1j.server.server.packets.Protocol.MainServer.Companion.Proto.SC_COMPANION_SKILL_NOTI;
@@ -68,14 +68,14 @@ import l1j.server.server.shared.GameRandom;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.storage.CUserDb;
 import l1j.server.server.templates.CNPCClassConst;
-public class CCompanion extends CNPC{
-    private static final Logger COMPANION_LOG = Logger.getLogger(CCompanion.class.getName());
-    private static final AtomicReferenceFieldUpdater<CCompanion, CIOThreadCallback.WheelTask> FOLLOW_TRANSFER =
-            AtomicReferenceFieldUpdater.newUpdater(CCompanion.class, CIOThreadCallback.WheelTask.class,
+public class CPet extends CNPC{
+    private static final Logger COMPANION_LOG = Logger.getLogger(CPet.class.getName());
+    private static final AtomicReferenceFieldUpdater<CPet, CIOThreadCallback.WheelTask> FOLLOW_TRANSFER =
+            AtomicReferenceFieldUpdater.newUpdater(CPet.class, CIOThreadCallback.WheelTask.class,
                     "pendingFollowTransfer");
     
     public static void do_store_companions(){
-        for(CCompanion companion : CWorld.getInstance().getAllCompanions()){
+        for(CPet companion : CWorld.getInstance().getAllCompanions()){
             synchronized (companion) {
                 if (companion.isDestroyed()) continue;
                 companion.update_instance();
@@ -86,7 +86,7 @@ public class CCompanion extends CNPC{
     }
     
     private static boolean unload_companion(User master, CItem item){
-        CCompanion companion = master.get_companion();
+        CPet companion = master.get_companion();
         if(companion == null)
             return false;
         
@@ -101,7 +101,7 @@ public class CCompanion extends CNPC{
         if(item.getItemId() != CompanionSettings.STATS_INITIALIZED_ITEM_ID)
             return false;
         
-        CCompanion companion = master.get_companion();
+        CPet companion = master.get_companion();
         if(companion == null){
             master.sendPackets("펫을 소환한 상태에서 사용해주세요.");
             return true;
@@ -122,7 +122,7 @@ public class CCompanion extends CNPC{
         if(item.getItemId() != CompanionSettings.NAME_CHANGED_ITEM_ID)
             return false;
         
-        CCompanion companion = master.get_companion();
+        CPet companion = master.get_companion();
         if(companion == null){
             master.sendPackets("펫을 소환한 상태에서 사용해주세요.");
             return true;
@@ -144,7 +144,7 @@ public class CCompanion extends CNPC{
         if(bonus == null)
             return false;
         
-        CCompanion companion = master.get_companion();
+        CPet companion = master.get_companion();
         if(companion == null){
             master.sendPackets("펫을 소환한 상태에서 사용해주세요.");
             return true;
@@ -179,7 +179,7 @@ public class CCompanion extends CNPC{
         if(bInfo == null)
             return false;
         
-        CCompanion companion = master.get_companion();
+        CPet companion = master.get_companion();
         if(companion == null){
             master.sendPackets("펫을 소환한 상태에서 사용해주세요.");
             return true;
@@ -204,7 +204,7 @@ public class CCompanion extends CNPC{
                 companion.send_effect(bInfo.get_effect_id());
             if (bInfo.get_trigger_effect_id() > 0) {
                 companion.remove_trigger(bInfo.get_spell_id());
-                EffectTriggerInstance trigger = EffectTriggerInstance.newInstance(
+                CEffectTrigger trigger = CEffectTrigger.newInstance(
                         bInfo.get_spell_id(), bInfo.get_trigger_effect_id(), 0, companion.getX(), companion.getY(), companion.getMapId());
                 companion.add_trigger(trigger);
             }
@@ -227,7 +227,7 @@ public class CCompanion extends CNPC{
     }
     
     private static void use_elixir(User master, int item_id, int[] added_stats){
-        CCompanion companion = master.get_companion();
+        CPet companion = master.get_companion();
         if(companion == null){
             master.sendPackets("펫을 소환한 상태에서 사용해주세요.");
             return;
@@ -298,7 +298,7 @@ public class CCompanion extends CNPC{
             return true;
         }
         boolean uncertain = false;
-        CCompanion companion = null;
+        CPet companion = null;
         boolean activated = false;
         boolean buffsApplied = false;
         try {
@@ -437,7 +437,7 @@ public class CCompanion extends CNPC{
     }
 
     private static final class LoadedCompanion {
-        CCompanion companion;
+        CPet companion;
         int currentHp;
         int currentMp;
         boolean wasOblivion;
@@ -458,7 +458,7 @@ public class CCompanion extends CNPC{
             pstm.setInt(1, control_object_id);
             try (var rs = pstm.executeQuery()) {
                 if(rs.next()){
-                    final CCompanion restored = newInstance(master, rs);
+                    final CPet restored = newInstance(master, rs);
                     loaded.currentHp = rs.getInt("current_hp");
                     loaded.currentMp = rs.getInt("current_mp");
                     loaded.wasOblivion = restored.get_is_oblivion();
@@ -467,14 +467,14 @@ public class CCompanion extends CNPC{
                 }
             }
         } catch (Exception failure) {
-            DatabaseFactory.logOperationFailure(CCompanion.class, "from_database", failure);
+            DatabaseFactory.logOperationFailure(CPet.class, "from_database", failure);
             return null;
         }
         return loaded;
     }
     
-    private static CCompanion newInstance(User master, CompanionClassInfo cInfo, int control_object_id){
-        CCompanion companion = newInstance();
+    private static CPet newInstance(User master, CompanionClassInfo cInfo, int control_object_id){
+        CPet companion = newInstance();
         companion.setId(IdFactory.getInstance().nextId());
         companion.set_control_object_id(control_object_id);
         companion.set_class_info(cInfo);
@@ -496,13 +496,13 @@ public class CCompanion extends CNPC{
         return companion;
     }
     
-    private static CCompanion newInstance(User master, ResultSet rs) throws SQLException{
-        CCompanion companion = newInstance();
+    private static CPet newInstance(User master, ResultSet rs) throws SQLException{
+        CPet companion = newInstance();
         companion.setId(rs.getInt("object_id"));
         companion.set_control_object_id(rs.getInt("control_object_id"));
         CompanionClassInfo cInfo = CompanionClassInfo.from_class_name(rs.getString("class_name"));
         if(cInfo == null)
-            throw new IllegalArgumentException(String.format("MJCompanionInstance::newInstance()...invalid class info %s", rs.getString("class_name")));
+            throw new IllegalArgumentException(String.format("CPet::newInstance()...invalid class info %s", rs.getString("class_name")));
         companion.set_class_info(cInfo);
         companion.setName(rs.getString("companion_name"));
         companion.setLevel(rs.getInt("level"));
@@ -523,8 +523,8 @@ public class CCompanion extends CNPC{
         return companion;
     }
     
-    private static CCompanion newInstance(){
-        return new CCompanion();
+    private static CPet newInstance(){
+        return new CPet();
     }
     
     private static final long serialVersionUID = 1L;
@@ -555,8 +555,8 @@ public class CCompanion extends CNPC{
     private volatile CompanionStatEffect m_stat_effect;
     private boolean m_is_teleporting;
     private long m_pink_name_millis;
-    private ConcurrentHashMap<Integer, EffectTriggerInstance> m_triggers;
-    private CCompanion(){
+    private ConcurrentHashMap<Integer, CEffectTrigger> m_triggers;
+    private CPet(){
         super(null);
     
         m_exercise_skills = new ArrayList<Skill>();
@@ -566,7 +566,7 @@ public class CCompanion extends CNPC{
         m_pink_name_millis = 0;
         m_combo_count = 0;
         m_name_changed_count = 0;
-        m_triggers = new ConcurrentHashMap<Integer, EffectTriggerInstance>();
+        m_triggers = new ConcurrentHashMap<Integer, CEffectTrigger>();
     }
     
     public void set_control_object_id(int control_object_id){
@@ -578,7 +578,7 @@ public class CCompanion extends CNPC{
     public void set_class_info(CompanionClassInfo cInfo){
         CNPCClassConst npc = CObjectDB.GetNPC(cInfo.get_npc_id());
         if(npc == null)
-            throw new IllegalArgumentException(String.format("MJCompanionInstance::set_class_info()... found companion npc template...class name %s, npc id : %d ", cInfo.get_class_name(), cInfo.get_npc_id()));
+            throw new IllegalArgumentException(String.format("CPet::set_class_info()... found companion npc template...class name %s, npc id : %d ", cInfo.get_class_name(), cInfo.get_npc_id()));
         CopyFrom(npc);
         m_class_info = cInfo;
     }
@@ -851,26 +851,26 @@ public class CCompanion extends CNPC{
     public long get_pink_name_millis(){
         return m_pink_name_millis;
     }
-    public void add_trigger(EffectTriggerInstance trigger){
+    public void add_trigger(CEffectTrigger trigger){
         m_triggers.put(trigger.get_identity(), trigger);
     }
     public void remove_trigger(int identity){
-        EffectTriggerInstance trigger = m_triggers.remove(identity);
+        CEffectTrigger trigger = m_triggers.remove(identity);
         if(trigger != null){
             trigger.dispose();
         }
     }
     public void remove_triggers(){
-         ArrayList<EffectTriggerInstance> triggers = get_triggers();
+         ArrayList<CEffectTrigger> triggers = get_triggers();
          m_triggers.clear();
          if(triggers != null){
-             for(EffectTriggerInstance trigger : triggers){
+             for(CEffectTrigger trigger : triggers){
                     trigger.dispose();
                 }
          }
     }
-    public ArrayList<EffectTriggerInstance> get_triggers(){
-        return m_triggers.size() <= 0 ? null : new ArrayList<EffectTriggerInstance>(m_triggers.values());
+    public ArrayList<CEffectTrigger> get_triggers(){
+        return m_triggers.size() <= 0 ? null : new ArrayList<CEffectTrigger>(m_triggers.values());
     }
     
     public int get_pink_name_remain_seconds(){
@@ -948,7 +948,7 @@ public class CCompanion extends CNPC{
     private static final class PetSummonActionHelper {
         private volatile long pendingAttack;
 
-        synchronized void Help(CCompanion pet, int command, CCreature target) {
+        synchronized void Help(CPet pet, int command, CCreature target) {
             final long key = command == PET_ATTACK ? CWorld.getInstance().smartIdOf(target) : 0L;
             if (key != 0L && key == pendingAttack && pet.hasPendingHate()) return;
             pendingAttack = key;
@@ -1687,12 +1687,12 @@ public class CCompanion extends CNPC{
     
     @Override
     protected void on_moved(){
-        for(EffectTriggerInstance trigger : m_triggers.values())
+        for(CEffectTrigger trigger : m_triggers.values())
             trigger.do_move(getX(), getY(), getHeading());
     }
     
     public void on_attacked(){
-//		for(EffectTriggerInstance trigger : m_triggers.values())
+//		for(CEffectTrigger trigger : m_triggers.values())
 //			trigger.do_action(0);
     }
     
@@ -1970,7 +1970,7 @@ public class CCompanion extends CNPC{
                 }
             }
         } catch (Exception failure) {
-            DatabaseFactory.logOperationFailure(CCompanion.class, "load_skills", failure);
+            DatabaseFactory.logOperationFailure(CPet.class, "load_skills", failure);
             return false;
         }
         set_exercise_skills(exercise);
@@ -1998,7 +1998,7 @@ public class CCompanion extends CNPC{
                 pstm.setInt(++idx, sk.get_enchant());
             });
         } catch (Exception failure) {
-            DatabaseFactory.logOperationFailure(CCompanion.class, "update_skills", failure);
+            DatabaseFactory.logOperationFailure(CPet.class, "update_skills", failure);
             return false;
         }
         return true;
@@ -2051,7 +2051,7 @@ public class CCompanion extends CNPC{
             }
             return seconds;
         } catch (Exception failure) {
-            DatabaseFactory.logOperationFailure(CCompanion.class, "LoadInfectedSkills", failure);
+            DatabaseFactory.logOperationFailure(CPet.class, "LoadInfectedSkills", failure);
             return null;
         }
     }
@@ -2184,7 +2184,7 @@ public class CCompanion extends CNPC{
             }});
             return true;
         } catch (Exception failure) {
-            DatabaseFactory.logOperationFailure(CCompanion.class, "SaveInfectedSkills", failure);
+            DatabaseFactory.logOperationFailure(CPet.class, "SaveInfectedSkills", failure);
             return false;
         }
     }
@@ -2258,7 +2258,7 @@ public class CCompanion extends CNPC{
             pstm.setInt(5, get_control_object_id());
             pstm.executeUpdate();
         } catch (Exception failure) {
-            DatabaseFactory.logOperationFailure(CCompanion.class, "update_elixir_use_count", failure);
+            DatabaseFactory.logOperationFailure(CPet.class, "update_elixir_use_count", failure);
         }
     }
     
@@ -2274,7 +2274,7 @@ public class CCompanion extends CNPC{
             pstm.setInt(2, get_control_object_id());
             pstm.executeUpdate();
         } catch (Exception failure) {
-            DatabaseFactory.logOperationFailure(CCompanion.class, "update_friend_ship_marble", failure);
+            DatabaseFactory.logOperationFailure(CPet.class, "update_friend_ship_marble", failure);
         }
     }
     
@@ -2288,7 +2288,7 @@ public class CCompanion extends CNPC{
             pstm.setInt(3, get_control_object_id());
             pstm.executeUpdate();
         } catch (Exception failure) {
-            DatabaseFactory.logOperationFailure(CCompanion.class, "update_name", failure);
+            DatabaseFactory.logOperationFailure(CPet.class, "update_name", failure);
         }
     }
     
@@ -2300,7 +2300,7 @@ public class CCompanion extends CNPC{
             pstm.setInt(2, get_control_object_id());
             pstm.executeUpdate();
         } catch (Exception failure) {
-            DatabaseFactory.logOperationFailure(CCompanion.class, "update_tier", failure);
+            DatabaseFactory.logOperationFailure(CPet.class, "update_tier", failure);
         }
     }
     
@@ -2312,7 +2312,7 @@ public class CCompanion extends CNPC{
             pstm.setInt(2, get_name_changed_count());
             pstm.executeUpdate();
         } catch (Exception failure) {
-            DatabaseFactory.logOperationFailure(CCompanion.class, "update_name_changed_count", failure);
+            DatabaseFactory.logOperationFailure(CPet.class, "update_name_changed_count", failure);
         }
     }
     
@@ -2324,7 +2324,7 @@ public class CCompanion extends CNPC{
             pstm.setInt(2, get_control_object_id());
             pstm.executeUpdate();
         } catch (Exception failure) {
-            DatabaseFactory.logOperationFailure(CCompanion.class, "update_keep_exp", failure);
+            DatabaseFactory.logOperationFailure(CPet.class, "update_keep_exp", failure);
         }
     }
     
@@ -2413,7 +2413,7 @@ public class CCompanion extends CNPC{
             }
             return true;
         } catch (Exception failure) {
-            DatabaseFactory.logOperationFailure(CCompanion.class, "create_instance", failure);
+            DatabaseFactory.logOperationFailure(CPet.class, "create_instance", failure);
             return false;
         }
     }
@@ -2450,7 +2450,7 @@ public class CCompanion extends CNPC{
             }
             return true;
         } catch (Exception failure) {
-            DatabaseFactory.logOperationFailure(CCompanion.class, "persistBinding", failure);
+            DatabaseFactory.logOperationFailure(CPet.class, "persistBinding", failure);
             return false;
         }
     }
@@ -2508,7 +2508,7 @@ public class CCompanion extends CNPC{
             }
             return true;
         } catch (Exception failure) {
-            DatabaseFactory.logOperationFailure(CCompanion.class, "saveRetirement", failure);
+            DatabaseFactory.logOperationFailure(CPet.class, "saveRetirement", failure);
             return false;
         }
     }
@@ -2533,7 +2533,7 @@ public class CCompanion extends CNPC{
             pstm.executeUpdate();
             return true;
         } catch (Exception failure) {
-            DatabaseFactory.logOperationFailure(CCompanion.class, "update_instance", failure);
+            DatabaseFactory.logOperationFailure(CPet.class, "update_instance", failure);
             return false;
         }
     }

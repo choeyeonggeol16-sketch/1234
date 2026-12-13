@@ -3,7 +3,7 @@ package l1j.server.server.shared.builder;
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.IdFactory;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.world.instance.shared.CInstanceTower;
+import l1j.server.server.model.world.instance.shared.CBattleTower;
 
 public class TowerBuilder {
 	private int _npcid;
@@ -30,8 +30,8 @@ public class TowerBuilder {
 		return this;
 	}
 	
-	public CInstanceTower build(){
-        CInstanceTower tower = new CInstanceTower(CObjectDB.LoadNPC().getTemplate(_npcid));
+	public CBattleTower build(){
+        CBattleTower tower = new CBattleTower(CObjectDB.LoadNPC().getTemplate(_npcid));
 		tower.setId(IdFactory.getInstance().nextId());
 		tower.setMap(_map_id);
 		tower.forwardPosition(0);

@@ -12,7 +12,7 @@ import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.thread.CServerTimer;
-import l1j.server.server.model.world.instance.CInstanceWork;
+import l1j.server.server.model.world.instance.CInstantZoneWork;
 import l1j.server.server.model.world.instance.dungeon.time.loader.DungeonTimeInformationLoader;
 import l1j.server.server.model.world.instance.dungeon.time.loader.DungeonTimeProgressLoader;
 import l1j.server.server.model.world.instance.dungeon.time.progress.AccountTimeProgress;
@@ -257,7 +257,7 @@ public class DungeonTimeUserInformation {
         void schedule(long delay) {
             wakeAt = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(delay);
             try {
-                timer = CInstanceWork.schedule(this, delay);
+                timer = CInstantZoneWork.schedule(this, delay);
             } catch (RuntimeException failure) {
                 timer = null;
                 if (!retry) LOG.log(Level.WARNING, "Dungeon timer admission failed for " + pc.getId(), failure);

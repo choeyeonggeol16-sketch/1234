@@ -10,7 +10,7 @@ import l1j.server.server.model.character.skill.CSkillEffect_i_m_attack_mp;
 import l1j.server.server.model.character.skill.CSkillUse;
 import l1j.server.server.model.character.combat.attack.CEnchantedWeaponMagic;
 import l1j.server.server.model.character.combat.attack.CWeaponProcHit;
-import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.character.companion.CompanionSettings;
 import l1j.server.server.model.character.companion.basic.skills.CompanionSkillStats;
 import l1j.server.server.model.Instance.CMonster;
@@ -29,7 +29,7 @@ public final class CSkillFunc {
     private CSkillFunc() {}
 
     /** Companion spell bonus on the current hit, before elements and PvP scaling. */
-    public static double ApplyBonusToAttackDamage(double damage, CCompanion attacker,
+    public static double ApplyBonusToAttackDamage(double damage, CPet attacker,
             CCreature target, CompanionSkillStats skill) {
         final var passive = attacker.get_skill_effect();
         final int percent = passive.get_spell_dmg_multi() + skill.get_spell_dmg_multi();

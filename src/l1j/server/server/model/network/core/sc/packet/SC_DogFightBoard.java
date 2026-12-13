@@ -5,7 +5,7 @@ import java.util.ArrayList;
 import l1j.server.server.model.character.combat.arena.dogfight.game.DogFightGame;
 import l1j.server.server.model.character.combat.arena.dogfight.history.DogFightHistory;
 import l1j.server.server.model.character.combat.arena.dogfight.history.DogFightTicketInfo;
-import l1j.server.server.model.character.combat.arena.dogfight.instance.DogFightInstance;
+import l1j.server.server.model.character.combat.arena.dogfight.instance.CDogFightFighter;
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
@@ -71,7 +71,7 @@ public final class SC_DogFightBoard {
             fields[pos++] = String.format("[%s]", info.get_corner_name());
             fields[pos++] = String.format("%.2f%%", info.get_dividend());
             fields[pos++] = String.format("%.1f%%", info.get_win_rate());
-            final DogFightInstance fight = DogFightGame.getDogFight(info.get_corner_id());
+            final CDogFightFighter fight = DogFightGame.getDogFight(info.get_corner_id());
             if (fight != null) fields[pos++] = String.format("[%d]", fight.getTotalPrice());
         } else {
             fields[pos++] = DogFightHistory.getInstance().get_leader_name(info.get_corner_id())

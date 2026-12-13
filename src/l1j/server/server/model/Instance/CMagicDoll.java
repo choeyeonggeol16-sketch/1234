@@ -149,7 +149,7 @@ public final class CMagicDoll extends CWorldObject implements CIOThreadCallback.
     private static final int IDLE = 0, WHEEL = 1, OWNER = 2;
     private static final long NO_GOAL = Long.MIN_VALUE;
 
-    final DollActivationInfo activation;
+    final CDollActivationInfo activation;
     private final CNPCClassConst npcTemplate;
     private final User master;
     private final int sessionStamp;
@@ -173,7 +173,7 @@ public final class CMagicDoll extends CWorldObject implements CIOThreadCallback.
         final int span = Math.max(0, template.get_randomlevel() - base);
         level = base + (span == 0 ? 0 : GameRandom.nextInt(span + 1));
         setId(IdFactory.getInstance().nextId());
-        activation = new DollActivationInfo(def, itemObjId, itemlevel, DOLL_TIME);
+        activation = new CDollActivationInfo(def, itemObjId, itemlevel, DOLL_TIME);
         setDollBless(bless);
         setMap(master.getMap());
         int nx = master.getX() + GameRandom.nextInt(5) - 2;

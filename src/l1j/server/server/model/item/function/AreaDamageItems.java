@@ -7,7 +7,7 @@ import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.Instance.CTower;
+import l1j.server.server.model.Instance.CControlTower;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_UseAttackSkill;
@@ -64,7 +64,7 @@ public final class AreaDamageItems {
                     if (object instanceof CMonster monster) {
                         monster.receiveDamageWithMotion(pc, damage);
                     } else if (itemId == 30055
-                            && (object instanceof CDoor || object instanceof CTower)) {
+                            && (object instanceof CDoor || object instanceof CControlTower)) {
                         ((CNPC) object).receiveDamage(pc, damage);
                     }
                 }

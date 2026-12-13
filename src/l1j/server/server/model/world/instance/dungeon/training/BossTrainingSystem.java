@@ -6,7 +6,7 @@ import l1j.server.server.model.world.instance.CInstantZoneManager;
 import java.util.concurrent.RejectedExecutionException;
 
 import l1j.server.server.IdFactory;
-import l1j.server.server.model.world.instance.CInstanceWork;
+import l1j.server.server.model.world.instance.CInstantZoneWork;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
@@ -41,7 +41,7 @@ public class BossTrainingSystem {
             room.keeper.setLightSize(0);
             room.keeper.refreshLight();
             CWorld.getInstance().storeAndEnterWorld(room.keeper);
-            room.expiry = CInstanceWork.schedule(() -> expire(room), LIFETIME_MS);
+            room.expiry = CInstantZoneWork.schedule(() -> expire(room), LIFETIME_MS);
             if (room.expiry == null) throw new RejectedExecutionException("Training expiry admission failed");
             return room;
         } catch (Exception failure) {
@@ -55,7 +55,7 @@ public class BossTrainingSystem {
         room.cancelled = true;
         // Keep the slot reserved until the old keeper is out of the world.
         // A rejected cleanup submission can close the same generation inline.
-        if (CInstanceWork.schedule(() -> expire(room), 0L) == null) expire(room);
+        if (CInstantZoneWork.schedule(() -> expire(room), 0L) == null) expire(room);
     }
 
     void expire(BossTraining room) {
@@ -64,7 +64,7 @@ public class BossTrainingSystem {
             if (!room.cancelled && !room.isActive()) {
                 // An unresolved key receipt still owns the reservation. A rejected
                 // retry is completed by its eventual activation or terminal cancel.
-                room.expiry = CInstanceWork.schedule(() -> expire(room), 30_000L);
+                room.expiry = CInstantZoneWork.schedule(() -> expire(room), 30_000L);
                 room.expiredPending = room.expiry == null;
                 return;
             }

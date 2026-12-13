@@ -7,7 +7,7 @@ import l1j.server.server.datatables.ExpTable;
 import l1j.server.server.model.CParty;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.HateInfoList;
-import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.Instance.CSummon;
@@ -26,7 +26,7 @@ public final class CalcExp {
         pc.addLawful((int) ((long) lawful * (long) Config.RATE_LAWFUL) * -1);
         final int earned = ExpGainCalculator.calcAddExpAndApplySideEffects(pc, exp);
         if (earned <= 0) return;
-        final CCompanion companion = pc.get_companion();
+        final CPet companion = pc.get_companion();
         if (companion != null) companion.update_exp((int) (earned * CompanionSettings.EXP_BY_MASTER_EXP));
         pc.ExpInc(earned, true);
     }
@@ -129,7 +129,7 @@ public final class CalcExp {
                 final var owner = CContributeData.GetUserOrMaster(actor);
                 // Companion combat has always been credited to its master. Ordinary summons
                 // contribute to the pool but do not grant their share to the owner.
-                if (actor instanceof CCompanion && owner != null) {
+                if (actor instanceof CPet && owner != null) {
                     if (!CParty.CanGetExpSp(owner)) continue;
                 } else if (actor.isDead() || (owner != null && !CParty.CanGetExpSp(owner))) {
                     continue;

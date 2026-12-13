@@ -4,7 +4,7 @@ import java.sql.SQLException;
 import java.util.HashMap;
 
 import l1j.server.server.model.item.CDefinitionScript;
-import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.shared.GameRandom;
@@ -76,7 +76,7 @@ public class CompanionPotionInfo {
 	}
 	
 	public void use_item(User pc, CItem item){
-		CCompanion companion = pc.get_companion();
+		CPet companion = pc.get_companion();
 		if(companion == null)
 			return;
 		
