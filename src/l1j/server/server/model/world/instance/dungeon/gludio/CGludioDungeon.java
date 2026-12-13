@@ -4,6 +4,7 @@ import l1j.server.server.model.item.CDefinitionScript;
 
 import l1j.server.server.datatables.CObjectDB;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import l1j.server.server.model.network.thread.CServerTimer;
 import java.util.concurrent.TimeUnit;
@@ -354,6 +355,12 @@ public final class CGludioDungeon {
             clearNpcs(r);
             if (r.started) MapCleaner.removeGroundItems(zone.map());
         } finally {
+            // A rejected key receipt leaves the lobby open for another attempt.
+            // Its NPC slots belong only to the map generation being released.
+            r.npcs.clear();
+            Arrays.fill(r.guards, null);
+            Arrays.fill(r.family, null);
+            r.crystal = r.boss = r.exitCircle = null;
             r.zone = null;
             r.mapId = 0;
         }
@@ -701,6 +708,5 @@ public final class CGludioDungeon {
                 if (npc.isDestroyed() && world.findObject(npc.getId()) == npc) world.leaveAndRemoveObject(npc);
             }
         }
-        r.npcs.clear();
     }
 }
