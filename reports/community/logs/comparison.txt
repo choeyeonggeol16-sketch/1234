@@ -1,0 +1,79 @@
+PASS before LogoutLiveCheck
+PASS after LogoutLiveCheck
+MATCH LogoutLiveCheck
+PASS before OfferLiveCheck
+PASS after OfferLiveCheck
+MATCH OfferLiveCheck
+PASS before GroupLiveCheck
+PASS after GroupLiveCheck
+MATCH GroupLiveCheck
+PASS before PledgeLiveCheck
+PASS after PledgeLiveCheck
+MATCH PledgeLiveCheck
+PASS before MarketLiveCheck
+PASS after MarketLiveCheck
+MATCH MarketLiveCheck
+PASS before FriendLiveCheck
+PASS after FriendLiveCheck
+MATCH FriendLiveCheck
+PASS before CapacityDbCheck
+PASS after CapacityDbCheck
+MATCH CapacityDbCheck
+PASS before OwnerDbCheck
+PASS after OwnerDbCheck
+MATCH OwnerDbCheck
+PASS before AccountDbCheck
+PASS after AccountDbCheck
+MATCH AccountDbCheck
+PASS before ItemDbCheck
+PASS after ItemDbCheck
+MATCH ItemDbCheck
+PASS before SaveDbCheck
+PASS after SaveDbCheck
+MATCH SaveDbCheck
+PASS all 11 comparisons
+PASS repeat 1 before LogoutLiveCheck
+PASS repeat 1 before OfferLiveCheck
+PASS repeat 1 before GroupLiveCheck
+OBSERVATION handovers=2000 medianAllocatedBytes=1424000
+PASS repeat 1 before PledgeLiveCheck
+OBSERVATION pledge members=128 online=2 scans=4096 allocatedBytes=2260992
+PASS repeat 1 before MarketLiveCheck
+OBSERVATION marketPage1Bytes=656
+OBSERVATION marketPage10Bytes=4168
+PASS repeat 1 before FriendLiveCheck
+OBSERVATION friend size=128 bytesPerSend=60376 includes fake socket
+PASS repeat 1 after LogoutLiveCheck
+PASS repeat 1 after OfferLiveCheck
+PASS repeat 1 after GroupLiveCheck
+OBSERVATION handovers=2000 medianAllocatedBytes=1184000
+PASS repeat 1 after PledgeLiveCheck
+OBSERVATION pledge members=128 online=2 scans=4096 allocatedBytes=163840
+PASS repeat 1 after MarketLiveCheck
+OBSERVATION marketPage1Bytes=352
+OBSERVATION marketPage10Bytes=1848
+PASS repeat 1 after FriendLiveCheck
+OBSERVATION friend size=128 bytesPerSend=4960 includes fake socket
+PASS repeat 2 before LogoutLiveCheck
+PASS repeat 2 before OfferLiveCheck
+PASS repeat 2 before GroupLiveCheck
+OBSERVATION handovers=2000 medianAllocatedBytes=1424000
+PASS repeat 2 before PledgeLiveCheck
+OBSERVATION pledge members=128 online=2 scans=4096 allocatedBytes=2260992
+PASS repeat 2 before MarketLiveCheck
+OBSERVATION marketPage1Bytes=656
+OBSERVATION marketPage10Bytes=4168
+PASS repeat 2 before FriendLiveCheck
+OBSERVATION friend size=128 bytesPerSend=60376 includes fake socket
+PASS repeat 2 after LogoutLiveCheck
+PASS repeat 2 after OfferLiveCheck
+PASS repeat 2 after GroupLiveCheck
+OBSERVATION handovers=2000 medianAllocatedBytes=1184000
+PASS repeat 2 after PledgeLiveCheck
+OBSERVATION pledge members=128 online=2 scans=4096 allocatedBytes=163840
+PASS repeat 2 after MarketLiveCheck
+OBSERVATION marketPage1Bytes=352
+OBSERVATION marketPage10Bytes=1848
+PASS repeat 2 after FriendLiveCheck
+OBSERVATION friend size=128 bytesPerSend=4960 includes fake socket
+PASS repeated JVMs 24

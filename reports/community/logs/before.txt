@@ -1,0 +1,68 @@
+== LogoutLiveCheck ==
+OBSERVATION twoQueuedEvents capturedUsers=2 capturedNames=0
+PASS Swing logout captures, ordinary removal, delayed rename and displayed count
+
+== OfferLiveCheck ==
+OBSERVATION unansweredExpiredOfferRetained=1
+PASS empty, live and expired offers, replacement during cleanup, session change
+
+== GroupLiveCheck ==
+PASS retiring replier detached from both players
+OBSERVATION directAdmission retainedInviter=1 retainedChatMember=1
+PASS already retired users refused and original chat members preserved
+PASS chat join order, duplicate suppression, kick, detached copy and dissolution
+OBSERVATION leaderChanges=20 distinctPlayerArrays=21 distinctMemberViews=21
+OBSERVATION handovers=2000 medianAllocatedBytes=1424000
+PASS leader-specific recruitment, immutable views, old snapshots and fresh rejoin slots
+
+== PledgeLiveCheck ==
+OBSERVATION pledge members=128 online=2 scans=4096 allocatedBytes=2260992
+PASS roster order, immutable audience history, independent arrays and sparse online snapshots
+PASS growing online count mid-scan, extra candidates, clan switch and offline transitions
+PASS logout during chat service, replacement session, member removal and roster re-add
+
+== MarketLiveCheck ==
+OBSERVATION marketPage1Bytes=656
+OBSERVATION marketPage10Bytes=4168
+PASS market pages=480 sha256=f37dccbc15447ffbd1c177642cfc978e31d7ab73a813e23f5760437706b85d94
+PASS market tie order, filter, page limits, caller isolation and closure
+
+== FriendLiveCheck ==
+OBSERVATION friend size=128 bytesPerSend=60376 includes fake socket
+PASS friend rename by ID, missing identity, stable snapshot, MS949 wire bytes, frame failures
+
+== CapacityDbCheck ==
+PASS 2044 ordinary, 4 independent, 2048 rejection, one terminal logout above cap
+PASS ordered 2041, terminal last, rejected callbacks 0, account and item owners 0
+
+== OwnerDbCheck ==
+OBSERVATION Bpredecessor=false additional=false earlyBlock=true resumed=1 retainedWaiters=false
+OBSERVATION Bpredecessor=false additional=true earlyBlock=true resumed=1 retainedWaiters=false
+OBSERVATION Bpredecessor=true additional=false earlyBlock=true resumed=1 retainedWaiters=false
+OBSERVATION Bpredecessor=true additional=true earlyBlock=true resumed=1 retainedWaiters=false
+PASS 8 owner quarantine scenarios, reverse-order isolation, extra resources and logout diagnostics
+OBSERVATION itemAtOwnerHead=true earlyBlock=false lateBlock=true resumed=1 retainedWaiters=false
+PASS worker completion with prior item save and quarantined shared resource
+
+== AccountDbCheck ==
+PASS 30000 account operations, duplicate and wrong owner checks, promotion, removal and empty reuse
+OBSERVATION characters=1 cycles=10000 allocated=0 samples=[0, 0, 0, 0, 0]
+OBSERVATION characters=2 cycles=10000 allocated=0 samples=[0, 0, 0, 0, 0]
+PASS single and overlapping account detach cycles
+
+== ItemDbCheck ==
+PASS warehouse rejects invalid rows and duplicate identities before publication
+OBSERVATION warehouseIds1Bytes=120
+OBSERVATION warehouseDuplicate1Bytes=952
+OBSERVATION warehouseIds64Bytes=616
+OBSERVATION warehouseDuplicate64Bytes=1448
+OBSERVATION warehouseIds512Bytes=4200
+OBSERVATION warehouseDuplicate512Bytes=5032
+PASS distinct IDs sharing a template, prior inventory, world identity and cleanup
+
+== SaveDbCheck ==
+OBSERVATION save index int slots pending=3 history=5 inventory=33
+PASS single pending item, transferred and unknown owners, independent release
+PASS 4096 pending rows, last-row release and full cleanup
+PASS capture queue rejection, deferred inventory, failed character save and retry
+PASS accepted captures drain on shutdown and late admissions are rejected
