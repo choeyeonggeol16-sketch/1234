@@ -1,0 +1,1 @@
+PASS javap -public 1642 public types and 20112 public members identical

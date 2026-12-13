@@ -1,0 +1,28 @@
+== before ==
+MEASURE skills=1 idle=152 burst=152 allocatedPer1000=0 samples=[0, 0, 0, 0, 0]
+MEASURE skills=16 idle=736 burst=736 allocatedPer1000=0 samples=[0, 0, 0, 0, 0]
+MEASURE skills=31 idle=736 burst=736 allocatedPer1000=0 samples=[0, 0, 0, 0, 0]
+MEASURE skills=32 idle=1408 burst=1408 allocatedPer1000=0 samples=[0, 0, 0, 0, 0]
+MEASURE skills=63 idle=1408 burst=1408 allocatedPer1000=0 samples=[0, 0, 0, 0, 0]
+MEASURE skills=64 idle=2752 burst=2752 allocatedPer1000=0 samples=[0, 0, 0, 0, 0]
+MEASURE skills=97 idle=2752 burst=2752 allocatedPer1000=0 samples=[0, 0, 0, 0, 0]
+PASS 7 queue sizes, 49000 fill-drain cycles, top skill, idle selection and queue reuse
+== prototype ==
+MEASURE skills=1 idle=152 burst=152 allocatedPer1000=0 samples=[0, 0, 0, 0, 0]
+MEASURE skills=16 idle=736 burst=736 allocatedPer1000=0 samples=[0, 0, 0, 0, 0]
+MEASURE skills=31 idle=736 burst=736 allocatedPer1000=0 samples=[0, 0, 0, 0, 0]
+MEASURE skills=32 idle=0 burst=0 allocatedPer1000=2928000 samples=[2928000, 2928000, 2928000, 2928000, 2928000]
+MEASURE skills=63 idle=0 burst=0 allocatedPer1000=2928000 samples=[2928000, 2928000, 2928000, 2928000, 2928000]
+MEASURE skills=64 idle=0 burst=0 allocatedPer1000=5680000 samples=[5680000, 5680000, 5680000, 5680000, 5680000]
+MEASURE skills=97 idle=0 burst=0 allocatedPer1000=5680000 samples=[5680000, 5680000, 5680000, 5680000, 5680000]
+PASS 7 queue sizes, 49000 fill-drain cycles, top skill, idle selection and queue reuse
+== after ==
+MEASURE skills=1 idle=152 burst=152 allocatedPer1000=0 samples=[0, 0, 0, 0, 0]
+MEASURE skills=16 idle=736 burst=736 allocatedPer1000=0 samples=[0, 0, 0, 0, 0]
+MEASURE skills=31 idle=736 burst=736 allocatedPer1000=0 samples=[0, 0, 0, 0, 0]
+MEASURE skills=32 idle=0 burst=1408 allocatedPer1000=0 samples=[0, 0, 0, 0, 0]
+MEASURE skills=63 idle=0 burst=1408 allocatedPer1000=0 samples=[0, 0, 0, 0, 0]
+MEASURE skills=64 idle=0 burst=2752 allocatedPer1000=0 samples=[0, 0, 0, 0, 0]
+MEASURE skills=97 idle=0 burst=2752 allocatedPer1000=0 samples=[0, 0, 0, 0, 0]
+PASS 7 queue sizes, 49000 fill-drain cycles, top skill, idle selection and queue reuse
+PASS cycle comparison

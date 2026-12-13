@@ -1,0 +1,53 @@
+PASS repeat 1 before CombatLifetimeCheck
+OBSERVATION callbacks=17 staleResults=17 oldAttacks=15
+PASS repeat 1 before ChaseLifetimeCheck
+OBSERVATION chase staleResults=8 injected=8 staleAttackCalls=3
+PASS repeat 1 before TimerLifetimeCheck
+OBSERVATION direct reset digested=3
+OBSERVATION direct reset retainedCorpse=true staleDelete=true
+PASS repeat 1 before InboxLifetimeCheck
+OBSERVATION prior-life effect applied=true
+OBSERVATION owner release escaped=true deferred=2 lostLeases=1
+OBSERVATION stop aborted=true pending=2 lostLeases=4 destroyedEffect=true
+PASS repeat 1 before IceLifetimeCheck
+OBSERVATION ice staleEntries=6 cases=6
+PASS repeat 1 after CombatLifetimeCheck
+OBSERVATION callbacks=17 staleResults=0 oldAttacks=0
+PASS repeat 1 after ChaseLifetimeCheck
+OBSERVATION chase staleResults=0 injected=8 staleAttackCalls=0
+PASS repeat 1 after TimerLifetimeCheck
+OBSERVATION direct reset digested=0
+OBSERVATION direct reset retainedCorpse=false staleDelete=false
+PASS repeat 1 after InboxLifetimeCheck
+OBSERVATION prior-life effect applied=false
+OBSERVATION owner release escaped=false deferred=0 lostLeases=0
+OBSERVATION stop aborted=false pending=0 lostLeases=0 destroyedEffect=false
+PASS repeat 1 after IceLifetimeCheck
+OBSERVATION ice staleEntries=0 cases=6
+PASS repeat 2 before CombatLifetimeCheck
+OBSERVATION callbacks=17 staleResults=17 oldAttacks=15
+PASS repeat 2 before ChaseLifetimeCheck
+OBSERVATION chase staleResults=8 injected=8 staleAttackCalls=3
+PASS repeat 2 before TimerLifetimeCheck
+OBSERVATION direct reset digested=3
+OBSERVATION direct reset retainedCorpse=true staleDelete=true
+PASS repeat 2 before InboxLifetimeCheck
+OBSERVATION prior-life effect applied=true
+OBSERVATION owner release escaped=true deferred=2 lostLeases=1
+OBSERVATION stop aborted=true pending=2 lostLeases=4 destroyedEffect=true
+PASS repeat 2 before IceLifetimeCheck
+OBSERVATION ice staleEntries=6 cases=6
+PASS repeat 2 after CombatLifetimeCheck
+OBSERVATION callbacks=17 staleResults=0 oldAttacks=0
+PASS repeat 2 after ChaseLifetimeCheck
+OBSERVATION chase staleResults=0 injected=8 staleAttackCalls=0
+PASS repeat 2 after TimerLifetimeCheck
+OBSERVATION direct reset digested=0
+OBSERVATION direct reset retainedCorpse=false staleDelete=false
+PASS repeat 2 after InboxLifetimeCheck
+OBSERVATION prior-life effect applied=false
+OBSERVATION owner release escaped=false deferred=0 lostLeases=0
+OBSERVATION stop aborted=false pending=0 lostLeases=0 destroyedEffect=false
+PASS repeat 2 after IceLifetimeCheck
+OBSERVATION ice staleEntries=0 cases=6
+PASS repeated JVMs 20

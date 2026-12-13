@@ -1,0 +1,11 @@
+02f34ee / parallel regression / CacheOwnershipTest
+Picked up JAVA_TOOL_OPTIONS: -XX:TieredStopAtLevel=1
+Exception in thread "main" java.util.concurrent.RejectedExecutionException: CacheD DB request backlog is full
+	at l1j.server.server.storage.CacheD.checkDbJobCapacity(CacheD.java:1408)
+	at l1j.server.server.storage.CacheD.submitDbJobInternal(CacheD.java:1382)
+	at l1j.server.server.storage.CacheD.submitDbJobInternal(CacheD.java:1365)
+	at l1j.server.server.storage.CacheD.submitDbJobInternal(CacheD.java:1345)
+	at l1j.server.server.storage.CacheD.submitDbJobInternal(CacheD.java:1340)
+	at l1j.server.server.storage.CacheD.submitDbJobOrdered(CacheD.java:1224)
+	at l1j.server.server.storage.CacheD.submitDbJobOrdered(CacheD.java:1220)
+	at l1j.server.server.storage.CacheOwnershipTest.main(CacheOwnershipTest.java:33)

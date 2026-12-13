@@ -1,0 +1,8 @@
+== before ==
+OBSERVATION previous-life grant calls=4
+PASS four queued NPC grant types, fresh entries and both owner removal modes
+== after ==
+OBSERVATION previous-life grant calls=0
+PASS four queued NPC grant types, fresh entries and both owner removal modes
+OBSERVATION pet handoff predicate SET=true REPLACE=false
+PASS owner grant comparison
