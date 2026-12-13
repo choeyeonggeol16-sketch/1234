@@ -1,0 +1,19 @@
+== before l1j.server.server.model.NeighborWorldCheck callbacks ==
+nested CEffect levels=11 callbacks=44 failure=none stack=clean
+nested CEffect levels=8 callbacks=8 failure=IllegalStateException stack=clean
+nested CEffect levels=7 callbacks=7 failure=AssertionError stack=clean
+nested CEffect levels=11 callbacks=44 failure=none stack=clean
+PASS callbacks
+== after l1j.server.server.model.NeighborWorldCheck callbacks ==
+nested CEffect levels=11 callbacks=44 failure=none stack=clean
+nested CEffect levels=8 callbacks=8 failure=IllegalStateException stack=clean
+nested CEffect levels=7 callbacks=7 failure=AssertionError stack=clean
+nested CEffect levels=11 callbacks=44 failure=none stack=clean
+PASS callbacks
+== before l1j.server.server.model.NeighborWorldCheck presence ==
+membership cases=38790 trigger=299 waiting=19051 inactive=19440 digest=2272673039062267352
+PASS presence
+== after l1j.server.server.model.NeighborWorldCheck presence ==
+membership cases=38790 trigger=299 waiting=19051 inactive=19440 digest=2272673039062267352
+PASS presence
+PASS completed world

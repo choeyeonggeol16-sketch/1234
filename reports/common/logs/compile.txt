@@ -1,0 +1,2 @@
+PASS compiled 8 checks and isolated the socket and spawn fixtures
+PASS completed compile

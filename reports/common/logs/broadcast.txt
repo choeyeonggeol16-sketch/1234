@@ -1,0 +1,169 @@
+== before l1j.server.server.model.BroadcastCheck ==
+PASS delivery, six radii, filters, stale recipient, raw + large, self-first, 9 repeated nested sends
+PASS injected encoder and FIFO errors, single freeze, recovery and pooled release
+PASS reentrant nested sends, self precedes viewer snapshot, scratch LIFO reuse
+PASS nested first=513 last=1, peak cleanup, both policies
+PASS 8/128/512/513/2050 viewers, lookup order, 512 retention boundary
+ALLOC route=written viewers=8 sends=8 rounds=12000 B/op=224.0
+ALLOC route=neighbor50 viewers=8 sends=8 rounds=12000 B/op=224.0
+ALLOC route=self viewers=8 sends=9 rounds=12000 B/op=224.0
+ALLOC route=nested viewers=8 sends=64 rounds=2812 B/op=864.0
+ALLOC route=nestedOptional viewers=8 sends=64 rounds=2812 B/op=296.0
+ALLOC route=written viewers=128 sends=128 rounds=1406 B/op=2216.0
+ALLOC route=neighbor50 viewers=128 sends=128 rounds=1406 B/op=2216.0
+ALLOC route=self viewers=128 sends=129 rounds=1395 B/op=2216.0
+ALLOC route=nested viewers=128 sends=16384 rounds=10 B/op=267432.0
+ALLOC route=nestedOptional viewers=128 sends=16384 rounds=10 B/op=2768.0
+ALLOC route=written viewers=512 sends=512 rounds=351 B/op=6904.0
+ALLOC route=neighbor50 viewers=512 sends=512 rounds=351 B/op=6904.0
+ALLOC route=self viewers=512 sends=513 rounds=350 B/op=6904.0
+ALLOC route=nested viewers=512 sends=262144 rounds=3 B/op=3468024.0
+ALLOC route=nestedOptional viewers=512 sends=262144 rounds=3 B/op=8992.0
+ALLOC route=written viewers=513 sends=513 rounds=350 B/op=6904.0
+ALLOC route=neighbor50 viewers=513 sends=513 rounds=350 B/op=6904.0
+ALLOC route=self viewers=513 sends=514 rounds=350 B/op=6904.0
+ALLOC route=written viewers=2050 sends=2050 rounds=87 B/op=71696.0
+ALLOC route=neighbor50 viewers=2050 sends=2050 rounds=87 B/op=71696.0
+ALLOC route=self viewers=2050 sends=2051 rounds=87 B/op=71696.0
+PASS broadcast checks
+== after l1j.server.server.model.BroadcastCheck ==
+PASS delivery, six radii, filters, stale recipient, raw + large, self-first, 9 repeated nested sends
+PASS injected encoder and FIFO errors, single freeze, recovery and pooled release
+PASS reentrant nested sends, self precedes viewer snapshot, scratch LIFO reuse
+PASS nested first=513 last=1, peak cleanup, both policies
+PASS 8/128/512/513/2050 viewers, lookup order, 512 retention boundary
+ALLOC route=written viewers=8 sends=8 rounds=12000 B/op=144.0
+ALLOC route=neighbor50 viewers=8 sends=8 rounds=12000 B/op=144.0
+ALLOC route=self viewers=8 sends=9 rounds=12000 B/op=144.0
+ALLOC route=nested viewers=8 sends=64 rounds=2812 B/op=144.0
+ALLOC route=nestedOptional viewers=8 sends=64 rounds=2812 B/op=144.0
+ALLOC route=written viewers=128 sends=128 rounds=1406 B/op=144.0
+ALLOC route=neighbor50 viewers=128 sends=128 rounds=1406 B/op=144.0
+ALLOC route=self viewers=128 sends=129 rounds=1395 B/op=144.0
+ALLOC route=nested viewers=128 sends=16384 rounds=10 B/op=144.0
+ALLOC route=nestedOptional viewers=128 sends=16384 rounds=10 B/op=144.0
+ALLOC route=written viewers=512 sends=512 rounds=351 B/op=144.0
+ALLOC route=neighbor50 viewers=512 sends=512 rounds=351 B/op=144.0
+ALLOC route=self viewers=512 sends=513 rounds=350 B/op=144.0
+ALLOC route=nested viewers=512 sends=262144 rounds=3 B/op=144.0
+ALLOC route=nestedOptional viewers=512 sends=262144 rounds=3 B/op=144.0
+ALLOC route=written viewers=513 sends=513 rounds=350 B/op=6904.0
+ALLOC route=neighbor50 viewers=513 sends=513 rounds=350 B/op=6904.0
+ALLOC route=self viewers=513 sends=514 rounds=350 B/op=6904.0
+ALLOC route=written viewers=2050 sends=2050 rounds=87 B/op=71696.0
+ALLOC route=neighbor50 viewers=2050 sends=2050 rounds=87 B/op=71696.0
+ALLOC route=self viewers=2050 sends=2051 rounds=87 B/op=71696.0
+PASS broadcast checks
+== after l1j.server.server.model.BroadcastCheck ==
+PASS delivery, six radii, filters, stale recipient, raw + large, self-first, 9 repeated nested sends
+PASS injected encoder and FIFO errors, single freeze, recovery and pooled release
+PASS reentrant nested sends, self precedes viewer snapshot, scratch LIFO reuse
+PASS nested first=513 last=1, peak cleanup, both policies
+PASS 8/128/512/513/2050 viewers, lookup order, 512 retention boundary
+ALLOC route=written viewers=8 sends=8 rounds=12000 B/op=144.0
+ALLOC route=neighbor50 viewers=8 sends=8 rounds=12000 B/op=144.0
+ALLOC route=self viewers=8 sends=9 rounds=12000 B/op=144.0
+ALLOC route=nested viewers=8 sends=64 rounds=2812 B/op=144.0
+ALLOC route=nestedOptional viewers=8 sends=64 rounds=2812 B/op=144.0
+ALLOC route=written viewers=128 sends=128 rounds=1406 B/op=144.0
+ALLOC route=neighbor50 viewers=128 sends=128 rounds=1406 B/op=144.0
+ALLOC route=self viewers=128 sends=129 rounds=1395 B/op=144.0
+ALLOC route=nested viewers=128 sends=16384 rounds=10 B/op=144.0
+ALLOC route=nestedOptional viewers=128 sends=16384 rounds=10 B/op=144.0
+ALLOC route=written viewers=512 sends=512 rounds=351 B/op=144.0
+ALLOC route=neighbor50 viewers=512 sends=512 rounds=351 B/op=144.0
+ALLOC route=self viewers=512 sends=513 rounds=350 B/op=144.0
+ALLOC route=nested viewers=512 sends=262144 rounds=3 B/op=144.0
+ALLOC route=nestedOptional viewers=512 sends=262144 rounds=3 B/op=144.0
+ALLOC route=written viewers=513 sends=513 rounds=350 B/op=6904.0
+ALLOC route=neighbor50 viewers=513 sends=513 rounds=350 B/op=6904.0
+ALLOC route=self viewers=513 sends=514 rounds=350 B/op=6904.0
+ALLOC route=written viewers=2050 sends=2050 rounds=87 B/op=71696.0
+ALLOC route=neighbor50 viewers=2050 sends=2050 rounds=87 B/op=71696.0
+ALLOC route=self viewers=2050 sends=2051 rounds=87 B/op=71696.0
+PASS broadcast checks
+== before l1j.server.server.model.BroadcastCheck ==
+PASS delivery, six radii, filters, stale recipient, raw + large, self-first, 9 repeated nested sends
+PASS injected encoder and FIFO errors, single freeze, recovery and pooled release
+PASS reentrant nested sends, self precedes viewer snapshot, scratch LIFO reuse
+PASS nested first=513 last=1, peak cleanup, both policies
+PASS 8/128/512/513/2050 viewers, lookup order, 512 retention boundary
+ALLOC route=written viewers=8 sends=8 rounds=12000 B/op=224.0
+ALLOC route=neighbor50 viewers=8 sends=8 rounds=12000 B/op=224.0
+ALLOC route=self viewers=8 sends=9 rounds=12000 B/op=224.0
+ALLOC route=nested viewers=8 sends=64 rounds=2812 B/op=864.0
+ALLOC route=nestedOptional viewers=8 sends=64 rounds=2812 B/op=296.0
+ALLOC route=written viewers=128 sends=128 rounds=1406 B/op=2216.0
+ALLOC route=neighbor50 viewers=128 sends=128 rounds=1406 B/op=2216.0
+ALLOC route=self viewers=128 sends=129 rounds=1395 B/op=2216.0
+ALLOC route=nested viewers=128 sends=16384 rounds=10 B/op=267432.0
+ALLOC route=nestedOptional viewers=128 sends=16384 rounds=10 B/op=2768.0
+ALLOC route=written viewers=512 sends=512 rounds=351 B/op=6904.0
+ALLOC route=neighbor50 viewers=512 sends=512 rounds=351 B/op=6904.0
+ALLOC route=self viewers=512 sends=513 rounds=350 B/op=6904.0
+ALLOC route=nested viewers=512 sends=262144 rounds=3 B/op=3468024.0
+ALLOC route=nestedOptional viewers=512 sends=262144 rounds=3 B/op=8992.0
+ALLOC route=written viewers=513 sends=513 rounds=350 B/op=6904.0
+ALLOC route=neighbor50 viewers=513 sends=513 rounds=350 B/op=6904.0
+ALLOC route=self viewers=513 sends=514 rounds=350 B/op=6904.0
+ALLOC route=written viewers=2050 sends=2050 rounds=87 B/op=71696.0
+ALLOC route=neighbor50 viewers=2050 sends=2050 rounds=87 B/op=71696.0
+ALLOC route=self viewers=2050 sends=2051 rounds=87 B/op=71696.0
+PASS broadcast checks
+== before l1j.server.server.model.BroadcastCheck ==
+PASS delivery, six radii, filters, stale recipient, raw + large, self-first, 9 repeated nested sends
+PASS injected encoder and FIFO errors, single freeze, recovery and pooled release
+PASS reentrant nested sends, self precedes viewer snapshot, scratch LIFO reuse
+PASS nested first=513 last=1, peak cleanup, both policies
+PASS 8/128/512/513/2050 viewers, lookup order, 512 retention boundary
+ALLOC route=written viewers=8 sends=8 rounds=12000 B/op=224.0
+ALLOC route=neighbor50 viewers=8 sends=8 rounds=12000 B/op=224.0
+ALLOC route=self viewers=8 sends=9 rounds=12000 B/op=224.0
+ALLOC route=nested viewers=8 sends=64 rounds=2812 B/op=864.0
+ALLOC route=nestedOptional viewers=8 sends=64 rounds=2812 B/op=296.0
+ALLOC route=written viewers=128 sends=128 rounds=1406 B/op=2216.0
+ALLOC route=neighbor50 viewers=128 sends=128 rounds=1406 B/op=2216.0
+ALLOC route=self viewers=128 sends=129 rounds=1395 B/op=2216.0
+ALLOC route=nested viewers=128 sends=16384 rounds=10 B/op=267432.0
+ALLOC route=nestedOptional viewers=128 sends=16384 rounds=10 B/op=2768.0
+ALLOC route=written viewers=512 sends=512 rounds=351 B/op=6904.0
+ALLOC route=neighbor50 viewers=512 sends=512 rounds=351 B/op=6904.0
+ALLOC route=self viewers=512 sends=513 rounds=350 B/op=6904.0
+ALLOC route=nested viewers=512 sends=262144 rounds=3 B/op=3468024.0
+ALLOC route=nestedOptional viewers=512 sends=262144 rounds=3 B/op=8992.0
+ALLOC route=written viewers=513 sends=513 rounds=350 B/op=6904.0
+ALLOC route=neighbor50 viewers=513 sends=513 rounds=350 B/op=6904.0
+ALLOC route=self viewers=513 sends=514 rounds=350 B/op=6904.0
+ALLOC route=written viewers=2050 sends=2050 rounds=87 B/op=71696.0
+ALLOC route=neighbor50 viewers=2050 sends=2050 rounds=87 B/op=71696.0
+ALLOC route=self viewers=2050 sends=2051 rounds=87 B/op=71696.0
+PASS broadcast checks
+== after l1j.server.server.model.BroadcastCheck ==
+PASS delivery, six radii, filters, stale recipient, raw + large, self-first, 9 repeated nested sends
+PASS injected encoder and FIFO errors, single freeze, recovery and pooled release
+PASS reentrant nested sends, self precedes viewer snapshot, scratch LIFO reuse
+PASS nested first=513 last=1, peak cleanup, both policies
+PASS 8/128/512/513/2050 viewers, lookup order, 512 retention boundary
+ALLOC route=written viewers=8 sends=8 rounds=12000 B/op=144.0
+ALLOC route=neighbor50 viewers=8 sends=8 rounds=12000 B/op=144.0
+ALLOC route=self viewers=8 sends=9 rounds=12000 B/op=144.0
+ALLOC route=nested viewers=8 sends=64 rounds=2812 B/op=144.0
+ALLOC route=nestedOptional viewers=8 sends=64 rounds=2812 B/op=144.0
+ALLOC route=written viewers=128 sends=128 rounds=1406 B/op=144.0
+ALLOC route=neighbor50 viewers=128 sends=128 rounds=1406 B/op=144.0
+ALLOC route=self viewers=128 sends=129 rounds=1395 B/op=144.0
+ALLOC route=nested viewers=128 sends=16384 rounds=10 B/op=144.0
+ALLOC route=nestedOptional viewers=128 sends=16384 rounds=10 B/op=144.0
+ALLOC route=written viewers=512 sends=512 rounds=351 B/op=144.0
+ALLOC route=neighbor50 viewers=512 sends=512 rounds=351 B/op=144.0
+ALLOC route=self viewers=512 sends=513 rounds=350 B/op=144.0
+ALLOC route=nested viewers=512 sends=262144 rounds=3 B/op=144.0
+ALLOC route=nestedOptional viewers=512 sends=262144 rounds=3 B/op=144.0
+ALLOC route=written viewers=513 sends=513 rounds=350 B/op=6904.0
+ALLOC route=neighbor50 viewers=513 sends=513 rounds=350 B/op=6904.0
+ALLOC route=self viewers=513 sends=514 rounds=350 B/op=6904.0
+ALLOC route=written viewers=2050 sends=2050 rounds=87 B/op=71696.0
+ALLOC route=neighbor50 viewers=2050 sends=2050 rounds=87 B/op=71696.0
+ALLOC route=self viewers=2050 sends=2051 rounds=87 B/op=71696.0
+PASS broadcast checks
+PASS completed broadcast

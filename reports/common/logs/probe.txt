@@ -1,0 +1,46 @@
+== before l1j.server.server.model.NpcMoveProbe 11 ==
+WORLD borrowVisiblePlayerFast vs borrowMoveBroadcastPlayers, both released
+PASS exact identity/order empty, unpublished, map transition, terrain generation, 512 moves
+empty           n=   0 fast= true ns/op=   565.7 ->    649.9 pairedMedianRatio= 1.28 B/op=    0.0 ->     0.0 loops=60000 pairs=11
+single          n=   1 fast= true ns/op=   973.6 ->    974.4 pairedMedianRatio= 1.00 B/op=    0.0 ->     0.0 loops=50000 pairs=11
+few             n=   6 fast= true ns/op=  1027.3 ->    850.8 pairedMedianRatio= 0.84 B/op=    0.0 ->     0.0 loops=40000 pairs=11
+few-clustered   n=   6 fast= true ns/op=   758.0 ->    761.5 pairedMedianRatio= 1.00 B/op=    0.0 ->     0.0 loops=40000 pairs=11
+normal          n=  32 fast= true ns/op=  1370.9 ->   1354.5 pairedMedianRatio= 1.04 B/op=    0.0 ->     0.0 loops=20000 pairs=11
+dense           n= 160 fast= true ns/op=  4279.3 ->   4771.9 pairedMedianRatio= 1.16 B/op=    0.0 ->     0.0 loops=7000 pairs=11
+threshold       n= 512 fast= true ns/op=  7947.6 ->  11189.9 pairedMedianRatio= 1.42 B/op=    0.0 ->     0.0 loops=2600 pairs=11
+heavy           n= 600 fast= true ns/op= 15790.8 ->  18125.7 pairedMedianRatio= 1.03 B/op= 7395.9 ->     4.1 loops=1800 pairs=11
+limit           n=1024 fast= true ns/op= 38846.6 ->  28748.3 pairedMedianRatio= 0.75 B/op=16549.6 ->    18.4 loops=900 pairs=11
+over-all        n=1025 fast=false ns/op= 31128.2 ->  52946.3 pairedMedianRatio= 2.12 B/op=16568.0 -> 16568.0 loops=850 pairs=11
+over-cell       n=1025 fast=false ns/op= 21998.4 ->  26143.5 pairedMedianRatio= 1.20 B/op=16568.0 -> 16568.0 loops=850 pairs=11
+PASS recipient counts, order, 1024/1025 boundary, both fallback paths
+== before l1j.server.server.model.NpcMoveProbe 11 ==
+WORLD borrowVisiblePlayerFast vs borrowMoveBroadcastPlayers, both released
+PASS exact identity/order empty, unpublished, map transition, terrain generation, 512 moves
+empty           n=   0 fast= true ns/op=   430.1 ->    717.9 pairedMedianRatio= 1.46 B/op=    0.0 ->     0.0 loops=60000 pairs=11
+single          n=   1 fast= true ns/op=   600.4 ->    791.3 pairedMedianRatio= 1.40 B/op=    0.0 ->     0.0 loops=50000 pairs=11
+few             n=   6 fast= true ns/op=   919.3 ->   1053.8 pairedMedianRatio= 1.17 B/op=    0.0 ->     0.0 loops=40000 pairs=11
+few-clustered   n=   6 fast= true ns/op=   581.8 ->    636.7 pairedMedianRatio= 1.01 B/op=    0.0 ->     0.0 loops=40000 pairs=11
+normal          n=  32 fast= true ns/op=  1104.2 ->   1242.8 pairedMedianRatio= 1.14 B/op=    0.0 ->     0.0 loops=20000 pairs=11
+dense           n= 160 fast= true ns/op=  3226.5 ->   4757.0 pairedMedianRatio= 1.36 B/op=    0.0 ->     0.0 loops=7000 pairs=11
+threshold       n= 512 fast= true ns/op=  9654.8 ->  13487.8 pairedMedianRatio= 1.40 B/op=    0.0 ->     0.0 loops=2600 pairs=11
+heavy           n= 600 fast= true ns/op= 14364.4 ->  12311.1 pairedMedianRatio= 0.87 B/op= 7395.9 ->     4.1 loops=1800 pairs=11
+limit           n=1024 fast= true ns/op= 28718.5 ->  20269.1 pairedMedianRatio= 0.72 B/op=16549.6 ->    18.4 loops=900 pairs=11
+over-all        n=1025 fast=false ns/op= 18054.5 ->  38322.6 pairedMedianRatio= 2.10 B/op=16568.0 -> 16568.0 loops=850 pairs=11
+over-cell       n=1025 fast=false ns/op= 21552.6 ->  22961.9 pairedMedianRatio= 1.07 B/op=16568.0 -> 16568.0 loops=850 pairs=11
+PASS recipient counts, order, 1024/1025 boundary, both fallback paths
+== before l1j.server.server.model.NpcMoveProbe 9 raw ==
+REUSED public canonical vs snapshot+fallback, identical 1100-capacity list
+PASS exact identity/order empty, unpublished, map transition, terrain generation, 512 moves
+empty           n=   0 fast= true ns/op=   373.3 ->    651.9 pairedMedianRatio= 1.53 B/op=    0.0 ->     0.0 loops=60000 pairs=9
+single          n=   1 fast= true ns/op=   496.5 ->    548.0 pairedMedianRatio= 1.11 B/op=    0.0 ->     0.0 loops=50000 pairs=9
+few             n=   6 fast= true ns/op=   739.5 ->    650.2 pairedMedianRatio= 0.82 B/op=    0.0 ->     0.0 loops=40000 pairs=9
+few-clustered   n=   6 fast= true ns/op=   554.0 ->    592.4 pairedMedianRatio= 1.08 B/op=    0.0 ->     0.0 loops=40000 pairs=9
+normal          n=  32 fast= true ns/op=  1335.3 ->   2085.3 pairedMedianRatio= 1.22 B/op=    0.0 ->     0.0 loops=20000 pairs=9
+dense           n= 160 fast= true ns/op=  3629.9 ->   5850.7 pairedMedianRatio= 1.21 B/op=    0.0 ->     0.0 loops=7000 pairs=9
+threshold       n= 512 fast= true ns/op=  8998.4 ->  11974.7 pairedMedianRatio= 1.47 B/op=    0.0 ->     0.0 loops=2600 pairs=9
+heavy           n= 600 fast= true ns/op=  8194.1 ->  11763.4 pairedMedianRatio= 1.29 B/op=    0.0 ->     0.0 loops=1800 pairs=9
+limit           n=1024 fast= true ns/op= 19654.8 ->  28510.1 pairedMedianRatio= 1.43 B/op=    0.0 ->     0.0 loops=900 pairs=9
+over-all        n=1025 fast=false ns/op= 18060.0 ->  46242.3 pairedMedianRatio= 2.07 B/op=    0.0 ->     0.0 loops=850 pairs=9
+over-cell       n=1025 fast=false ns/op= 22603.3 ->  23146.7 pairedMedianRatio= 1.06 B/op=    0.0 ->     0.0 loops=850 pairs=9
+PASS recipient counts, order, 1024/1025 boundary, both fallback paths
+PASS completed probe

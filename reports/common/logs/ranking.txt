@@ -1,0 +1,5 @@
+original test before c64c4740825b1691bcb39d569234c866869283025081cf14d1c5917b624efae2
+original test after c64c4740825b1691bcb39d569234c866869283025081cf14d1c5917b624efae2
+GMT-13 calendar probe before c64c4740825b1691bcb39d569234c866869283025081cf14d1c5917b624efae2
+GMT-13 calendar probe after c64c4740825b1691bcb39d569234c866869283025081cf14d1c5917b624efae2
+PASS 75 frames under original and shifted test zones, both source versions

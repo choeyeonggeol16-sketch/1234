@@ -1,0 +1,55 @@
+== before InventorySaveCheck before ==
+OBSERVATION final-save prior=11 unknown=1 transferred=1 tail=1 tail_attempts=0 log_records=1
+PASS periodic owner filtering, SQL 15/1/1/18
+OBSERVATION first_failure_preserved=yes tail=1 tail_attempts=0 log_records=0
+PASS fatal propagation
+OBSERVATION stale_session_rejected=yes moved_during_capture=156 remaining=157
+OBSERVATION CacheD_monitor_blocked=yes buyer_count=158 seller_tail=159
+OBSERVATION quitGame prior=151 unknown=1 transferred=1 tail=1 failure_logs=2
+PASS isolated CacheD workers drained before
+== after InventorySaveCheck after ==
+OBSERVATION final-save prior=11 unknown=1 transferred=1 tail=14 tail_attempts=1 log_records=0
+PASS periodic owner filtering, SQL 15/1/1/18
+OBSERVATION first_failure_preserved=yes tail=148 tail_attempts=1 log_records=0
+PASS fatal propagation
+OBSERVATION stale_session_rejected=yes moved_during_capture=1 remaining=157
+OBSERVATION CacheD_monitor_blocked=yes buyer_count=1 seller_tail=159
+OBSERVATION quitGame prior=151 unknown=1 transferred=1 tail=154 failure_logs=1
+PASS isolated CacheD workers drained after
+== after InventorySaveCheck after ==
+OBSERVATION final-save prior=11 unknown=1 transferred=1 tail=14 tail_attempts=1 log_records=0
+PASS periodic owner filtering, SQL 15/1/1/18
+OBSERVATION first_failure_preserved=yes tail=148 tail_attempts=1 log_records=0
+PASS fatal propagation
+OBSERVATION stale_session_rejected=yes moved_during_capture=1 remaining=157
+OBSERVATION CacheD_monitor_blocked=yes buyer_count=1 seller_tail=159
+OBSERVATION quitGame prior=151 unknown=1 transferred=1 tail=154 failure_logs=1
+PASS isolated CacheD workers drained after
+== before InventorySaveCheck before ==
+OBSERVATION final-save prior=11 unknown=1 transferred=1 tail=1 tail_attempts=0 log_records=1
+PASS periodic owner filtering, SQL 15/1/1/18
+OBSERVATION first_failure_preserved=yes tail=1 tail_attempts=0 log_records=0
+PASS fatal propagation
+OBSERVATION stale_session_rejected=yes moved_during_capture=156 remaining=157
+OBSERVATION CacheD_monitor_blocked=yes buyer_count=158 seller_tail=159
+OBSERVATION quitGame prior=151 unknown=1 transferred=1 tail=1 failure_logs=2
+PASS isolated CacheD workers drained before
+== before InventorySaveCheck before ==
+OBSERVATION final-save prior=11 unknown=1 transferred=1 tail=1 tail_attempts=0 log_records=1
+PASS periodic owner filtering, SQL 15/1/1/18
+OBSERVATION first_failure_preserved=yes tail=1 tail_attempts=0 log_records=0
+PASS fatal propagation
+OBSERVATION stale_session_rejected=yes moved_during_capture=156 remaining=157
+OBSERVATION CacheD_monitor_blocked=yes buyer_count=158 seller_tail=159
+OBSERVATION quitGame prior=151 unknown=1 transferred=1 tail=1 failure_logs=2
+PASS isolated CacheD workers drained before
+== after InventorySaveCheck after ==
+OBSERVATION final-save prior=11 unknown=1 transferred=1 tail=14 tail_attempts=1 log_records=0
+PASS periodic owner filtering, SQL 15/1/1/18
+OBSERVATION first_failure_preserved=yes tail=148 tail_attempts=1 log_records=0
+PASS fatal propagation
+OBSERVATION stale_session_rejected=yes moved_during_capture=1 remaining=157
+OBSERVATION CacheD_monitor_blocked=yes buyer_count=1 seller_tail=159
+OBSERVATION quitGame prior=151 unknown=1 transferred=1 tail=154 failure_logs=1
+PASS isolated CacheD workers drained after
+PASS completed storage

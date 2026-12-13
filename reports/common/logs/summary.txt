@@ -1,0 +1,29 @@
+PASS isolated checks across 25 JVMs
+viewers route sends rounds before_B/op after_B/op percent_reduction
+8 neighbor50 8 12000 224.0 144.0 35.7143
+8 nested 64 2812 864.0 144.0 83.3333
+8 nestedOptional 64 2812 296.0 144.0 51.3514
+8 self 9 12000 224.0 144.0 35.7143
+8 written 8 12000 224.0 144.0 35.7143
+128 neighbor50 128 1406 2216.0 144.0 93.5018
+128 nested 16384 10 267432.0 144.0 99.9462
+128 nestedOptional 16384 10 2768.0 144.0 94.7977
+128 self 129 1395 2216.0 144.0 93.5018
+128 written 128 1406 2216.0 144.0 93.5018
+512 neighbor50 512 351 6904.0 144.0 97.9143
+512 nested 262144 3 3468024.0 144.0 99.9958
+512 nestedOptional 262144 3 8992.0 144.0 98.3986
+512 self 513 350 6904.0 144.0 97.9143
+512 written 512 351 6904.0 144.0 97.9143
+513 neighbor50 513 350 6904.0 6904.0 0.0
+513 self 514 350 6904.0 6904.0 0.0
+513 written 513 350 6904.0 6904.0 0.0
+2050 neighbor50 2050 87 71696.0 71696.0 0.0
+2050 self 2051 87 71696.0 71696.0 0.0
+2050 written 2050 87 71696.0 71696.0 0.0
+PASS 21 paired broadcast conditions, matching delivery and iteration counts, medians over 3 runs
+PASS consistent inventory observations in 3 runs before
+PASS consistent inventory observations in 3 runs after
+PASS identical output NeighborWorldCheck
+PASS identical output PlayerIndexCheck
+PASS identical output NpcDeleteReentry

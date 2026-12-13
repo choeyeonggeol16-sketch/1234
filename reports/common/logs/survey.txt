@@ -1,0 +1,45 @@
+PASS 1696 Java files in each tree, 35 changed
+group files changed
+character 233 3
+instances 39 8
+inventory 38 1
+item 341 5
+model-other 114 3
+network 334 5
+npc 82 5
+other 149 1
+protocol 139 0
+storage 12 1
+tables 40 1
+ui 9 0
+world 166 2
+qualified_call before after
+GetNeighborUsers 0 29
+GetRecognizeUsers 0 12
+borrowMoveBroadcastPlayers 1 1
+borrowVisiblePlayerFast 23 22
+getRecognizePlayer 18 5
+getVisiblePlayer 40 12
+getVisiblePlayerFast 13 2
+owned list calls before 71 in 42 files
+owned list calls after 19 in 14 files
+remaining qualified owned-list calls
+l1j/server/server/BuilderCmdHandler.java 1245 getVisiblePlayer
+l1j/server/server/BuilderCmdHandler.java 3688 getVisiblePlayer
+l1j/server/server/BuilderCmdHandler.java 4398 getVisiblePlayer
+l1j/server/server/BuilderCmdHandler.java 6143 getVisiblePlayer
+l1j/server/server/model/Instance/User.java 1911 getRecognizePlayer
+l1j/server/server/model/character/combat/arena/dogfight/instance/CDogFightFighter.java 228 getRecognizePlayer
+l1j/server/server/model/character/effect/action/realize/OnEffectThread.java 155 getVisiblePlayer
+l1j/server/server/model/character/skill/CBuffUtil.java 188 getRecognizePlayer
+l1j/server/server/model/npc/teleport/CTeleporter.java 435 getVisiblePlayer
+l1j/server/server/model/npc/teleport/CTeleporter.java 454 getVisiblePlayer
+l1j/server/server/model/world/event/bugrace/CBugRace.java 477 getVisiblePlayerFast
+l1j/server/server/model/world/instance/dungeon/orim/OrimController.java 625 getVisiblePlayer
+l1j/server/server/model/world/instance/dungeon/tower/bosscontroller/CDominanceSpawn.java 99 getVisiblePlayer
+l1j/server/server/model/world/instance/dungeon/tower/bosscontroller/DominanceFloorLv11.java 263 getVisiblePlayer
+l1j/server/server/model/world/instance/raid/util/CRaidPoison.java 42 getRecognizePlayer
+l1j/server/server/model/world/instance/shared/CLiftGate.java 176 getVisiblePlayer
+l1j/server/server/model/world/instance/shared/CLiftGate.java 207 getVisiblePlayer
+l1j/server/server/model/world/trap/CTrap.java 63 getRecognizePlayer
+l1j/server/server/packets/Protocol/MainServer/PlaySupport/PlaySupport2019.java 262 getVisiblePlayerFast

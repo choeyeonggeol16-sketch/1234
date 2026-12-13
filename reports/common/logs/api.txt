@@ -1,0 +1,14 @@
+PASS javap -public retained 1649 public types and 20173 members
+Added 1 public types and 11 public members
++ public final class l1j.server.server.model.CWorld$CNeighborUsers implements java.lang.AutoCloseable {
++ public class l1j.server.server.model.inventory.CUserInventory extends l1j.server.server.model.inventory.CInventory { public void SendSaveItemInfo();
++ public final class l1j.server.server.model.CWorld { public l1j.server.server.model.CWorld$CNeighborUsers GetNeighborUsers();
++ public final class l1j.server.server.model.CWorld { public l1j.server.server.model.CWorld$CNeighborUsers GetNeighborUsers(l1j.server.server.model.CWorldObject, int);
++ public final class l1j.server.server.model.CWorld { public l1j.server.server.model.CWorld$CNeighborUsers GetRecognizeUsers(l1j.server.server.model.CWorldObject);
++ public final class l1j.server.server.model.CWorld$CNeighborUsers implements java.lang.AutoCloseable { public int size();
++ public final class l1j.server.server.model.CWorld$CNeighborUsers implements java.lang.AutoCloseable { public l1j.server.server.model.Instance.User get(int);
++ public final class l1j.server.server.model.CWorld$CNeighborUsers implements java.lang.AutoCloseable { public void Collect(l1j.server.server.model.CWorldObject, int);
++ public final class l1j.server.server.model.CWorld$CNeighborUsers implements java.lang.AutoCloseable { public void close();
++ public final class l1j.server.server.model.network.core.broadcast.CSharedBroadcast { public static void BroadcastToNeighbor(l1j.server.server.model.CWorldObject, int, l1j.server.server.model.network.core.broadcast.CSharedBroadcast$NativeWireWriter);
++ public final class l1j.server.server.model.npc.ai.CDesirePQ { public l1j.server.server.model.CCreature GetTopDesire(l1j.server.server.model.Instance.CMonster, l1j.server.server.model.CCreature, long);
++ public final class l1j.server.server.storage.CacheD { public void saveInventoryItem(l1j.server.server.model.Instance.CItemList, l1j.server.server.model.Instance.User, l1j.server.server.model.Instance.CItem, long);

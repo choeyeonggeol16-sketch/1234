@@ -1,0 +1,6 @@
+== after l1j.server.server.model.NeighborCheck ==
+PASS raw/typed LIFO, depth growth, recognition, wrong order and double release
+PASS initial query and refill failures, RuntimeException and Error identity, recovery
+PASS foreign-thread close/refill/release rejected on empty and populated stacks
+PASS 512/513/1024/1025/2050 peak or failed refill, movement and normal retention
+PASS completed neighbor

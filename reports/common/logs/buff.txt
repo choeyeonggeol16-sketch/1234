@@ -1,0 +1,19 @@
+== before l1j.server.server.datatables.BuffSaveCheck ==
+PASS virtual thread snapshot, duplicate order and revision retry
+OBSERVATION saved=0 bytesPerCapture=0 nanosPerCapture=21 runs=5000
+OBSERVATION saved=1 bytesPerCapture=152 nanosPerCapture=115 runs=5000
+OBSERVATION saved=8 bytesPerCapture=384 nanosPerCapture=193 runs=5000
+OBSERVATION saved=32 bytesPerCapture=1248 nanosPerCapture=1738 runs=5000
+OBSERVATION saved=128 bytesPerCapture=4720 nanosPerCapture=4725 runs=5000
+OBSERVATION saved=250 bytesPerCapture=9112 nanosPerCapture=8902 runs=5000
+PASS buff order, duplicated IDs, shape and ring, Berserkers, ward claims, revision retry, immutable output, 16000 parallel captures
+== after l1j.server.server.datatables.BuffSaveCheck ==
+PASS virtual thread snapshot, duplicate order and revision retry
+OBSERVATION saved=0 bytesPerCapture=0 nanosPerCapture=21 runs=5000
+OBSERVATION saved=1 bytesPerCapture=112 nanosPerCapture=149 runs=5000
+OBSERVATION saved=8 bytesPerCapture=304 nanosPerCapture=230 runs=5000
+OBSERVATION saved=32 bytesPerCapture=976 nanosPerCapture=1173 runs=5000
+OBSERVATION saved=128 bytesPerCapture=3664 nanosPerCapture=4396 runs=5000
+OBSERVATION saved=250 bytesPerCapture=7080 nanosPerCapture=5601 runs=5000
+PASS buff order, duplicated IDs, shape and ring, Berserkers, ward claims, revision retry, immutable output, 16000 parallel captures
+PASS completed buff

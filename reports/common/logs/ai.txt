@@ -1,0 +1,11 @@
+== before DecisionCheck ==
+OBSERVATION attacks=1 decisions=300 totalTargetDeadChecks=1500 otherTargetDeadChecks=0
+OBSERVATION attacks=8 decisions=300 totalTargetDeadChecks=5700 otherTargetDeadChecks=4200
+OBSERVATION attacks=97 decisions=300 totalTargetDeadChecks=59100 otherTargetDeadChecks=57600
+PASS NPC selection, attack boost, retargeting, pending event, immediate attack, skill acceptance and rejection, target retirement and blocking
+== after DecisionCheck ==
+OBSERVATION attacks=1 decisions=300 totalTargetDeadChecks=900 otherTargetDeadChecks=0
+OBSERVATION attacks=8 decisions=300 totalTargetDeadChecks=3000 otherTargetDeadChecks=2100
+OBSERVATION attacks=97 decisions=300 totalTargetDeadChecks=29700 otherTargetDeadChecks=28800
+PASS NPC selection, attack boost, retargeting, pending event, immediate attack, skill acceptance and rejection, target retirement and blocking
+PASS completed ai

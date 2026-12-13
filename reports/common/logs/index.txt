@@ -1,0 +1,21 @@
+== before l1j.server.server.model.PlayerIndexCheck ==
+PASS mixed cells, map identity, screen bounds, 1800 moves, ordinary and wide sight skips
+PASS 2050 same-cell players, oversized fallback, dense transitions, replacement and stale leave
+PASS mid-scan arrival in object-only cell, wide player result and sight prefix
+PASS 8 writers sharing a column, 100 enter/move/leave rounds, quiescent index reclamation
+PASS player order checks=5697 sha256=d56166b04b8ef541e822cf822dc7f7c4278d0bb470a2e931463d141127fc353e
+== after l1j.server.server.model.PlayerIndexCheck ==
+PASS mixed cells, map identity, screen bounds, 1800 moves, ordinary and wide sight skips
+PASS 2050 same-cell players, oversized fallback, dense transitions, replacement and stale leave
+PASS mid-scan arrival in object-only cell, wide player result and sight prefix
+PASS 8 writers sharing a column, 100 enter/move/leave rounds, quiescent index reclamation
+PASS player order checks=5697 sha256=d56166b04b8ef541e822cf822dc7f7c4278d0bb470a2e931463d141127fc353e
+== before l1j.server.server.model.NpcDeleteReentry ==
+PASS CNPC deletion recipient failure [outer-A, inner-A, inner-C, inner-dispose, outer-B, outer-dispose]
+PASS CNPC deletion error [outer-A, inner-A, inner-C, inner-dispose, outer-dispose]
+PASS CNPC deletion recipient failure [outer-A, inner-A, inner-C, inner-dispose, outer-B, outer-dispose]
+== after l1j.server.server.model.NpcDeleteReentry ==
+PASS CNPC deletion recipient failure [outer-A, inner-A, inner-C, inner-dispose, outer-B, outer-dispose]
+PASS CNPC deletion error [outer-A, inner-A, inner-C, inner-dispose, outer-dispose]
+PASS CNPC deletion recipient failure [outer-A, inner-A, inner-C, inner-dispose, outer-B, outer-dispose]
+PASS completed index

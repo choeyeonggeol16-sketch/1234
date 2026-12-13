@@ -1,0 +1,4 @@
+EXP interruption OK 500 cycles x 65 contributors, retained owners=0 members=0
+spatial sort + nested broadcast scans OK 500 cycles x 65 players, retained actors=0
+known object scan OK 2065 objects including 65 players, oversized slot discarded
+weak-reference check OK 66/66 cleared

@@ -1,0 +1,7 @@
+Picked up JAVA_TOOL_OPTIONS: -XX:TieredStopAtLevel=1
+Exception in thread "main" java.lang.NoSuchFieldException: lists
+	at java.base/java.lang.Class.getDeclaredField(Class.java:2784)
+	at ScratchCheck.field(ScratchCheck.java:28)
+	at ScratchCheck.read(ScratchCheck.java:31)
+	at AdditionalScratch.runAll(AdditionalScratch.java:85)
+	at AdditionalScratch.main(AdditionalScratch.java:119)
