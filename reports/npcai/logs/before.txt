@@ -1,0 +1,54 @@
+== ParameterAiCheck ==
+PASS stock AI weights, 0 damage, 7s gate, 5s decay, explicit boost, immediate attack and blocked floor
+
+== DesireAiCheck ==
+OBSERVATION forceOnly bytes=288 arrays=4
+OBSERVATION skillFirst bytes=9704 arrays=7
+OBSERVATION attackFirst bytes=9704 arrays=7
+OBSERVATION mixedQueues bytes=3840000 cycles=10000 samples=[3840000, 3840000, 3840000, 3840000, 3840000]
+PASS duplicate force, default boost, immediate override, 65 attack/skill pairs in both orders, slot reuse and decay
+
+== EventAiCheck ==
+PASS relation templates=70 pairs=12769 eligible=1335 hidden/dummy/rank
+PASS NPC event FIFO, epoch, payload, damage clamp and release
+OBSERVATION visibility restore scans=10000 changingKnownSet allocatedBytes=840000
+PASS visibility restore order, nested exception and changing known objects
+OBSERVATION retarget scans=20000 allocatedBytes=2080000
+PASS directional grid targeting, visibility, distance ties, dead filtering and nested scan cleanup
+OBSERVATION relation hash tables=4
+
+== RouteAiCheck ==
+OBSERVATION synthetic-patrol wrappers=128 arrays=128 nodes=4096 bytes=153600 (excludes maps and text)
+PASS 128 patrols, 4096 ordered nodes, per-spawn generations and distinct position/delay/action/message
+PASS live guards, independent pauses, five blocked ticks, radius/duplicate/missing rollback, reload and disable
+OBSERVATION formation cases=16384 terrainProbes=122880
+PASS formation 256 masks, eight slot orders, rejected and occupied tiles, leader exclusion, signature=-4998927077340669301
+
+== ControllerAiCheck ==
+PASS ordinary companion/follow hooks run once, STOP and THINK preserved
+PASS ground item hook and normal pending action consumed once
+PASS invalid ATTACK, ESCAPE, chase and WAIT cleanup plus 777/555 ms WAIT cadence
+OBSERVATION controller staleCompletions=11 injected=11
+
+== NpcTimerAiCheck ==
+PASS ordinary corpse and merged stack, NPC owner, no fallback on successful admission
+OBSERVATION single refusal corpseDeleted=false digestUnits=0
+PASS isolated refusal, original delay, no invalid or extra fallback timers
+OBSERVATION refusal permits=65535 events=4096 corpseDeleted=false digestUnits=0
+PASS dual refusal, pool retry, cancellation, duplicate delivery, actor ID reuse, digest rearm
+
+== AiLiveCheck ==
+SIZE patrol bytes=120 arrays=0
+SIZE beforeHit bytes=208 arrays=3
+SIZE combat bytes=208 arrays=3
+ALLOC pqCycles bytes=2080000 cycles=10000 runs=[2080000, 2080000, 2080000, 2080000, 2080000]
+SIZE crowded97 bytes=1320 arrays=3
+PASS initial and repeated boosts, blocked switch, 97 targets, custom flags, invalidation, decay, all 256 immediate codes
+PASS mixed actions=12000 SHA256=b2a823d1bbb817726c155635f7bb44eb3fa5bc3e01178623cafc2112a848f35a
+
+== DesireCheck ==
+SIZE roaming bytes=120 arrays=0
+SIZE immediate bytes=120 arrays=0
+SIZE oneSkill bytes=304 arrays=6
+SIZE mixed97 bytes=4968 arrays=7
+PASS roaming, immediate, validation, merge, finish, attack, decay, 97 skills, 5000 events SHA256=a07d0b593c948bf6948607f83455272c2f340326e5d611355209d6320eadef2c

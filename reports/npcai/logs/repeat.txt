@@ -1,0 +1,21 @@
+PASS repeat 1 before ControllerAiCheck
+OBSERVATION controller staleCompletions=11 injected=11
+PASS repeat 1 before NpcTimerAiCheck
+OBSERVATION single refusal corpseDeleted=false digestUnits=0
+OBSERVATION refusal permits=65535 events=4096 corpseDeleted=false digestUnits=0
+PASS repeat 1 after ControllerAiCheck
+OBSERVATION controller staleCompletions=0 injected=11
+PASS repeat 1 after NpcTimerAiCheck
+OBSERVATION single refusal corpseDeleted=true digestUnits=3
+OBSERVATION refusal permits=65535 events=4096 corpseDeleted=true digestUnits=3
+PASS repeat 2 before ControllerAiCheck
+OBSERVATION controller staleCompletions=11 injected=11
+PASS repeat 2 before NpcTimerAiCheck
+OBSERVATION single refusal corpseDeleted=false digestUnits=0
+OBSERVATION refusal permits=65535 events=4096 corpseDeleted=false digestUnits=0
+PASS repeat 2 after ControllerAiCheck
+OBSERVATION controller staleCompletions=0 injected=11
+PASS repeat 2 after NpcTimerAiCheck
+OBSERVATION single refusal corpseDeleted=true digestUnits=3
+OBSERVATION refusal permits=65535 events=4096 corpseDeleted=true digestUnits=3
+PASS repeated JVMs 8
