@@ -1,0 +1,78 @@
+PASS before FightZoneCheck
+PASS after FightZoneCheck
+MATCH FightZoneCheck
+PASS before RaidZoneCheck
+PASS after RaidZoneCheck
+MATCH RaidZoneCheck
+PASS before DungeonZoneCheck
+PASS after DungeonZoneCheck
+MATCH DungeonZoneCheck
+PASS before OrimZoneCheck
+PASS after OrimZoneCheck
+MATCH OrimZoneCheck
+PASS before FafurionZoneCheck
+PASS after FafurionZoneCheck
+MATCH FafurionZoneCheck
+PASS before HadinDbCheck
+PASS after HadinDbCheck
+MATCH HadinDbCheck
+PASS before SocialDbCheck
+PASS after SocialDbCheck
+MATCH SocialDbCheck
+PASS before CapacityDbCheck
+PASS after CapacityDbCheck
+MATCH CapacityDbCheck
+PASS before OwnerDbCheck
+PASS after OwnerDbCheck
+MATCH OwnerDbCheck
+PASS before AccountDbCheck
+PASS after AccountDbCheck
+MATCH AccountDbCheck
+PASS before ItemDbCheck
+PASS after ItemDbCheck
+MATCH ItemDbCheck
+PASS before SaveDbCheck
+PASS after SaveDbCheck
+MATCH SaveDbCheck
+PASS all 12 comparisons
+PASS repeat 1 before FightZoneCheck
+PASS repeat 1 before RaidZoneCheck
+OBSERVATION priorMembers=0 bytesPerJoinAndLeave=112 samples=[112, 112, 112, 112, 112]
+OBSERVATION priorMembers=1 bytesPerJoinAndLeave=120 samples=[120, 120, 120, 120, 120]
+OBSERVATION priorMembers=8 bytesPerJoinAndLeave=216 samples=[216, 216, 216, 216, 216]
+OBSERVATION priorMembers=31 bytesPerJoinAndLeave=536 samples=[536, 536, 536, 536, 536]
+PASS repeat 1 before DungeonZoneCheck
+PASS repeat 1 before OrimZoneCheck
+OBSERVATION orim membershipChecks=50000 medianAllocatedBytes=1600000
+PASS repeat 1 before FafurionZoneCheck
+PASS repeat 1 after FightZoneCheck
+PASS repeat 1 after RaidZoneCheck
+OBSERVATION priorMembers=0 bytesPerJoinAndLeave=72 samples=[72, 72, 72, 72, 72]
+OBSERVATION priorMembers=1 bytesPerJoinAndLeave=96 samples=[96, 96, 96, 96, 96]
+OBSERVATION priorMembers=8 bytesPerJoinAndLeave=152 samples=[152, 152, 152, 152, 152]
+OBSERVATION priorMembers=31 bytesPerJoinAndLeave=336 samples=[336, 336, 336, 336, 336]
+PASS repeat 1 after DungeonZoneCheck
+PASS repeat 1 after OrimZoneCheck
+OBSERVATION orim membershipChecks=50000 medianAllocatedBytes=0
+PASS repeat 1 after FafurionZoneCheck
+PASS repeat 2 before FightZoneCheck
+PASS repeat 2 before RaidZoneCheck
+OBSERVATION priorMembers=0 bytesPerJoinAndLeave=112 samples=[112, 112, 112, 112, 112]
+OBSERVATION priorMembers=1 bytesPerJoinAndLeave=120 samples=[120, 120, 120, 120, 120]
+OBSERVATION priorMembers=8 bytesPerJoinAndLeave=216 samples=[216, 216, 216, 216, 216]
+OBSERVATION priorMembers=31 bytesPerJoinAndLeave=536 samples=[536, 536, 536, 536, 536]
+PASS repeat 2 before DungeonZoneCheck
+PASS repeat 2 before OrimZoneCheck
+OBSERVATION orim membershipChecks=50000 medianAllocatedBytes=1600000
+PASS repeat 2 before FafurionZoneCheck
+PASS repeat 2 after FightZoneCheck
+PASS repeat 2 after RaidZoneCheck
+OBSERVATION priorMembers=0 bytesPerJoinAndLeave=72 samples=[72, 72, 72, 72, 72]
+OBSERVATION priorMembers=1 bytesPerJoinAndLeave=96 samples=[96, 96, 96, 96, 96]
+OBSERVATION priorMembers=8 bytesPerJoinAndLeave=152 samples=[152, 152, 152, 152, 152]
+OBSERVATION priorMembers=31 bytesPerJoinAndLeave=336 samples=[336, 336, 336, 336, 336]
+PASS repeat 2 after DungeonZoneCheck
+PASS repeat 2 after OrimZoneCheck
+OBSERVATION orim membershipChecks=50000 medianAllocatedBytes=0
+PASS repeat 2 after FafurionZoneCheck
+PASS repeated JVMs 20

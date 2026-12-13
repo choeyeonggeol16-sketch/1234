@@ -1,0 +1,73 @@
+"""Exercise both builds in fresh JVMs, then repeat the five dungeon and raid checks."""
+from pathlib import Path
+import os
+import subprocess as sp
+import sys
+import tempfile
+
+root = Path.cwd()
+here = Path(__file__).resolve().parent
+out = Path(sys.argv[1]).resolve()
+jdk = Path(os.environ["JAVA_HOME"])/"bin" if os.getenv("JAVA_HOME") else Path()
+new = ['FightZoneCheck','RaidZoneCheck','DungeonZoneCheck','OrimZoneCheck','FafurionZoneCheck']
+prior = ['HadinDbCheck','SocialDbCheck','CapacityDbCheck','OwnerDbCheck','AccountDbCheck','ItemDbCheck','SaveDbCheck']
+storage = 'fecec311296e4bf1a004b43ae755093dac227dce'
+with (out/'storage.tar').open('wb') as dest:
+    sp.run(['git','archive',storage,'reports/storage/tests'],stdout=dest,check=True)
+sp.run(['tar','xf','storage.tar'],cwd=out,check=True)
+sources = sorted((here/'tests').glob('*.java'))+sorted((out/'reports/storage/tests').glob('*.java'))
+assert {p.stem for p in sources} == set(new+prior)
+
+def compile_tests(version):
+    work=out/version
+    target=work/'checks'
+    target.mkdir(exist_ok=True)
+    cp=os.pathsep.join(map(str,[work/'production',here/'lib'/'*']))
+    sp.run([jdk/'javac','-J-XX:TieredStopAtLevel=1','--enable-preview','--release','21','-proc:none',
+            '-encoding','UTF-8','-sourcepath','','-cp',cp,'-d',target,*sources],cwd=work,check=True,timeout=180)
+
+def exercise(version,name):
+    work=out/version
+    src=(out if version=='before' else root)/'src'
+    cp=os.pathsep.join(map(str,[work/'checks',work/'fixture',work/'production',here/'lib'/'*',src]))
+    args=[jdk/'java','--enable-preview','-ea','-Xmx768m','-XX:TieredStopAtLevel=1','-XX:ActiveProcessorCount=4',
+          '-Drkern.dbwork=true','-Drkern.encounters='+str(version=='after').lower(),'-cp',cp,name,src]
+    with tempfile.TemporaryDirectory(prefix='encounter-test-') as temp:
+        result=sp.run(args,stdout=sp.PIPE,stderr=sp.PIPE,cwd=temp,timeout=150,text=True)
+    if result.returncode != 0 or 'PASS ' not in result.stdout:
+        raise AssertionError((version,name,result.stdout,result.stderr))
+    if result.stderr: print('stderr',name,version,result.stderr,file=sys.stderr)
+    return result.stdout
+
+def functional(log):
+    return [line for line in log.splitlines() if line.startswith('PASS ')]
+
+def stable(log):
+    return [line for line in log.splitlines() if 'bytesPerJoinAndLeave=' not in line
+            and 'medianAllocatedBytes=' not in line]
+
+for version in ('before','after'):
+    compile_tests(version)
+for name in new+prior:
+    pair=[]
+    for version in ('before','after'):
+        result=exercise(version,name)
+        (out/version/(name+'.txt')).write_text(result)
+        pair.append(functional(result))
+        print('PASS',version,name,flush=True)
+    if pair[0]!=pair[1]: raise AssertionError((name,pair))
+    print('MATCH',name,flush=True)
+print('PASS all',len(new+prior),'comparisons',flush=True)
+
+repeats=0
+for iteration in (1,2):
+    for version in ('before','after'):
+        for name in new:
+            result=exercise(version,name)
+            original=(out/version/(name+'.txt')).read_text()
+            if stable(result)!=stable(original): raise AssertionError((version,name,result))
+            print('PASS repeat',iteration,version,name,flush=True)
+            for line in result.splitlines():
+                if 'bytesPerJoinAndLeave=' in line or 'medianAllocatedBytes=' in line: print(line)
+            repeats+=1
+print('PASS repeated JVMs',repeats)

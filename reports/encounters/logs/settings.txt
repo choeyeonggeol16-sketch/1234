@@ -1,0 +1,11 @@
+before
+OBSERVATION per-key defaults=[4039001, 4039002, 4039003, 4039004, 4039005] found=0
+PASS all five individual overrides, full override, timing and successful close
+OBSERVATION malformedReads=16 descriptorsOpenImmediately=16
+PASS malformed properties error path and descriptor accounting
+after
+OBSERVATION per-key defaults=[14212121, 14212122, 14212123, 14212124, 14212125] found=5
+PASS all five individual overrides, full override, timing and successful close
+OBSERVATION malformedReads=16 descriptorsOpenImmediately=0
+PASS malformed properties error path and descriptor accounting
+PASS both configurations compared
