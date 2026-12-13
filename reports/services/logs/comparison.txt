@@ -1,0 +1,86 @@
+PASS before AnnounceServiceCheck
+PASS after AnnounceServiceCheck
+MATCH AnnounceServiceCheck
+PASS before PostServiceCheck
+PASS after PostServiceCheck
+MATCH PostServiceCheck
+PASS before QuestServiceCheck
+PASS after QuestServiceCheck
+MATCH QuestServiceCheck
+PASS before FishServiceCheck
+PASS after FishServiceCheck
+MATCH FishServiceCheck
+PASS before BookmarkServiceCheck
+PASS after BookmarkServiceCheck
+MATCH BookmarkServiceCheck
+PASS before CapacityDbCheck
+PASS after CapacityDbCheck
+MATCH CapacityDbCheck
+PASS before OwnerDbCheck
+PASS after OwnerDbCheck
+MATCH OwnerDbCheck
+PASS before AccountDbCheck
+PASS after AccountDbCheck
+MATCH AccountDbCheck
+PASS before ItemDbCheck
+PASS after ItemDbCheck
+MATCH ItemDbCheck
+PASS before SaveDbCheck
+PASS after SaveDbCheck
+MATCH SaveDbCheck
+PASS before LogoutLiveCheck
+PASS after LogoutLiveCheck
+MATCH LogoutLiveCheck
+PASS before OfferLiveCheck
+PASS after OfferLiveCheck
+MATCH OfferLiveCheck
+PASS before GroupLiveCheck
+PASS after GroupLiveCheck
+MATCH GroupLiveCheck
+PASS before PledgeLiveCheck
+PASS after PledgeLiveCheck
+MATCH PledgeLiveCheck
+PASS before MarketLiveCheck
+PASS after MarketLiveCheck
+MATCH MarketLiveCheck
+PASS before FriendLiveCheck
+PASS after FriendLiveCheck
+MATCH FriendLiveCheck
+PASS all 16 comparisons
+PASS repeat 1 before AnnounceServiceCheck
+PASS repeat 1 before PostServiceCheck
+OBSERVATION post emptyMailboxBytes=64
+PASS repeat 1 before QuestServiceCheck
+OBSERVATION quest ids=38 rowPayloadBytes=304 snapshotAllocatedBytes=320
+OBSERVATION customQuestSnapshotBytes=320
+PASS repeat 1 before FishServiceCheck
+PASS repeat 1 before BookmarkServiceCheck
+OBSERVATION bookmark rows=100 bytesPerSend=55328 includes fake socket
+PASS repeat 1 after AnnounceServiceCheck
+PASS repeat 1 after PostServiceCheck
+OBSERVATION post emptyMailboxBytes=48
+PASS repeat 1 after QuestServiceCheck
+OBSERVATION quest ids=38 rowPayloadBytes=76 snapshotAllocatedBytes=96
+OBSERVATION customQuestSnapshotBytes=320
+PASS repeat 1 after FishServiceCheck
+PASS repeat 1 after BookmarkServiceCheck
+OBSERVATION bookmark rows=100 bytesPerSend=9800 includes fake socket
+PASS repeat 2 before AnnounceServiceCheck
+PASS repeat 2 before PostServiceCheck
+OBSERVATION post emptyMailboxBytes=64
+PASS repeat 2 before QuestServiceCheck
+OBSERVATION quest ids=38 rowPayloadBytes=304 snapshotAllocatedBytes=320
+OBSERVATION customQuestSnapshotBytes=320
+PASS repeat 2 before FishServiceCheck
+PASS repeat 2 before BookmarkServiceCheck
+OBSERVATION bookmark rows=100 bytesPerSend=55328 includes fake socket
+PASS repeat 2 after AnnounceServiceCheck
+PASS repeat 2 after PostServiceCheck
+OBSERVATION post emptyMailboxBytes=48
+PASS repeat 2 after QuestServiceCheck
+OBSERVATION quest ids=38 rowPayloadBytes=76 snapshotAllocatedBytes=96
+OBSERVATION customQuestSnapshotBytes=320
+PASS repeat 2 after FishServiceCheck
+PASS repeat 2 after BookmarkServiceCheck
+OBSERVATION bookmark rows=100 bytesPerSend=9800 includes fake socket
+PASS repeated JVMs 20

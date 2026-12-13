@@ -1,0 +1,46 @@
+== before ==
+src/l1j/server/server/datatables/CObjectDB.java:426: warning: [removal] ThreadDeath in java.lang has been deprecated and marked for removal
+        } catch (VirtualMachineError | ThreadDeath fatal) {
+                                       ^
+src/l1j/server/server/model/CNpcMaker.java:341: warning: [removal] ThreadDeath in java.lang has been deprecated and marked for removal
+                } catch (VirtualMachineError | ThreadDeath fatal) {
+                                               ^
+src/l1j/server/server/datatables/IncreaseEinhasadMap.java:39: warning: [removal] Double(double) in Double has been deprecated and marked for removal
+				m_increaseInfo.put(rs.getInt("target_map_id"), new Double(ratio * 0.01));
+				                                               ^
+src/l1j/server/server/datatables/RaceTable.java:63: warning: [removal] Integer(int) in Integer has been deprecated and marked for removal
+		return (CRacer) _namelist.get(new Integer(name));
+		                              ^
+src/l1j/server/server/model/character/combat/arena/CombatObserver.java:159: warning: [removal] Integer(int) in Integer has been deprecated and marked for removal
+            _team_q.add(new Integer(i));
+                        ^
+src/l1j/server/server/utils/SystemUtil.java:56: warning: [removal] Integer(String) in Integer has been deprecated and marked for removal
+			list.add(new Integer(value));
+			         ^
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+6 warnings
+
+== after ==
+Picked up JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=2 -XX:+UseSerialGC
+src/l1j/server/server/datatables/CObjectDB.java:426: warning: [removal] ThreadDeath in java.lang has been deprecated and marked for removal
+        } catch (VirtualMachineError | ThreadDeath fatal) {
+                                       ^
+src/l1j/server/server/model/CNpcMaker.java:341: warning: [removal] ThreadDeath in java.lang has been deprecated and marked for removal
+                } catch (VirtualMachineError | ThreadDeath fatal) {
+                                               ^
+src/l1j/server/server/datatables/IncreaseEinhasadMap.java:39: warning: [removal] Double(double) in Double has been deprecated and marked for removal
+				m_increaseInfo.put(rs.getInt("target_map_id"), new Double(ratio * 0.01));
+				                                               ^
+src/l1j/server/server/datatables/RaceTable.java:63: warning: [removal] Integer(int) in Integer has been deprecated and marked for removal
+		return (CRacer) _namelist.get(new Integer(name));
+		                              ^
+src/l1j/server/server/model/character/combat/arena/CombatObserver.java:159: warning: [removal] Integer(int) in Integer has been deprecated and marked for removal
+            _team_q.add(new Integer(i));
+                        ^
+src/l1j/server/server/utils/SystemUtil.java:56: warning: [removal] Integer(String) in Integer has been deprecated and marked for removal
+			list.add(new Integer(value));
+			         ^
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+6 warnings
