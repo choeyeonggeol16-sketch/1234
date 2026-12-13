@@ -1,0 +1,8 @@
+maps=292 actors=34238 npcBytes=19226496 grownMaps=1 growths=2 onePlayerPerMapBytes=12025728
+PC side=128 active=8 capacity=2048..2048 bytes=41184..41184 nsPerCycle=173.4
+PC side=128 active=4096 capacity=2048..8192 bytes=41184..262368 nsPerCycle=178.8
+PC side=2048 active=8192 capacity=2048..16384 bytes=41184..524512 nsPerCycle=173.0
+NPC side=128 active=8 capacity=2048..2048 bytes=49376..49376 nsPerCycle=167.1
+NPC side=128 active=4096 capacity=2048..8192 bytes=49376..262368 nsPerCycle=159.1
+NPC side=2048 active=8192 capacity=4096..16384 bytes=82144..524512 nsPerCycle=161.9
+PASS

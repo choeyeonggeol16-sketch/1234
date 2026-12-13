@@ -1,0 +1,36 @@
+COMPILED before 1684
+PASS before ObjectDbCheck
+PASS before ItemStatsCheck
+PASS before SpriteCheck
+PASS before TileCapacity
+PASS before BookIndexCheck
+PASS before BookWireCheck
+PASS before AllDefinitions
+PASS before ScriptCheck
+COMPILED after 1685
+PASS after ObjectDbCheck
+PASS after ItemStatsCheck
+PASS after SpriteCheck
+PASS after TileCapacity
+PASS after BookIndexCheck
+PASS after BookWireCheck
+PASS after AllDefinitions
+PASS after ScriptCheck
+MATCH ObjectDbCheck
+MATCH ItemStatsCheck
+MATCH SpriteCheck
+MATCH TileCapacity
+MATCH BookIndexCheck
+MATCH BookWireCheck
+MATCH AllDefinitions
+MATCH ScriptCheck
+SIZE names bytes= 1336000 -> 459120 bytes, saved 876880 (65.63%)
+SIZE drops bytes= 1197736 -> 366792 bytes, saved 830944 (69.38%)
+SpecialStats 643240 -> 104440 bytes, saved 538800 (83.76%)
+SIZE generation= 3358920 -> 2095944 bytes, saved 1262976 (37.60%)
+maps=292 actors=34238 npcBytes= 19226496 -> 5236352 bytes, saved 13990144 (72.76%)
+onePlayerPerMapBytes= 12025728 -> 2551168 bytes, saved 9474560 (78.79%)
+size mixed entries=100 stages=1 bytes= 13896 -> 8704 bytes, saved 5192 (37.36%)
+size complete entries=637 stages=3 bytes= 154048 -> 95144 bytes, saved 58904 (38.24%)
+ALLOC sumOfMedians= 132892648 -> 101135176 bytes, saved 31757472 (23.90%)
+PASS all 8 comparisons

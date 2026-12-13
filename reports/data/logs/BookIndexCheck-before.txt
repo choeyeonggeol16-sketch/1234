@@ -1,0 +1,11 @@
+size mixed entries=0 stages=1 bytes=72 objects=1
+size mixed entries=1 stages=1 bytes=824 objects=13
+size mixed entries=5 stages=1 bytes=1080 objects=21
+size mixed entries=10 stages=1 bytes=1400 objects=31
+size mixed entries=30 stages=1 bytes=4024 objects=71
+size mixed entries=100 stages=1 bytes=13896 objects=211
+size mixed entries=300 stages=1 bytes=33896 objects=611
+size mixed entries=637 stages=1 bytes=69864 objects=1285
+size progress entries=637 stages=0 bytes=34968 objects=643
+size complete entries=637 stages=3 bytes=154048 objects=2559
+PASS catalog=637 mixed insertions=5000 full, delta, merge, replay, reset SHA256=b0903467b10e10e29659d6b30ba77d7f9efbb6e83988ed175b329cac3ba1fe4e

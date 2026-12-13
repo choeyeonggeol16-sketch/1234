@@ -1,0 +1,8 @@
+PASS keys=25 saveReload=2
+PASS numeric=196 expectedErrors=94
+ALLOC spr_action rows=79091 medianBytes=52112352 checksum=8883156736734641794
+ALLOC spr_info rows=29095 medianBytes=18764800 checksum=1175095097748078706
+ALLOC droplist rows=25851 medianBytes=28132464 checksum=2699682561449650763
+ALLOC droplist_adena rows=1934 medianBytes=2125560 checksum=-14431513936836505
+ALLOC sumOfMedians=101135176
+PASS rows=135971 SHA256=5d9e44c9338d10ebc5685f9056e84c889090707a30b5989e9fd77e96babd56b9
