@@ -8,7 +8,6 @@ import static l1j.server.server.appcenter.CPrivateStoreMarket.matches;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.PriorityQueue;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -24,8 +23,6 @@ import l1j.server.server.model.shop.dynamic.DynamicShopItem;
 final class AppCenterMarketIndex {
     static final int MAP_ID = AreaBasedRule.MARKET_MAP_ID;
     static final int MAX_ROWS = 30_000;
-
-    private static final Comparator<Market> REVERSE_QUERY_ORDER = QUERY_ORDER.reversed();
 
     private final CPrivateStoreMarket market = new CPrivateStoreMarket();
     private final Set<Integer> dirty = ConcurrentHashMap.newKeySet();
@@ -117,56 +114,38 @@ final class AppCenterMarketIndex {
             cappedOrSanitizedPlayers = null;
         }
         int players = cappedOrSanitizedPlayers == null ? market.rowCount() : cappedOrSanitizedPlayers.size();
-        final List<Market> selectedNpcRows = npcOffers.subList(0, Math.min(npcOffers.size(), MAX_ROWS - players));
-        if (cappedOrSanitizedPlayers == null || selectedNpcRows.isEmpty()) {
-            npcRows = List.copyOf(selectedNpcRows);
+        // Select the original encounter-order prefix before sorting. Keep a
+        // private copy so a later refresh cannot change a published offer list.
+        int count = Math.min(npcOffers.size(), MAX_ROWS - players);
+        if (count == 0) {
+            npcRows = List.of();
         } else {
-            final List<Market> orderedNpcRows = new ArrayList<>(selectedNpcRows);
-            orderedNpcRows.sort(DISPLAY_ORDER);
-            npcRows = orderedNpcRows;
+            List<Market> selected = new ArrayList<>(npcOffers.subList(0, count));
+            selected.sort(cappedOrSanitizedPlayers == null ? QUERY_ORDER : DISPLAY_ORDER);
+            npcRows = selected;
         }
     }
 
     synchronized List<Market> find(String term, String type, int limit) {
         final String compact = term.replace(" ", "");
-        if (cappedOrSanitizedPlayers != null) {
-            // Stable sorting preserves encounter order for identical public keys.
-            List<Market> matches = new ArrayList<>(limit);
-            collectMatching(matches, cappedOrSanitizedPlayers, term, compact, type, limit);
-            collectMatching(matches, npcRows, term, compact, type, matches.size() + limit);
-            matches.sort(DISPLAY_ORDER);
-            return matches.subList(0, Math.min(limit, matches.size()));
-        }
-        // Only the first page window from each source can reach the merged result.
-        final List<Market> players = market.query(term, compact, type, limit);
-        if (npcRows.isEmpty()) return players;
-        final PriorityQueue<Market> first = new PriorityQueue<>(limit, REVERSE_QUERY_ORDER);
-        first.addAll(players);
-        for (Market row : npcRows) {
-            if (matches(row, term, compact)) addMatch(first, row, type, limit);
-        }
-        List<Market> matches = new ArrayList<>(first);
-        matches.sort(QUERY_ORDER);
-        return matches;
-    }
+        final boolean directory = cappedOrSanitizedPlayers != null;
+        final List<Market> players = directory ? cappedOrSanitizedPlayers
+                : market.query(term, compact, type, limit);
+        if (!directory && npcRows.isEmpty()) return players;
 
-    private static void collectMatching(List<Market> matches, List<Market> rows, String term,
-            String compact, String type, int limit) {
-        for (Market row : rows) {
-            if (acceptsType(row, type) && matches(row, term, compact)) {
-                matches.add(row);
-                if (matches.size() == limit) return;
+        // Both inputs are ordered at publication. The original stable display
+        // sort puts players first on equal keys. Never expose either backing list.
+        final Comparator<Market> order = directory ? DISPLAY_ORDER : QUERY_ORDER;
+        List<Market> result = new ArrayList<>(Math.min(limit, players.size() + npcRows.size()));
+        int p = 0, n = 0;
+        while (result.size() < limit && (p < players.size() || n < npcRows.size())) {
+            boolean player = n == npcRows.size() || (p < players.size()
+                    && order.compare(players.get(p), npcRows.get(n)) <= 0);
+            Market row = player ? players.get(p++) : npcRows.get(n++);
+            if ((player && !directory) || (acceptsType(row, type) && matches(row, term, compact))) {
+                result.add(row);
             }
         }
-    }
-
-    private static void addMatch(PriorityQueue<Market> rows, Market row, String type, int limit) {
-        if (!acceptsType(row, type)) return;
-        if (rows.size() < limit) {
-            rows.add(row);
-        } else if (QUERY_ORDER.compare(row, rows.peek()) < 0) {
-            rows.poll();
-            rows.add(row);
-        }
+        return result;
     }
 }

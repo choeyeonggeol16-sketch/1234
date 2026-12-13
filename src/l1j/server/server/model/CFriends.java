@@ -36,14 +36,9 @@ public class CFriends {
         for (int i = 0; i < count; i++) {
             final var current = users.GetCharNameById(ids[i]);
             if (current != null && !current.getName().equals(names[i]))
-                ChangeFriendName(ids[i], current.getName());
+                names[i] = current.getName();
         }
         nameRevision = revision;
-    }
-
-    private void ChangeFriendName(int characterId, String name) {
-        int i = IndexOf(characterId);
-        if (i >= 0) names[i] = name;
     }
 
     private int IndexOf(String name) {
