@@ -25,12 +25,14 @@ public class OrimController extends Thread {
 	private static final Logger LOG = Logger.getLogger(OrimController.class.getName());
 	private static OrimController _instance;
 	private boolean admissionReserved;
-	private boolean Close;
+	private volatile boolean Close;
 	private volatile boolean _InDunStart = false;
 
 	private volatile boolean _InDunOpen = false;
 
-	private final ArrayList<User> playmember = new ArrayList<User>();
+	// Admission publishes one ordered snapshot. Only removal and cleanup replace it.
+	private static final User[] EMPTY_MEMBERS = new User[0];
+	private volatile User[] playmember = EMPTY_MEMBERS;
 
 	private CLocation[] dependLoc;
 	private CLocation attackLoc;
@@ -78,6 +80,12 @@ public class OrimController extends Thread {
 		return controller;
 	}
 
+	boolean isCurrentRoom() {
+		synchronized (OrimController.class) {
+			return _instance == this && _InDunOpen;
+		}
+	}
+
 	public void cancelAdmission() {
 		synchronized (OrimController.class) {
 			if (_instance == this && admissionReserved && !_InDunOpen) admissionReserved = false;
@@ -88,7 +96,7 @@ public class OrimController extends Thread {
 		synchronized (OrimController.class) {
 			if (_instance != this || !admissionReserved || _InDunOpen)
 				throw new IllegalStateException("Orim admission is no longer reserved");
-			for (User pc : players) addPlayMember(pc);
+			playmember = java.util.Arrays.copyOf(players, players.length, User[].class);
 			_InDunOpen = true;
 			try {
 				start();
@@ -118,42 +126,63 @@ public class OrimController extends Thread {
 		_InDunOpen = indun;
 	}
 
-	private synchronized void addPlayMember(User pc) {
-		playmember.add(pc);
-	}
-
 	public synchronized int getPlayMembersCount() {
-		return playmember.size();
+		return playmember.length;
 	}
 
 	private synchronized void removePlayMember(User pc) {
-		playmember.remove(pc);
+		final User[] current = playmember;
+		for (int i = 0; i < current.length; i++) {
+			if (current[i] != pc) continue;
+			if (current.length == 1) playmember = EMPTY_MEMBERS;
+			else {
+				final User[] remaining = new User[current.length - 1];
+				System.arraycopy(current, 0, remaining, 0, i);
+				System.arraycopy(current, i + 1, remaining, i, remaining.length - i);
+				playmember = remaining;
+			}
+			return;
+		}
 	}
 
 	private synchronized void clearPlayMember() {
-		playmember.clear();
+		playmember = EMPTY_MEMBERS;
 	}
 
 	public synchronized boolean isPlayMember(User pc) {
-		return playmember.contains(pc);
+		for (User member : playmember) if (member == pc) return true;
+		return false;
 	}
 
 	public synchronized User[] getPlayMemberArray() {
-		return (User[]) playmember.toArray(new User[getPlayMembersCount()]);
+		return playmember.clone();
+	}
+
+	// The entry teleport is asynchronous. Only discard retired slots here;
+	// the initial difficulty remains fixed for every subsequent stage.
+	private int initialMemberCount() {
+		for (User pc : playmember) {
+			if (pc == null || pc.isLogoutStarted()) removePlayMember(pc);
+		}
+		return getPlayMembersCount();
 	}
 
 	private void checkMember() {
-		for (User pc : getPlayMemberArray())
-			try {
-				if (((pc == null ? 1 : 0) | (pc.getMapId() != 9101 ? 1 : 0)) != 0) {
-					removePlayMember(pc);
-					if (pc.getParty().isLeader(pc)) Close = true;
-				} else if (pc.getParty() == null) {
-					Close = true;
-				}
-			} catch (Exception e) {
-				
+		// Read the player's teleport state outside the membership monitor.
+		for (User pc : playmember) {
+			if (pc == null) {
+				removePlayMember(null);
+				continue;
 			}
+			final var party = pc.getParty();
+			if (pc.getMapId() != 9101 && !pc.IsTeleportingTo(9101) && pc.getMapId() != 9101) {
+				removePlayMember(pc);
+				if (party != null && party.isLeader(pc)) Close = true;
+			} else {
+				if (pc.isLogoutStarted()) removePlayMember(pc);
+				if (party == null) Close = true;
+			}
+		}
 	}
 
 	public void attackFormat() {
@@ -215,7 +244,8 @@ public class OrimController extends Thread {
 			} catch (Exception e) {
 				
 			}
-			spawnCount = getPlayMembersCount();
+			spawnCount = initialMemberCount();
+			if (spawnCount == 0) return;
 
 			MSGOrimAndPartyleader(0);
 			if (!explain) {
@@ -355,8 +385,9 @@ public class OrimController extends Thread {
 				} catch (Exception e) {
 					
 				}
+				if (getPlayMembersCount() == 0) return;
 				OrimFight summonTrd = OrimFight.getInstance(shipType);
-				summonTrd.start();
+				if (summonTrd.getState() == Thread.State.NEW) summonTrd.start();
 
 				SpawnMonster(stageNum, 0);
 				try {
@@ -400,12 +431,14 @@ public class OrimController extends Thread {
 
 	private void getScore() {
 		checkMember();
+		final int count = getPlayMembersCount();
+		if (count == 0) return;
 		int subScore = 0;
 		try{
 		for (int i = 0; i < _list1.size(); i++) {
 			CMonster mon = (CMonster) _list1.get(i);
 			if ((mon.getCurrentHp() <= 0) || (mon.isDead())) {
-				subScore += mon.getLevel() / getPlayMembersCount();
+				subScore += mon.getLevel() / count;
 				_list1.remove(i);
 			}
 		}
@@ -477,7 +510,7 @@ public class OrimController extends Thread {
 			try(var shared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
                     SC_EffectLocation.nativeWriter(32801,32788,8142),
                     Integer.MIN_VALUE,Integer.MAX_VALUE)) {
-                    for (User pc:getPlayMemberArray())
+                    for (User pc : playmember)
                         try {
                             l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(shared,pc);
                             l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(shared,pc);
@@ -559,23 +592,23 @@ public class OrimController extends Thread {
 
 	private void sendMessage(String msg) {
         l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendWrittenArrayBestEffort(
-                getPlayMemberArray(), SC_PacketBox.nativeGreenWriter(msg));
+                playmember, SC_PacketBox.nativeGreenWriter(msg));
     }
 
 	private void sendMessage1(String msg) {
-          l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendWrittenArrayBestEffort(getPlayMemberArray(),
+          l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendWrittenArrayBestEffort(playmember,
                   SC_PacketBox.nativeColorNoticeWriter(SC_PacketBox.YELLOW_MESSAGE,msg));
       }
 
 	private void sendMessage2(String msg) {
-          l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendWrittenArrayBestEffort(getPlayMemberArray(),
+          l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendWrittenArrayBestEffort(playmember,
                   SC_PacketBox.nativeColorNoticeWriter(SC_PacketBox.RED_MESSAGE,msg));
       }
 
 	private void talkPartyleader(String msg) {
         checkMember();
-        final User[] members = getPlayMemberArray();
-        if (members == null || members.length == 0 || members[0] == null) return;
+        final User[] members = playmember;
+        if (members.length == 0 || members[0] == null) return;
         final User leader = members[0];
         final var party = leader.getParty();
         if (party == null || !party.isLeader(leader)) return;
@@ -830,12 +863,12 @@ public class OrimController extends Thread {
 
 	private void stageMark(int stageNum) {
           checkMember();
-          l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendWrittenArrayBestEffort(getPlayMemberArray(),SC_PacketBox.nativeRoundWriter(stageNum));
+          l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendWrittenArrayBestEffort(playmember,SC_PacketBox.nativeRoundWriter(stageNum));
       }
 
 	private void scoreMark() {
           checkMember();
-          l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendWrittenArrayBestEffort(getPlayMemberArray(),
+          l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendWrittenArrayBestEffort(playmember,
                   SC_PacketBox.nativeScoreWriter(Integer.toString(totalScore)));
       }
 
@@ -846,7 +879,7 @@ public class OrimController extends Thread {
 
 	private void EndTelePort() {
 		checkMember();
-		for (User c : getPlayMemberArray())
+		for (User c : playmember)
 		c.TeleportToLocation(32596, 32916, 0, 5, 169, true, false);
 	}
 
@@ -864,7 +897,7 @@ public class OrimController extends Thread {
             var secondary=i==0 ? new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
                 SC_PacketBox.nativeHadinDisplayWriter(2),
                 Integer.MIN_VALUE,Integer.MAX_VALUE) : null) {
-            for(User c:getPlayMemberArray())
+            for (User c : playmember)
                 try {
                     l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(primary,c);
                     if(secondary!=null)
@@ -877,7 +910,7 @@ public class OrimController extends Thread {
 	private void spawnShelling() {
 		checkMember();
 		for (int shellCount = 0; shellCount < 5 - attackCount / 2; shellCount++) {
-			for (User pc : getPlayMemberArray())
+			for (User pc : playmember)
 				try {
 					int x = 32789 + GameRandom.nextInt(18);
 					int y = 32796 + GameRandom.nextInt(13);
@@ -927,10 +960,12 @@ public class OrimController extends Thread {
 		if ( dependLoc.length == 0) {
 			return Boolean.valueOf(false);
 		}
+		checkMember();
+		final User[] present = playmember;
 		for (int i = 0; i < dependLoc.length; i++) {
-			for (User pc : getPlayMemberArray())
+			for (User pc : present)
 				try {
-					if ((pc.getX() == dependLoc[i].getX()) && (pc.getY() == dependLoc[i].getY()))
+					if (pc.getMapId() == 9101 && (pc.getX() == dependLoc[i].getX()) && (pc.getY() == dependLoc[i].getY()))
 						count++;
 				} catch (Exception e) {
 					
@@ -947,9 +982,9 @@ public class OrimController extends Thread {
 		if (attackLoc == null)
 			return Boolean.valueOf(false);
 		boolean tr = false;
-		for (User pc : getPlayMemberArray()) {
+		for (User pc : playmember) {
 			try {
-				if ((pc.getX() == attackLoc.getX()) && (pc.getY() == attackLoc.getY()))
+				if (pc.getMapId() == 9101 && (pc.getX() == attackLoc.getX()) && (pc.getY() == attackLoc.getY()))
 					tr = true;
 			} catch (Exception e) {
 				

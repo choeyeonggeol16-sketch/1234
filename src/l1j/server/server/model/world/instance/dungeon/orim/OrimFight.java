@@ -15,27 +15,52 @@ class OrimFight extends Thread {
 	private static OrimFight _instance;
 	public CNPC oldin = null;
 
-	private int type;
+	private final int type;
+	private OrimController room;
 	User summonChar = null;
 
 	private ArrayList<CNPC> _mimikList = new ArrayList<CNPC>();
 
 	public static OrimFight getInstance(int type) {
-		if (_instance == null) {
-			_instance = new OrimFight(type);
+		OrimController current = OrimController.getInstance();
+		synchronized (OrimFight.class) {
+			if (_instance == null || _instance.room != current) _instance = new OrimFight(type, current);
+			return _instance;
 		}
-		return _instance;
 	}
 
-	OrimFight(int t) {
+	private OrimFight(int t, OrimController current) {
+		room = current;
 		type = t;
 	}
 
+	@Override
 	public void run() {
-		int ran = GameRandom.nextInt(OrimController.getInstance().getPlayMembersCount());
+		try {
+			// A delayed worker must never select players from a later voyage.
+			if (!room.isCurrentRoom()) return;
+			summonChar = selectMember();
+			if (summonChar != null) fight();
+		} finally {
+			// A skipped or failed fight must not pin actors or return a spent Thread.
+			summonChar = null;
+			oldin = null;
+			_mimikList.clear();
+			synchronized (OrimFight.class) {
+				room = null;
+				if (_instance == this) _instance = null;
+			}
+		}
+	}
+
+	private User selectMember() {
+		User[] members = room.getPlayMemberArray();
+		return members.length == 0 ? null : members[GameRandom.nextInt(members.length)];
+	}
+
+	private void fight() {
 		int ranDie = GameRandom.nextInt(3) + 1;
-		summonChar = OrimController.getInstance().getPlayMemberArray()[ran];
-		if (!summonChar.isDead()) {
+		if (!summonChar.isLogoutStarted() && !summonChar.isDead() && room.isCurrentRoom()) {
 			switch (type) {
 			case 0:
 				for (int i = 0; i < 3; i++) {
@@ -75,9 +100,10 @@ class OrimFight extends Thread {
 			} catch (InterruptedException e) {
 				e.printStackTrace();
 			}
+			if (!room.isCurrentRoom()) return;
 			oldinMSG(2);
 			int boundTime = 0;
-			while ((dieMimik() < ranDie) && (OrimController.getInstance().getInDunOpen())) {
+			while (room.isCurrentRoom() && dieMimik() < ranDie) {
 				try {
 					Thread.sleep(1000L);
 				} catch (InterruptedException e) {
@@ -87,10 +113,12 @@ class OrimFight extends Thread {
 				if (boundTime == 15)
 					break;
 			}
-			if (boundTime == 15)
-				summonChar.TeleportToLocation(32582, 32927, 0, 5, 169, true, false);
-			else {
-				summonChar.TeleportToLocation(32797, 32801, 9101, 5, 169, true, false);
+			if (!room.isCurrentRoom()) return;
+			if (!summonChar.isLogoutStarted() && room.isPlayMember(summonChar)) {
+				if (boundTime == 15)
+					summonChar.TeleportToLocation(32582, 32927, 0, 5, 169, true, false);
+				else
+					summonChar.TeleportToLocation(32797, 32801, 9101, 5, 169, true, false);
 			}
 			ownEnd();
 		}
@@ -132,7 +160,6 @@ class OrimFight extends Thread {
 				((CNPC) _mimikList.get(i)).deleteMe();
 			}
 		}
-		_mimikList.clear();
 
 		CNPC Npc = null;
 
@@ -148,8 +175,5 @@ class OrimFight extends Thread {
 			}
 
 		}
-
-		summonChar = null;
-		_instance = null;
 	}
 }
