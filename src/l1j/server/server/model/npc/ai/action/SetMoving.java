@@ -232,7 +232,7 @@ public final class SetMoving {
                 && !monster.isDead() && monster.getTarget() == target
                 && monster.getMap() == monster._desireResumeAttackTerrain
                 && monster.getX() == sx + DX[heading] && monster.getY() == sy + DY[heading]) {
-            monster.applyFirstChaseDelay();
+            monster.onChaseStep(false);
         }
         if (!reservedChaseStillCurrent(creature, target, targetX,
                 targetY, slotX, slotY, generation)) {
@@ -424,18 +424,7 @@ public final class SetMoving {
             }
         }
 
-        final byte result = moveCreature(
-                creature,
-                segmentHeading);
-
-        if (combatTarget
-                && result == RUNNING
-                && (creature.getX() != sx || creature.getY() != sy)) {
-
-            AstarProvider.get().consumeInitialChaseAstarTransition(creature);
-        }
-
-        return result;
+        return moveCreature(creature, segmentHeading);
     }
 
     private static void refreshLiveTarget(
@@ -498,10 +487,6 @@ public final class SetMoving {
                         targetY,
                         creature.getMapId(),
                         false);
-
-        if (combatTarget) {
-            pathFinder.armInitialChaseAstarTransition(creature);
-        }
 
         if (debugTraceActor(creature)) {
             System.out.println(
@@ -670,6 +655,9 @@ public final class SetMoving {
                 dx,
                 dy);
 
+        if (creature instanceof CMonster monster) {
+            monster._moveLocalAstar = combatTarget && destination.localAstar;
+        }
         return SEGMENT_OK;
     }
 
@@ -1636,6 +1624,7 @@ public final class SetMoving {
         creature._moveContactY = 0;
         creature._moveSegmentX = 0;
         creature._moveSegmentY = 0;
+        if (creature instanceof CMonster monster) monster._moveLocalAstar = false;
     }
 
     private static void storeCollisionResponse(

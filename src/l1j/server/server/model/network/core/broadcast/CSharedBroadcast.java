@@ -20,6 +20,7 @@ import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.map.CWorldMap;
@@ -125,9 +126,11 @@ public final class CSharedBroadcast {
         if (anchor == null) return;
         final CMap terrain = anchor.getMap();
         final CWorld world = CWorld.getInstance();
-        final int scopeRadius = Math.max(-1, radius);
-        final boolean pcMove = !extended && format == FORMAT_MOVE && opcode == Opcodes.S_MOVE_OBJECT
-                && anchor instanceof User;
+        final boolean movement = !extended && format == FORMAT_MOVE && opcode == Opcodes.S_MOVE_OBJECT;
+        final boolean pcMove = movement && anchor instanceof User;
+        final boolean monsterMove = movement && anchor instanceof CMonster;
+        final int range = monsterMove ? Config.PC_RECOGNIZE_RANGE : radius;
+        final int scopeRadius = monsterMove ? Point.monsterSightRadius(range) : Math.max(-1, radius);
         final List<User> recipients = pcMove
                 ? world.borrowMoveBroadcastPlayers(anchor)
                 : world.borrowVisiblePlayerFast(anchor, scopeRadius);
@@ -140,6 +143,8 @@ public final class CSharedBroadcast {
                 try {
                     if (!CTLMFilter.sameWorldOther(anchor, pc)
                             || filter != null && !filter.test(pc)) continue;
+                    if (monsterMove && (!Point.isInMonsterSight(pc.getX(), pc.getY(),
+                            anchor.getX(), anchor.getY(), range) || !pc.knownsObject(anchor))) continue;
                     socket = eligibleBroadcastSocket(pc);
                 } catch (RuntimeException failure) {
                     logOptionalNoticeFailure(failure);

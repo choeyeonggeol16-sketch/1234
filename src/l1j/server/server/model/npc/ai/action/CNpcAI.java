@@ -601,6 +601,7 @@ public final class CNpcAI {
         }
         npc.setAiRunning(false);
         CNPCServer.getInstance().unregister(npc);
+        if (npc instanceof CMonster monster) NpcEventFactory.resumePendingSight(monster);
     }
 
     private static boolean ChangeNPCState(final CNPC npc, final int event) {

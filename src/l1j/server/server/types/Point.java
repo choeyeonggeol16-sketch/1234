@@ -121,6 +121,17 @@ public class Point {
 		return 23 <= shiftedDistance && shiftedDistance <= 56;
 	}
 
+	public static int monsterSightRadius(int range) {
+		return range < 0 ? SCREEN_RADIUS : Math.min(range, SCREEN_RADIUS);
+	}
+
+	public static boolean isInMonsterSight(int playerX, int playerY, int monsterX, int monsterY, int range) {
+		if (range == -1) return isInScreen(playerX, playerY, monsterX, monsterY);
+		final int dx = Math.abs(monsterX - playerX);
+		final int dy = Math.abs(monsterY - playerY);
+		return Math.max(dx, dy) <= range && dx + dy <= SCREEN_RADIUS;
+	}
+
 	public boolean isSamePoint(Point pt) {
 		return (pt.getX() == getX() && pt.getY() == getY());
 	}

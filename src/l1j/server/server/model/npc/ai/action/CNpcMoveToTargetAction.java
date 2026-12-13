@@ -218,7 +218,7 @@ public final class CNpcMoveToTargetAction {
                 && creature.npcActionGeneration() == actionGeneration
                 && CNpcController.currentAction(creature) == expectedAction) {
             final CMonster monster = (CMonster) creature;
-            monster.applyFirstChaseDelay();
+            monster.onChaseStep(monster._moveLocalAstar);
             UpdateAttackLeaderRelated(monster, target);
             if (SetMoving.reportChaseStep(monster, target,
                     stepBeforeX, stepBeforeY, creature.getX(), creature.getY())) {
@@ -625,7 +625,7 @@ public final class CNpcMoveToTargetAction {
         }
         if (code == SetMoving.RUNNING) {
             if (beforeX != monster.getX() || beforeY != monster.getY()) {
-                monster.applyFirstChaseDelay();
+                monster.onChaseStep(false);
                 UpdateAttackLeaderRelated(monster, target);
             }
             return CNpcController.RESULT_RUNNING;

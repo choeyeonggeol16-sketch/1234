@@ -88,7 +88,8 @@ public class CMonster extends CNPC {
     public final long _desireCreatedAtMs = System.currentTimeMillis();
 
     private long _initialAiDeadlineMs;
-    private boolean _firstChaseStepPending = true;
+    private boolean _localAstarPauseUsed;
+    public boolean _moveLocalAstar;
 
     public int _desireMoveAroundCounter = -1;
 
@@ -173,7 +174,7 @@ public class CMonster extends CNPC {
 	}
 
     final void recordAiStart(long deadlineMs) {
-        _initialAiDeadlineMs = _initialAiDeadlineMs == 0L ? deadlineMs : -1L;
+        _initialAiDeadlineMs = deadlineMs;
     }
 
     public final boolean canStartInitialChase() {
@@ -189,10 +190,10 @@ public class CMonster extends CNPC {
         return _initialAiDeadlineMs > 0L && System.currentTimeMillis() < _initialAiDeadlineMs;
     }
 
-    public final void applyFirstChaseDelay() {
-        if (!_firstChaseStepPending) return;
-        _firstChaseStepPending = false;
+    public final void onChaseStep(boolean localAstar) {
         _initialAiDeadlineMs = -1L;
+        if (!localAstar || _localAstarPauseUsed) return;
+        _localAstarPauseUsed = true;
         setSleepTime(Math.max(1_000L, getSleepTime()));
     }
 

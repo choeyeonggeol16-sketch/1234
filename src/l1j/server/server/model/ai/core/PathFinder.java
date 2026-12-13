@@ -48,6 +48,7 @@ public final class PathFinder {
 
         public int x, y, g, h, f;
         public Node prev;
+        public boolean localAstar;
 
         public void reuse(int x, int y, int g, int h, Node prev) {
             this.x = x;
@@ -56,6 +57,7 @@ public final class PathFinder {
             this.h = h;
             this.f = g + h;
             this.prev = prev;
+            this.localAstar = false;
         }
     }
 
@@ -302,13 +304,6 @@ public final class PathFinder {
     }
     private NativeRoutes nativeRoutes;
 
-    private static final int CHASE_ARMED = 1;
-    private static final int CHASE_CONSUMED = 2;
-    private static final int CHASE_PRESENT = 4;
-    private final int[] initialChase = new int[ROUTE_CACHE_SIZE];
-
-    private boolean lastNativeAstarBuilt;
-
     private static final int[] DX =
             { 0, 1, 1, 1, 0, -1, -1, -1 };
     private static final int[] DY =
@@ -328,9 +323,6 @@ public final class PathFinder {
         if (!useObjects) {
             lastResult = RESULT_NO_ROUTE;
             lastBlockType = WorldCollisionHash.MOVE_CLEAR;
-            lastNativeAstarBuilt = false;
-
-            observeInitialChaseActor(actor);
 
             if (actor == null || actor.getMapId() != mapId) {
                 return null;
@@ -356,20 +348,9 @@ public final class PathFinder {
                         "NO_GRAPH");
             }
 
-            if (distance > NATIVE_ASTAR_MAX_DISTANCE) {
-                return searchNativeMacroDestination(
-                        actor,
-                        targetX,
-                        targetY,
-                        mapId);
-            }
-
             return searchNativeDestination(
-                    actor,
-                    targetX,
-                    targetY,
-                    mapId,
-                    PathNodeWorld.SEARCH_LIMIT_MOVE_TO_TARGET);
+                    actor, targetX, targetY, mapId,
+                    distance <= NATIVE_ASTAR_MAX_DISTANCE);
         }
 
         return searchLegacyStep(
@@ -438,26 +419,12 @@ public final class PathFinder {
         return nativeDestination;
     }
 
-    private Node searchNativeMacroDestination(
-            final CWorldObject actor,
-            final int targetX,
-            final int targetY,
-            final int mapId) {
-
-        return searchNativeDestination(
-                actor,
-                targetX,
-                targetY,
-                mapId,
-                PathNodeWorld.SEARCH_LIMIT_LONG);
-    }
-
     private Node searchNativeDestination(
             final CWorldObject actor,
             final int targetX,
             final int targetY,
             final int mapId,
-            final int maxExpansions) {
+            final boolean localSearch) {
 
         lastResult = RESULT_NO_ROUTE;
         lastBlockType = WorldCollisionHash.MOVE_CLEAR;
@@ -498,7 +465,8 @@ public final class PathFinder {
                             sy,
                             targetX,
                             targetY,
-                            maxExpansions);
+                            localSearch ? PathNodeWorld.SEARCH_LIMIT_MOVE_TO_TARGET
+                                    : PathNodeWorld.SEARCH_LIMIT_LONG);
 
             if (destination == PathNodeWorld.NO_PATH) {
                 clearNativeWaypoint(actor, mapId);
@@ -529,7 +497,6 @@ public final class PathFinder {
                 traceMode = TRACE_DIRECT;
             } else {
                 traceMode = TRACE_ASTAR;
-                lastNativeAstarBuilt = true;
                 cacheNativeWaypoint(
                         actor,
                         mapId,
@@ -549,6 +516,7 @@ public final class PathFinder {
                 0,
                 null);
 
+        nativeDestination.localAstar = localSearch && traceMode == TRACE_ASTAR;
         lastResult = RESULT_STEP;
 
         if (DEBUG_FLOW) {
@@ -738,64 +706,6 @@ public final class PathFinder {
         return GameUtils.headingFromDelta(
                 Integer.compare(targetX, myX),
                 Integer.compare(targetY, myY));
-    }
-
-    public void armInitialChaseAstarTransition(
-            final CWorldObject actor) {
-
-        if (!lastNativeAstarBuilt
-                || actor == null
-                || actor.getId() == 0) {
-            return;
-        }
-
-        final int actorId = actor.getId();
-        final int slot = routeSlot(actorId);
-
-        final int owner = chaseOwner(actorId);
-        if (initialChase[slot] == owner) {
-            initialChase[slot] = owner | CHASE_ARMED;
-        }
-    }
-
-    public boolean consumeInitialChaseAstarTransition(
-            final CWorldObject actor) {
-
-        if (actor == null || actor.getId() == 0) {
-            return false;
-        }
-
-        final int actorId = actor.getId();
-        final int slot = routeSlot(actorId);
-
-        if (initialChase[slot] != (chaseOwner(actorId) | CHASE_ARMED)
-                || nativeRoutes == null
-                || nativeRoutes.key[slot] != routeKey(actorId, actor.getMapId())) {
-            return false;
-        }
-
-        initialChase[slot] = (initialChase[slot] & ~CHASE_ARMED) | CHASE_CONSUMED;
-        return true;
-    }
-
-    private static int chaseOwner(int actorId) {
-        return actorId == 0 ? 0 : (actorId & ~ROUTE_CACHE_MASK) | CHASE_PRESENT;
-    }
-
-    private void observeInitialChaseActor(
-            final CWorldObject actor) {
-
-        if (actor == null || actor.getId() == 0) {
-            return;
-        }
-
-        final int actorId = actor.getId();
-        final int slot = routeSlot(actorId);
-
-        final int owner = chaseOwner(actorId);
-        if ((initialChase[slot] & ~(CHASE_ARMED | CHASE_CONSUMED)) != owner) {
-            initialChase[slot] = owner;
-        }
     }
 
     public void invalidate(CWorldObject actor, int mapId) {

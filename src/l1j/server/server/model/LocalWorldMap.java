@@ -29,6 +29,7 @@ import l1j.server.server.model.npc.CIceMan;
 import l1j.server.server.model.npc.ai.NpcEventFactory;
 import l1j.server.server.model.world.trap.CWorldTrap;
 import l1j.server.server.shared.CObjectHash;
+import l1j.server.server.types.Point;
 
 public final class LocalWorldMap {
 
@@ -682,6 +683,11 @@ public final class LocalWorldMap {
         return insideScreen(dx, dy);
     }
 
+    private static boolean monsterInSightAt(long player, int monsterX, int monsterY, int range) {
+        return player != NO_POSITION && Point.isInMonsterSight(
+                positionX(player), positionY(player), monsterX, monsterY, range);
+    }
+
     private static boolean insideScreen(int dx, int dy) {
         final int distance = Math.abs(dx) + Math.abs(dy);
         if (distance <= 19) return true;
@@ -879,7 +885,7 @@ public final class LocalWorldMap {
                 if (viewer != null && viewer != object) {
                     final User pc = (User) viewer;
                     if (movedMonster != null && (unchangedTerrain == null
-                            || !visibleAt(publishedPosition(pc), positionX(oldPosition), positionY(oldPosition), -1))) {
+                            || !monsterInSightAt(publishedPosition(pc), positionX(oldPosition), positionY(oldPosition), radius))) {
                         NpcEventFactory.retryKnownAggression(movedMonster, pc, true);
                     }
                     pc.getCreatureController().ReconcileSight(object, leaving);
@@ -908,7 +914,7 @@ public final class LocalWorldMap {
                                     steppedAtNanos);
                         }
                         final boolean enteredScreen = radius != -1 && (!samePublishedScene
-                                || !visibleAt(oldPosition, monster.getX(), monster.getY(), -1));
+                                || !monsterInSightAt(oldPosition, monster.getX(), monster.getY(), radius));
                         if (walking || enteredScreen) {
                             NpcEventFactory.retryKnownAggression(monster, pc, enteredScreen);
                         }

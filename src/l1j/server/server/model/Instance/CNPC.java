@@ -164,7 +164,7 @@ public class CNPC extends CCreature {
     public int _desireMoveAroundTargetX = 0;
     public int _desireMoveAroundTargetY = 0;
 
-    private boolean _aiRunning = false;
+    private volatile boolean _aiRunning = false;
     private boolean _actived = false;
     private boolean _firstAttack = false;
     private long _sleep_time;
@@ -461,7 +461,6 @@ public class CNPC extends CCreature {
         if (_destroyed || isDead() || getCurrentHp() <= 0 || _aiRunning) return;
         final long now = System.currentTimeMillis();
 
-        setAiRunning(true);
         _aiAction = CNpcController.ACTION_THINK;
         _pendingAiAction = CNpcController.ACTION_NONE;
         _aiEventFlags = 0;
@@ -470,6 +469,7 @@ public class CNPC extends CCreature {
         _nextAllowedTickMs = now + 1000L;
         if (this instanceof CMonster monster) monster.recordAiStart(_nextAllowedTickMs);
         _aiEngineDeadlineMs = _nextAllowedTickMs;
+        setAiRunning(true);
         CNPCServer.getInstance().register(this);
     }
 
@@ -873,6 +873,9 @@ public class CNPC extends CCreature {
 
         CNPCServer.getInstance().HandleEvent(this,
                 NpcEventFactory.CreateSeeCreatureEvent(this, cha));
+        if (this instanceof CMonster monster && !_aiRunning) {
+            NpcEventFactory.resumePendingSight(monster);
+        }
     }
 
     public void setHate(CCreature cha, int hate) {

@@ -1040,7 +1040,7 @@ public final class NpcEventFactory {
                 if (!(nearby.get(i) instanceof CMonster monster)
                         || monster.isDestroyed() || monster.isDead()
                         || monster.getCurrentHp() <= 0 || monster.getMapId() != pc.getMapId()
-                        || !monster.isInScreen(pc)) continue;
+                        || !isMonsterOnPlayerScreen(monster, pc)) continue;
                 if (CDesirePQ.hasCloakFocus(monster, pc)) {
                     CNPCServer.getInstance().HandleEvent(monster,
                             CreateCloakFocusEvent(monster, pc));
@@ -1118,9 +1118,7 @@ public final class NpcEventFactory {
     public static void onAggressiveMonsterReturned(CMonster monster) {
         if (!canRetryAggression(monster) || !monster.getNpcTemplate().is_agro()) return;
         final CWorld world = CWorld.getInstance();
-        final int recognizeRange = Config.PC_RECOGNIZE_RANGE;
-        final int radius = recognizeRange < 0 ? Point.SCREEN_RADIUS
-                : Math.min(recognizeRange, Point.SCREEN_RADIUS);
+        final int radius = Point.monsterSightRadius(Config.PC_RECOGNIZE_RANGE);
         final var observers = world.borrowVisiblePlayerFast(monster, radius);
         try {
             final long now = System.currentTimeMillis();
@@ -1136,6 +1134,13 @@ public final class NpcEventFactory {
         } finally {
             world.releaseVisiblePlayerFast(observers);
         }
+    }
+
+    public static void resumePendingSight(CMonster monster) {
+        if (!monster.hasPendingHate() || monster.aiEngineIsRunning()
+                || !canRetryAggression(monster) || monster.isDeathProcessing()) return;
+        monster.onNpcAI();
+        CNPCServer.getInstance().wake(monster);
     }
 
     private static boolean canRetryAggression(CMonster monster) {
@@ -1155,8 +1160,9 @@ public final class NpcEventFactory {
         final long playerTile = pc.publishedTileOn(terrain);
         final long monsterTile = monster.publishedTileOn(terrain);
         return playerTile != CWorldObject.NO_PUBLISHED_TILE && monsterTile != CWorldObject.NO_PUBLISHED_TILE
-                && Point.isInScreen(CWorldObject.tileX(playerTile), CWorldObject.tileY(playerTile),
-                        CWorldObject.tileX(monsterTile), CWorldObject.tileY(monsterTile))
+                && Point.isInMonsterSight(CWorldObject.tileX(playerTile), CWorldObject.tileY(playerTile),
+                        CWorldObject.tileX(monsterTile), CWorldObject.tileY(monsterTile),
+                        Config.PC_RECOGNIZE_RANGE)
                 && pc.canSeeObject(monster);
     }
 
