@@ -389,7 +389,7 @@ public final class Config {
 	public static boolean SIM_WAR_PENALTY;
 	public static int ELEMENTAL_STONE_AMOUNT = 80;
 	public static int GUARDIAN_HARVEST_STOCK = 20;
-	public static int GUARDIAN_HARVEST_REFILL_SECONDS = 1800;
+	public static int GUARDIAN_HARVEST_REFILL_SECONDS = 900;
 	public static String ALT_ITEM_DELETION_TYPE;
 	public static int ALT_ITEM_DELETION_TIME;
 	public static int ALT_ITEM_DELETION_RANGE;
@@ -772,7 +772,7 @@ public final class Config {
 			SIM_WAR_PENALTY = Boolean.parseBoolean(altSettings.getProperty("SimWarPenalty", "true"));
 			ELEMENTAL_STONE_AMOUNT = forestSetting(altSettings, "ElementalStoneAmount", 80, 0, 1000);
 			GUARDIAN_HARVEST_STOCK = forestSetting(altSettings, "GuardianHarvestStock", 20, 1, 10000);
-			GUARDIAN_HARVEST_REFILL_SECONDS = forestSetting(altSettings, "GuardianHarvestRefillSeconds", 1800, 1, 86400);
+			GUARDIAN_HARVEST_REFILL_SECONDS = forestSetting(altSettings, "GuardianHarvestRefillSeconds", 900, 1, 86400);
 			ALT_ITEM_DELETION_TYPE = altSettings.getProperty("ItemDeletionType", "auto");
 			ALT_ITEM_DELETION_TIME = Integer.parseInt(altSettings.getProperty("ItemDeletionTime", "10"));
 			ALT_ITEM_DELETION_RANGE = Integer.parseInt(altSettings.getProperty("ItemDeletionRange", "5"));
