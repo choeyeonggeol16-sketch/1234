@@ -39,7 +39,11 @@ public final class CDoppelganger extends CMonster {
     public record Form(int classType, int spriteId, int weaponAction, String name, String title,
                        int lawful, int moveSpeed, int braveSpeed, int attackRange) {}
 
-    private record Imitation(Form form, User source) {}
+    private record Imitation(Form form, long sourceId) {
+        boolean copiedFrom(User pc) {
+            return sourceId != 0L && sourceId == CWorld.getInstance().smartIdOf(pc);
+        }
+    }
 
     private record ClassSkill(int id, int range, boolean skipActive) {}
 
@@ -56,12 +60,10 @@ public final class CDoppelganger extends CMonster {
 
     private volatile Imitation imitation;
     private Form naturalAppearance;
-    private int previousMoveSpeed;
-    private int previousBraveSpeed;
     private volatile long transformReadyAt;
     private volatile int formRevision;
     private long skillReadyAt;
-    private User arrowTarget;
+    private int arrowTargetTeleport;
     private int arrowTargetSession;
     private long arrowTargetLife;
     private int arrowFormRevision;
@@ -78,8 +80,8 @@ public final class CDoppelganger extends CMonster {
 
     public boolean canEchoChat(User speaker, Form expected) {
         final Imitation current = imitation;
-        return current != null && current.form() == expected && current.source() == speaker
-                && getTarget() == speaker
+        return current != null && current.form() == expected && getTarget() == speaker
+                && current.copiedFrom(speaker)
                 && !isDead() && !isDestroyed() && isPublishedIn(speaker.getMap())
                 && speaker.canSeeObject(this) && validOpponent(speaker);
     }
@@ -125,15 +127,21 @@ public final class CDoppelganger extends CMonster {
         return current == null ? super.getTempLawful() : current.lawful();
     }
 
+    private Form combatForm() {
+        final Imitation current = imitation;
+        return current != null && getTarget() instanceof User pc && current.copiedFrom(pc)
+                ? current.form() : null;
+    }
+
     @Override
     public int getAttackRange() {
-        final Form current = imitatedForm();
+        final Form current = combatForm();
         return current == null ? super.getAttackRange() : current.attackRange();
     }
 
     @Override
     public int getArrowGfxId() {
-        final Form current = imitatedForm();
+        final Form current = combatForm();
         return current != null && current.attackRange() == BOW_RANGE
                 ? CAttackAction.getArrowGfxId(current.spriteId()) : super.getArrowGfxId();
     }
@@ -156,7 +164,9 @@ public final class CDoppelganger extends CMonster {
             return super.getCurrentSpriteInterval(action);
         }
 
-        final User source = current.source();
+        if (!(getTarget() instanceof User source) || !current.copiedFrom(source) || !validOpponent(source)) {
+            return super.getCurrentSpriteInterval(motion);
+        }
         final double interval = getCurrentSprite().getInterval(source, motion);
         if (interval <= 0) return super.getCurrentSpriteInterval(action);
         return (long) applyOwnSpeedEffects(interval, source, action.is_walk());
@@ -231,50 +241,43 @@ public final class CDoppelganger extends CMonster {
                 ? candidate : null;
         synchronized (this) {
             if (target != getTarget() || isDead() || isDestroyed()) return;
+            if (pc == null) {
+                transformReadyAt = 0L;
+                stopTripleArrow();
+                return;
+            }
+
+            final long sourceId = CWorld.getInstance().smartIdOf(pc);
+            if (sourceId == 0L) return;
             final Imitation before = imitation;
             final Form previous = before == null ? null : before.form();
-            if (pc == null) {
-                if (previous == null) return;
-                formRevision++;
-                transformReadyAt = 0L;
-                setCurrentSprite(getNpcTemplate().get_gfxid());
-                setMoveSpeed(previousMoveSpeed);
-                setBraveSpeed(previousBraveSpeed);
-                imitation = null;
-            } else {
-                final int type = pc.getType();
-                final int sprite = pc.getCurrentSpriteId();
-                final int weapon = pc.getCurrentWeapon();
-                final String name = pc.getName();
-                final String title = pc.getTitle();
-                final int lawful = pc.getLawful();
-                final int speed = copiedMoveSpeed(pc);
-                final int sourceBrave = SC_WorldPutObject.pcBraveMode(pc);
-                final int brave = sourceBrave == 0 && hasSkillEffect(CSkillId.MOB_BERSERKERS) ? 1 : sourceBrave;
-                final int range = copiedAttackRange(pc);
-                final boolean sameSource = before != null && before.source() == pc;
-                if (sameSource && matches(previous, type, sprite, weapon, name, title,
-                        lawful, speed, brave, range)) {
-                    if (getMoveSpeed() != speed) setMoveSpeed(speed);
-                    return;
-                }
-
-                final boolean changeShape = !sameSource
-                        || previous.spriteId() != sprite || previous.weaponAction() != weapon;
-                if (previous == null) {
-                    previousMoveSpeed = getMoveSpeed();
-                    previousBraveSpeed = getBraveSpeed();
-                }
-                if (changeShape) {
-                    formRevision++;
-                    transformReadyAt = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(TRANSFORM_DELAY_MS);
-                }
-                setCurrentSprite(sprite);
-                setMoveSpeed(speed);
-                setBraveSpeed(brave);
-                imitation = new Imitation(new Form(type, sprite, weapon, name, title, lawful,
-                        speed, brave, range), pc);
+            final int type = pc.getType();
+            final int sprite = pc.getCurrentSpriteId();
+            final int weapon = pc.getCurrentWeapon();
+            final String name = pc.getName();
+            final String title = pc.getTitle();
+            final int lawful = pc.getLawful();
+            final int speed = copiedMoveSpeed(pc);
+            final int sourceBrave = SC_WorldPutObject.pcBraveMode(pc);
+            final int brave = sourceBrave == 0 && hasSkillEffect(CSkillId.MOB_BERSERKERS) ? 1 : sourceBrave;
+            final int range = copiedAttackRange(pc);
+            final boolean sameSource = before != null && before.sourceId() == sourceId;
+            if (sameSource && matches(previous, type, sprite, weapon, name, title,
+                    lawful, speed, brave, range)) {
+                if (getMoveSpeed() != speed) setMoveSpeed(speed);
+                return;
             }
+
+            if (!sameSource || previous.spriteId() != sprite || previous.weaponAction() != weapon) {
+                formRevision++;
+                stopTripleArrow();
+                transformReadyAt = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(TRANSFORM_DELAY_MS);
+            }
+            setCurrentSprite(sprite);
+            setMoveSpeed(speed);
+            setBraveSpeed(brave);
+            imitation = new Imitation(new Form(type, sprite, weapon, name, title, lawful,
+                    speed, brave, range), sourceId);
         }
         publishAppearance();
     }
@@ -331,7 +334,7 @@ public final class CDoppelganger extends CMonster {
     public boolean tryImitatedSkill(CCreature target) {
         final Imitation current = imitation;
         final long now = System.nanoTime();
-        if (current == null || !(target instanceof User pc) || current.source() != pc
+        if (current == null || target != getTarget() || !(target instanceof User pc) || !current.copiedFrom(pc)
                 || !validOpponent(pc) || !CCreatureSkillMod.CanSpellNpcAction(this) || dMoveTo.isReturningHome(this)
                 || skillReadyAt != 0L && now - skillReadyAt < 0L) return false;
         final Form form = current.form();
@@ -349,7 +352,7 @@ public final class CDoppelganger extends CMonster {
         final var definition = skills.getNpcTemplate(skill.id());
         if (definition == null) return false;
         if (skill.id() == CSkillId.TRIPLE_ARROW) {
-            arrowTarget = pc;
+            arrowTargetTeleport = pc.teleportTimerEpoch();
             arrowTargetSession = pc.getSessionStamp();
             arrowTargetLife = User.focusWaveLifeOf(pc);
             arrowFormRevision = formRevision;
@@ -369,12 +372,13 @@ public final class CDoppelganger extends CMonster {
     }
 
     private boolean continueTripleArrow() {
-        final User target = arrowTarget;
-        if (target == null || target != getTarget() || !validOpponent(target)
+        final Imitation current = imitation;
+        if (current == null || !(getTarget() instanceof User target) || !current.copiedFrom(target)
+                || !validOpponent(target) || target.teleportTimerEpoch() != arrowTargetTeleport
                 || target.getSessionStamp() != arrowTargetSession
                 || User.focusWaveLifeOf(target) != arrowTargetLife
                 || formRevision != arrowFormRevision
-                || getAttackRange() != BOW_RANGE || !CCreatureSkillMod.CanSpellNpcAction(this)
+                || current.form().attackRange() != BOW_RANGE || !CCreatureSkillMod.CanSpellNpcAction(this)
                 || dMoveTo.isReturningHome(this) || !isAttackPosition(target, BOW_RANGE)) {
             stopTripleArrow();
             return false;
@@ -388,7 +392,6 @@ public final class CDoppelganger extends CMonster {
 
     private void stopTripleArrow() {
         arrowsRemaining = 0;
-        arrowTarget = null;
     }
 
     private boolean validOpponent(User pc) {
