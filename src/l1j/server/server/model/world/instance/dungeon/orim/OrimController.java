@@ -21,6 +21,7 @@ import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_EffectLocation;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
+import l1j.server.server.model.world.effect.CSkillVisual;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.utils.CSpawnUtil;
 import l1j.server.server.utils.CommonUtil;
@@ -468,6 +469,8 @@ public class OrimController extends Thread {
 					mob.setCurrentHp(0);
 					mob.deleteMe();
 				}
+			} else if (obj instanceof CSkillVisual effect) {
+				effect.deleteMe();
 			} else if ((obj instanceof CEffect)) {
 				efNpc = (CEffect) obj;
 				if (efNpc.getNpcTemplate().get_npcId() != 91232)

@@ -5,6 +5,7 @@ import static l1j.server.server.model.character.combat.arena.dogfight.history.Do
 
 import gnu.trove.map.TIntObjectMap;
 import gnu.trove.map.TLongObjectMap;
+import gnu.trove.map.hash.TIntIntHashMap;
 import gnu.trove.map.hash.TIntObjectHashMap;
 import gnu.trove.map.hash.TLongObjectHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
@@ -1255,6 +1256,7 @@ public final class CObjectDB {
     	private final boolean _initialized;
 
         private final TIntObjectMap<CNPCClassConst> _npcs = new TIntObjectHashMap<CNPCClassConst>(4096);
+        private final TIntIntHashMap skillVisuals = new TIntIntHashMap(12);
 
     	private static final Map<String, Integer> _familyTypes = buildFamily();
 
@@ -1264,6 +1266,13 @@ public final class CObjectDB {
 
     	NpcData() {
     		loadNpcData();
+            for (int id : new int[] {9415, 9416, 81162, 81168, 81182, 200020, 551162,
+                    771162, 881162, 900055, 50000066, 460000353}) {
+                final CNPCClassConst effect = _npcs.get(id);
+                if (effect != null && effect.getCreationType() == NPC_EFFECT && effect.get_gfxid() != 17235) {
+                    skillVisuals.put(id, effect.get_gfxid());
+                }
+            }
             CClanHelpTable.publishCatalog(_familyTypes.size());
     		_initialized = true;
     	}
@@ -1390,6 +1399,10 @@ public final class CObjectDB {
             }
             loadNpcBorn();
     	}
+
+        public int getSkillVisualSprite(int id) {
+            return skillVisuals.get(id);
+        }
 
         public CNPCClassConst getTemplate(int id) {
     		return _npcs.get(id);

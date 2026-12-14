@@ -15,6 +15,7 @@ import l1j.server.server.model.Instance.CPet;
 import l1j.server.server.model.Instance.CSummon;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.world.door.CDoor;
+import l1j.server.server.model.world.effect.CSkillVisual;
 import l1j.server.server.model.world.trap.CWorldTrap;
 
 final class CClassWork {
@@ -39,7 +40,7 @@ final class CClassWork {
         if (object instanceof CPet) return 3;
         if (object instanceof CSummon) return 4;
         if (object instanceof CMerchant) return 5;
-        if (object instanceof CEffect) return 6;
+        if (object instanceof CEffect || object instanceof CSkillVisual) return 6;
         if (object instanceof CDoor) return 7;
         if (object instanceof CNPC) return 8;
         if (object instanceof CMagicDoll) return 9;

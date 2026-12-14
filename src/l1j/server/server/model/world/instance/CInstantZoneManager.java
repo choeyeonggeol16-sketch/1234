@@ -23,6 +23,7 @@ import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.map.CWorldMap;
 import l1j.server.server.model.world.cleanup.MapCleaner;
 import l1j.server.server.model.world.cleanup.MapCleanerFilterFactory;
+import l1j.server.server.model.world.effect.CSkillVisual;
 
 public final class CInstantZoneManager<T> {
     interface Maps {
@@ -98,9 +99,11 @@ public final class CInstantZoneManager<T> {
         final var world = CWorld.getInstance();
         for (var obj : world.snapshotZoneOccupants(map)) {
             if (obj instanceof CGroundInventory tile) tile.clearItems();
+            else if (obj instanceof CSkillVisual effect) effect.deleteMe();
         }
         for (var obj : world.getMapObjects(map.getId())) {
-            if ((obj instanceof CGroundInventory || obj instanceof CItem) && obj.getMap() == map)
+            if ((obj instanceof CGroundInventory || obj instanceof CItem || obj instanceof CSkillVisual)
+                    && obj.getMap() == map)
                 return false;
         }
         return true;

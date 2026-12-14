@@ -11,6 +11,7 @@ import l1j.server.server.model.inventory.CGroundInventory;
 import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.item.treasure.CTreasureChest;
 import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.world.effect.CSkillVisual;
 import l1j.server.server.model.world.instance.CInstantZoneWork;
 import l1j.server.server.model.world.instance.shared.CLiftGate;
 import l1j.server.server.shared.CObjectType;
@@ -56,7 +57,9 @@ public final class MapCleaner implements Runnable {
     @Override public void run() {
         for (CWorldObject object : CWorld.getInstance().snapshotZoneOccupants(map)) {
             if (object == null || object.getMap() != map || (filter != null && filter.isFilter(object))) continue;
-            if (object.instanceOf(CObjectType.NPC)) {
+            if (object instanceof CSkillVisual effect) {
+                effect.deleteMe();
+            } else if (object.instanceOf(CObjectType.NPC)) {
                 ((CNPC) object).deleteMe();
             } else if (object.instanceOf(CObjectType.INVENTORY)) {
                 ((CInventory) object).clearItems();

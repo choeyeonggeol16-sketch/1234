@@ -32,10 +32,7 @@ import l1j.server.server.model.world.effect.CEffectSpawn;
 public final class CCreatureController {
 
     public static void ActionBroadcastSkillUse(CCreature target, int effectId, int durationMs) {
-        if (target == null || durationMs <= 0 || !target.isPublishedIn(target.getMap())
-                || CWorld.getInstance().findObject(target.getId()) != target) return;
-        CEffectSpawn.getInstance().spawnEffect(effectId, durationMs,
-                target.getX(), target.getY(), target.getMapId());
+        CEffectSpawn.getInstance().spawnSkillEffect(target, effectId, durationMs);
     }
 
     public static final byte ACTION_NONE                = 0;

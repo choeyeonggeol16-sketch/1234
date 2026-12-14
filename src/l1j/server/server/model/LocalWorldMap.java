@@ -27,6 +27,7 @@ import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.network.core.broadcast.CTLMFilter;
 import l1j.server.server.model.npc.CIceMan;
 import l1j.server.server.model.npc.ai.NpcEventFactory;
+import l1j.server.server.model.world.effect.CSkillVisual;
 import l1j.server.server.model.world.trap.CWorldTrap;
 import l1j.server.server.shared.CObjectHash;
 import l1j.server.server.types.Point;
@@ -847,7 +848,7 @@ public final class LocalWorldMap {
     private static boolean unchangedOwnedSight(User viewer, CWorldObject observed,
             CCreatureController controller, long before, long after, CMap terrain, int radius,
             int sightEpoch, int sessionStamp) {
-        if (!(observed instanceof User || observed instanceof CNPC)) return false;
+        if (!(observed instanceof User || observed instanceof CNPC || observed instanceof CSkillVisual)) return false;
         final long position = publishedPosition(observed);
         if (position == NO_POSITION || publishedTerrain(observed) != terrain || observed.getMap() != terrain) return false;
         final int x = positionX(position), y = positionY(position);
@@ -863,7 +864,7 @@ public final class LocalWorldMap {
                 && !viewer.isLogoutStarted() && Config.PC_RECOGNIZE_RANGE == radius
                 && (observed instanceof CNPC npc
                         ? npc.getHiddenStatus() == CNPC.HIDDEN_STATUS_NONE && !npc.isDestroyed()
-                        : !((User) observed).isLogoutStarted());
+                        : !(observed instanceof User pc) || !pc.isLogoutStarted());
     }
 
     private void LookNeighbor(int op, long oldPosition,

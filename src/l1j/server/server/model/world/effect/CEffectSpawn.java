@@ -6,6 +6,7 @@ import l1j.server.server.IdFactory;
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.CEffect;
 import l1j.server.server.model.character.skill.CSkillDB;
 import l1j.server.server.model.character.skill.CSkillId;
@@ -22,6 +23,21 @@ public class CEffectSpawn {
 
     public static CEffectSpawn getInstance() {
         return INSTANCE;
+    }
+
+    public void spawnSkillEffect(CCreature target, int effectId, int durationMs) {
+        if (target == null || durationMs <= 0) return;
+        final CMap map = target.getMap();
+        final long tile = target.publishedTileOn(map);
+        if (tile == CWorldObject.NO_PUBLISHED_TILE || CWorld.getInstance().findObject(target.getId()) != target) return;
+        final int x = CWorldObject.tileX(tile);
+        final int y = CWorldObject.tileY(tile);
+        final int spriteId = CObjectDB.LoadNPC().getSkillVisualSprite(effectId);
+        if (spriteId > 0) {
+            CSkillVisual.spawn(spriteId, durationMs, x, y, map);
+        } else {
+            spawnEffect(effectId, durationMs, x, y, (short) map.getId());
+        }
     }
 
     public CEffect spawnEffect(int npcid, int time, int locX, int locY, short mapId) {

@@ -42,6 +42,14 @@ public final class SC_WorldPutObject {
     private static final int FIXED_COMPLEX_RESERVE = 1024;
     private static final int MINIMAL_RESERVE = 256;
 
+    private static final WorldPutBuilder VISUAL_DEFAULTS = new WorldPutBuilder();
+    static {
+        VISUAL_DEFAULTS.light_size = 0;
+        VISUAL_DEFAULTS.move_speed = 0;
+        VISUAL_DEFAULTS.brave_speed = 0;
+        VISUAL_DEFAULTS.level = 0;
+    }
+
     private SC_WorldPutObject() {
     }
 
@@ -587,12 +595,18 @@ public final class SC_WorldPutObject {
         return writeBuilder(client, null, s);
     }
 
+    public static boolean sendSkillVisual(CUserSocket client, int objectId, int x, int y, int spriteId) {
+        if (objectId == 0 || client == null || !client.isConnected() || !client.isClientConnected()) return false;
+        return writeBuilder(client, null, VISUAL_DEFAULTS, x, y, objectId, spriteId);
+    }
+
     private static boolean writeBuilder(CUserSocket connection, ByteBuffer output,
             WorldPutBuilder s) {
-        final int x = s.x;
-        final int y = s.y;
-        final int objectId = s.object_id;
-        final int spriteId = s.spr_id;
+        return writeBuilder(connection, output, s, s.x, s.y, s.object_id, s.spr_id);
+    }
+
+    private static boolean writeBuilder(CUserSocket connection, ByteBuffer output,
+            WorldPutBuilder s, int x, int y, int objectId, int spriteId) {
         final int action = s.action;
         final int heading = s.h;
         final int lightSize = s.light_size;
@@ -625,12 +639,8 @@ public final class SC_WorldPutObject {
         if (connection == null) {
             frame = null;
         } else {
-            final int reserve = complexReserve(
-                    0,
-                    name,
-                    title,
-                    masterName,
-                    null);
+            final int reserve = s == VISUAL_DEFAULTS ? MINIMAL_RESERVE
+                    : complexReserve(0, name, title, masterName, null);
             if (reserve <= 0) return false;
             frame = connection.beginDirectFrame(reserve);
             if (frame == null) return false;
