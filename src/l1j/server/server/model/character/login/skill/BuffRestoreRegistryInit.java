@@ -167,56 +167,6 @@ public final class BuffRestoreRegistryInit {
         BuffRestoreRegistry.register(CSkillId.버서크대기,    NO_OP);
         BuffRestoreRegistry.register(CSkillId.리덕션베테랑,   NO_OP);
         BuffRestoreRegistry.register(CSkillId.카배마스터,    NO_OP);
-        BuffRestoreRegistry.register(CSkillId.세인트,       NO_OP);
-
-        registerSetTrue(CSkillId.램페이지,        pc -> pc.램페이지(true));
-        registerSetTrue(CSkillId.에테리얼,        pc -> pc.에테리얼(true));
-        registerSetTrue(CSkillId.게일샷,         pc -> pc.게일샷(true));
-        registerSetTrue(CSkillId.어드밴스,        pc -> pc.어드밴스(true));
-        registerSetTrue(CSkillId.엠파이어오버로드,   pc -> pc.엠파이어오버로드(true));
-        registerSetTrue(CSkillId.포스스턴,        pc -> pc.포스스턴(true));
-        registerSetTrue(CSkillId.레이징포스,      pc -> pc.레이징포스(true));
-        registerSetTrue(CSkillId.래스트,         pc -> pc.래스트(true));
-        registerSetTrue(CSkillId.네메시스,        pc -> pc.네메시스(true));
-        registerSetTrue(CSkillId.hp300,          pc -> pc.hp300(true));
-        registerSetTrue(CSkillId.mp300,          pc -> pc.mp300(true));
-        registerSetTrue(CSkillId.대미지감소5,      pc -> pc.대미지감소5(true));
-        registerSetTrue(CSkillId.ac5,           pc -> pc.ac5(true));
-        registerSetTrue(CSkillId.mr15,          pc -> pc.mr15(true));
-        registerSetTrue(CSkillId.경험치10,        pc -> pc.경험치10(true));
-        registerSetTrue(CSkillId.모든속성저항20,    pc -> pc.모든속성저항20(true));
-        registerSetTrue(CSkillId.힘3,           pc -> pc.힘3(true));
-        registerSetTrue(CSkillId.덱3,           pc -> pc.덱3(true));
-        registerSetTrue(CSkillId.콘3,           pc -> pc.콘3(true));
-        registerSetTrue(CSkillId.위즈3,         pc -> pc.위즈3(true));
-        registerSetTrue(CSkillId.인트3,         pc -> pc.인트3(true));
-        registerSetTrue(CSkillId.pvp대미지7,      pc -> pc.pvp대미지7(true));
-        registerSetTrue(CSkillId.pvp감소7,        pc -> pc.pvp감소7(true));
-        registerSetTrue(CSkillId.근거리대미지5,     pc -> pc.근거리대미지5(true));
-        registerSetTrue(CSkillId.원거리대미지5,     pc -> pc.원거리대미지5(true));
-        registerSetTrue(CSkillId.sp5,           pc -> pc.sp5(true));
-        registerSetTrue(CSkillId.마법적중5,       pc -> pc.마법적중5(true));
-        registerSetTrue(CSkillId.기술내성8,       pc -> pc.기술내성8(true));
-        registerSetTrue(CSkillId.정령내성8,       pc -> pc.정령내성8(true));
-        registerSetTrue(CSkillId.용언내성3,       pc -> pc.용언내성3(true));
-        registerSetTrue(CSkillId.공포내성3,       pc -> pc.공포내성3(true));
-        registerSetTrue(CSkillId.모든내성3,       pc -> pc.모든내성3(true));
-        registerSetTrue(CSkillId.정령적중5,       pc -> pc.정령적중5(true));
-        registerSetTrue(CSkillId.용언적중5,       pc -> pc.용언적중5(true));
-        registerSetTrue(CSkillId.공포적중5,       pc -> pc.공포적중5(true));
-        registerSetTrue(CSkillId.기술적중5,       pc -> pc.기술적중5(true));
-        registerSetTrue(CSkillId.모든적중3,       pc -> pc.모든적중3(true));
-        registerSetTrue(CSkillId.가드피어,        pc -> pc.가드피어(true));
-        registerSetTrue(CSkillId.비욘드,         pc -> pc.비욘드(true));
-        registerSetTrue(CSkillId.가드피어호러,      pc -> pc.가드피어호러(true));
-
-        BuffRestoreRegistry.register(CSkillId.경험치보너스20, (pc, sid, polyId, rt, icon) -> {
-            if (rt > 0) {
-                pc.setSkillEffect(CSkillId.경험치보너스20, rt * 1000);
-            }
-            pc.경험치보너스20(true);
-        });
-
         BuffRestoreRegistry.register(CSkillId.COMA_A, (pc, sid, polyId, rt, icon) -> {
             icon[30] = (rt + 16) / 32;
             icon[31] = 40;
@@ -478,10 +428,6 @@ public final class BuffRestoreRegistryInit {
 
     private static final BuffRestoreHandler NO_OP = (pc, sid, polyId, rt, icon) -> {};
 
-    private interface SetTrueInvoker { void invoke(User pc); }
-    private static void registerSetTrue(int skillId, SetTrueInvoker invoker) {
-        BuffRestoreRegistry.register(skillId, (pc, sid, polyId, rt, icon) -> invoker.invoke(pc));
-    }
     private static void registerIconDiv(int skillId, int slot, int div) {
         BuffRestoreRegistry.register(skillId,
                 (pc, sid, polyId, rt, icon) -> icon[slot] = rt / div);

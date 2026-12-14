@@ -22,8 +22,8 @@ final class UnlistedItemRouter {
     }
 
     static Book spellbookFamily(int itemId) {
-        if (itemId > 40169 && itemId <= 40223 || itemId >= 45000 && itemId <= 45022
-                || itemId == 40225 || itemId == 3000095) return Book.GENERAL;
+        if (itemId >= 40170 && itemId <= 40225 || itemId >= 45000 && itemId <= 45022
+                || itemId == 3000095) return Book.GENERAL;
         if (itemId == 40226 || itemId == 40227 || itemId == 40229 || itemId == 40230
                 || itemId == 5560 || itemId == 3000090 || itemId == 3000089) return Book.PRINCE;
         if (itemId >= 40232 && itemId <= 40264 || itemId >= 41149 && itemId <= 41153

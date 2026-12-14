@@ -1,4 +1,4 @@
-// 혈맹 버프의 능력치 보너스를 적용하고 변경을 알린다.
+// 혈맹 버프의 능력치와 아이콘을 갱신한다.
 package l1j.server.server.model.character.effect;
 
 import l1j.server.Config;
@@ -9,10 +9,8 @@ import l1j.server.server.model.network.core.sc.packet.SC_HpUpdate;
 import l1j.server.server.model.network.core.sc.packet.SC_InventoryIcon;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus2;
-import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.utils.ItemPresentOutStream;
 
 public final class PcClanBuffEffects {
@@ -20,46 +18,24 @@ public final class PcClanBuffEffects {
     private PcClanBuffEffects() {}
 
     public enum Kind {
-        혈맹버프AC(CSkillId.혈맹버프AC, 5538,
-                "혈맹의 군주가 [혈맹버프: AC -5]를 사용하였습니다",
-                "\\f:혈맹의 군주가 [혈맹버프:AC -5]를 사용하였습니다"),
-        혈맹버프마방(CSkillId.혈맹버프마방, 5539,
-                "혈맹의 군주가 [혈맹버프: MR +10%]를 사용하였습니다",
-                "\\f:혈맹의 군주가 [혈맹버프: MR +10%]를 사용하였습니다"),
-        혈맹버프PVP추가(CSkillId.혈맹버프PVP추가, 5540,
-                "혈맹의 군주가 [혈맹버프: PVP추가대미지 +3]를 사용하였습니다",
-                "\\f:혈맹의 군주가 [혈맹버프: PVP추가대미지 +3]를 사용하였습니다"),
-        혈맹버프PVP감소(CSkillId.혈맹버프PVP감소, 5541,
-                "혈맹의 군주가 [혈맹버프: PVP대미지감소 +3]를 사용하였습니다",
-                "\\f:혈맹의 군주가 [혈맹버프: PVP대미지감소 +3]를 사용하였습니다"),
-        혈맹버프HP증가(CSkillId.혈맹버프HP증가, 5542,
-                "혈맹의 군주가 [혈맹버프: HP증가 +150]를 사용하였습니다",
-                "\\f:혈맹의 군주가 [혈맹버프: HP증가 +150]를 사용하였습니다"),
-        혈맹버프올내성(CSkillId.혈맹버프올내성, 5543,
-                "혈맹의 군주가 [혈맹버프: 전체 내성 +3]를 사용하였습니다",
-                "\\f:혈맹의 군주가 [혈맹버프: 전체 내성 +3]를 사용하였습니다"),
-        혈맹버프올적중(CSkillId.혈맹버프올적중, 5544,
-                "혈맹의 군주가 [혈맹버프: 전체 적중 +3]를 사용하였습니다",
-                "\\f:혈맹의 군주가 [혈맹버프: 전체 적중 +3]를 사용하였습니다"),
-        혈맹버프올스텟(CSkillId.혈맹버프올스텟, 5545,
-                "혈맹의 군주가 [혈맹버프: 전체 스텟 +3]를 사용하였습니다",
-                "\\f:혈맹의 군주가 [혈맹버프: 전체 스텟 +3]를 사용하였습니다"),
-        혈맹버프회복(CSkillId.혈맹버프회복, 5546,
-                null,
-                null);
+        혈맹버프AC(CSkillId.혈맹버프AC, 5538),
+        혈맹버프마방(CSkillId.혈맹버프마방, 5539),
+        혈맹버프PVP추가(CSkillId.혈맹버프PVP추가, 5540),
+        혈맹버프PVP감소(CSkillId.혈맹버프PVP감소, 5541),
+        혈맹버프HP증가(CSkillId.혈맹버프HP증가, 5542),
+        혈맹버프올내성(CSkillId.혈맹버프올내성, 5543),
+        혈맹버프올적중(CSkillId.혈맹버프올적중, 5544),
+        혈맹버프올스텟(CSkillId.혈맹버프올스텟, 5545),
+        혈맹버프회복(CSkillId.혈맹버프회복, 5546);
 
         private static final Kind[] BY_ITEM_ORDER = values();
         private final int skillId;
         private final int icon;
-        private final String green;
-        private final String notice;
         private final CSkillInfo.FixedItemBonuses tooltipBonuses;
 
-        Kind(int skillId, int icon, String green, String notice) {
+        Kind(int skillId, int icon) {
             this.skillId = skillId;
             this.icon = icon;
-            this.green = green;
-            this.notice = notice;
             tooltipBonuses = CSkillInfo.fixedItemBonuses(skillId);
         }
 
@@ -123,14 +99,5 @@ public final class PcClanBuffEffects {
         else SC_InventoryIcon.icoNew(pc, skillId, kind.icon, seconds, true);
         SC_SkillSound.send(pc, pc.getId(), 13566);
         SC_SkillSound.broadcast(pc, pc.getId(), 13566);
-        if (kind == Kind.혈맹버프회복) {
-            SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE,
-                    "혈맹의 군주가 [혈맹버프: 물약회복량 +" + Config.혈맹버프회복 + "%]을 사용하였습니다");
-            SC_SystemMessage.send(pc,
-                    "\f:혈맹의 군주가 [혈맹버프: 물약회복량 +" + Config.혈맹버프회복 + "%]를 사용하였습니다");
-        } else {
-            SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, kind.green);
-            SC_SystemMessage.send(pc, kind.notice);
-        }
     }
 }

@@ -120,6 +120,7 @@ public final class CWareHouse {
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     CItem item = CCachedItem.LoadUnpublished(rs);
+                    if (item == null) continue;
                     if (item.getItemId() == 80500) {
                         if (bossKeys == null) bossKeys = new HashMap<>();
                         bossKeys.put(item.getId(), item);

@@ -34,6 +34,7 @@ import l1j.server.server.model.item.ItemTime;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.storage.CacheD;
+import l1j.server.server.storage.RetiredItems;
 import l1j.server.server.storage.cached.CTransaction;
 import l1j.server.server.templates.CItemConstInfo;
 
@@ -255,13 +256,14 @@ public abstract class Warehouse extends CWorldObject {
         final boolean legacyRowError = elf || type == SPECIAL_ROWS;
         final List<CItem> loaded = new ArrayList<>();
         while (rows.next()) {
+            final int itemId = rows.getInt("item_id");
+            if (RetiredItems.contains(itemId)) continue;
             final CItem item;
             final int objectId;
-            final CItemConstInfo template;
+            final CItemConstInfo template = CObjectDB.GetItem(itemId);
             if (packaged) {
                 objectId = rows.getInt("id");
                 final int count = rows.getInt("count");
-                template = CObjectDB.GetItem(rows.getInt("item_id"));
                 if (template == null || count <= 0) throw new SQLException("Invalid package item: " + objectId);
                 item = new CItem(template, count);
                 item.setId(objectId);
@@ -269,7 +271,6 @@ public abstract class Warehouse extends CWorldObject {
                 item = new CItem();
                 objectId = rows.getInt("id");
                 item.setId(objectId);
-                template = CObjectDB.GetItem(rows.getInt("item_id"));
                 if (template == null) throw new SQLException(legacyRowError
                         ? "Missing item template id=" + objectId : "Warehouse item template missing: " + objectId);
                 item.setItem(template);

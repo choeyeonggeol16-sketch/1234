@@ -216,9 +216,6 @@ public final class CRegenController {
         else if (pc.hasSkillEffect(CSkillId.STATUS_BLUE_POTION))
             baseMpr += CPCParamDB.bluePotionRegen(pc.GetTotalStatWis(), pc.GetStatWis());
 
-        if (pc.hasSkillEffect(CSkillId.비욘드)) {
-            baseMpr += Config.메디테이션엠피1 + (pc.getMaxMp() * (Config.메디테이션엠피 * 0.01));
-        }
         if (pc.hasSkillEffect(CSkillId.MEDITATION))
             baseMpr += Config.메디테이션엠피1;
         if (pc.hasSkillEffect(CSkillId.CONCENTRATION)) baseMpr += 4;

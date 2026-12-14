@@ -3135,7 +3135,6 @@
 4100075	경험치 물약 1% (Lv:87↑)	경험치 물약 1% (Lv:87↑)	potion	normal	glass	50	7232	20	1	1	0	0	0	1	0	0	0	0	1	false
 4100076	\\aG로렐라이 버프가호	\\aG로렐라이 버프가호	other	normal	glass	1	2218	7665	1	0	0	0	0	1	0	0	3	0	1	false
 300000	\\aH무기 마법 부여 코인	\\aH무기 마법 부여 코인	scroll	dai	paper	1	9149	22	1	1	0	0	0	1	0	0	0	0	1	false
-300001	\\aO잠재력 강화 비약	\\aO잠재력 강화 비약	scroll	choice	gold	1000	7350	2983	1	1	0	0	0	1	0	0	0	0	1	false
 4100077	\\f3(샌드 웜) 이동 주문서	\\f3(샌드 웜) 이동 주문서	teleport_scroll	normal	paper	1	180	22	1	1	32776	32780	813	1	0	0	4	0	0	false
 4100078	\\f3(에르자베) 이동 주문서	\\f3(에르자베) 이동 주문서	teleport_scroll	normal	paper	630	180	22	1	1	32776	32780	813	1	0	0	4	0	0	false
 408991	캐릭터명 변경 주문서 	캐릭터명 변경 주문서 	other	normal	paper	1000	223	22	1	0	0	0	0	1	1	0	0	0	1	false
@@ -3629,11 +3628,6 @@
 45453	자동 (물약,버프) \\aH[6시간]	자동 (물약,버프) \\aH[6시간]	other	normal	glass	630	204	22	29003	1	0	0	0	1	1	1	0	0	1	false
 474747	물품 판매 인증서	물품 판매 인증서	scroll	choice	paper	0	2143	22	1	1	0	0	0	1	1	0	0	0	1	false
 474748	아이템 거래 게시판	아이템 거래 게시판	other	normal	paper	0	917	22	1	0	0	0	0	1	1	0	0	0	1	false
-400001	\\aH잠재력 고급 [100%]	\\aH잠재력 고급 [100%]	scroll	choice	gold	1000	7350	22	1	1	0	0	0	1	0	0	0	0	1	false
-500001	\\aL잠재력 희귀 [100%]	\\aL잠재력 희귀 [100%]	scroll	choice	gold	1000	7350	22	1	1	0	0	0	1	0	0	0	0	1	false
-600001	\\aG잠재력 영웅 [100%]	\\aG잠재력 영웅 [100%]	scroll	choice	gold	1000	7350	22	1	1	0	0	0	1	0	0	0	0	1	false
-900001	잠재력 강화의 비약(재료)	잠재력 강화의 비약	other	normal	gold	1000	9170	2983	1	1	0	0	0	1	0	0	0	0	1	false
-700001	\\aF잠재력 전설 [100%]	\\aF잠재력 전설 [100%]	scroll	choice	gold	1000	7350	22	1	1	0	0	0	1	1	0	0	0	1	false
 151500	로봇 설정 상자	로봇 설정 상자	treasure_box	normal	gemstone	0	7871	5835	1	0	0	0	0	1	0	0	0	0	1	false
 151501	버경 조작 상자	버경 조작 상자	treasure_box	normal	gemstone	0	7870	5835	1	0	0	0	0	1	0	0	0	0	1	false
 474751	서버 안내장	서버 안내장	other	normal	paper	0	4938	22	1	0	0	0	0	1	1	0	0	0	1	false
@@ -3643,25 +3637,14 @@
 111556	경험치 물약 1레벨	경험치 물약 1레벨	potion	normal	glass	50	7232	20	1	1	0	0	0	1	0	0	0	0	1	false
 111555	서버테스트 상자	서버테스트 상자	other	normal	glass	0	9022	4387	1	1	0	0	0	1	1	0	0	0	1	false
 4100201	투게더의 선물상자(용기사)	투게더의 선물상자(용기사)	treasure_box	normal	gold	5000	9004	15461	1	1	0	0	0	1	1	0	0	0	1	false
-70701	용기사의 서판 (램페이지)	\\fZ용기사의 서판 (램페이지)	other	normal	gemstone	1000	3036	6945	1	1	0	0	0	1	0	0	0	0	1	false
-70702	기억의 수정(본 브레이크:래스트)	\\fZ기억의 수정(본 브레이크:래스트)	other	normal	gemstone	7000	4391	6930	1	1	0	0	0	1	0	0	3	0	1	false
-70703	기억의 수정(본 브레이크:래스트) (소생)	기억의 수정(본 브레이크:래스트) (소생)	other	normal	paper	1000	9360	6930	1	1	0	0	0	1	0	0	0	0	1	false
 70704	흑정령의 수정 (무빙 악셀레이션:맥시멈)	흑정령의 수정 (무빙 악셀레이션:맥시멈)	other	normal	gemstone	7000	4244	9311	1	0	0	0	0	1	0	0	3	0	1	false
 70705	흑정령의 수정 (쉐도우 아머:데스티니)	흑정령의 수정 (쉐도우 아머:데스티니)	other	normal	gemstone	7000	4244	9311	1	0	0	0	0	1	0	0	3	0	1	false
 70706	버서크	버서크	other	normal	paper	0	7443	22	1	0	0	0	0	1	1	1	0	0	1	false
 70707	전사의 인장 (버서크)	전사의 인장 (버서크)	other	normal	gemstone	7000	6299	12526	1	0	0	0	0	1	0	0	0	0	1	false
 70708	프라임	프라임	other	normal	gemstone	0	888	12526	1	0	0	0	0	1	1	1	0	0	1	false
-70718	용기사의 서판(디스트로이:피어)	용기사의 서판(디스트로이:피어)	other	normal	gemstone	1000	3036	6945	1	0	0	0	0	1	0	0	0	0	1	false
 70709	마법서 (프라임)	마법서 (프라임)	other	normal	paper	7000	4219	776	1	0	0	0	0	1	0	0	0	0	1	false
 70710	할파스	할파스	other	normal	gemstone	0	778	12526	1	0	0	0	0	1	1	1	0	0	1	false
 70711	용기사의 서판 (할파스)	\\fZ용기사의 서판 (할파스)	other	normal	gemstone	1000	3036	6945	1	0	0	0	0	1	0	0	0	0	1	false
-70712	기술서 (포스 스턴)	기술서 (포스 스턴)	other	normal	paper	7000	4225	9340	1	0	0	0	0	1	0	0	3	0	1	false
-70713	기술서 (레이징 포스)	기술서 (레이징 포스)	other	normal	paper	7000	4225	9340	1	0	0	0	0	1	0	0	0	0	1	false
-70714	포텐셜	포텐셜	other	normal	gemstone	0	1884	12526	1	0	0	0	0	1	1	1	0	0	1	false
-70715	기억의 수정 (포텐셜)	\\fZ기억의 수정(포텐셜)	other	normal	gemstone	7000	4391	6930	1	0	0	0	0	1	0	0	3	0	1	false
-70716	마법서 (네메시스)	마법서 (네메시스)	other	normal	paper	7000	2219	776	1	0	0	0	0	1	0	0	0	0	1	false
-70717	마법서 (이뮨 투 함:세인트)	마법서 (이뮨 투 함:세인트)	other	normal	paper	7000	4263	776	1	0	0	0	0	1	0	0	0	0	1	false
-70719	용기사의 서판(디스트로이:호러)	용기사의 서판(디스트로이:호러)	other	normal	gemstone	1000	3036	6945	1	0	0	0	0	1	0	0	0	0	1	false
 70720	기술서(리덕션아머:베테랑)	기술서(리덕션아머:베테랑)	other	normal	paper	7000	4225	9340	1	0	0	0	0	1	0	0	3	0	1	false
 70722	마법서 (콜 클랜 어드밴스)	마법서 (콜 클랜 어드밴스)	other	normal	paper	7000	4219	776	1	0	0	0	0	1	0	0	0	0	1	false
 70721	콜 클랜 어드밴스	콜 클랜 어드밴스	wand	spell_long	paper	0	741	776	1	0	0	0	0	1	1	1	0	0	1	false
@@ -3675,7 +3658,6 @@
 110011	테스트스턴	테스트스턴	other	normal	gemstone	7000	6299	0	1	0	0	0	0	1	0	0	0	0	1	false
 70888	엘븐 스트라이크	엘븐 스트라이크	wand	spell_long	gemstone	0	645	776	1	0	0	0	0	1	1	1	0	0	1	false
 70731	정령의 수정 (엘븐 스트라이크)	정령의 수정 (엘븐 스트라이크)	other	normal	gemstone	0	677	2225	1	0	0	0	0	1	0	0	0	0	1	false
-70732	마법서 (메디테이션:비욘드)	마법서 (메디테이션:비욘드)	other	normal	paper	7000	4263	776	1	0	0	0	0	1	0	0	0	0	1	false
 70734	마법서 (매스 이뮨 투 함)	마법서 (매스 이뮨 투 함)	other	normal	paper	7000	4263	776	1	0	0	0	0	1	0	0	0	0	1	false
 70733	매스 이뮨 투 함	매스 이뮨 투 함	other	normal	gemstone	0	1598	12526	1	0	0	0	0	1	1	1	0	0	1	false
 70735	리버레이션	리버레이션	other	normal	gemstone	0	1581	776	1	0	0	0	0	1	1	1	0	0	1	false
@@ -3865,11 +3847,7 @@
 4200050	\\aD마법인형: 할파스	\\aD마법인형: 할파스	other	magic_doll	wood	0	95	6174	1850	0	0	0	0	1	0	0	0	0	1	false
 887799	4대 마법코인	4대 마법코인	other	normal	gold	1	8432	16148	17735	1	0	0	0	1	0	0	0	0	1	false
 887700	3대 마법코인	3대 마법코인\t\t	other	normal	gold	1	8432	16148	17735	1	0	0	0	1	0	0	0	0	1	false
-700712	기운을 잃은 기술서 (포스 스턴)	기운을 잃은 기술서 (포스 스턴)	other	normal	leather	8	7957	9340	1	1	0	0	0	1	0	0	0	0	1	false
-770712	기술서 (포스 스턴) (소생)	기술서 (포스 스턴) (소생)	other	normal	leather	1000	9266	9340	1	1	0	0	0	1	0	0	0	0	1	false
-700713	기운을 잃은 기술서 (레이징 포스)	기운을 잃은 기술서 (레이징 포스)	other	normal	leather	8	7957	9340	1	1	0	0	0	1	0	0	0	0	1	false
 700720	기운을 잃은 기술서(리덕션아머:베테랑)	기운을 잃은 기술서(리덕션아머:베테랑)	other	normal	leather	8	7957	9340	1	1	0	0	0	1	0	0	0	0	1	false
-700715	기운을 잃은 기억의 수정 (포텐셜)	기운을 잃은 기억의 수정 (포텐셜)	other	normal	leather	8	8545	6930	1	1	0	0	0	1	0	0	0	0	1	false
 700709	기운을 잃은 마법서 (프라임)	기운을 잃은 마법서 (프라임)	other	normal	leather	8	7978	776	1	1	0	0	0	1	0	0	0	0	1	false
 700722	기운을 잃은 마법서(콜 클랜 어드밴스)	기운을 잃은 마법서(콜 클랜 어드밴스)	other	normal	leather	8	7978	776	1	1	0	0	0	1	0	0	0	0	1	false
 7007782	기운을 잃은 전사의 인장 (데몰리션)	기운을 잃은 전사의 인장 (데몰리션)	other	normal	leather	8	8024	12526	1	1	0	0	0	1	0	0	0	0	1	false
@@ -3879,22 +3857,13 @@
 7007778	기운을 잃은 흑정령의 수정 (쉐도우 스텝)	기운을 잃은 흑정령의 수정 (쉐도우 스텝)	other	normal	leather	8	8060	9311	1	1	0	0	0	1	0	0	0	0	1	false
 7007780	기운을 잃은 흑정령의 수정(어벤저)	기운을 잃은 흑정령의 수정(어벤저)	other	normal	leather	8	8060	9311	1	1	0	0	0	1	0	0	0	0	1	false
 700734	기운을 잃은 마법서 (매스 이뮨 투 함)	기운을 잃은 마법서 (매스 이뮨 투 함)	other	normal	leather	8	7977	9318	1	1	0	0	0	1	0	0	0	0	1	false
-700717	기운을 잃은 마법서 (이뮨 투 함:세인트)	기운을 잃은 마법서 (이뮨 투 함:세인트)	other	normal	leather	8	7977	9318	1	1	0	0	0	1	0	0	0	0	1	false
-700732	기운을 잃은 마법서 (메디테이션:비욘드)	기운을 잃은 마법서 (메디테이션:비욘드)	other	normal	leather	8	7977	9318	1	1	0	0	0	1	0	0	0	0	1	false
-800805	기운을 잃은 마법서 (에테리얼 서클)	기운을 잃은 마법서 (에테리얼 서클)	other	normal	leather	8	7977	9318	1	1	0	0	0	1	0	0	0	0	1	false
 900905	기운을 잃은 마법서 (비전 텔레포트)	기운을 잃은 마법서 (비전 텔레포트)	other	normal	leather	8	7977	9318	1	1	0	0	0	1	0	0	0	0	1	false
 800804	기운을 잃은 마법서 (홀리워크:에볼루션)	기운을 잃은 마법서 (홀리워크:에볼루션)	other	normal	leather	8	7977	9318	1	1	0	0	0	1	0	0	0	0	1	false
-800889	기운을 잃은 마법서 (이터니티)	기운을 잃은 마법서 (이터니티)	other	normal	leather	8	7977	9318	1	1	0	0	0	1	0	0	0	0	1	false
-700716	기운을 잃은 마법서 (디스인티그레이트:네메시스)	기운을 잃은 마법서 (디스인티그레이트:네메시스)	other	normal	leather	8	7977	9318	1	1	0	0	0	1	0	0	0	0	1	false
-700701	기운을 잃은 용기사의 서판 (램페이지)	기운을 잃은 용기사의 서판 (램페이지)	other	normal	leather	8	7978	6945	1	1	0	0	0	1	0	0	0	0	1	false
-700808	기운을 잃은 용기사의 서판 (포우 슬레이어:브레이브)	기운을 잃은 용기사의 서판 (포우 슬레이어:브레이브)	other	normal	leather	8	7978	6945	1	1	0	0	0	1	0	0	0	0	1	false
 700711	기운을 용기사의 서판 (할파스)	기운을 용기사의 서판 (할파스)	other	normal	leather	8	7978	6945	1	1	0	0	0	1	0	0	0	0	1	false
 700730	기운을 잃은 정령의 수정 (리버레이션)	기운을 잃은 정령의 수정 (리버레이션)	other	normal	leather	0	8029	2225	1	1	0	0	0	1	0	0	0	0	1	false
 700731	기운을 잃은 정령의 수정 (엘븐스트라이크)	기운을 잃은 정령의 수정 (엘븐스트라이크)	other	normal	leather	0	8029	2225	1	1	0	0	0	1	0	0	0	0	1	false
 700809	기운을 잃은 정령의 수정 (매직실드)	기운을 잃은 정령의 수정 (매직실드)	other	normal	leather	0	8029	2225	1	1	0	0	0	1	0	0	0	0	1	false
-770713	기술서 (레이징 포스) (소생)	기술서 (레이징 포스) (소생)	other	normal	leather	1000	9266	9340	1	1	0	0	0	1	0	0	0	0	1	false
 770720	기술서(리덕션아머:베테랑)(소생)	기술서(리덕션아머:베테랑)(소생)	other	normal	leather	1000	9266	9340	1	1	0	0	0	1	0	0	0	0	1	false
-770715	기억의 수정 (포텐셜) (소생)	기억의 수정 (포텐셜) (소생)	other	normal	paper	1000	9360	6930	1	1	0	0	0	1	0	0	0	0	1	false
 770709	마법서 (프라임) (소생)	마법서 (프라임) (소생)	other	normal	paper	1000	9425	776	1	1	0	0	0	1	0	0	0	0	1	false
 770722	마법서 (콜 클랜 어드밴스) (소생)	마법서 (콜 클랜 어드밴스) (소생)	other	normal	paper	1000	9425	776	1	1	0	0	0	1	0	0	0	0	1	false
 7707782	전사의 인장 (데몰리션) (소생)	전사의 인장 (데몰리션) (소생)	other	normal	paper	1000	9367	12526	1	1	0	0	0	1	0	0	0	0	1	false
@@ -3904,21 +3873,13 @@
 7707778	흑정령의 수정 (쉐도우 스텝) (소생)	흑정령의 수정 (쉐도우 스텝) (소생)	other	normal	paper	1000	9405	9311	1	1	0	0	0	1	0	0	0	0	1	false
 7707780	흑정령의 수정(어벤저) (소생)	흑정령의 수정(어벤저) (소생)	other	normal	paper	1000	9405	9311	1	1	0	0	0	1	0	0	0	0	1	false
 770734	마법서 (매스 이뮨 투 함) (소생)	마법서 (매스 이뮨 투 함) (소생)	other	normal	leather	1000	9298	9318	1	1	0	0	0	1	0	0	0	0	1	false
-770717	마법서 (이뮨 투 함:세인트) (소생)	마법서 (이뮨 투 함:세인트) (소생)	other	normal	leather	1000	9298	9318	1	1	0	0	0	1	0	0	0	0	1	false
-770732	마법서 (메디테이션:비욘드) (소생)	마법서 (메디테이션:비욘드) (소생)	other	normal	leather	1000	9298	9318	1	1	0	0	0	1	0	0	0	0	1	false
-880805	마법서 (에테리얼 서클) (소생)	마법서 (에테리얼 서클) (소생)	other	normal	leather	1000	9298	9318	1	1	0	0	0	1	0	0	0	0	1	false
 990905	마법서 (비전 텔레포트) (소생)	마법서 (비전 텔레포트) (소생)	other	normal	leather	1000	9298	9318	1	1	0	0	0	1	0	0	0	0	1	false
 880804	마법서 (홀리워크:에볼루션) (소생)	마법서 (홀리워크:에볼루션) (소생)	other	normal	leather	1000	9298	9318	1	1	0	0	0	1	0	0	0	0	1	false
-880889	마법서 (이터니티) (소생)	마법서 (이터니티) (소생)	other	normal	leather	1000	9298	9318	1	1	0	0	0	1	0	0	0	0	1	false
-770716	마법서 (디스인티그레이트:네메시스) (소생)	마법서 (디스인티그레이트:네메시스) (소생)	other	normal	leather	1000	9298	9318	1	1	0	0	0	1	0	0	0	0	1	false
-770701	용기사의 서판 (램페이지) (소생)	용기사의 서판 (램페이지) (소생)	other	normal	leather	1000	9299	6945	1	1	0	0	0	1	0	0	0	0	1	false
-770808	마법서 (디스인티그레이트:네메시스) (소생)	마법서 (디스인티그레이트:네메시스) (소생)	other	normal	leather	1000	9299	6945	1	1	0	0	0	1	0	0	0	0	1	false
 770711	용기사의 서판 (할파스) (소생)	용기사의 서판 (할파스) (소생)	other	normal	leather	1000	9299	6945	1	1	0	0	0	1	0	0	0	0	1	false
 770730	정령의 수정 (리버레이션)  (소생)	정령의 수정 (리버레이션)  (소생)	other	normal	leather	0	9374	2225	1	1	0	0	0	1	0	0	0	0	1	false
 770731	정령의 수정 (엘븐스트라이크)  (소생)	정령의 수정 (엘븐스트라이크)  (소생)	other	normal	leather	0	9374	2225	1	1	0	0	0	1	0	0	0	0	1	false
 770809	정령의 수정 (매직실드)  (소생)	정령의 수정 (매직실드)  (소생)	other	normal	leather	0	9374	2225	1	1	0	0	0	1	0	0	0	0	1	false
 4000122	\\aH[소생,기운교환-마법사연구실]	\\aH[소생,기운교환-마법사연구실]	other	normal	none	630	6537	12421	1	1	0	0	0	1	1	1	0	0	1	false
-700703	기운을 잃은 기억의 수정(본 브레이크:래스트)	기운을 잃은 기억의 수정(본 브레이크:래스트)	other	normal	leather	0	8546	6930	1	1	0	0	0	1	0	0	0	0	1	false
 4100624	신화 무기 파편	신화 무기 파편	other	normal	none	10	6963	12228	1	1	0	0	0	1	0	0	0	0	1	false
 4100625	신성한 파편	신성한 파편	other	normal	none	10	5157	25	1	1	0	0	0	1	0	0	0	0	1	false
 1000155	신화반지재료패키지	신화반지재료패키지	treasure_box	normal	gemstone	100	3946	22	1	1	0	0	0	1	1	1	0	0	1	false
@@ -3991,7 +3952,6 @@
 411033	달고나 게임 : 달고나 완성	달고나 게임 : 달고나 완성	treasure_box	normal	gemstone	0	102	5827	2381	1	0	0	0	1	0	0	0	0	1	false
 411044	달고나 게임 : 소다	달고나 게임 : 소다	questitem	choice	gemstone	0	104	5827	2381	1	0	0	0	1	0	0	0	0	1	false
 411045	달고나 게임 : 타버린 달고나	달고나 게임 : 타버린 달고나	questitem	choice	gemstone	0	103	5827	2381	1	0	0	0	1	0	0	0	0	1	false
-5922210	\\f3[로렐]\\aH잠재력랜덤상자	\\f3[로렐]\\aH잠재력랜덤상자	treasure_box	normal	gold	1	150	8074	1	1	0	0	0	1	0	0	0	0	1	false
 5922771	\\f3 [10% 서비스] 550억 상자	\\f3 [10% 서비스] 550억 상자	treasure_box	normal	gold	1	1306	8074	1	1	0	0	0	1	0	0	0	0	1	false
 5922772	\\f3 [서비스] 550억 상자	\\f3 [서비스] 550억 상자	treasure_box	normal	gold	1	1306	8074	1	1	0	0	0	1	0	0	0	0	1	false
 4200293	고급 성장의 낚싯대(무한)	고급 성장의 낚싯대(무한)	other	fishing_rod	wood	0	7677	11648	17295	0	0	0	0	1	0	0	0	0	0	false
@@ -4007,12 +3967,10 @@
 779933	지배정상 비밀던전 지도	지배정상 비밀던전 지도	other	normal	gemstone	100	1780	22	12909	0	0	0	0	1	1	0	0	2	1	false
 77799	N버프 맞춤상자	N버프 맞춤상자	other	normal	gold	1	1303	8074	1	1	0	0	0	1	0	0	0	0	1	false
 90088	\\fH비전 텔레포트	\\fH비전 텔레포트	wand	spell_long	gemstone	0	828	11	1	0	0	0	0	1	1	1	0	0	1	false
-80888	\\fH이터니티	\\fH이터니티	wand	spell_long	gemstone	0	2749	776	1	0	0	0	0	1	1	1	0	0	1	false
 622910	\\aH랜덤 옵션 부여 주문서	\\aH랜덤 옵션 부여 주문서	scroll	choice	paper	1	1309	10011	1	1	0	0	0	1	0	0	0	0	1	false
 10889	\\aD기술서(카운터 배리어:마스터)	\\aD기술서(카운터 배리어:마스터)	other	normal	paper	7000	4225	9311	1	0	0	0	0	1	0	0	0	0	1	false
 44001	\\aD버닝 샷	\\aD버닝 샷	other	normal	gemstone	0	1580	776	1	0	0	0	0	1	0	0	0	0	1	false
 44002	정령의 수정 (버닝 샷)	정령의 수정 (버닝 샷)	other	normal	gemstone	0	677	776	1	0	0	0	0	1	0	0	0	0	1	false
-10888	정령의 수정(스트라이커 게일:샷)	정령의 수정(스트라이커 게일:샷)	other	normal	gemstone	0	689	776	1	0	0	0	0	1	0	0	0	0	1	false
 446655	장비 교환 증서(무기)	장비 교환 증서(무기)	scroll	dai	paper	630	7163	22	1181	1	0	0	0	1	0	0	0	0	1	false
 446666	장비 교환권	장비 교환권	scroll	dai	paper	630	7163	22	1178	1	0	0	0	1	0	0	0	0	1	false
 446656	장비 교환 증서(방어구)	장비 교환 증서(방어구)	scroll	dai	paper	630	7163	22	1504	1	0	0	0	1	0	0	0	0	1	false
@@ -4020,10 +3978,8 @@
 4200060	\\aD마법인형: 드래곤 슬레이어	\\aD마법인형: 드래곤 슬레이어	other	magic_doll	wood	0	3953	6174	1065	0	0	0	0	1	0	0	0	0	1	false
 94268	버프코인	버프코인	other	normal	glass	1000	1645	6733	16415	1	0	0	0	1	0	0	0	0	1	false
 592247	\\f=수배자의 가호	\\f=수배자의 가호	other	normal	glass	100	2391	2983	1	1	0	0	0	1	1	0	0	0	1	false
-50512	\\aH마법서 (엠파이어:오버로드)	\\aH마법서 (엠파이어:오버로드)	other	normal	paper	7000	4219	9311	1	0	0	0	0	1	0	0	3	0	1	false
 592248	\\f=수배자의 가호[드랍]	\\f=수배자의 가호[드랍]	other	normal	glass	100	2391	2983	1	1	0	0	0	1	1	0	0	0	1	false
 4200110	테스트쿠폰	테스트쿠폰	other	normal	gold	1	40	7243	1489	1	0	0	0	1	1	0	0	0	1	true
-880800	케릭 잠재력 명약	케릭 잠재력 명약	other	normal	paper	7000	3	776	1	1	0	0	0	1	0	0	0	0	1	false
 633910	\\aH품질 부여 주문서	\\aH품질 부여 주문서	scroll	choice	paper	1	993	10011	1	1	0	0	0	1	0	0	0	0	1	false
 12301	서포터	서포터	other	normal	glass	0	205	4387	1	1	0	0	0	1	1	0	0	0	1	false
 12302	서버퀵UI	서버퀵UI	other	normal	glass	0	9022	4387	1	1	0	0	0	1	1	0	0	0	1	false
@@ -4154,7 +4110,6 @@
 4100105	흑정령의 수정 (아머 브레이크:데스티니)	$28235	spellbook	normal	gemstone	7000	4244	21454	25656	0	0	0	0	1	0	0	3	0	1	false
 4100106	용기사의 서판(각성:린드비오르)	$28240	spellbook	normal	gemstone	7000	3035	6943	25663	0	0	0	0	1	0	0	3	0	1	false
 4100107	용기사의 서판 (썬더 그랩:브레이브)	$28239	spellbook	normal	gemstone	7000	3037	6945	25659	0	0	0	0	1	0	0	3	0	1	false
-4100108	용기사의 서판 (포우 슬레이어:브레이브)	$28241	spellbook	normal	gemstone	7000	3036	6944	25660	0	0	0	0	1	0	0	3	0	1	false
 4100109	기억의 수정(포커스 스피릿츠)	$28243	spellbook	normal	gemstone	7000	3010	6930	25665	0	0	0	0	1	0	0	3	0	1	false
 4100112	전사의 인장 (데스페라도:앱솔루트)	$28245	spellbook	normal	gemstone	7000	6299	21454	25658	0	0	0	0	1	0	0	3	0	1	false
 4100295	정령의 수정 (인페르노)	$29256	spellbook	normal	gemstone	7000	685	2225	26241	1	0	0	0	1	0	0	0	0	1	false
@@ -4358,7 +4313,6 @@
 875640465	무한 고급 체력 회복제	무한 고급 체력 회복제	potion	healing	glass	100000	1162	3041	916	1	0	0	0	1	0	0	2	0	0	false
 875640466	무한 강력 체력 회복제	무한 강력 체력 회복제	potion	healing	glass	100000	1163	3043	917	1	0	0	0	1	0	0	2	0	0	false
 80804	마법서 (홀리워크:에볼루션)	마법서 (홀리워크:에볼루션)	other	normal	paper	7000	2219	776	1	0	0	0	0	1	0	0	0	0	1	false
-80805	마법서 (에테리얼 서클)	마법서 (에테리얼 서클)	other	normal	paper	7000	2219	776	1	0	0	0	0	1	0	0	0	0	1	false
 1000009	\\aX 던전 초기화 : 악마왕의 영토	\\aX 던전 초기화 : 악마왕의 영토	scroll	normal	gold	1000	5187	22	1	1	0	0	0	1	1	0	0	0	1	false
 3000580	\\aH정복자의 서클릿	\\aH정복자의 서클릿	other	normal	animalmatter	1000	5956	22	30523	0	0	0	0	1	0	0	1	0	1	false
 900200	보스 랜덤 몬스터북 주문서	보스 랜덤 몬스터북 주문서	scroll	normal	paper	0	4945	12428	1	1	0	0	0	1	1	0	0	0	1	false

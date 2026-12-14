@@ -15,10 +15,6 @@ import static l1j.server.server.model.character.skill.CSkillId.REDUCTION_ARMOR;
 import static l1j.server.server.model.character.skill.CSkillId.STATUS_HOLY_MITHRIL_POWDER;
 import static l1j.server.server.model.character.skill.CSkillId.STATUS_HOLY_WATER;
 import static l1j.server.server.model.character.skill.CSkillId.STATUS_HOLY_WATER_OF_EVA;
-import static l1j.server.server.model.character.skill.CSkillId.잠재력pvp마법감소1;
-import static l1j.server.server.model.character.skill.CSkillId.잠재력pvp마법감소2;
-import static l1j.server.server.model.character.skill.CSkillId.잠재력pvp마법감소3;
-import static l1j.server.server.model.character.skill.CSkillId.잠재력이뮨무시;
 
 import l1j.server.Config;
 import l1j.server.server.model.CCastleLocation;
@@ -156,20 +152,6 @@ public final class CSkillEffect_i_m_attack {
         }
         if (damage > 0 && defender.hasSkillEffect(IMMUNE_TO_HARM)) {
             damage -= damage * defender.getImmuneReduction();
-        }
-        if (player != null) {
-            if (player.hasSkillEffect(잠재력이뮨무시) && defender.hasSkillEffect(IMMUNE_TO_HARM)) {
-                damage += defender.getImmuneReduction() * Config.잠재력이뮨 * damage;
-            }
-            if (defender.hasSkillEffect(잠재력pvp마법감소1)) {
-                damage -= damage * 0.1;
-            }
-            if (defender.hasSkillEffect(잠재력pvp마법감소2)) {
-                damage -= damage * 0.05;
-            }
-            if (defender.hasSkillEffect(잠재력pvp마법감소3)) {
-                damage -= damage * 0.02;
-            }
         }
 
         final double reduction = (double) defender.getDamageReductionByArmor() + defender.getDamageReduction();

@@ -20,11 +20,12 @@ import l1j.server.server.model.item.cooking.CookingRegistry;
 import l1j.server.server.model.item.enchant.CEnchantOptionDB;
 import l1j.server.server.model.item.function.CashScrollPotionEffects;
 import l1j.server.server.model.item.function.SpellBookItems;
+import l1j.server.server.storage.RetiredItems;
 import l1j.server.server.templates.CItemConstInfo;
 import l1j.server.server.utils.ItemPresentOutStream;
 
 final class EtcItemPresentation {
-    private enum Phase { BEFORE_DOLL, BEFORE_POTENTIAL, DETAIL, BRIEF }
+    private enum Phase { BEFORE_DOLL, AFTER_DOLL, DETAIL, BRIEF }
 
     private enum NumericOption {
         WEAPON_HIT(5), DAMAGE(6), CLASS_MASK(7, ItemPresentOutStream::writeClass),
@@ -134,10 +135,9 @@ final class EtcItemPresentation {
         final int itemId = template.getItemId();
         int bookMetadata = writeRules(rules, Phase.BEFORE_DOLL, itemId, classType, out, numericOnly);
         DollOptionPresentation.write(out, itemId, !numericOnly, dollIcon);
-        bookMetadata |= writeRules(rules, Phase.BEFORE_POTENTIAL, itemId, classType, out, numericOnly);
+        bookMetadata |= writeRules(rules, Phase.AFTER_DOLL, itemId, classType, out, numericOnly);
         CashScrollPotionEffects.writeTooltip(itemId, out);
         PcClanBuffEffects.writeItemTooltip(itemId, out);
-        if (!numericOnly) DollOptionPresentation.writePotential(item, out);
         bookMetadata |= writeRules(rules, Phase.DETAIL, itemId, classType, out, numericOnly);
         bookMetadata |= writeRules(rules, Phase.BRIEF, itemId, classType, out, true);
         CookingRegistry.writeItemOptions(out, itemId);
@@ -203,14 +203,14 @@ final class EtcItemPresentation {
 
     private static void addRule(TIntObjectHashMap<EnumMap<Phase, List<Rule>>> profiles, String[] row) {
         if (row.length < 3) throw new IllegalArgumentException("Expected phase, item IDs and option");
-        final Phase phase = Phase.valueOf(row[0]);
+        final Phase phase = "BEFORE_POTENTIAL".equals(row[0]) ? Phase.AFTER_DOLL : Phase.valueOf(row[0]);
         final String[] selector = row[2].split("@", -1);
         if (selector.length > 2) throw new IllegalArgumentException("Invalid option selector " + row[2]);
         final int classType = selector.length == 1 ? -1 : Integer.parseInt(selector[1]);
         if (selector.length == 2 && (classType < 0 || classType > 7)) {
             throw new IllegalArgumentException("Invalid class " + classType);
         }
-        final Rule rule = parseRule(classType, selector[0], row);
+        Rule rule = null;
         for (String entry : row[1].split(",", -1)) {
             final String[] ends = entry.split("\\.\\.", -1);
             if (ends.length > 2) throw new IllegalArgumentException("Invalid item ID range " + entry);
@@ -220,6 +220,8 @@ final class EtcItemPresentation {
                 throw new IllegalArgumentException("Invalid item ID range " + entry);
             }
             for (long id = first; id <= last; id++) {
+                if (RetiredItems.contains((int) id)) continue;
+                if (rule == null) rule = parseRule(classType, selector[0], row);
                 EnumMap<Phase, List<Rule>> phases = profiles.get((int) id);
                 if (phases == null) {
                     phases = new EnumMap<>(Phase.class);
@@ -348,7 +350,6 @@ final class EtcItemPresentation {
 
     private static Supplier<String> configValue(String key) {
         return switch (key) {
-            case "고급갯수" -> () -> String.valueOf(Config.고급갯수);
             case "데몰리션대기" -> () -> String.valueOf(Config.데몰리션대기);
             case "데몰리션엠피" -> () -> String.valueOf(Config.데몰리션엠피);
             case "리버레이션대기" -> () -> String.valueOf(Config.리버레이션대기);
@@ -367,7 +368,6 @@ final class EtcItemPresentation {
             case "어드밴스레벨" -> () -> String.valueOf(Config.어드밴스레벨);
             case "어벤저대기" -> () -> String.valueOf(Config.어벤저대기);
             case "엘븐스트라이크대기" -> () -> String.valueOf(Config.엘븐스트라이크대기);
-            case "영웅갯수" -> () -> String.valueOf(Config.영웅갯수);
             case "영웅유물" -> () -> String.valueOf(Config.영웅유물);
             case "이뮨투함블레이드군주피" -> () -> String.valueOf(Config.이뮨투함블레이드군주피);
             case "이뮨투함블레이드기사피" -> () -> String.valueOf(Config.이뮨투함블레이드기사피);
@@ -379,15 +379,11 @@ final class EtcItemPresentation {
             case "이뮨투함블레이드용기사피" -> () -> String.valueOf(Config.이뮨투함블레이드용기사피);
             case "이뮨투함블레이드전사피" -> () -> String.valueOf(Config.이뮨투함블레이드전사피);
             case "이뮨투함블레이드환술피" -> () -> String.valueOf(Config.이뮨투함블레이드환술피);
-            case "일반갯수" -> () -> String.valueOf(Config.일반갯수);
-            case "전설갯수" -> () -> String.valueOf(Config.전설갯수);
-            case "포텐셜대기시간" -> () -> String.valueOf(Config.포텐셜대기시간);
             case "프라임대기시간" -> () -> String.valueOf(Config.프라임대기시간);
             case "혈맹버프지속시간" -> () -> String.valueOf(Config.혈맹버프지속시간);
             case "혈맹버프회복" -> () -> String.valueOf(Config.혈맹버프회복);
             case "혈맹포인트최대" -> () -> String.valueOf(Config.혈맹포인트최대);
             case "혈맹포인트최소" -> () -> String.valueOf(Config.혈맹포인트최소);
-            case "희귀갯수" -> () -> String.valueOf(Config.희귀갯수);
             default -> throw new IllegalArgumentException("Unknown tooltip config key " + key);
         };
     }

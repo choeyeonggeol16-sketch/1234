@@ -79,8 +79,6 @@ import l1j.server.server.model.character.combat.arena.CombatObserver;
 import l1j.server.server.model.character.combat.arena.loader.CombatLoadManager;
 import l1j.server.server.model.character.combat.attack.AttackSkillChanceConfig;
 import l1j.server.server.model.character.effect.PcClanBuffEffects;
-import l1j.server.server.model.character.effect.PcPassiveEffects;
-import l1j.server.server.model.character.effect.PcPotentialEffects;
 import l1j.server.server.model.character.effect.PcWantedEffects;
 import l1j.server.server.model.character.experience.amplifier.ExpAmplifier;
 import l1j.server.server.model.character.fishing.CFishingController;
@@ -406,47 +404,6 @@ public class User extends CCreature {
 	public static final String WANTED_TITLE1 = Config.수배멘트1;
     public void doWanted1(boolean isOn) { PcWantedEffects.apply(this, PcWantedEffects.Kind.doWanted1, isOn); }
     public void doWanted(boolean isOn) { PcWantedEffects.apply(this, PcWantedEffects.Kind.doWanted, isOn); }
-    public void 포우브레이브(boolean isOn) { PcPassiveEffects.apply(this, PcPassiveEffects.Kind.포우브레이브); }
-    public void 램페이지(boolean isOn) { PcPassiveEffects.apply(this, PcPassiveEffects.Kind.램페이지); }
-    public void 래스트(boolean isOn) { PcPassiveEffects.apply(this, PcPassiveEffects.Kind.래스트); }
-    public void 엠파이어오버로드(boolean isOn) { PcPassiveEffects.apply(this, PcPassiveEffects.Kind.엠파이어오버로드); }
-    public void 포스스턴(boolean isOn) { PcPassiveEffects.apply(this, PcPassiveEffects.Kind.포스스턴); }
-    public void 네메시스(boolean isOn) { PcPassiveEffects.apply(this, PcPassiveEffects.Kind.네메시스); }
-    public void 가드피어(boolean isOn) { PcPassiveEffects.apply(this, PcPassiveEffects.Kind.가드피어); }
-    public void 가드피어호러(boolean isOn) { PcPassiveEffects.apply(this, PcPassiveEffects.Kind.가드피어호러); }
-    public void hp300(boolean isOn) { PcPotentialEffects.apply(this, PcPotentialEffects.Kind.hp300); }
-    public void mp300(boolean isOn) { PcPotentialEffects.apply(this, PcPotentialEffects.Kind.mp300); }
-    public void 대미지감소5(boolean isOn) { PcPotentialEffects.apply(this, PcPotentialEffects.Kind.대미지감소5); }
-    public void ac5(boolean isOn) { PcPotentialEffects.apply(this, PcPotentialEffects.Kind.ac5); }
-    public void mr15(boolean isOn) { PcPotentialEffects.apply(this, PcPotentialEffects.Kind.mr15); }
-    public void 경험치10(boolean isOn) { PcPotentialEffects.apply(this, PcPotentialEffects.Kind.경험치10); }
-    public void 모든속성저항20(boolean isOn) { PcPotentialEffects.apply(this, PcPotentialEffects.Kind.모든속성저항20); }
-    public void 힘3(boolean isOn) { PcPotentialEffects.apply(this, PcPotentialEffects.Kind.힘3); }
-    public void 덱3(boolean isOn) { PcPotentialEffects.apply(this, PcPotentialEffects.Kind.덱3); }
-    public void 콘3(boolean isOn) { PcPotentialEffects.apply(this, PcPotentialEffects.Kind.콘3); }
-    public void 위즈3(boolean isOn) { PcPotentialEffects.apply(this, PcPotentialEffects.Kind.위즈3); }
-    public void 인트3(boolean isOn) { PcPotentialEffects.apply(this, PcPotentialEffects.Kind.인트3); }
-    public void pvp대미지7(boolean isOn) { PcPotentialEffects.apply(this, PcPotentialEffects.Kind.pvp대미지7); }
-    public void pvp감소7(boolean isOn) { PcPotentialEffects.apply(this, PcPotentialEffects.Kind.pvp감소7); }
-    public void 근거리대미지5(boolean isOn) { PcPotentialEffects.apply(this, PcPotentialEffects.Kind.근거리대미지5); }
-    public void 원거리대미지5(boolean isOn) { PcPotentialEffects.apply(this, PcPotentialEffects.Kind.원거리대미지5); }
-    public void 근거리명중5(boolean isOn) { PcPotentialEffects.apply(this, PcPotentialEffects.Kind.근거리명중5); }
-    public void 원거리명중5(boolean isOn) { PcPotentialEffects.apply(this, PcPotentialEffects.Kind.원거리명중5); }
-    public void sp5(boolean isOn) { PcPotentialEffects.apply(this, PcPotentialEffects.Kind.sp5); }
-    public void 마법적중5(boolean isOn) { PcPotentialEffects.apply(this, PcPotentialEffects.Kind.마법적중5); }
-    public void 기술내성8(boolean isOn) { PcPotentialEffects.apply(this, PcPotentialEffects.Kind.기술내성8); }
-    public void 정령내성8(boolean isOn) { PcPotentialEffects.apply(this, PcPotentialEffects.Kind.정령내성8); }
-    public void 용언내성3(boolean isOn) { PcPotentialEffects.apply(this, PcPotentialEffects.Kind.용언내성3); }
-    public void 공포내성3(boolean isOn) { PcPotentialEffects.apply(this, PcPotentialEffects.Kind.공포내성3); }
-    public void 모든내성3(boolean isOn) { PcPotentialEffects.apply(this, PcPotentialEffects.Kind.모든내성3); }
-    public void 정령적중5(boolean isOn) { PcPotentialEffects.apply(this, PcPotentialEffects.Kind.정령적중5); }
-    public void 용언적중5(boolean isOn) { PcPotentialEffects.apply(this, PcPotentialEffects.Kind.용언적중5); }
-    public void 공포적중5(boolean isOn) { PcPotentialEffects.apply(this, PcPotentialEffects.Kind.공포적중5); }
-    public void 기술적중5(boolean isOn) { PcPotentialEffects.apply(this, PcPotentialEffects.Kind.기술적중5); }
-    public void 모든적중3(boolean isOn) { PcPotentialEffects.apply(this, PcPotentialEffects.Kind.모든적중3); }
-    public void 경험치보너스20(boolean isOn) { PcPotentialEffects.apply(this, PcPotentialEffects.Kind.경험치보너스20); }
-    public void 에테리얼(boolean isOn) { PcPassiveEffects.apply(this, PcPassiveEffects.Kind.에테리얼); }
-    public void 비욘드(boolean isOn) { PcPassiveEffects.apply(this, PcPassiveEffects.Kind.비욘드); }
     public void 혈맹버프AC(boolean isOn) { PcClanBuffEffects.apply(this, PcClanBuffEffects.Kind.혈맹버프AC); }
     public void 혈맹버프마방(boolean isOn) { PcClanBuffEffects.apply(this, PcClanBuffEffects.Kind.혈맹버프마방); }
     public void 혈맹버프PVP추가(boolean isOn) { PcClanBuffEffects.apply(this, PcClanBuffEffects.Kind.혈맹버프PVP추가); }
@@ -455,10 +412,6 @@ public class User extends CCreature {
     public void 혈맹버프올내성(boolean isOn) { PcClanBuffEffects.apply(this, PcClanBuffEffects.Kind.혈맹버프올내성); }
     public void 혈맹버프올적중(boolean isOn) { PcClanBuffEffects.apply(this, PcClanBuffEffects.Kind.혈맹버프올적중); }
     public void 혈맹버프올스텟(boolean isOn) { PcClanBuffEffects.apply(this, PcClanBuffEffects.Kind.혈맹버프올스텟); }
-    public void 어드밴스(boolean isOn) { PcPassiveEffects.apply(this, PcPassiveEffects.Kind.어드밴스); }
-    public void 게일샷(boolean isOn) { PcPassiveEffects.apply(this, PcPassiveEffects.Kind.게일샷); }
-    public void 세인트(boolean isOn) { PcPassiveEffects.apply(this, PcPassiveEffects.Kind.세인트); }
-    public void 레이징포스(boolean isOn) { PcPassiveEffects.apply(this, PcPassiveEffects.Kind.레이징포스); }
 
 	private int _ubscore;
 
@@ -3675,7 +3628,7 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
         }
     }
 	public boolean isDragonPearl() {
-		return (hasSkillEffect(CSkillId.STATUS_DRAGON_PEARL) || hasSkillEffect(CSkillId.잠재력진주)||  getPearl() == 1);
+		return hasSkillEffect(CSkillId.STATUS_DRAGON_PEARL) || getPearl() == 1;
 	}
 
 	public boolean isElfBrave() {
@@ -4051,17 +4004,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
         }
     }
 
-    private void refreshLegacyAdvanceAfterLevelChange() {
-        if (!hasSkillEffect(CSkillId.어드밴스)) return;
-        if (hasSkillEffect(CSkillId.ADVANCE_SPIRIT)) {
-            removeSkillEffect(CSkillId.ADVANCE_SPIRIT);
-        } else {
-            PcPassiveEffects.refreshLegacyAdvanceFromOwner(this);
-            if (isInParty()) getParty().refreshPartyMemberStatus(this);
-        }
-        sendVitalUpdate(VITAL_HP | VITAL_MP);
-    }
-
     private void levelUp() {
 
 		SC_REST_EXP_INFO_NOTI.send(this);
@@ -4080,8 +4022,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
                 });
             }
         }
-
-		refreshLegacyAdvanceAfterLevelChange();
 
 		if (getLevel() > 90 && getTitle().contains(Config.GAME_SERVER_NAME)) {
 			setTitle("");
@@ -4184,7 +4124,6 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
 				_log.info(String.format("레벨 다운의 허용 범위를 넘었기 때문에 %s를 강제 절단 했습니다.", getName()));
 			}
 		}
-		refreshLegacyAdvanceAfterLevelChange();
 
 		try {
 			save();

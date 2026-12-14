@@ -43,6 +43,7 @@ import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillDB;
 import l1j.server.server.storage.CacheD;
+import l1j.server.server.storage.RetiredItems;
 import l1j.server.server.templates.CSkillData;
 import l1j.server.server.utils.SQLUtil;
 
@@ -95,7 +96,7 @@ public class infomation extends JFrame {
         try (Connection con = DatabaseFactory.getInstance().getConnection();
                 PreparedStatement query = con.prepareStatement(
                         "SELECT item_id,item_name,enchantlvl,count,bless FROM character_warehouse "
-                        + "WHERE account_name=? ORDER BY id LIMIT ?")) {
+                        + "WHERE account_name=? AND " + RetiredItems.VISIBLE_SQL + " ORDER BY id LIMIT ?")) {
             query.setString(1, owner);
             query.setInt(2, rowLimit);
             try (ResultSet result = query.executeQuery()) {
@@ -153,7 +154,7 @@ public class infomation extends JFrame {
             CacheD.getInstance().submitDbJobOrdered(CacheD.accountOrderKey("clan:" + owner), () -> {
                 try (Connection con = DatabaseFactory.getInstance().getConnection();
                         PreparedStatement query = con.prepareStatement(
-                                "SELECT item_id,item_name,enchantlvl,count FROM clan_warehouse WHERE clan_name=? ORDER BY id LIMIT ?")) {
+                                "SELECT item_id,item_name,enchantlvl,count FROM clan_warehouse WHERE clan_name=? AND " + RetiredItems.VISIBLE_SQL + " ORDER BY id LIMIT ?")) {
                     query.setString(1, owner);
                     query.setInt(2, limit);
                     final Object[][] rows = new Object[limit][4];

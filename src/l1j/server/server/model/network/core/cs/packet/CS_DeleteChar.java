@@ -18,6 +18,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_DeleteCharOK;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.storage.CUserDb;
 import l1j.server.server.storage.CacheD;
+import l1j.server.server.storage.RetiredItems;
 import l1j.server.server.storage.cached.CUser;
 import l1j.server.server.storage.cached.CUser.CharacterSnapshot;
 import l1j.server.server.templates.CCharName;
@@ -117,7 +118,7 @@ public final class CS_DeleteChar {
         }
         try (Connection con = DatabaseFactory.getInstance().getConnection();
              PreparedStatement ps = con.prepareStatement(
-                     "SELECT 1 FROM character_items WHERE char_id=? AND bless>=128 LIMIT 1")) {
+                     "SELECT 1 FROM character_items WHERE char_id=? AND bless>=128 AND " + RetiredItems.VISIBLE_SQL + " LIMIT 1")) {
             ps.setInt(1, pc.getId());
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) return ERROR_SEALED;

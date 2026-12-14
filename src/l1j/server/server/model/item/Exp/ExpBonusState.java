@@ -15,8 +15,6 @@ public final class ExpBonusState {
     static final int EXP_BUFF = 1 << 10;
     static final int LEVEL_UP_BONUS = 1 << 11;
     static final int COMBO_BUFF = 1 << 12;
-    static final int EXP_BONUS_10 = 1 << 13;
-    static final int EXP_BONUS_20 = 1 << 14;
     static final int COOKING_1_7_N = 1 << 15;
     static final int COOKING_1_7_S = 1 << 16;
     static final int COOKING_1_15_N = 1 << 17;
@@ -46,8 +44,6 @@ public final class ExpBonusState {
             case CSkillId.EXP_BUFF -> EXP_BUFF;
             case CSkillId.레벨업보너스 -> LEVEL_UP_BONUS;
             case CSkillId.COMBO_BUFF -> COMBO_BUFF;
-            case CSkillId.경험치10 -> EXP_BONUS_10;
-            case CSkillId.경험치보너스20 -> EXP_BONUS_20;
             case CSkillId.COOKING_1_7_N -> COOKING_1_7_N;
             case CSkillId.COOKING_1_7_S -> COOKING_1_7_S;
             case CSkillId.COOKING_1_15_N -> COOKING_1_15_N;

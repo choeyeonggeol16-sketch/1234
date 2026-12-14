@@ -103,7 +103,7 @@ public class CCreature extends CWorldObject {
     }
 
     public final boolean AcquireSkill(int skillId) {
-        if (skillId <= 0) return false;
+        if (skillId <= 0 || CSkillId.isRetiredPlayerActiveSkill(skillId)) return false;
         int[] current;
         int[] updated;
         do {
@@ -160,6 +160,7 @@ public class CCreature extends CWorldObject {
         Arrays.sort(sorted);
         int count = 0;
         for (int skillId : sorted) {
+            if (CSkillId.isRetiredPlayerActiveSkill(skillId)) continue;
             if (count == 0 || sorted[count - 1] != skillId) sorted[count++] = skillId;
         }
         return count == sorted.length ? sorted : Arrays.copyOf(sorted, count);
@@ -264,8 +265,6 @@ public class CCreature extends CWorldObject {
 	volatile int m_nSkillMDefend;
 	volatile int m_nSkillPvp;
 	volatile long m_SkillSpecialResistance;
-	volatile int m_nSkillSpecialPenalty;
-	volatile int m_nSkillSpecialPierce;
 	volatile long m_SkillElemental;
 	private volatile int m_nBasePDefend;
 	private int m_nAddedPDefend;
@@ -1062,10 +1061,6 @@ public class CCreature extends CWorldObject {
         var effects = skillEffects(source != null);
         if (effects != null) effects.setReceivedAura(source);
     }
-
-	public void applyPotentialModifierFromOwner(int hp, int mp, int mr, int sp, int er, int dg) {
-		skillEffects(true).applyPotentialModifier(hp, mp, mr, sp, er, dg);
-	}
 
 	public boolean removeSkillModifierFromOwner(int skillId) {
 		SkillEffectContainer effects = skillEffects(false);
@@ -2378,9 +2373,7 @@ public class CCreature extends CWorldObject {
         if (kind == null) return 0;
         final int shift = (kind.value() - 1) << 3;
         final int bonus = (int) (m_SkillSpecialResistance >>> shift) & 0xff;
-        final int penalty = kind.value() <= 4
-                ? (byte) (m_nSkillSpecialPenalty >>> shift) : 0;
-        return CheckResistanceRange(GetResistSource(kind) + bonus + penalty);
+        return CheckResistanceRange(GetResistSource(kind) + bonus);
     }
 
     public final void AddSpecialPierce(eKind kind, int value) {
@@ -2404,15 +2397,12 @@ public class CCreature extends CWorldObject {
 
     public final int GetSpecialPierce(eKind kind) {
         if (kind == null) return 0;
-        final int value = kind.value();
-        final int pumped = value <= 4
-                ? (m_nSkillSpecialPierce >>> ((value - 1) << 3)) & 0xff : 0;
         final int shared = switch (kind) {
             case SPIRIT -> (int) ((m_SkillSpecialResistance >>> 40) & 0xffL);
             case ALL -> (int) ((m_SkillSpecialResistance >>> 48) & 0xffL);
             default -> 0;
         };
-        return CheckResistanceRange(GetPierceSource(kind) + pumped + shared);
+        return CheckResistanceRange(GetPierceSource(kind) + shared);
     }
 
     public final int GetMDefendBySkill() {
@@ -2440,28 +2430,10 @@ public class CCreature extends CWorldObject {
 
     public final synchronized void SetOrgMDefend(int i) { m_nOrgMDefend = CheckMDefendRange(i, 0); 				}
 
-    public final void SetSkillCombatModifiers(int pvp, long specialResistance, boolean notify) {
-        SetSkillCombatModifiers(pvp, specialResistance, 0, notify);
-    }
-
-    public final void SetSkillCombatModifiers(int pvp, long specialResistance, int penalty, boolean notify) {
-        SetSkillCombatModifiers(pvp, specialResistance, penalty, m_nSkillSpecialPierce, notify);
-    }
-
-    public final void SetSkillCombatModifiers(int pvp, long specialResistance, int penalty,
-            int pierce, boolean notify) {
-        if (ApplySkillCombatModifiers(pvp, specialResistance, penalty, pierce)
-                && notify && !disposed && this instanceof User pc)
-            notifySpecialResistance(pc);
-    }
-
-    public final boolean ApplySkillCombatModifiers(int pvp, long specialResistance, int penalty, int pierce) {
+    public final boolean ApplySkillCombatModifiers(int pvp, long specialResistance) {
         if (m_nSkillPvp != pvp) m_nSkillPvp = pvp;
-        if (m_SkillSpecialResistance == specialResistance && m_nSkillSpecialPenalty == penalty
-                && m_nSkillSpecialPierce == pierce) return false;
+        if (m_SkillSpecialResistance == specialResistance) return false;
         m_SkillSpecialResistance = specialResistance;
-        m_nSkillSpecialPenalty = penalty;
-        m_nSkillSpecialPierce = pierce;
         return true;
     }
 
@@ -2684,14 +2656,8 @@ public class CCreature extends CWorldObject {
 	}
 
 	private int m_nPvpMagicDamageReduction;
-	private volatile int m_nSkillPvpMagicDamageReduction;
-
-	public final void setPumpedPvPMagicDamageReduction(int value) {
-		if (m_nSkillPvpMagicDamageReduction != value) m_nSkillPvpMagicDamageReduction = value;
-	}
-
 	public final int getPVPMagicDamageReduction() {
-		return m_nPvpMagicDamageReduction + m_nSkillPvpMagicDamageReduction;
+		return m_nPvpMagicDamageReduction;
 	}
 
 	public final int addPVPMagicDamageReduction(int i) {

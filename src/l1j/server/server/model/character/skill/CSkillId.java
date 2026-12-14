@@ -4,8 +4,11 @@ package l1j.server.server.model.character.skill;
 import l1j.server.Config;
 
 public class CSkillId {
+    public static final int LEGACY_ADVANCE_SPIRIT = 1607;
+
     public static int normalSkillForRemovedPassive(int legacyId) {
         return switch (legacyId) {
+            case LEGACY_ADVANCE_SPIRIT -> ADVANCE_SPIRIT;
             case 기간틱 -> GIGANTIC;
             case 프라이드 -> PRIDE;
             case 일루션리치 -> IllUSION_LICH;
@@ -24,13 +27,23 @@ public class CSkillId {
     }
 
     public static boolean isRetiredPlayerActiveSkill(int skillId) {
-        return skillId == FINAL_BURN || skillId == RESIST_ELEMENTAL;
+        return skillId == FINAL_BURN || skillId == RESIST_ELEMENTAL || isRemovedSkill(skillId);
+    }
+
+    static boolean isRemovedSkill(int skillId) {
+        if (skillId < 795) return false;
+        return switch (skillId) {
+            case 795, LEGACY_ADVANCE_SPIRIT, 2354, 2511, 2512, 2513, 2515, 2763, 2793, 3303,
+                    7239, 7447, 7450, 7451, 8171, 8853, 14158, 25133, 51005, 55662, 55664, 72455 -> true;
+            default -> (skillId >= 12120 && skillId <= 12138) || (skillId >= 77290 && skillId <= 77320);
+        };
     }
 
     public static int restoredActiveSkillClass(int skillId) {
         return switch (skillId) {
             case SHINING_ARMOR, MAJESTY -> 0;
             case SOLID_CARRIAGE, PRIDE -> 1;
+            case ADVANCE_SPIRIT -> 3;
             case BURNING_SPIRIT, DRESS_EVASION -> 4;
             case IllUSION_LICH, IllUSION_DIAMONDGOLEM -> 6;
             case GIGANTIC -> 7;
@@ -45,7 +58,6 @@ public class CSkillId {
 
 	public static final int 엘리멘탈폴다운 = 1740;
 	public static final int 게일디버프 = 55113;
-	public static final int 게일샷 = 2512;
 	public static final int 버닝샷 = 1564;
 	public static final int 버닝샷대기 = 15644;
 
@@ -53,14 +65,11 @@ public class CSkillId {
 	public static final int 기간틱 = 6168;
 	public static final int 마제스티 = 9518;
 	public static final int 샤이닝아머 = 9483;
-	public static final int 엠파이어오버로드 = 2513;
-	public static final int 엠파이어오버로드DG = 25133;
 	public static final int 매직실드대기 = 55442;
 	public static final int 매직실드1 = 55441;
 	public static final int 매직실드2 = 1565;
 	public static final int 휴식의버프 = 9419;
 	public static final int 비전텔레포트 = 778844;
-	public static final int 에테리얼 = 7239;
 	public static final int 무인혈맹 = 11333;
 	public static final int 보조버프 = 777000;
 	public static final int 전투지휘 = 979744;
@@ -84,7 +93,6 @@ public class CSkillId {
 	public static final int 이뮨투함블레이드 = 1566;
 	public static final int 이뮨투함블레이드대기 = 15833;
 	public static final int 매스이뮨대기시간 = 16784;
-	public static final int 비욘드 = 795;
 	public static final int 엘븐스트라이크대기 = 24444;
 	public static final int 엘리멘탈대기 = 24445;
 	public static final int 접속보상쿨타임 = 24446;
@@ -99,20 +107,9 @@ public class CSkillId {
 	public static final int 어드밴스대기 = 61614;
 	public static final int 리덕션베테랑 = 14484;
 	public static final int 프라이드 = 8856;
-	public static final int 어드밴스 = 1607;
 	public static final int 솔리드캐리지 = 5300;
 	public static final int 일루션골렘 = 5307;
 	public static final int 일루션리치 = 5263;
-	public static final int 가드피어호러 = 7451;
-	public static final int 가드피어호러효과 = 55664;
-	public static final int 가드피어 = 7450;
-	public static final int 가드피어효과 = 55662;
-	public static final int 세인트 = 14158;
-	public static final int 네메시스 = 2515;
-	public static final int 레이징포스 = 2793;
-	public static final int 포텐셜 = 2763;
-	public static final int 포텐셜대기시간 = 72455;
-	public static final int 포스스턴 = 2511;
 	public static final int 할파스대기시간 = 92422;
 	public static final int 할파스 = 780;
 	public static final int 프라임 = 2754;
@@ -123,12 +120,9 @@ public class CSkillId {
 	public static final int 프라임1 = 191918;
 	public static final int 버서크대기 = 72388;
 	public static final int 버서크 = 2762;
-	public static final int 래스트 = 3303;
-	public static final int 램페이지 = 7447;
 	public static final int 맥시멈 = 6100;
 	public static final int 에볼루션 = 1561;
 	public static final int 브레이브스턴 = 181877;
-	public static final int 포우브레이브 = 8853;
 	public static final int 아우라 = 5735;
 	public static final int miso1 = 8135;
 	public static final int miso2 = 8136;
@@ -143,25 +137,6 @@ public class CSkillId {
 	public static final int 할파스의신의 = 2329;
 	public static final int 할파스의신의1 = 2328;
 	public static final int 할파스의신의PVP = 124000;
-	public static final int 잠재력소울스킬 = 12120;
-	public static final int 잠재력디케이 = 12121;
-	public static final int 잠재력영웅마나 = 12122;
-	public static final int 잠재력전설마나 = 12123;
-	public static final int 잠재력전설피 = 12124;
-	public static final int 잠재력소울 = 12125;
-	public static final int 잠재력pvp감소무시 = 12126;
-	public static final int 잠재력pvp마법감소1 = 12127;
-	public static final int 잠재력pvp마법감소2 = 12128;
-	public static final int 잠재력pvp마법감소3 = 12129;
-	public static final int 잠재력이뮨무시 = 12130;
-	public static final int 잠재력pvp감소무시1 = 12131;
-	public static final int 잠재력저지먼트1 = 12132;
-	public static final int 잠재력저지먼트2 = 12133;
-	public static final int 잠재력저지먼트3 = 12134;
-	public static final int 잠재력저지먼트4 = 12135;
-	public static final int 잠재력저지먼트5 = 12136;
-	public static final int 잠재력저지먼트 = 12137;
-	public static final int 잠재력진주 = 12138;
 	public static final int RANK_BUFF_1 = 3521;
 	public static final int RANK_BUFF_2 = 3522;
 	public static final int RANK_BUFF_3 = 3523;
@@ -652,7 +627,6 @@ public class CSkillId {
 	public static final int CHAINSWORD1 = 51002;
 	public static final int CHAINSWORD2 = 51003;
 	public static final int CHAINSWORD3 = 51004;
-	public static final int CHAINSWORD4 = 51005;
 
 	public static final int ANTI_FINAL_BURN = 50005;
 
@@ -802,8 +776,6 @@ public class CSkillId {
 	public static final int 드진 = 5393;
 	public static final int 수배 = Config.수배번호;
 	public static final int 수배1 = Config.수배번호1;
-	public static final int 소프 = 2354;
-	public static final int 저지먼트 = 8171;
 	public static final int WITCH_MANA_POTION = 70702;
 	public static final int Maeno_STUN = 707054;
 	public static final int BUYER_COOLTIME = 707070;
@@ -829,38 +801,6 @@ public class CSkillId {
 			GROW_LEAF, EIN_LEAF, HEAVEN_LEAF, PITULL_YEAGER_BARM, RABID_DOG_BLOOD
 	};
 	public static final int WIND_SHACKLE = 777777;
-
-	public static final int hp300 = 77290;
-	public static final int mp300 = 77291;
-	public static final int 대미지감소5 = 77292;
-	public static final int ac5 = 77293;
-	public static final int mr15 = 77294;
-	public static final int 경험치10 = 77295;
-	public static final int 모든속성저항20 = 77296;
-	public static final int pvp대미지7 = 77297;
-	public static final int pvp감소7 = 77298;
-	public static final int 근거리대미지5 = 77299;
-	public static final int 원거리대미지5 = 77300;
-	public static final int 근거리명중5 = 77301;
-	public static final int 원거리명중5 = 77302;
-	public static final int sp5 = 77303;
-	public static final int 마법적중5 = 77304;
-	public static final int 힘3 = 77305;
-	public static final int 덱3 = 77306;
-	public static final int 콘3 = 77307;
-	public static final int 위즈3 = 77308;
-	public static final int 인트3 = 77309;
-	public static final int 기술내성8 = 77310;
-	public static final int 정령내성8 = 77311;
-	public static final int 용언내성3 = 77312;
-	public static final int 공포내성3 = 77313;
-	public static final int 모든내성3 = 77314;
-	public static final int 기술적중5 = 77315;
-	public static final int 정령적중5 = 77316;
-	public static final int 용언적중5 = 77317;
-	public static final int 공포적중5 = 77318;
-	public static final int 모든적중3 = 77319;
-	public static final int 경험치보너스20 = 77320;
 
 	public static final int BUFF_특별한성장축복 = 76001;
 	public static final int BUFF_특별한방어축복 = 76002;

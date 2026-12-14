@@ -40,7 +40,6 @@ import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.CSkillInfo;
 import l1j.server.server.model.character.skill.CSkillUse;
 import l1j.server.server.model.character.skill.acquire.CSkillAcquisition;
-import l1j.server.server.model.character.skill.passive.PassiveID;
 import l1j.server.server.model.character.skill.passive.PassiveLoader;
 import l1j.server.server.model.item.Card.CCardCollection;
 import l1j.server.server.model.item.cooking.CookingRegistry;
@@ -106,6 +105,7 @@ import l1j.server.server.shared.EPcStatus;
 import l1j.server.server.shared.observer.CopyMapObservable;
 import l1j.server.server.storage.CUserDb;
 import l1j.server.server.storage.CacheD;
+import l1j.server.server.storage.RetiredItems;
 import l1j.server.server.storage.cached.CUser;
 import l1j.server.server.storage.mysql.CSkillAcquireStorage;
 import l1j.server.server.templates.BookmarkSlot;
@@ -529,7 +529,6 @@ public final class CS_EnterWorld {
 
     private static void applyEnterLocation(User pc) {
         if (pc.is무인상점()) {
-            pc.removeSkillEffect(CSkillId.램페이지);
             pc.removeSkillEffect(CSkillId.SHAPE_CHANGE);
             pc.set무인상점(false);
         }
@@ -642,10 +641,6 @@ public final class CS_EnterWorld {
         pc.refreshLight();
         SC_SPMR.send(pc);
         SC_ReturnedStat.sendPc(pc, SC_ReturnedStat.LOGIN);
-
-        if (pc.isPassive(PassiveID.FOU_SLAYER_BRAVE.toInt())) {
-            pc.포우브레이브(true);
-        }
 
         if (CWorld.getInstance().getPlayer(pc.getName()) == null) {
             SC_SystemMessage.send(pc, "존재버그 강제종료! 재접속하세요");
@@ -954,7 +949,7 @@ for (User member : clan.getOnlineClanMember()) {
     private static boolean hasSupplementaryItems(String accountName) throws SQLException {
         try (Connection con = DatabaseFactory.getInstance().getConnection();
                 PreparedStatement query = con.prepareStatement(
-                        "SELECT 1 FROM character_supplementary_service WHERE account_name=? LIMIT 1")) {
+                        "SELECT 1 FROM character_supplementary_service WHERE account_name=? AND " + RetiredItems.VISIBLE_SQL + " LIMIT 1")) {
             query.setString(1, accountName);
             try (ResultSet rows = query.executeQuery()) { return rows.next(); }
         }

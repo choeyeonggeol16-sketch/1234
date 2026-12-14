@@ -284,9 +284,7 @@ public final class CAttackAction extends CNewAction {
         if (owner.getWeapon() == null
                 && !CTransform.canAttackWithoutWeapon(owner.getCurrentSpriteId())) return false;
 
-        if (!owner.hasSkillEffect(CSkillId.비욘드)) {
-            owner.killSkillEffectTimer(CSkillId.MEDITATION);
-        }
+        owner.killSkillEffectTimer(CSkillId.MEDITATION);
 
         if (owner.hasSkillEffect(CSkillId.MOEBIUS)) {
             owner.killSkillEffectTimer(CSkillId.MOEBIUS);

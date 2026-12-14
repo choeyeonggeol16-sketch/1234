@@ -130,9 +130,7 @@ public final class CMoveAction extends CNewAction {
                 return rejectStep(pc, true, BLOCKED);
             }
 
-            if (!pc.hasSkillEffect(CSkillId.비욘드)) {
-                pc.killSkillEffectTimer(CSkillId.MEDITATION);
-            }
+            pc.killSkillEffectTimer(CSkillId.MEDITATION);
             pc.offFishing();
             if (usesMapTransition(pc, moveMap, nextX, nextY)) return BLOCKED;
 

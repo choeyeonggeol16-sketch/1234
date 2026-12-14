@@ -58,9 +58,7 @@ public final class CSkillAction extends CNewAction {
             pc.removeSkillEffect(CSkillId.ABSOLUTE_BARRIER);
         }
 
-        if (!pc.hasSkillEffect(CSkillId.비욘드)) {
-            pc.killSkillEffectTimer(CSkillId.MEDITATION);
-        }
+        pc.killSkillEffectTimer(CSkillId.MEDITATION);
 
         pc.getRegenController().OnAttack(nowMs);
 

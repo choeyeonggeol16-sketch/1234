@@ -1,11 +1,8 @@
-// 마법인형 설명창에 옵션과 잠재력 정보를 기록한다.
+// 마법인형의 기본 옵션과 발동 효과를 설명창에 표시한다.
 package l1j.server.server.model.item.assembly;
 
-import l1j.server.Config;
-import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.item.doll.CDoll;
 import l1j.server.server.model.item.doll.DollOption;
-import l1j.server.server.model.item.doll.DollPotentialEffects;
 import l1j.server.server.model.item.doll.DollRegistry;
 import l1j.server.server.model.item.doll.SpriteDB;
 import l1j.server.server.utils.ItemPresentOutStream;
@@ -95,9 +92,5 @@ final class DollOptionPresentation {
 	        break;
 	    }
 
-    }
-
-    static void writePotential(CItem item, ItemPresentOutStream out) {
-        if (Config.잠재력활성화) DollPotentialEffects.writeTooltip(out, item.get_item_level());
     }
 }

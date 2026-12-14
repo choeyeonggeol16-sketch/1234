@@ -26,6 +26,7 @@ import l1j.server.server.model.inventory.warehouse.WarehouseManager;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.storage.CacheD;
+import l1j.server.server.storage.RetiredItems;
 import l1j.server.server.storage.cached.CTransaction;
 
 public class ClanTable {
@@ -634,7 +635,7 @@ public class ClanTable {
             }
         }
         try (PreparedStatement stored = con.prepareStatement(
-                "SELECT id FROM clan_warehouse WHERE clan_name=? LIMIT 1 FOR UPDATE")) {
+                "SELECT id FROM clan_warehouse WHERE clan_name=? AND " + RetiredItems.VISIBLE_SQL + " LIMIT 1 FOR UPDATE")) {
             stored.setString(1, clan.getClanName());
             try (ResultSet rs = stored.executeQuery()) {
                 if (rs.next()) throw new SQLException("Clan disband vault not empty");

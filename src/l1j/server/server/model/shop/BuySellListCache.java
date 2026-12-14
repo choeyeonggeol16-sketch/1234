@@ -9,6 +9,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
 import l1j.server.server.model.item.CDefinitionScript;
+import l1j.server.server.storage.RetiredItems;
 import l1j.server.server.templates.CShopItem;
 
 final class BuySellListCache {
@@ -48,6 +49,7 @@ final class BuySellListCache {
     private static void readOffer(CDefinitionScript.Rows rows, List<CShopItem> sales, List<CShopItem> purchases)
             throws SQLException {
         int itemId = rows.getInt("item_id");
+        if (RetiredItems.contains(itemId)) return;
         int selling = rows.getInt("selling_price");
         int purchasing = rows.getInt("purchasing_price");
         int packCount = Math.max(1, rows.getInt("pack_count"));

@@ -20,6 +20,7 @@ import l1j.server.server.model.item.collection.CollectionSpell;
 import l1j.server.server.model.network.core.sc.packet.SC_CTPacket;
 import l1j.server.server.packets.Protocol.MainServer.Inventory.Proto.SC_WAREHOUSE_ITEM_LIST_NOTI;
 import l1j.server.server.storage.CacheD;
+import l1j.server.server.storage.RetiredItems;
 import l1j.server.server.storage.mysql.CSkillAcquireStorage;
 import l1j.server.server.templates.CItemConstInfo;
 import l1j.server.server.utils.SQLUtil;
@@ -139,8 +140,9 @@ public class CollectionSystemLoader {
 		if(rows > 0){
 			itemQ = new ArrayDeque<CollectionItem>(rows);
 			while(rs.next()){
-				item			= new CollectionItem();
-				int itemId 		= rs.getInt("item_id");
+				final int itemId = rs.getInt("item_id");
+				if (RetiredItems.contains(itemId)) continue;
+				item = new CollectionItem();
                 CItemConstInfo itm 		= CObjectDB.LoadItem().getTemplate(itemId);
 				item.id 		= rs.getInt("id");
 				item.bless		= rs.getInt("bless");

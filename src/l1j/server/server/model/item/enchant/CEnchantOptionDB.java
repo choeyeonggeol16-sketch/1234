@@ -19,6 +19,7 @@ import java.util.Set;
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.item.ItemScript;
 import l1j.server.server.shared.GameRandom;
+import l1j.server.server.storage.RetiredItems;
 import l1j.server.server.templates.CItemConstInfo;
 
 public final class CEnchantOptionDB {
@@ -288,6 +289,7 @@ public final class CEnchantOptionDB {
                         case "false", "0" -> false;
                         default -> throw new IllegalArgumentException("Invalid conversion broadcast " + fields[9]);
                     });
+            if (RetiredItems.contains(recipe.itemId()) || RetiredItems.contains(recipe.rewardItemId())) return;
             if (!enchanterIds.containsKey(recipe.enchanterId())) {
                 throw new IllegalArgumentException("Unknown conversion source " + recipe.enchanterId());
             }

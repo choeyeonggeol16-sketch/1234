@@ -41,7 +41,7 @@ final class SupplementalItemActions {
             case 777000, 777001, 777002, 777003, 5100135, 875640382, 875640407, 414100, 414101, 414102,
                     40964, 41036, 3000194, 41299, 41300, 41303, 41304, 887799, 887700 ->
                     WorldRewardAndCraftItems.use(client, pc, item, itemId, target);
-            case 70703, 4100653, 4100654, 43321, 32090, 32005, 32067, 32063, 32062, 32087, 32001, 32002,
+            case 4100653, 4100654, 43321, 32090, 32005, 32067, 32063, 32062, 32087, 32001, 32002,
                     32075, 32058, 32039, 32038, 32089, 32064, 32065, 32029, 32047, 32060, 32011, 32061,
                     32048, 32066, 32104, 875640396, 875640398, 32105, 32106, 32107 ->
                     WorldRevivalItems.use(client, pc, item, itemId, target);
@@ -51,8 +51,6 @@ final class SupplementalItemActions {
                     WorldBuffAndCureItems.use(client, pc, item, itemId, target);
             case 3000432, 3000433, 3000434, 3000435, 3000436, 3000437, 3000438, 3000439, 3000440,
                     3000441, 3000442 -> WorldPetVoucherItems.use(client, pc, item, itemId, target);
-            case 300001, 700001, 900001, 400001, 500001, 600001 ->
-                    WorldDollPotentialItems.use(client, pc, item, itemId, target);
 
             case 70705 -> SC_ServerMessage.send(pc, 79);
 

@@ -41,6 +41,7 @@ import l1j.server.server.model.quest.CQuestSystem;
 import l1j.server.server.model.world.siege.CCastleSiegeManager;
 import l1j.server.server.storage.CUserDb;
 import l1j.server.server.storage.CacheD;
+import l1j.server.server.storage.RetiredItems;
 import l1j.server.server.storage.cached.CTransaction;
 import l1j.server.server.templates.CCharName;
 import l1j.server.server.utils.ServerMessage;
@@ -307,7 +308,7 @@ public class CPledgeJoin {
                             sourceLeader.getId(), sourceId, targetId, true))
                         throw new SQLException("Account pledge restriction changed before merge COMMIT");
                     try (PreparedStatement ps = con.prepareStatement(
-                            "SELECT id FROM clan_warehouse WHERE clan_name=? LIMIT 1 FOR UPDATE")) {
+                            "SELECT id FROM clan_warehouse WHERE clan_name=? AND " + RetiredItems.VISIBLE_SQL + " LIMIT 1 FOR UPDATE")) {
                         ps.setString(1, sourceName);
                         try (ResultSet rs = ps.executeQuery()) {
                             if (rs.next()) throw new SQLException("Source pledge warehouse is not empty");

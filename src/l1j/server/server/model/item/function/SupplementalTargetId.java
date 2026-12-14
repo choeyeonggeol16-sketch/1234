@@ -8,7 +8,6 @@ final class SupplementalTargetId {
 		int l = 0;
 
 		switch (itemId) {
-		case 300001:
 		case 3000393:
 		case 40964:
 		case 41036:
@@ -30,10 +29,6 @@ final class SupplementalTargetId {
 		case 703:
 		case 698:
 		case 776:
-		case 400001:
-		case 500001:
-		case 600001:
-		case 700001:
 			l = I;
 			break;
 		default:

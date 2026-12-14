@@ -20,16 +20,13 @@ final class CDollActivationInfo {
 
     final CDoll template;
     final int itemObjectId;
-    final int itemLevel;
     final long expiresAtNanos;
-    int appliedPotential;
     boolean directOptionsApplied;
     private volatile int state;
 
-    CDollActivationInfo(CDoll template, int itemObjectId, int itemLevel, long durationMillis) {
+    CDollActivationInfo(CDoll template, int itemObjectId, long durationMillis) {
         this.template = Objects.requireNonNull(template);
         this.itemObjectId = itemObjectId;
-        this.itemLevel = itemLevel;
         this.expiresAtNanos = System.nanoTime() + durationMillis * 1_000_000L;
     }
 

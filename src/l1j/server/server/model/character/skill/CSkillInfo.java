@@ -24,13 +24,11 @@ import static l1j.server.server.model.character.skill.CSkillEffect.Bonus.MR;
 import static l1j.server.server.model.character.skill.CSkillEffect.Bonus.PRIMARY_PENALTY;
 import static l1j.server.server.model.character.skill.CSkillEffect.Bonus.PRIMARY_STATS;
 import static l1j.server.server.model.character.skill.CSkillEffect.Bonus.PVP_DAMAGE;
-import static l1j.server.server.model.character.skill.CSkillEffect.Bonus.PVP_MAGIC_REDUCTION;
 import static l1j.server.server.model.character.skill.CSkillEffect.Bonus.PVP_REDUCTION;
 import static l1j.server.server.model.character.skill.CSkillEffect.Bonus.RANGED_CRITICAL;
 import static l1j.server.server.model.character.skill.CSkillEffect.Bonus.RANGED_DAMAGE;
 import static l1j.server.server.model.character.skill.CSkillEffect.Bonus.RANGED_HIT;
 import static l1j.server.server.model.character.skill.CSkillEffect.Bonus.SP;
-import static l1j.server.server.model.character.skill.CSkillEffect.Bonus.SPECIAL_PIERCE_FOUR;
 import static l1j.server.server.model.character.skill.CSkillEffect.Bonus.SPECIAL_RESISTANCE;
 import static l1j.server.server.model.character.skill.CSkillEffect.Bonus.SPIRIT_PIERCE;
 import static l1j.server.server.model.character.skill.CSkillEffect.Bonus.WEAPON_DAMAGE_RATE;
@@ -223,56 +221,21 @@ import static l1j.server.server.model.character.skill.CSkillId.USER_WANTED1;
 import static l1j.server.server.model.character.skill.CSkillId.VALA_MAAN;
 import static l1j.server.server.model.character.skill.CSkillId.WEAKNESS;
 import static l1j.server.server.model.character.skill.CSkillId.WIND_SHACKLE;
-import static l1j.server.server.model.character.skill.CSkillId.ac5;
-import static l1j.server.server.model.character.skill.CSkillId.hp300;
 import static l1j.server.server.model.character.skill.CSkillId.miso1;
 import static l1j.server.server.model.character.skill.CSkillId.miso2;
 import static l1j.server.server.model.character.skill.CSkillId.miso3;
-import static l1j.server.server.model.character.skill.CSkillId.mp300;
-import static l1j.server.server.model.character.skill.CSkillId.mr15;
-import static l1j.server.server.model.character.skill.CSkillId.pvp감소7;
-import static l1j.server.server.model.character.skill.CSkillId.pvp대미지7;
-import static l1j.server.server.model.character.skill.CSkillId.sp5;
 import static l1j.server.server.model.character.skill.CSkillId.격전의주문서;
-import static l1j.server.server.model.character.skill.CSkillId.공포내성3;
-import static l1j.server.server.model.character.skill.CSkillId.공포적중5;
-import static l1j.server.server.model.character.skill.CSkillId.근거리대미지5;
-import static l1j.server.server.model.character.skill.CSkillId.근거리명중5;
-import static l1j.server.server.model.character.skill.CSkillId.기술내성8;
-import static l1j.server.server.model.character.skill.CSkillId.기술적중5;
-import static l1j.server.server.model.character.skill.CSkillId.대미지감소5;
-import static l1j.server.server.model.character.skill.CSkillId.덱3;
 import static l1j.server.server.model.character.skill.CSkillId.루돌프의버프;
-import static l1j.server.server.model.character.skill.CSkillId.마법적중5;
 import static l1j.server.server.model.character.skill.CSkillId.메티스축복주문서;
-import static l1j.server.server.model.character.skill.CSkillId.모든내성3;
-import static l1j.server.server.model.character.skill.CSkillId.모든속성저항20;
-import static l1j.server.server.model.character.skill.CSkillId.모든적중3;
 import static l1j.server.server.model.character.skill.CSkillId.민첩빙수;
 import static l1j.server.server.model.character.skill.CSkillId.버닝샷;
 import static l1j.server.server.model.character.skill.CSkillId.버서크;
 import static l1j.server.server.model.character.skill.CSkillId.성혈버프;
 import static l1j.server.server.model.character.skill.CSkillId.아우라;
-import static l1j.server.server.model.character.skill.CSkillId.어드밴스;
 import static l1j.server.server.model.character.skill.CSkillId.완력빙수;
-import static l1j.server.server.model.character.skill.CSkillId.용언내성3;
-import static l1j.server.server.model.character.skill.CSkillId.용언적중5;
-import static l1j.server.server.model.character.skill.CSkillId.원거리대미지5;
-import static l1j.server.server.model.character.skill.CSkillId.원거리명중5;
-import static l1j.server.server.model.character.skill.CSkillId.위즈3;
-import static l1j.server.server.model.character.skill.CSkillId.인트3;
-import static l1j.server.server.model.character.skill.CSkillId.잠재력저지먼트1;
-import static l1j.server.server.model.character.skill.CSkillId.잠재력저지먼트2;
-import static l1j.server.server.model.character.skill.CSkillId.잠재력저지먼트3;
-import static l1j.server.server.model.character.skill.CSkillId.잠재력저지먼트4;
-import static l1j.server.server.model.character.skill.CSkillId.잠재력저지먼트5;
-import static l1j.server.server.model.character.skill.CSkillId.정령내성8;
-import static l1j.server.server.model.character.skill.CSkillId.정령적중5;
 import static l1j.server.server.model.character.skill.CSkillId.정상의가호;
 import static l1j.server.server.model.character.skill.CSkillId.지식빙수;
 import static l1j.server.server.model.character.skill.CSkillId.천하장사버프;
-import static l1j.server.server.model.character.skill.CSkillId.콘3;
-import static l1j.server.server.model.character.skill.CSkillId.포텐셜;
 import static l1j.server.server.model.character.skill.CSkillId.프라임;
 import static l1j.server.server.model.character.skill.CSkillId.프라임1;
 import static l1j.server.server.model.character.skill.CSkillId.혈맹버프AC;
@@ -284,7 +247,6 @@ import static l1j.server.server.model.character.skill.CSkillId.혈맹버프올�
 import static l1j.server.server.model.character.skill.CSkillId.혈맹버프올스텟;
 import static l1j.server.server.model.character.skill.CSkillId.혈맹버프올적중;
 import static l1j.server.server.model.character.skill.CSkillId.혈맹버프회복;
-import static l1j.server.server.model.character.skill.CSkillId.힘3;
 
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.util.Iterator;
@@ -348,35 +310,6 @@ public final class CSkillInfo {
                 fixed(WEAPON_DAMAGE_RATE, 5), fixed(MELEE_HIT, 5),
                 fixed(RANGED_DAMAGE, 5), fixed(RANGED_HIT, 5),
                 fixed(SP, 5), fixed(ARMOR_REDUCTION, 5), fixed(AC, -5));
-        registerManaged(hp300, null, fixed(MAX_HP, 300));
-        registerManaged(mp300, null, fixed(MAX_MP, 300L << 32));
-        registerManaged(대미지감소5, null, fixed(ARMOR_REDUCTION, 5));
-        registerManaged(ac5, null, fixed(AC, -5));
-        registerManaged(mr15, null, fixed(MR, 15L << 32));
-        registerManaged(모든속성저항20, null, fixed(ELEMENTAL_RESISTANCE, 0x14141414L));
-        registerManaged(힘3, null, fixed(PRIMARY_STATS, 3));
-        registerManaged(덱3, null, fixed(PRIMARY_STATS, 3L << 8));
-        registerManaged(콘3, null, fixed(PRIMARY_STATS, 3L << 32));
-        registerManaged(위즈3, null, fixed(PRIMARY_STATS, 3L << 24));
-        registerManaged(인트3, null, fixed(PRIMARY_STATS, 3L << 16));
-        registerManaged(pvp대미지7, null, fixed(PVP_DAMAGE, 7));
-        registerManaged(근거리대미지5, null, fixed(MELEE_DAMAGE, 5L << 32));
-        registerManaged(원거리대미지5, null, fixed(RANGED_DAMAGE, 5));
-        registerManaged(근거리명중5, null, fixed(MELEE_HIT, 5));
-        registerManaged(원거리명중5, null, fixed(RANGED_HIT, 5));
-        registerManaged(sp5, null, fixed(SP, 5));
-        registerManaged(마법적중5, null, fixed(MAGIC_HIT, 5));
-        registerManaged(기술내성8, null, specialResistance(eKind.ABILITY, 8));
-        registerManaged(정령내성8, null, specialResistance(eKind.SPIRIT, 8));
-        registerManaged(용언내성3, null, specialResistance(eKind.DRAGON_SPELL, 3));
-        registerManaged(공포내성3, null, specialResistance(eKind.FEAR, 3));
-        registerManaged(모든내성3, null, specialResistance(eKind.ALL, 3));
-        registerManaged(정령적중5, null, fixed(SPIRIT_PIERCE, 5L << 32));
-        registerManaged(모든적중3, null, fixed(ALL_PIERCE, 3));
-        registerManaged(pvp감소7, null, fixed(PVP_MAGIC_REDUCTION, 7));
-        registerManaged(기술적중5, null, fixed(SPECIAL_PIERCE_FOUR, 5));
-        registerManaged(용언적중5, null, fixed(SPECIAL_PIERCE_FOUR, 5L << 16));
-        registerManaged(공포적중5, null, fixed(SPECIAL_PIERCE_FOUR, 5L << 24));
         registerManaged(RESIST_MAGIC, CSkillEffectActivation::startResistMagic, MR);
         registerManaged(GLOWING_AURA, CSkillEffectActivation::startMeleeBuff, MELEE_HIT, MELEE_DAMAGE);
         registerManaged(IllUSION_OGRE, CSkillEffectActivation::startMeleeBuff, MELEE_HIT, MELEE_DAMAGE);
@@ -398,8 +331,6 @@ public final class CSkillInfo {
         registerManaged(INSIGHT, CSkillEffectActivation::startCommonStatBuff, PRIMARY_STATS);
         registerManaged(MIRROR_IMAGE, CSkillEffectActivation::startCommonStatBuff, DG);
         registerManaged(UNCANNY_DODGE, CSkillEffectActivation::startCommonStatBuff, DG);
-        registerManaged(포텐셜, null, MAX_HP, MAX_MP, CSkillEffect.Potential.MR,
-                CSkillEffect.Potential.SP, CSkillEffect.Potential.ER, CSkillEffect.Potential.DG);
         registerManaged(God_buff, CSkillEffectActivation::startGodBuff, MELEE_HIT,
                 new CSkillEffect.Fixed(AC, -2), new CSkillEffect.Fixed(MAX_HP, 20),
                 new CSkillEffect.Fixed(MAX_MP, 13L << 32), specialResistance(eKind.SPIRIT, 10));
@@ -598,12 +529,6 @@ public final class CSkillInfo {
                 fixed(BOW_HIT_RATE, 9), fixed(BOW_DAMAGE_RATE, 9),
                 fixed(WEAPON_HIT_RATE, 9), fixed(WEAPON_DAMAGE_RATE, 9),
                 fixed(SP, 6), fixed(MAGIC_HIT, 6), fixed(MAX_HP, 500));
-        registerManaged(잠재력저지먼트1, null, new CSkillEffect.SpecialPenalty(eKind.ABILITY.value(), -15));
-        registerManaged(잠재력저지먼트2, null, new CSkillEffect.SpecialPenalty(eKind.SPIRIT.value(), -15));
-        registerManaged(잠재력저지먼트3, null, new CSkillEffect.SpecialPenalty(eKind.DRAGON_SPELL.value(), -15));
-        registerManaged(잠재력저지먼트4, null, new CSkillEffect.SpecialPenalty(eKind.FEAR.value(), -15));
-        registerManaged(잠재력저지먼트5, null, fixed(MR, -15L << 32));
-        registerManaged(어드밴스, null, MAX_HP, MAX_MP);
         registerManaged(STATUS_WISDOM_POTION, null, fixed(SP, 2), fixed(MP_REGEN, 2));
         registerManaged(POLY_RING_MASTER, null, fixed(MAX_HP, 200),
                 fixed(PRIMARY_STATS, 0x010101010101L));

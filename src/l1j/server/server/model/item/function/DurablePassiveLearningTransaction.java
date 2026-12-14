@@ -21,7 +21,7 @@ final class DurablePassiveLearningTransaction {
     private static final Logger _log = Logger.getLogger(SpecialConsumableRouter.class.getName());
 
     static void useDurablePassive(User pc, CItem input,
-            int skillId, int replacedSkillId, Runnable afterCommitted) {
+            int skillId, Runnable afterCommitted) {
         if (pc == null || input == null || pc.getInventory().GetByServerID(input.getId()) != input
                 || pc.hasSkillEffect(skillId)) return;
         try (CInventoryTransaction tx =
@@ -44,14 +44,6 @@ final class DurablePassiveLearningTransaction {
                     check.setInt(2, skillId);
                     try (ResultSet rs = check.executeQuery()) {
                         if (rs.next()) throw new SQLException("Passive already recorded: " + skillId);
-                    }
-                }
-                if (replacedSkillId != 0) {
-                    try (PreparedStatement delete = con.prepareStatement(
-                            "DELETE FROM character_buff WHERE char_obj_id=? AND skill_id=?")) {
-                        delete.setInt(1, owner);
-                        delete.setInt(2, replacedSkillId);
-                        delete.executeUpdate();
                     }
                 }
                 try (PreparedStatement insert = con.prepareStatement(

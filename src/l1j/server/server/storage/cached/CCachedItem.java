@@ -17,6 +17,7 @@ import l1j.server.server.model.Instance.CItemFactory;
 import l1j.server.server.model.character.companion.instance.CPetDB;
 import l1j.server.server.model.item.ItemTime;
 import l1j.server.server.storage.CacheD;
+import l1j.server.server.storage.RetiredItems;
 import l1j.server.server.templates.CItemConstInfo;
 
 public final class CCachedItem extends CPendingState {
@@ -46,12 +47,13 @@ public final class CCachedItem extends CPendingState {
 
     static CItem Load(ResultSet rs) throws SQLException {
         CItem item = LoadUnpublished(rs);
-        item.getLastStatus().updateAll();
+        if (item != null) item.getLastStatus().updateAll();
         return item;
     }
 
     static CItem LoadUnpublished(ResultSet rs) throws SQLException {
         final int itemId = rs.getInt("item_id");
+        if (RetiredItems.contains(itemId)) return null;
         CItemConstInfo template = CObjectDB.GetItem(itemId);
         if (template == null) {
             throw new SQLException("Missing item template while loading character_items: " + itemId);

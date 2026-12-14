@@ -378,11 +378,8 @@ public final class SkillEffectContainer {
 		int rangedHit, rangedCritical, magicCritical, weaponHitRate, magicHit, weaponDamageRate;
 		int bowHitRate, bowDamageRate;
 		int hpRegen, mpRegen, impactProbability;
-		int pvpDamage, pvpReduction, pvpMagicReduction;
-		int specialPierce;
+		int pvpDamage, pvpReduction;
 		long specialResistance;
-		int specialPenalty;
-		long potentialMagic, potentialEvasion;
 
 		int primaryStr, primaryDex, primaryInt, primaryWis, primaryCon, primaryCha;
 
@@ -405,10 +402,8 @@ public final class SkillEffectContainer {
 			rangedHit = rangedCritical = magicCritical = weaponHitRate = magicHit = weaponDamageRate = 0;
 			bowHitRate = bowDamageRate = 0;
 			hpRegen = mpRegen = impactProbability = 0;
-			pvpDamage = pvpReduction = pvpMagicReduction = 0;
-			specialPierce = 0;
+			pvpDamage = pvpReduction = 0;
 			specialResistance = 0;
-			specialPenalty = 0;
 		}
 
 		static long addSpecialLanes(long current, long delta) {
@@ -420,24 +415,6 @@ public final class SkillEffectContainer {
 			}
 			return result;
 		}
-
-        static int addSpecialPierceLanes(int current, int delta) {
-            int result = 0;
-            for (int shift = 0; shift < 32; shift += 8) {
-                final int sum = ((current >>> shift) & 0xff)
-                        + ((delta >>> shift) & 0xff);
-                result |= (sum > 255 ? 255 : sum) << shift;
-            }
-            return result;
-        }
-
-        void addSpecialPenalty(int kindIndex, int delta) {
-            if (kindIndex < 1 || kindIndex > 4) return;
-            final int shift = (kindIndex - 1) << 3;
-            final int current = (byte) (specialPenalty >>> shift);
-            final int updated = Math.clamp(current + delta, -128, 127);
-            specialPenalty = (specialPenalty & ~(0xff << shift)) | ((updated & 0xff) << shift);
-        }
 
 		int find(int id) {
 			for (int i = 0; i < count * 2; i += 2) if (applied[i] == id) return i;
@@ -457,19 +434,15 @@ public final class SkillEffectContainer {
 	}
 
 	public void applySkillModifier(int skillId, long captured) {
-		applySkillModifier(skillId, captured, false);
+		ApplyInfectedSkillModifier(skillId, captured);
 	}
 
-    public int ApplyInfectedSkillModifier(int skillId, long captured) {
-        return applySkillModifier(skillId, captured, false);
-    }
-
-	private int applySkillModifier(int skillId, long captured, boolean changedOtherValues) {
+	public int ApplyInfectedSkillModifier(int skillId, long captured) {
 		if (!CSkillInfo.isManaged(skillId)) throw new IllegalArgumentException("Unmanaged skill " + skillId);
 		CCreatureSkillMod state = m_SkillMod;
 		if (state == null) m_SkillMod = state = new CCreatureSkillMod();
 		int index = state.find(skillId);
-		if (index >= 0 && state.applied[index + 1] == captured && !changedOtherValues) return 0;
+		if (index >= 0 && state.applied[index + 1] == captured) return 0;
 		if (index < 0) {
 			index = state.count * 2;
 			if (index == state.applied.length)
@@ -478,18 +451,7 @@ public final class SkillEffectContainer {
 			state.count++;
 		}
 		state.applied[index + 1] = captured;
-        return ValidateSkillModAndNotify(true);
-	}
-
-	public void applyPotentialModifier(int hp, int mp, int mr, int sp, int er, int dg) {
-		CCreatureSkillMod state = m_SkillMod;
-		if (state == null) m_SkillMod = state = new CCreatureSkillMod();
-		final long magic = ((long) sp << 32) | Integer.toUnsignedLong(mr);
-		final long evasion = ((long) dg << 32) | Integer.toUnsignedLong(er);
-		final boolean changed = state.potentialMagic != magic || state.potentialEvasion != evasion;
-		state.potentialMagic = magic;
-		state.potentialEvasion = evasion;
-		applySkillModifier(CSkillId.포텐셜, ((long) mp << 32) | Integer.toUnsignedLong(hp), changed);
+		return ValidateSkillModAndNotify(true);
 	}
 
 	public boolean removeSkillModifier(int skillId, boolean notify) {
@@ -505,7 +467,6 @@ public final class SkillEffectContainer {
 		if (state == null) return -1;
 		int index = state.find(skillId);
 		if (index < 0) return -1;
-		if (skillId == CSkillId.포텐셜) state.potentialMagic = state.potentialEvasion = 0;
 		int last = --state.count * 2;
 		if (state.count == 0) {
 			m_SkillMod = null;
@@ -524,13 +485,12 @@ public final class SkillEffectContainer {
 		CCreatureSkillMod state = m_SkillMod;
 		if (state == null) {
 			final int changed = owner.setPumpedSkillModifiers(0, 0, 0, 0, 0, 0, 0, 0L, 0L, 0);
-			final boolean specialChanged = owner.ApplySkillCombatModifiers(0, 0L, 0, 0);
+			final boolean specialChanged = owner.ApplySkillCombatModifiers(0, 0L);
 			boolean carryChanged = false;
 			if (owner instanceof User pc) {
 				carryChanged = pc.setPumpedCarryArmorAndAccuracy(0);
 				pc.setPumpedRegenAndWeaponRates(0);
 				pc.SetRangedSkillCombatBonuses(0L);
-				pc.setPumpedPvPMagicDamageReduction(0);
 			}
             return notify ? owner.SendSkillStatusUpdate(changed, specialChanged, carryChanged) : 0;
 		}
@@ -547,8 +507,7 @@ public final class SkillEffectContainer {
 		final int changed = owner.setPumpedSkillModifiers(state.hp, state.mp, state.ac, state.mr,
 				state.effectivePrimaryStats(), elements, evasion, weapon, combatRates, state.sp);
 		final int pvp = (state.pvpReduction << 16) | (state.pvpDamage & 0xffff);
-		final boolean specialChanged = owner.ApplySkillCombatModifiers(pvp, state.specialResistance,
-				state.specialPenalty, state.specialPierce);
+		final boolean specialChanged = owner.ApplySkillCombatModifiers(pvp, state.specialResistance);
 		boolean carryChanged = false;
 		if (owner instanceof User pc) {
 			final long carryArmorAndAccuracy = ((long) state.baseMagicHit << 32)
@@ -560,7 +519,6 @@ public final class SkillEffectContainer {
             pc.setPumpedRegenAndWeaponRates(regenAndWeaponRates);
             pc.SetRangedSkillCombatBonuses(((long) state.bowHitRate << 32)
                     | Integer.toUnsignedLong(state.bowDamageRate));
-            pc.setPumpedPvPMagicDamageReduction(state.pvpMagicReduction);
 		}
         return notify ? owner.SendSkillStatusUpdate(changed, specialChanged, carryChanged) : 0;
 	}

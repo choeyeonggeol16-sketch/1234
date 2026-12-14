@@ -193,7 +193,7 @@ final class ItemActionDispatcher {
             case 600228 -> FishingUtilityItems.handleUpgradeFishingReel(use);
             case 123123 -> { AdminItemPackages.open(pc, item); yield ItemActionResult.STOP; }
             case 3000063 -> { LegacyEquipmentExchangeReceipt.exchangeLegacyItem(pc, item); yield ItemActionResult.STOP; }
-            case 110002 -> DollPotentialEnhancementScrolls.handleDollPotential(use);
+            case 110002 -> ValakasArmorScroll.handle(use);
             case 7010, 7011, 8010, 8011, 5922910, 5922911, 622910, 633910, 885544 -> { SpecialEnchantmentItems.use(pc, item, targetItem, itemId); yield ItemActionResult.STOP; }
             case 65648, 40879 -> { DurableBuffScrollItems.use(pc, item, itemId); yield ItemActionResult.STOP; }
             case 40870 -> CombatBuffConsumables.handleBlessWeaponScroll(use);

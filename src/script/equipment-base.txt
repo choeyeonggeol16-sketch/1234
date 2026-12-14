@@ -1763,7 +1763,7 @@ armor	900190	add_hpr=3	add_mpr=1	weight_reduction=300
 armor	900191
 armor	900192
 armor	900193
-armor	900194	ac=-12	safenchant=4	PVPcalcPcDefense=5	PVPweaponTotalDamage=5	Magic_name=램페이지
+armor	900194	ac=-12	safenchant=4	PVPcalcPcDefense=5	PVPweaponTotalDamage=5
 armor	900195	ac=-5	safenchant=4	add_int=5	add_sp=10	ability_resis=10
 armor	900196	ac=-9
 armor	900197	ac=-10	safenchant=4	damage_reduction=5	ability_resis=10	PVPcalcPcDefense=5	Magic_name=확률 대미지 리덕션

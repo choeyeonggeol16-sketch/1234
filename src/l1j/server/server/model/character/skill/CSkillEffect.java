@@ -134,26 +134,9 @@ interface CSkillEffect {
         ALL_PIERCE { @Override public void pump(long captured, SkillEffectContainer.CCreatureSkillMod out) {
             out.specialResistance = SkillEffectContainer.CCreatureSkillMod.addSpecialLanes(out.specialResistance,
                     (captured & 0xffL) << 48);
-        }},
-        PVP_MAGIC_REDUCTION { @Override public void pump(long captured, SkillEffectContainer.CCreatureSkillMod out) {
-            out.pvpMagicReduction += (int) captured;
-        }},
-        SPECIAL_PIERCE_FOUR { @Override public void pump(long captured, SkillEffectContainer.CCreatureSkillMod out) {
-            out.specialPierce = SkillEffectContainer.CCreatureSkillMod.addSpecialPierceLanes(
-                    out.specialPierce, (int) captured);
         }};
 
         @Override public boolean checkPumpCondition(CCreature target) { return target instanceof User; }
-    }
-
-    record SpecialPenalty(int kindIndex, int amount) implements CSkillEffect {
-        @Override public boolean checkPumpCondition(CCreature target) {
-            return target instanceof User;
-        }
-
-        @Override public void pump(long captured, SkillEffectContainer.CCreatureSkillMod out) {
-            out.addSpecialPenalty(kindIndex, amount);
-        }
     }
 
     record CarryLimit(int amount) implements CSkillEffect {
@@ -207,21 +190,6 @@ interface CSkillEffect {
             if (target instanceof User pc) pc.setCurrentMp(pc.getCurrentMp() + amount);
             return CSkillEffectActivation.HandlerResult.HANDLED;
         }
-    }
-
-    enum Potential implements CSkillEffect {
-        MR { @Override public void pump(long captured, SkillEffectContainer.CCreatureSkillMod out) {
-            out.mr += (int) out.potentialMagic;
-        }},
-        SP { @Override public void pump(long captured, SkillEffectContainer.CCreatureSkillMod out) {
-            out.sp += (int) (out.potentialMagic >>> 32);
-        }},
-        ER { @Override public void pump(long captured, SkillEffectContainer.CCreatureSkillMod out) {
-            out.er += (int) out.potentialEvasion;
-        }},
-        DG { @Override public void pump(long captured, SkillEffectContainer.CCreatureSkillMod out) {
-            out.dg += (int) (out.potentialEvasion >>> 32);
-        }};
     }
 
     enum MaxHp {

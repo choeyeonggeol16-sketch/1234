@@ -27,11 +27,6 @@ final class CombatBuffConsumables {
 
     static ItemActionResult handleDragonPearl(ItemActionContext use) {
         User pc = use.player();
-        if (pc.hasSkillEffect(CSkillId.잠재력진주)) {
-            SC_SystemMessage.send(pc, "3단 가속 효과가 이미 적용 중입니다.");
-            return ItemActionResult.STOP;
-        }
-
         SC_SystemMessage.send(pc, "3단 가속 효과가 이미 적용 중입니다.");
         return ItemActionResult.COMPLETE;
     }

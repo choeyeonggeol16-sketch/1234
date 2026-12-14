@@ -25,7 +25,6 @@ public final class ExtendedItemActions {
     public static void use(CUserSocket client, User pc, CItem item,
             int itemObjectId, int targetId, int x, int y, String name, int skillId) {
         int itemId = item.getItem().getItemId();
-        if (itemId == 80888 || itemId == 80889 || itemId == 800889 || itemId == 880889) return;
         if (itemId == PlaySupportWindow.ITEM_ID) {
             if (item.getId() != itemObjectId) return;
             PlaySupportWindow.tryOpenItem(client, pc, item);

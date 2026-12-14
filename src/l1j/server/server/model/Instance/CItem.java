@@ -24,7 +24,6 @@ import l1j.server.server.model.inventory.EquipmentTraits;
 import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.item.ItemTime;
 import l1j.server.server.model.item.assembly.CItemAssemblerSendToCLNT;
-import l1j.server.server.model.item.doll.DollPotentialEffects;
 import l1j.server.server.model.item.drop.CContributeData;
 import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
@@ -34,7 +33,6 @@ import l1j.server.server.storage.CacheD;
 import l1j.server.server.templates.CItemBookmark;
 import l1j.server.server.templates.CItemConstInfo;
 import l1j.server.server.utils.BytesOutputStream;
-import l1j.server.server.utils.ItemPresentOutStream;
 
 public class CItem extends CWorldObject {
     private transient volatile CPetDB petCard;
@@ -945,10 +943,6 @@ public class CItem extends CWorldObject {
 	@SuppressWarnings("deprecation")
 	public byte[] getStatusBytes() {
 		return CItemAssemblerSendToCLNT.AssembleItemInfo(this);
-	}
-
-	public void 잠재력(ItemPresentOutStream 템) {
-		if (Config.잠재력활성화) DollPotentialEffects.writeTooltip(템, get_item_level());
 	}
 
 	private boolean _isNowLighting = false;

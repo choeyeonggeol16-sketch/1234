@@ -7,7 +7,6 @@ import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.action.CActiveMultiHit;
 import l1j.server.server.model.character.combat.attack.AttackSkillChanceConfig;
 import l1j.server.server.model.character.skill.CSkillId;
-import l1j.server.server.model.character.skill.passive.PassiveID;
 import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.shared.GameRandom;
@@ -22,8 +21,7 @@ public final class WeakExposeHelper {
             0,
             CSkillId.CHAINSWORD1,
             CSkillId.CHAINSWORD2,
-            CSkillId.CHAINSWORD3,
-            CSkillId.CHAINSWORD4
+            CSkillId.CHAINSWORD3
     };
 
     public static int WeakExpose(CCreature caster, CCreature target, int addChance) {
@@ -50,43 +48,16 @@ public final class WeakExposeHelper {
         }
 
         final int stage = getCurrentStage(pc);
-
-        switch (stage) {
-        case 0:
-            applyStage(pc, 1);
-            break;
-
-        case 1:
-            pc.killSkillEffectTimer(STAGE_SKILL[1]);
-            applyStage(pc, 2);
-            break;
-
-        case 2:
-            pc.killSkillEffectTimer(STAGE_SKILL[2]);
-            applyStage(pc, 3);
-            break;
-        case 3:
-            if (pc.isPassive(PassiveID.FOU_SLAYER_BRAVE.toInt())) {
-                pc.killSkillEffectTimer(STAGE_SKILL[3]);
-                applyStage(pc, 4);
-            } else {
-                pc.setSkillEffect(STAGE_SKILL[3], DURATION_MS);
-                SC_PacketBox.send(pc, SC_PacketBox.SPOT, 3);
-            }
-            break;
-        case 4:
-        default:
-            break;
-        }
-
+        final int maxStage = STAGE_SKILL.length - 1;
+        if (stage > 0 && stage < maxStage) pc.killSkillEffectTimer(STAGE_SKILL[stage]);
+        applyStage(pc, Math.min(stage + 1, maxStage));
         return 0;
     }
 
     private static int getCurrentStage(User pc) {
-        if (pc.hasSkillEffect(STAGE_SKILL[4])) return 4;
-        if (pc.hasSkillEffect(STAGE_SKILL[3])) return 3;
-        if (pc.hasSkillEffect(STAGE_SKILL[2])) return 2;
-        if (pc.hasSkillEffect(STAGE_SKILL[1])) return 1;
+        for (int stage = STAGE_SKILL.length - 1; stage > 0; --stage) {
+            if (pc.hasSkillEffect(STAGE_SKILL[stage])) return stage;
+        }
         return 0;
     }
 
@@ -95,16 +66,17 @@ public final class WeakExposeHelper {
         SC_PacketBox.send(pc, SC_PacketBox.SPOT, stage);
     }
 
-    public static void consumeAllNowOnFouCast(User pc) {
-        if (pc == null) return;
+    public static int consumeAllNowOnFouCast(User pc) {
+        if (pc == null) return 0;
+        final int stage = getCurrentStage(pc);
         clearAllStagesAndIcon(pc);
+        return stage;
     }
 
     private static void clearAllStagesAndIcon(User pc) {
-        pc.removeSkillEffect(CSkillId.CHAINSWORD1);
-        pc.removeSkillEffect(CSkillId.CHAINSWORD2);
-        pc.removeSkillEffect(CSkillId.CHAINSWORD3);
-        pc.removeSkillEffect(CSkillId.CHAINSWORD4);
+        for (int stage = 1; stage < STAGE_SKILL.length; ++stage) {
+            pc.removeSkillEffect(STAGE_SKILL[stage]);
+        }
         SC_PacketBox.send(pc, SC_PacketBox.SPOT, 0);
     }
 

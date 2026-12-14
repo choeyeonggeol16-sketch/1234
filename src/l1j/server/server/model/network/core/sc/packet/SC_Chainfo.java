@@ -19,6 +19,7 @@ import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.storage.CacheD;
+import l1j.server.server.storage.RetiredItems;
 
 public final class SC_Chainfo {
 
@@ -55,7 +56,7 @@ public final class SC_Chainfo {
 
 		String charSql = "SELECT objid, level, Exp, CurHp, CurMp, Ac, Type FROM characters WHERE char_name=?";
 		String adenaSql = "SELECT COALESCE(SUM(count),0) AS count FROM character_items WHERE char_id=? AND item_id=40308";
-		String itemSql = "SELECT enchantlvl, item_name FROM character_items WHERE char_id=? ORDER BY enchantlvl DESC LIMIT 14";
+		String itemSql = "SELECT enchantlvl, item_name FROM character_items WHERE char_id=? AND " + RetiredItems.VISIBLE_SQL + " ORDER BY enchantlvl DESC LIMIT 14";
 
 		try (Connection con = DatabaseFactory.getInstance().getConnection()) {
 

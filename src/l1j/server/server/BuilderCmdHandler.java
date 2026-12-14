@@ -78,7 +78,6 @@ import l1j.server.server.model.Dungeon;
 import l1j.server.server.model.DungeonRandom;
 import l1j.server.server.model.Instance.CClanJoin;
 import l1j.server.server.model.Instance.CItem;
-import l1j.server.server.model.Instance.CMagicDoll;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.CShopKeeper;
@@ -211,6 +210,7 @@ import l1j.server.server.shared.command.CommandArgs;
 import l1j.server.server.shared.command.CommandTree;
 import l1j.server.server.storage.CUserDb;
 import l1j.server.server.storage.CacheD;
+import l1j.server.server.storage.RetiredItems;
 import l1j.server.server.templates.CItemConstInfo;
 import l1j.server.server.templates.CItemSetEntry;
 import l1j.server.server.templates.CNPCClassConst;
@@ -593,10 +593,6 @@ public final class BuilderCmdHandler {
 			CBossNpcMaker.handleShopAlarmCommand(gm, param);
 
 		});
-		registerDirect(loaded, "잠재력조회", (gm, cmd, param) -> {
-			아아(gm, param);
-
-		});
 		registerDirect(loaded, "주변밴", (gm, cmd, param) -> {
 			LargeAreaBan(gm, param);
 
@@ -640,10 +636,6 @@ public final class BuilderCmdHandler {
 		registerDirect(loaded, "페널티", (gm, cmd, param) -> {
 			ExpTable.expPenaltyReLoad();
 			gm.sendPackets("■ 페널티 리로드 완료 ■");
-
-		});
-		registerDirect(loaded, "잠재력", (gm, cmd, param) -> {
-			잠재력활성화(gm, param);
 
 		});
 		registerDirect(loaded, "라이트", (gm, cmd, param) -> {
@@ -1406,6 +1398,7 @@ for (User clanMembers : clan.getOnlineClanMember()) {
             final var buy = new HashMap<Integer, Integer>();
             while (rows.next()) {
                 int id = rows.getInt("item_id"), sell = rows.getInt("selling_price");
+                if (RetiredItems.contains(id)) continue;
                 int purchase = rows.getInt("purchasing_price");
                 if (sell != -1 && (!raw.containsKey(id) || sell < raw.get(id))) {
                     raw.put(id, sell);
@@ -1500,35 +1493,6 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 		}
 	}
 
-	private void 아아(User gm, String param) {
-
-		int SearchCount = 0;
-
-		StringTokenizer st = new StringTokenizer(param);
-		String char_name = st.nextToken();
-		User target = CWorld.getInstance().getPlayer(char_name);
-		try {
-		if (target != null) {
-			for (CItem item : target.getInventory().getItems()) {
-
-		if (item.get_item_level() > 0) {
-
-		gm.sendPackets("\\f:"+item.getName()+" "+itemlevel(item));
-		SearchCount++;
-
-		}
-		}
-
-		gm.sendPackets("\\f:------------------------------------");
-		gm.sendPackets("\\f:* 캐릭명: ["+target.getName()+"]  -  [ "+SearchCount +" ]개의 잠재력인형 보유");
-		} else {
-			gm.sendPackets("올바른 캐릭명을 입력해주세요.");
-		}
-		} catch (Exception e) {
-
-		}
-
-	}
 	private void unprison(User pc, String param) {
 		try {
 			User target = CWorld.getInstance().getPlayer(param);
@@ -1756,56 +1720,6 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 			SC_SystemMessage.send(gm, ".케릭검사 캐릭터명");
 		}
 	}
-	private void 잠재력활성화(User gm, String param) {
-		int count = 0;
-		int ccount = 0;
-
-		try {
-			StringTokenizer st = new StringTokenizer(param);
-			String status = st.nextToken();
-			if (status.equalsIgnoreCase("켬")) {
-				if (Config.잠재력활성화 == true) {
-					SC_SystemMessage.send(gm, "이미 잠재력활성화 상태입니다.");
-					return;
-				}
-				for (CWorldObject object : CWorld.getInstance().getObject()) {
-					if (object instanceof CMagicDoll 인형) {
-						if (인형.getMaster() != null) {
-							count++;
-							인형.deleteDoll(false);
-						}
-					}
-				}
-				Config.잠재력활성화 = true;
-
-				SC_SystemMessage.send(gm, "잠재력이 활성화되어 옵션들이 리프레쉬되어야 하기 때문에");
-				SC_SystemMessage.send(gm, "["+count+"]개의 소환된 인형들을 비소환시켰습니다.");
-				SC_SystemMessage.send(gm, "잠재력옵션표기는 리스 후에 표기됩니다.");
-			} else if (status.equalsIgnoreCase("끔")) {
-				if (Config.잠재력활성화 == false) {
-					SC_SystemMessage.send(gm, "이미 잠재력은 비활성화상태입니다.");
-					return;
-				}
-				for (CWorldObject object : CWorld.getInstance().getObject()) {
-					if (object instanceof CMagicDoll 인형) {
-						if (인형.getMaster() != null) {
-							count++;
-							인형.deleteDoll(false);
-						}
-					}
-				}
-				Config.잠재력활성화 = false;
-
-				SC_SystemMessage.send(gm, "잠재력이 비활성화되어 옵션들이 리프레쉬되어야 하기 때문에");
-				SC_SystemMessage.send(gm, "["+count+"]개의 소환된 인형들을 비소환시켰습니다.");
-				SC_SystemMessage.send(gm, "잠재력옵션표기는 리스 후에 없어집니다.");
-			}
-		} catch (Exception eee) {
-			SC_SystemMessage.send(gm, ".잠재력 [켬/끔] 으로 입력하세요.");
-
-		}
-	}
-
 	private void AddAccount(User gm, String account, String passwd, String Ip, String Host) {
 		try (Connection con = DatabaseFactory.getInstance().getConnection();
 			 PreparedStatement ps = con.prepareStatement("INSERT INTO accounts SET login=?,password=?,lastactive=?,access_level=?,ip=?,host=?,banned=?,charslot=?,gamepassword=?,notice=?")) {
@@ -2680,437 +2594,6 @@ for (User clanMembers : clan.getOnlineClanMember()) {
 		} catch (Exception e) {
 			SC_SystemMessage.SafeSend(pc, ".혈마크 [켬 / 끔]");
 		}
-	}
-
-	private String itemlevel(CItem item) {
-
-		String ggg = "";
-
-		switch (item.get_item_level()) {
-		case 1:
-			ggg = "\\fH일반 [근거리 치명타 +1%]";
-			break;
-		case 2:
-			ggg = "\\fH일반 [원거리 치명타 +1%]";
-			break;
-		case 3:
-			ggg = "\\fH일반 [마법 치명타 +1%]";
-			break;
-		case 4:
-			ggg = "\\fH일반 [근거리 대미지 +1]";
-			break;
-		case 5:
-			ggg = "\\fH일반 [원거리 대미지 +1]";
-			break;
-		case 6:
-			ggg = "\\fH일반 [근거리 명중 +1]";
-			break;
-		case 7:
-			ggg = "\\fH일반 [원거리 명중 +1]";
-			break;
-		case 8:
-			ggg = "\\fH일반 [대미지감소 +1]";
-			break;
-		case 9:
-			ggg = "\\fH일반 [추가 방어력 +1]";
-			break;
-		case 10:
-			ggg = "\\fH일반 [MR +3]]";
-			break;
-		case 11:
-			ggg = "\\fH일반 [최대HP +30]";
-			break;
-		case 12:
-			ggg = "\\fH일반 [최대MP +20]";
-			break;
-		case 13:
-			ggg = "\\fH일반 [PVP추가대미지 +1]";
-			break;
-		case 14:
-			ggg = "\\fH일반 [PVP대미지감소 +1]";
-			break;
-		case 15:
-			ggg = "\\fH일반 [불 속성 저항 +10]";
-			break;
-		case 16:
-			ggg = "\\fH일반 [땅 속성 저항 +10]";
-			break;
-		case 17:
-			ggg = "\\fH일반 [물 속성 저항 +10]";
-			break;
-		case 18:
-			ggg = "\\fH일반 [바람 속성 저항 +10]";
-			break;
-		case 19:
-			ggg = "\\fH일반 [소지무게증가 +100]";
-			break;
-		case 20:
-			ggg = "\\aH고급 [근거리 치명타 +3%]";
-			break;
-		case 21:
-			ggg = "\\aH고급 [원거리 치명타 +3%]";
-			break;
-		case 22:
-			ggg = "\\aH고급 [마법 치명타 +3%]";
-			break;
-		case 23:
-			ggg = "\\aH고급 [근거리 대미지 +3]";
-			break;
-		case 24:
-			ggg = "\\aH고급 [원거리 대미지 +3]";
-			break;
-		case 25:
-			ggg = "\\aH고급 [근거리 명중 +3]";
-			break;
-		case 26:
-			ggg = "\\aH고급 [원거리 명중 +3]";
-			break;
-		case 27:
-			ggg = "\\aH고급 [대미지 감소 +2]";
-			break;
-		case 28:
-			ggg = "\\aH고급 [추가 방어력 +2]";
-			break;
-		case 29:
-			ggg = "\\aH고급 [MR +6]";
-			break;
-		case 30:
-			ggg = "\\aH고급 [최대 HP +60]";
-			break;
-		case 31:
-			ggg = "\\aH고급 [최대 MP +40]";
-			break;
-		case 32:
-			ggg = "\\aH고급 [DG +3]";
-			break;
-		case 33:
-			ggg = "\\aH고급 [HP절대회복 +30(32초)]";
-			break;
-		case 34:
-			ggg = "\\aH고급 [MP절대회복 +10(64초)]";
-			break;
-		case 35:
-			ggg = "\\aH고급 [ER +3]";
-			break;
-		case 36:
-			ggg = "\\aH고급 [PVP추가대미지 +2]";
-			break;
-		case 37:
-			ggg = "\\aH고급 [PVP대미지감소 +2]";
-			break;
-		case 38:
-			ggg = "\\aH고급 [PVP마법대미지감소 +2%]";
-			break;
-		case 39:
-			ggg = "\\aH고급 [내성: 기술 +2]";
-			break;
-		case 40:
-			ggg = "\\aH고급 [내성: 정령 +2]";
-			break;
-		case 41:
-			ggg = "\\aH고급 [내성: 용언 +2]";
-			break;
-		case 42:
-			ggg = "\\aH고급 [내성: 공포 +2]";
-			break;
-		case 43:
-			ggg = "\\aH고급 [불 속성 저항 +20]";
-			break;
-		case 44:
-			ggg = "\\aH고급 [땅 속성 저항 +20]";
-			break;
-		case 45:
-			ggg = "\\aH고급 [물 속성 저항 +20]";
-			break;
-		case 46:
-			ggg = "\\aH고급 [바람 속성 저항 +20]";
-			break;
-		case 47:
-			ggg = "\\aH고급 [STR +1]";
-			break;
-		case 48:
-
-			ggg = "\\aH고급 [DEX +1]";
-			break;
-		case 49:
-			ggg = "\\aH고급 [CON +1]";
-			break;
-		case 50:
-			ggg = "\\aH고급 [WIS +1]";
-			break;
-		case 51:
-			ggg = "\\aH고급 [INT +1]";
-			break;
-		case 52:
-			ggg = "\\aH고급 [소지 무게 증가 +200]";
-			break;
-		case 53:
-			ggg = "\\aL희귀 [근거리 치명타 +5%]";
-			break;
-		case 54:
-			ggg = "\\aL희귀 [원거리 치명타 +5%]";
-			break;
-		case 55:
-			ggg = "\\aL희귀 [마법 치명타 +5%]";
-			break;
-		case 56:
-			ggg = "\\aL희귀 [근거리 대미지 +3]";
-			break;
-		case 57:
-			ggg = "\\aL희귀 [원거리 대미지 +3]";
-			break;
-		case 58:
-			ggg = "\\aL희귀 [근거리 명중 +3]";
-			break;
-		case 59:
-			ggg = "\\aL희귀 [원거리 명중 +3]";
-			break;
-		case 60:
-			ggg = "\\aL희귀 [SP +3]";
-			break;
-		case 61:
-			ggg = "\\aL희귀 [마법적중 +3]";
-			break;
-		case 62:
-			ggg = "\\aL희귀 [대미지감소 +3]";
-			break;
-		case 63:
-			ggg = "\\aL희귀 [추가 방어력 +3]";
-			break;
-		case 64:
-			ggg = "\\aL희귀 [MR +10]";
-			break;
-		case 65:
-			ggg = "\\aL희귀 [최대 HP +150]";
-			break;
-		case 66:
-			ggg = "\\aL희귀 [최대 MP +100]";
-			break;
-		case 67:
-			ggg = "\\aL희귀 [DG +5]";
-			break;
-		case 68:
-			ggg = "\\aL희귀 [HP절대회복 +50(32초)]";
-			break;
-		case 69:
-			ggg = "\\aL희귀 [MP절대회복 +12(64초)]";
-			break;
-		case 70:
-			ggg = "\\aL희귀 [ER +5]";
-			break;
-		case 71:
-			ggg = "\\aL희귀 [PVP추가대미지 +3]";
-			break;
-		case 72:
-			ggg = "\\aL희귀 [PVP대미지감소 +3]";
-			break;
-		case 73:
-			ggg = "\\aL희귀 [PVP마법대미지감소 +5%]";
-			break;
-		case 74:
-			ggg = "\\aL희귀 [내성: 기술 +5]";
-			break;
-		case 75:
-			ggg = "\\aL희귀 [내성: 정령 +5]";
-			break;
-		case 76:
-			ggg = "\\aL희귀 [내성: 용언 +5]";
-			break;
-		case 77:
-			ggg = "\\aL희귀 [내성: 공포 +5]";
-			break;
-		case 78:
-			ggg = "\\aL희귀 [적중: 기술 +3]";
-			break;
-		case 79:
-			ggg = "\\aL희귀 [적중: 정령 +3]";
-			break;
-		case 80:
-			ggg = "\\aL희귀 [적중: 용언 +3]";
-			break;
-		case 81:
-			ggg = "\\aL희귀 [적중: 공포 +3]";
-			break;
-		case 82:
-			ggg = "\\aL희귀 [불 속성 저항 +30]";
-			break;
-		case 83:
-			ggg = "\\aL희귀 [땅 속성 저항 +30]";
-			break;
-		case 84:
-			ggg = "\\aL희귀 [물 속성 저항 +30]";
-			break;
-		case 85:
-			ggg = "\\aL희귀 [바람 속성 저항 +30]";
-			break;
-		case 86:
-			ggg = "\\aL희귀 [모든 속성 저항 +10]";
-			break;
-		case 87:
-			ggg = "\\aL희귀 [STR +2]";
-			break;
-		case 88:
-			ggg = "\\aL희귀 [DEX +2]";
-			break;
-		case 89:
-			ggg = "\\aL희귀 [CON +2]";
-			break;
-		case 90:
-			ggg = "\\aL희귀 [WIS +2]";
-			break;
-		case 91:
-			ggg = "\\aL희귀 [INT +2]";
-			break;
-		case 92:
-			ggg = "\\aL희귀 [소지무게증가 +300]";
-			break;
-		case 93:
-			ggg = "\\f3영웅 [근거리 대미지 +5]";
-			break;
-		case 94:
-			ggg = "\\f3영웅 [원거리 대미지 +5]";
-			break;
-		case 95:
-			ggg = "\\f3영웅 [근거리 명중 +5]";
-			break;
-
-		case 96:
-			ggg = "\\f3영웅 [원거리 명중 +5]";
-			break;
-		case 97:
-			ggg = "\\f3영웅 [SP +5]";
-			break;
-		case 98:
-			ggg = "\\f3영웅 [마법적중 +5]";
-			break;
-		case 99:
-			ggg = "\\f3영웅 [대미지감소 +5]";
-			break;
-		case 100:
-			ggg = "\\f3영웅 [추가 AC -5]";
-			break;
-		case 101:
-			ggg = "\\f3영웅 [MR +15]";
-			break;
-		case 102:
-			ggg = "\\f3영웅 [최대 HP +300]";
-			break;
-		case 103:
-			ggg = "\\f3영웅 [최대 MP +200]";
-			break;
-		case 104:
-			ggg = "\\f3영웅 [DG +10]";
-			break;
-		case 105:
-			ggg = "\\f3영웅 [HP절대회복 +30(32초)]";
-			break;
-		case 106:
-			ggg = "\\f3영웅 [MP절대회복 +30(64초)]";
-			break;
-		case 107:
-			ggg = "\\f3영웅 [ER +12]";
-			break;
-		case 108:
-			ggg = "\\f3영웅 [PVP추가대미지 +7]";
-			break;
-		case 109:
-			ggg = "\\f3영웅 [PVP대미지감소 +7]";
-			break;
-		case 110:
-			ggg = "\\f3영웅 [PVP마법대미지감소 +10%]";
-			break;
-		case 111:
-			ggg = "\\f3영웅 [PVP대미지감소무시 +10]";
-			break;
-		case 112:
-			ggg = "\\f3영웅 [내성: 기술 +8]";
-			break;
-		case 113:
-			ggg = "\\f3영웅 [내성: 정령 +8]";
-			break;
-		case 114:
-			ggg = "\\f3영웅 [내성: 용언 +8]";
-			break;
-		case 115:
-			ggg = "\\f3영웅 [내성: 공포 +8]";
-			break;
-		case 116:
-			ggg = "\\f3영웅 [모든 내성: +3]";
-			break;
-		case 117:
-			ggg = "\\f3영웅 [적중: 기술 +8]";
-			break;
-		case 118:
-			ggg = "\\f3영웅 [적중: 정령 +8]";
-			break;
-		case 119:
-			ggg = "\\f3영웅 [적중: 용언 +8]";
-			break;
-		case 120:
-			ggg = "\\f3영웅 [적중: 공포 +8]";
-			break;
-		case 121:
-			ggg = "\\f3영웅 [모든 적중: +3]";
-			break;
-		case 122:
-			ggg = "\\f3영웅 [모든 속성 저항: +30]";
-			break;
-		case 123:
-			ggg = "\\f3영웅 [STR +3]";
-			break;
-		case 124:
-			ggg = "\\f3영웅 [DEX +3]";
-			break;
-		case 125:
-			ggg = "\\f3영웅 [CON +3]";
-			break;
-		case 126:
-			ggg = "\\f3영웅 [WIS +3]";
-			break;
-		case 127:
-			ggg = "\\f3영웅 [INT +3]";
-			break;
-		case 128:
-			ggg = "\\f3영웅 [모든 스탯 +1]";
-			break;
-		case 129:
-			ggg = "\\f3영웅 [MP 흡수]";
-			break;
-		case 130:
-			ggg = "\\f3영웅 [소지무게증가 +500]";
-			break;
-		case 131:
-			ggg = "\\f4전설 [디케이포션 발동]";
-			break;
-		case 132:
-			ggg = "\\f4전설 [PVP대미지감소무시 +40]";
-			break;
-		case 133:
-			ggg = "\\f4전설 [모든 스탯 +3]";
-			break;
-		case 134:
-			ggg = "\\f4전설 [HP 흡수]";
-			break;
-		case 135:
-			ggg = "\\f4전설 [MP 흡수]";
-			break;
-		case 136:
-			ggg = "\\f4전설 [소울오브프레임 발동]";
-			break;
-		case 137:
-			ggg = "\\f4전설 [이뮨투함무시 +30%]";
-			break;
-		case 138:
-			ggg = "\\f4전설 [저지먼트 발동]";
-			break;
-		case 139:
-			ggg = "\\f4전설 [3단가속 효과]";
-			break;
-		default:
-			ggg = "\\aA없음";
-			break;
-		}
-		return ggg;
 	}
 
     private void standBy77(User gm, String param) {
@@ -4457,6 +3940,7 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 					int rows = 0;
 					try (ResultSet rs = ps.executeQuery()) {
 						while (rs.next()) {
+							if (RetiredItems.contains(rs.getInt(2))) continue;
 							if (equipment) {
 								CItemConstInfo template = CObjectDB.GetItem(rs.getInt(2));
 								if (template == null || (template.getType2() != 1 && template.getType2() != 2)) continue;

@@ -261,7 +261,6 @@ public final class CSkillEffectActivation {
 
 		CSkillInfo.registerInstant(CSkillId.CONCENTRATION, CSkillEffectActivation::onConcentration);
 
-		CSkillInfo.registerInstant(CSkillId.잠재력소울, CSkillEffectActivation::ignoreNonPlayerBuff);
 		CSkillInfo.registerInstant(CSkillId.할파스의신의PVP, CSkillEffectActivation::ignoreNonPlayerBuff);
 		CSkillInfo.registerInstant(CSkillId.할파스의신의, CSkillEffectActivation::ignoreNonPlayerBuff);
 
@@ -678,28 +677,12 @@ CSharedBroadcast.sendRecipient(targetShared,pri);
 		if (!isOneOf(wt, 4, 11, 24, 50, 83)) return HandlerResult.NOT_HANDLED;
 
 		final int token = player.newMultiHitToken();
-		final int charges = fouPeekCharges(player);
-		WeakExposeHelper.consumeAllNowOnFouCast(player);
+		final int charges = WeakExposeHelper.consumeAllNowOnFouCast(player);
 
-		int effect = 6509;
-		if (player.isPassive(PassiveID.FOU_SLAYER_BRAVE.toInt())) {
-			effect = 17231;
-		}
-		sendSkillSoundBroadcast(target, effect);
-
+		sendSkillSoundBroadcast(target, 6509);
 		CActiveMultiHit.startFouSlayer(player, target, token, charges);
 
 		return HandlerResult.HANDLED;
-	}
-
-	private static int fouPeekCharges(User pc) {
-		if (pc == null) return 0;
-
-		if (pc.hasSkillEffect(CSkillId.CHAINSWORD4)) return 4;
-		if (pc.hasSkillEffect(CSkillId.CHAINSWORD3)) return 3;
-		if (pc.hasSkillEffect(CSkillId.CHAINSWORD2)) return 2;
-		if (pc.hasSkillEffect(CSkillId.CHAINSWORD1)) return 1;
-		return 0;
 	}
 
 	static void startAdvanceSpirit(User pc, int skillId, int duration) {
@@ -1278,16 +1261,10 @@ CSharedBroadcast.sendRecipient(targetShared,pri);
 		final boolean mass = (casterOptions & MASS_IMMUNE) != 0;
 		pc.skillEffectRemoveFromOwner(skillId, true);
 
-		final boolean saint = mass && pc.hasSkillEffect(CSkillId.세인트);
-		if (saint) {
-			pc.세인트(true);
-			SC_SkillSound.send(pc, pc.getId(), 231);
-			SC_SkillSound.broadcast(pc, pc.getId(), 231);
-		}
 		if (!mass) sendSkillSoundOnce(pc, 15959);
 		pc.setLastImmuneLevel(casterOptions & Integer.MAX_VALUE, casterId, mass);
 		refreshSkillEffectSecFromOwner(pc, skillId, duration);
-		sendRestatBuffNoti(pc, skillId, duration, saint ? 2788 : 1562, 10, 966, 314, 315, true);
+		sendRestatBuffNoti(pc, skillId, duration, 1562, 10, 966, 314, 315, true);
 		if (mass) {
 			SC_SkillSound.send(pc, pc.getId(), 21103);
 			SC_SkillSound.broadcast(pc, pc.getId(), 21103);

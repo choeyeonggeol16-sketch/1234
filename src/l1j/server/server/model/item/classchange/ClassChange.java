@@ -27,7 +27,7 @@ import l1j.server.server.storage.mysql.CSkillAcquireStorage;
 public final class ClassChange {
     private static final Logger LOG = Logger.getLogger(ClassChange.class.getName());
     private static final int[] RETIRED_SKILL_ITEMS = {
-        70733, 90088, 80888, 70706, 70708, 70710, 70714, 70721,
+        70733, 90088, 70706, 70708, 70710, 70721,
         707777, 707779, 707781, 70735, 70888
     };
 
@@ -37,29 +37,24 @@ public final class ClassChange {
     private static final int[] FEMALE_CLASSES = { 1, 48, 37, 1186, 2796, 6661, 6650, 12494 };
 
     private static final int[] skillsWithIcons = {
-            CSkillId.램페이지, CSkillId.래스트, CSkillId.맥시멈, CSkillId.게일샷,
-            CSkillId.버서크, CSkillId.할파스, CSkillId.포스스턴, CSkillId.레이징포스,
-            CSkillId.기간틱, CSkillId.엠파이어오버로드, CSkillId.샤이닝아머, CSkillId.마제스티,
-            CSkillId.네메시스, CSkillId.가드피어, CSkillId.가드피어호러, CSkillId.버닝,
-            CSkillId.이베이젼, CSkillId.솔리드캐리지, CSkillId.프라이드, CSkillId.일루션리치,
-            CSkillId.일루션골렘, CSkillId.비욘드
+            CSkillId.맥시멈, CSkillId.버서크, CSkillId.할파스, CSkillId.기간틱,
+            CSkillId.샤이닝아머, CSkillId.마제스티, CSkillId.버닝, CSkillId.이베이젼,
+            CSkillId.솔리드캐리지, CSkillId.프라이드, CSkillId.일루션리치, CSkillId.일루션골렘
         };
 
     private static final int[] skillsOnly = {
-            CSkillId.어드밴스, CSkillId.에볼루션,
-            CSkillId.카배마스터, CSkillId.프라임, CSkillId.포텐셜,
-            CSkillId.세인트, CSkillId.리덕션베테랑
+            CSkillId.에볼루션, CSkillId.카배마스터, CSkillId.프라임, CSkillId.리덕션베테랑
         };
 
     private static final int[] restoredClassBuffs = {
             CSkillId.GIGANTIC, CSkillId.PRIDE, CSkillId.IllUSION_LICH, CSkillId.IllUSION_DIAMONDGOLEM,
             CSkillId.SOLID_CARRIAGE, CSkillId.DRESS_EVASION, CSkillId.BURNING_SPIRIT,
-            CSkillId.SHINING_ARMOR, CSkillId.MAJESTY
+            CSkillId.SHINING_ARMOR, CSkillId.MAJESTY, CSkillId.ADVANCE_SPIRIT
         };
 
     private static final int[] RETIRED_EFFECTS = IntStream.concat(Arrays.stream(skillsWithIcons),
             IntStream.concat(Arrays.stream(skillsOnly), IntStream.concat(Arrays.stream(restoredClassBuffs),
-                    IntStream.of(CSkillId.에테리얼, CSkillId.SHAPE_CHANGE, CSkillId.POLY_RING_MASTER)))).toArray();
+                    IntStream.of(CSkillId.LEGACY_ADVANCE_SPIRIT, CSkillId.SHAPE_CHANGE, CSkillId.POLY_RING_MASTER)))).toArray();
 
     private static final String[] CLASS_NAMES = { "군주", "기사", "요정", "마법사", "다크엘프", "용기사", "환술사", "전사" };
 
@@ -172,11 +167,6 @@ public final class ClassChange {
 
         for (int skillId : restoredClassBuffs) {
             pc.removeSkillEffect(skillId);
-        }
-
-        if (pc.hasSkillEffect(CSkillId.에테리얼)) {
-            SC_InventoryIcon.icoEnd(pc, CSkillId.에테리얼);
-            pc.removeSkillEffect(CSkillId.에테리얼);
         }
     }
 

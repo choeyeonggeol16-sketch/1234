@@ -15,12 +15,14 @@ import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
 public final class PcWantedEffects {
 
+    private static final String WANTED_STAGE_TWO = "\\f3[현상수배 2단계] ";
+
     private PcWantedEffects() {
     }
 
     public enum Kind {
-        doWanted1 ,
-        doWanted ;
+        doWanted1,
+        doWanted
     }
 
     public static void apply(User pc, Kind kind, boolean isOn) {
@@ -41,8 +43,8 @@ public final class PcWantedEffects {
             if (kind == Kind.doWanted1) {
                 SC_InventoryIcon.icoEnd(pc, CSkillId.수배);
                 SC_InventoryIcon.iconNewUnLimit(pc, CSkillId.수배1, 3945, true);
-                SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, "\\f3당신의 수배범 단계는 2단입니다 (수배버프 효과증가)");
-                SC_SystemMessage.send(pc, "\\f3당신의 수배범 단계는 2단입니다 (수배버프 효과증가)");
+                SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, WANTED_STAGE_TWO + "악명이 높아졌습니다.");
+                SC_SystemMessage.send(pc, WANTED_STAGE_TWO + "수배 효과가 강화되었습니다.");
             } else {
                 SC_InventoryIcon.icoEnd(pc, CSkillId.수배1);
                 SC_InventoryIcon.iconNewUnLimit(pc, CSkillId.수배, 3938, true);

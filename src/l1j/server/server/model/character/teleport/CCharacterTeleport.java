@@ -255,9 +255,7 @@ public final class CCharacterTeleport {
     }
 
     private static void syncBuffsAndEffects(User pc) {
-        if (!pc.hasSkillEffect(CSkillId.비욘드)) {
-            pc.killSkillEffectTimer(CSkillId.MEDITATION);
-        }
+        pc.killSkillEffectTimer(CSkillId.MEDITATION);
 
         if (pc.IsGuilty()) {
             SC_PinkName.send(pc, pc.getId(), pc.GetGuiltyRemainingTime());

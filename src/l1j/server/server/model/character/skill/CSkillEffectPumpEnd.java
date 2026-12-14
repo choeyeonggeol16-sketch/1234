@@ -21,7 +21,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_HpUpdate;
 import l1j.server.server.model.network.core.sc.packet.SC_InventoryIcon;
 import l1j.server.server.model.network.core.sc.packet.SC_IvenBuffIcon;
 import l1j.server.server.model.network.core.sc.packet.SC_Liquor;
-import l1j.server.server.model.network.core.sc.packet.SC_MpUpdate;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus2;
@@ -364,35 +363,6 @@ public final class CSkillEffectPumpEnd {
 		register(CSkillId.SHINING_ARMOR, CSkillEffectPumpEnd::offShiningArmor);
 		register(CSkillId.USER_WANTED, CSkillEffectPumpEnd::offWanted);
 		register(CSkillId.USER_WANTED1, CSkillEffectPumpEnd::offWanted);
-		register(CSkillId.hp300, CSkillEffectPumpEnd::offPersistentPotential);
-		register(CSkillId.mp300, CSkillEffectPumpEnd::offPersistentPotential);
-		register(CSkillId.대미지감소5, CSkillEffectPumpEnd::offPersistentPotential);
-		register(CSkillId.ac5, CSkillEffectPumpEnd::offPersistentPotential);
-		register(CSkillId.mr15, CSkillEffectPumpEnd::offPersistentPotential);
-		register(CSkillId.모든속성저항20, CSkillEffectPumpEnd::offPersistentPotential);
-		register(CSkillId.힘3, CSkillEffectPumpEnd::offPersistentPotential);
-		register(CSkillId.덱3, CSkillEffectPumpEnd::offPersistentPotential);
-		register(CSkillId.콘3, CSkillEffectPumpEnd::offPersistentPotential);
-		register(CSkillId.위즈3, CSkillEffectPumpEnd::offPersistentPotential);
-		register(CSkillId.인트3, CSkillEffectPumpEnd::offPersistentPotential);
-		register(CSkillId.pvp대미지7, CSkillEffectPumpEnd::offPersistentPotential);
-		register(CSkillId.근거리대미지5, CSkillEffectPumpEnd::offPersistentPotential);
-		register(CSkillId.원거리대미지5, CSkillEffectPumpEnd::offPersistentPotential);
-		register(CSkillId.근거리명중5, CSkillEffectPumpEnd::offPersistentPotential);
-		register(CSkillId.원거리명중5, CSkillEffectPumpEnd::offPersistentPotential);
-		register(CSkillId.sp5, CSkillEffectPumpEnd::offPersistentPotential);
-		register(CSkillId.마법적중5, CSkillEffectPumpEnd::offPersistentPotential);
-		register(CSkillId.기술내성8, CSkillEffectPumpEnd::offPersistentPotential);
-		register(CSkillId.정령내성8, CSkillEffectPumpEnd::offPersistentPotential);
-		register(CSkillId.용언내성3, CSkillEffectPumpEnd::offPersistentPotential);
-		register(CSkillId.공포내성3, CSkillEffectPumpEnd::offPersistentPotential);
-		register(CSkillId.모든내성3, CSkillEffectPumpEnd::offPersistentPotential);
-		register(CSkillId.정령적중5, CSkillEffectPumpEnd::offPersistentPotential);
-		register(CSkillId.모든적중3, CSkillEffectPumpEnd::offPersistentPotential);
-		register(CSkillId.pvp감소7, CSkillEffectPumpEnd::offPersistentPotential);
-		register(CSkillId.기술적중5, CSkillEffectPumpEnd::offPersistentPotential);
-		register(CSkillId.용언적중5, CSkillEffectPumpEnd::offPersistentPotential);
-		register(CSkillId.공포적중5, CSkillEffectPumpEnd::offPersistentPotential);
 		register(CSkillId.HOLY_WEAPON, CSkillEffectPumpEnd::offWeaponBuff);
 
 		register(CSkillId.MOEBIUS, CSkillEffectPumpEnd::offMoebius);
@@ -430,7 +400,6 @@ public final class CSkillEffectPumpEnd {
 		register(CSkillId.매직실드1, CSkillEffectPumpEnd::offNoop);
 		register(CSkillId.버닝샷, CSkillEffectPumpEnd::offPlayerModifier);
 		register(CSkillId.매직실드2, CSkillEffectPumpEnd::offMagicShield2);
-		register(CSkillId.엠파이어오버로드DG, CSkillEffectPumpEnd::offStunControlOverloadDg);
 		register(CSkillId.이뮨투함블레이드, CSkillEffectPumpEnd::offImmuneBladeCustom);
 		register(CSkillId.비전텔레포트, CSkillEffectPumpEnd::offCooldownNotice);
 		register(CSkillId.데몰리션대기, CSkillEffectPumpEnd::offCooldownNotice);
@@ -449,24 +418,12 @@ public final class CSkillEffectPumpEnd {
 		register(CSkillId.프라임85, CSkillEffectPumpEnd::offNoop);
 		register(CSkillId.프라임90, CSkillEffectPumpEnd::offNoop);
 		register(CSkillId.프라임95, CSkillEffectPumpEnd::offNoop);
-		register(CSkillId.에테리얼, CSkillEffectPumpEnd::offSimpleInventoryIcon);
 		register(CSkillId.리버레이션, CSkillEffectPumpEnd::offLiberation);
-		register(CSkillId.잠재력저지먼트1, CSkillEffectPumpEnd::offJudgment);
-		register(CSkillId.잠재력저지먼트2, CSkillEffectPumpEnd::offJudgment);
-		register(CSkillId.잠재력저지먼트3, CSkillEffectPumpEnd::offJudgment);
-		register(CSkillId.잠재력저지먼트4, CSkillEffectPumpEnd::offJudgment);
-		register(CSkillId.잠재력저지먼트5, CSkillEffectPumpEnd::offJudgment);
 		register(CSkillId.할파스, CSkillEffectPumpEnd::offHalpas);
 		register(CSkillId.할파스의신의, CSkillEffectPumpEnd::offHalpasGod);
 		register(CSkillId.할파스의신의PVP, CSkillEffectPumpEnd::offHalpasGodPvp);
-		register(CSkillId.잠재력소울, CSkillEffectPumpEnd::offPotentialSoul);
-		register(CSkillId.잠재력소울스킬, CSkillEffectPumpEnd::offPotentialSoulSkill);
-		register(CSkillId.가드피어효과, CSkillEffectPumpEnd::offGuardFearEffect);
-		register(CSkillId.가드피어호러효과, CSkillEffectPumpEnd::offGuardFearHorrorEffect);
 		register(CSkillId.전투지휘, CSkillEffectPumpEnd::offCombatCommand);
 		register(CSkillId.DELAY, CSkillEffectPumpEnd::offDelay);
-		register(CSkillId.포텐셜, CSkillEffectPumpEnd::offPotential);
-		register(CSkillId.어드밴스, CSkillEffectPumpEnd::offLegacyAdvance);
 		register(CSkillId.STATUS_BLUE_POTION, CSkillEffectPumpEnd::offNoop);
 		register(CSkillId.STATUS_BLUE_POTION2, CSkillEffectPumpEnd::offNoop);
 		register(CSkillId.메티스축복주문서, CSkillEffectPumpEnd::offMetisBlessScroll);
@@ -1476,32 +1433,6 @@ public final class CSkillEffectPumpEnd {
 	    }
 	    return StopResult.HANDLED;
 	}
-	private static StopResult offPersistentPotential(CCreature cha, int skillId) {
-		if (!(cha instanceof User pc)) return StopResult.NOT_HANDLED;
-		pc.removeSkillModifierFromOwner(skillId);
-		switch (skillId) {
-		case CSkillId.hp300 -> {
-			if (pc.isInParty()) pc.getParty().refreshPartyMemberStatus(pc);
-			SC_HpUpdate.send(pc, pc.getCurrentHp(), pc.getMaxHp());
-		}
-		case CSkillId.콘3 -> {
-			pc.setCurrentHp(Math.min(pc.getCurrentHp(), pc.getMaxHp()));
-			if (pc.isInParty()) pc.getParty().refreshPartyMemberStatus(pc);
-			SC_HpUpdate.send(pc, pc.getCurrentHp(), pc.getMaxHp());
-		}
-		case CSkillId.mp300 -> SC_MpUpdate.send(pc, pc.getCurrentMp(), pc.getMaxMp());
-		case CSkillId.위즈3 -> {
-			pc.setCurrentMp(Math.min(pc.getCurrentMp(), pc.getMaxMp()));
-			SC_MpUpdate.send(pc, pc.getCurrentMp(), pc.getMaxMp());
-			SC_SPMR.send(pc);
-		}
-		case CSkillId.mr15, CSkillId.sp5 -> SC_SPMR.send(pc);
-		case CSkillId.ac5, CSkillId.모든속성저항20 -> SC_OwnCharAttrDef.send(pc);
-		default -> { }
-		}
-		sendLegacyEndNoti(pc, skillId, 0, true);
-		return StopResult.HANDLED;
-	}
 
 	private static StopResult offWanted(CCreature cha, int skillId) {
 		if (!(cha instanceof User pc)) return StopResult.NOT_HANDLED;
@@ -1677,10 +1608,6 @@ public final class CSkillEffectPumpEnd {
 		return StopResult.HANDLED;
 	}
 
-	private static StopResult offStunControlOverloadDg(CCreature cha, int skillId) {
-		return cha instanceof User ? StopResult.HANDLED : StopResult.NOT_HANDLED;
-	}
-
 	private static StopResult offImmuneBladeCustom(CCreature cha, int skillId) {
 		if (!(cha instanceof User)) return StopResult.NOT_HANDLED;
 		User pc = (User) cha;
@@ -1763,16 +1690,6 @@ public final class CSkillEffectPumpEnd {
 		return StopResult.HANDLED;
 	}
 
-	private static StopResult offJudgment(CCreature cha, int skillId) {
-		if (!(cha instanceof User pc)) return StopResult.NOT_HANDLED;
-		pc.removeSkillModifierFromOwner(skillId);
-		if (skillId == CSkillId.잠재력저지먼트5) SC_SPMR.send(pc);
-		else SC_OwnCharAttrDef.send(pc);
-		SC_InventoryIcon.icoEnd(pc, CSkillId.저지먼트);
-		SC_SystemMessage.send(pc, "저지먼트의 효과가 사라집니다.");
-		return StopResult.HANDLED;
-	}
-
 	private static StopResult offHalpas(CCreature cha, int skillId) {
 		if (!(cha instanceof User)) return StopResult.NOT_HANDLED;
 		SC_SystemMessage.send(((User) cha), "할파스의 효과가 사라집니다.");
@@ -1792,35 +1709,6 @@ public final class CSkillEffectPumpEnd {
 		return StopResult.HANDLED;
 	}
 
-	private static StopResult offPotentialSoul(CCreature cha, int skillId) {
-		if (!(cha instanceof User)) return StopResult.NOT_HANDLED;
-		((User) cha).removeSkillEffect(CSkillId.잠재력소울스킬);
-		return StopResult.HANDLED;
-	}
-
-	private static StopResult offPotentialSoulSkill(CCreature cha, int skillId) {
-		if (!(cha instanceof User)) return StopResult.NOT_HANDLED;
-		SC_InventoryIcon.icoEnd((User) cha, CSkillId.소프);
-		return StopResult.HANDLED;
-	}
-
-	private static StopResult offGuardFearEffect(CCreature cha, int skillId) {
-		if (!(cha instanceof User pc)) return StopResult.NOT_HANDLED;
-		sendLegacyEndNoti(pc, CSkillId.가드피어효과, 5106, true);
-		SC_SystemMessage.send(pc, "디스트로이:피어 효과가 사라집니다.");
-		return StopResult.HANDLED;
-	}
-
-	private static StopResult offGuardFearHorrorEffect(CCreature cha, int skillId) {
-		if (!(cha instanceof User pc)) return StopResult.NOT_HANDLED;
-		pc.resetBaseMr();
-
-		sendLegacyEndNoti(pc, CSkillId.가드피어호러효과, 5107, true);
-		SC_OwnCharStatus.send(pc);
-		SC_SystemMessage.send(pc, "디스트로이:호러오브데스 효과가 사라집니다.");
-		return StopResult.HANDLED;
-	}
-
 	private static StopResult offCombatCommand(CCreature cha, int skillId) {
 		if (!(cha instanceof User)) return StopResult.NOT_HANDLED;
 		SC_TrueTargetNew.broadcastFast(cha, cha.getId(), false);
@@ -1836,21 +1724,6 @@ public final class CSkillEffectPumpEnd {
 		return StopResult.HANDLED;
 	}
 
-	private static StopResult offPotential(CCreature cha, int skillId) {
-		if (!(cha instanceof User)) return StopResult.NOT_HANDLED;
-		User pc = (User) cha;
-
-		pc.removeSkillModifierFromOwner(skillId);
-
-		SC_MpUpdate.send(pc, pc.getCurrentMp(), pc.getMaxMp());
-		SC_HpUpdate.send(pc, pc.getCurrentHp(), pc.getMaxHp());
-		SC_SPMR.send(pc);
-		SC_OwnCharAttrDef.send(pc);
-		SC_PacketBox.send(pc, SC_PacketBox.ER_UpDate, pc.getTotalER());
-		SC_SystemMessage.send(pc, "포텐셜의 효과가 사라집니다.");
-		return StopResult.HANDLED;
-	}
-
 	private static StopResult offSpecialBuff(CCreature cha, int skillId) {
 		if (!(cha instanceof User pc)) return StopResult.NOT_HANDLED;
 		if (skillId != CSkillId.BUFF_특별한성장축복) {
@@ -1861,20 +1734,6 @@ public final class CSkillEffectPumpEnd {
 			SC_SPMR.send(pc);
 		}
 		SC_InventoryIcon.icoEnd(pc, skillId);
-		return StopResult.HANDLED;
-	}
-
-	private static StopResult offLegacyAdvance(CCreature cha, int skillId) {
-		if (!(cha instanceof User)) return StopResult.NOT_HANDLED;
-		User pc = (User) cha;
-
-		pc.removeSkillModifierFromOwner(skillId);
-
-		SC_HpUpdate.send(pc, pc.getCurrentHp(), pc.getMaxHp());
-		if (pc.isInParty()) {
-			pc.getParty().refreshPartyMemberStatus(pc);
-		}
-		SC_MpUpdate.send(pc, pc.getCurrentMp(), pc.getMaxMp());
 		return StopResult.HANDLED;
 	}
 
@@ -1924,31 +1783,6 @@ public final class CSkillEffectPumpEnd {
 					true);
 		}
 		return StopResult.HANDLED;
-	}
-
-	private static void sendLegacyEndNoti(
-			User pc,
-			int spellId,
-			int endStrId,
-			boolean isGood) {
-
-		SC_SPELL_BUFF_NOTI.eNotiType notiWire_notiType = null;
-		int notiWire_spellId = 0;
-		int notiWire_duration = 0;
-		int notiWire_endStrId = 0;
-		boolean notiWire_isGood = false;
-		int notiWire_bit = 0;
-
-		{ notiWire_bit |= 1; notiWire_notiType = eNotiType.END; }
-		{ notiWire_bit |= 2; notiWire_spellId = spellId; }
-		{ notiWire_bit |= 4; notiWire_duration = 0; }
-		if (endStrId > 0) {
-			{ notiWire_bit |= 512; notiWire_endStrId = endStrId; }
-		}
-		{ notiWire_bit |= 1024; notiWire_isGood = isGood; }
-		SC_SPELL_BUFF_NOTI.sendFields(
-		        pc, notiWire_notiType, notiWire_spellId, notiWire_duration, null, 0, 0, 0, 0, 0, notiWire_endStrId,
-		        notiWire_isGood, 0, 0, 0, notiWire_bit);
 	}
 
 	private static void sendEndNoti(User pc, int spellId, int offIconId, int endStrId, boolean isGood) {

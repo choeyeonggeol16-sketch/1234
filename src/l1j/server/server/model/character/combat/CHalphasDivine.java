@@ -9,7 +9,6 @@ import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.item.proc.CItemTriggerSkill.Definition;
 import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
-import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.storage.CHalphasDivineReuse;
 
@@ -71,15 +70,11 @@ public final class CHalphasDivine {
     }
 
     public void publishActivation(User owner, Definition trigger) {
-        final int reduction = pvpDefense();
-        if (reduction == 0) return;
+        if (pvpDefense() == 0) return;
         final var divine = trigger.divine();
         try {
             owner.setSkillEffect(CSkillId.할파스의신의PVP, (int) divine.durationMillis());
             owner.refreshHalphasDivineIcon();
-            SC_PacketBox.send(owner, SC_PacketBox.GREEN_MESSAGE,
-                    "\\f3할파스의 신의: PVP 대미지 감소 +" + reduction
-                            + " (" + divine.durationMillis() / 1000L + "초)");
             sendSound(owner, trigger.effectId());
         } catch (RuntimeException failure) {
             LOG.log(Level.WARNING, "Halphas Divine notification failed for " + owner.getId(), failure);

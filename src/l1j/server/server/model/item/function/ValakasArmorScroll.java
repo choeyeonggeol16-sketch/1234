@@ -1,4 +1,4 @@
-// 마법인형 잠재력 강화 주문서의 사용 결과를 처리한다.
+// 발라카스의 완력 강화 주문서 사용을 처리한다.
 package l1j.server.server.model.item.function;
 
 import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableConsumeTwoInput;
@@ -12,10 +12,10 @@ import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.utils.CommonUtil;
 
-final class DollPotentialEnhancementScrolls {
-    private DollPotentialEnhancementScrolls() {}
+final class ValakasArmorScroll {
+    private ValakasArmorScroll() {}
 
-    static ItemActionResult handleDollPotential(ItemActionContext use) {
+    static ItemActionResult handle(ItemActionContext use) {
         User pc = use.player();
         CItem item = use.item();
         CItem targetItem = use.targetItem();
@@ -30,7 +30,7 @@ final class DollPotentialEnhancementScrolls {
                                 pc.sendPackets("강화에 성공하여 " + upgradeName + "이 강렬하게 빛납니다. ");
                             } catch (RuntimeException packetFailure) {
                                 CreatureItemActions.ITEM_USE2_LOG.log(Level.WARNING,
-                                        "Committed DollPotentialEnhancementScrolls notice failed", packetFailure);
+                                        "Committed ValakasArmorScroll notice failed", packetFailure);
                             } finally {
                                 ItemActionCompletion.finishCommittedConsumable(pc, item);
                             }
@@ -42,7 +42,7 @@ final class DollPotentialEnhancementScrolls {
                                 pc.sendPackets("강화에 실패하여 " + upgradeName + "이 증발 하였습니다. ");
                             } catch (RuntimeException packetFailure) {
                                 CreatureItemActions.ITEM_USE2_LOG.log(Level.WARNING,
-                                        "Committed DollPotentialEnhancementScrolls notice failed", packetFailure);
+                                        "Committed ValakasArmorScroll notice failed", packetFailure);
                             } finally {
                                 ItemActionCompletion.finishCommittedConsumable(pc, item);
                             }

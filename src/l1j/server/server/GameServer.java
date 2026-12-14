@@ -74,7 +74,6 @@ import l1j.server.server.model.item.EquipmentBlessing;
 import l1j.server.server.model.item.assembly.CItemAssemblerSendToCLNT;
 import l1j.server.server.model.item.collection.loader.CollectionLoadManager;
 import l1j.server.server.model.item.cooking.CookingRegistry;
-import l1j.server.server.model.item.doll.DollPotentialEffects;
 import l1j.server.server.model.item.doll.DollRegistry;
 import l1j.server.server.model.item.drop.DropItemTable;
 import l1j.server.server.model.item.effects.ItemEffectBootstrap;
@@ -165,7 +164,6 @@ public class GameServer {
 		ItemEffectBootstrap.loadAll();
 		CookingRegistry.initialize();
 		DollRegistry.initialize();
-		DollPotentialEffects.initialize();
 		CItemAssemblerSendToCLNT.initialize();
 
 		CPacketFilter.getInstance().load();

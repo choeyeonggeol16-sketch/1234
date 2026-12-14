@@ -101,9 +101,6 @@ public final class ExpGainCalculator {
             final boolean sk_exp_buff    = pc.hasExperienceBonusSkill(ExpBonusState.EXP_BUFF);
             final boolean sk_levelup     = pc.hasExperienceBonusSkill(ExpBonusState.LEVEL_UP_BONUS);
 
-            final boolean sk_exp10       = pc.hasExperienceBonusSkill(ExpBonusState.EXP_BONUS_10);
-            final boolean sk_exp20       = pc.hasExperienceBonusSkill(ExpBonusState.EXP_BONUS_20);
-
             final boolean cook_1_7  = pc.hasExperienceBonusSkill(ExpBonusState.COOKING_1_7_N)
                     || pc.hasExperienceBonusSkill(ExpBonusState.COOKING_1_7_S);
             final boolean cook_1_15 = pc.hasExperienceBonusSkill(ExpBonusState.COOKING_1_15_N)
@@ -122,9 +119,6 @@ public final class ExpGainCalculator {
             if (sk_hunter1)    HUNTER_BLESS     += 0.05;
             if (sk_hunter3)    HUNTER_BLESS3    += 0.02;
             if (sk_togo)       HUNTER_BLESS4    += 0.05;
-
-            if (sk_exp10)      HUNTER_BLESS4    += 0.10;
-            if (sk_exp20)      HUNTER_BLESS4    += 0.20;
 
             if (sk_comaB) comab += 0.2;
 

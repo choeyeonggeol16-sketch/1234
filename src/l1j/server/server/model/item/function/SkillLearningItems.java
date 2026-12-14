@@ -1,7 +1,6 @@
 // 이미 배운 스킬인지 확인하고 아이템별 습득 규칙을 적용한다.
 package l1j.server.server.model.item.function;
 
-import static l1j.server.server.model.item.function.ItemLearningRule.Gate;
 import static l1j.server.server.model.item.function.ItemLearningRule.exchange;
 import static l1j.server.server.model.item.function.ItemLearningRule.playLearnSound;
 
@@ -27,9 +26,6 @@ final class SkillLearningItems {
 
     private static final ItemLearningRule HALPHAS = exchange(70710, Gate.DRAGON_KNIGHT_1, false, false,
             "이미 할파스 스킬이 있으므로 획득할 수 없습니다.", "조건이 맞지 않아 할파스를 획득 할 수 없습니다.");
-
-    private static final ItemLearningRule POTENTIAL = exchange(70714, Gate.ILLUSIONIST_85, false, false,
-            "이미 포텐셜 스킬이 있으므로 획득할 수 없습니다.", "조건이 맞지 않아 포텐셜을 획득 할 수 없습니다.");
 
     private static final ItemLearningRule CALL_CLAN_ADVANCE = exchange(70721, Gate.CROWN_ADVANCE, true, false,
             "이미 습득한 스킬입니다.", "현재 [콜 클랜 어드밴스]를 배울 수 없는 조건입니다");
@@ -70,7 +66,6 @@ final class SkillLearningItems {
             case 70734 -> MASS_IMMUNE;
             case 70709 -> PRIME;
             case 70711 -> HALPHAS;
-            case 70715 -> POTENTIAL;
             case 70722 -> CALL_CLAN_ADVANCE;
             case 44002 -> BURNING_SHOT;
             case 70730 -> LIBERATION;
@@ -103,9 +98,6 @@ final class SkillLearningItems {
             case 70711 -> () -> {
                 playLearnSound(pc);
                 pc.sendPackets("\\aH[할파스]를 획득하였습니다.");
-            };
-            case 70715 -> () -> {
-                pc.sendPackets("\\aH[포텐셜]을 획득하였습니다.");
             };
             case 70722 -> () -> {
                 playLearnSound(pc);

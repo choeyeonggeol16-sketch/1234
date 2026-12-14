@@ -37,7 +37,7 @@ public final class CDollHandler {
                 if (value instanceof CMagicDoll doll) despawn(doll);
             }
         }
-        final CMagicDoll doll = new CMagicDoll(npc, pc, item.get_item_level(), def,
+        final CMagicDoll doll = new CMagicDoll(npc, pc, def,
                 item.getId(), CMagicDoll.DOLL_TIME / 1000);
         boolean activated = false;
         try {

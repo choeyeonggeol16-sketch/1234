@@ -114,7 +114,6 @@ public final class Config {
 	public static int 이뮨투함블레이드지속;
 	public static int 이뮨투함블레이드대기;
 	public static int 이뮨투함블레이드레벨;
-	public static int 메디테이션엠피;
 	public static int 메디테이션엠피1;
 	public static int 매스이뮨대기시간;
 	public static int 매스이뮨엠피;
@@ -148,7 +147,6 @@ public final class Config {
 
 	public static int 쉐도우몬스터;
 	public static int 쉐도우제약;
-	public static int 포텐셜대기시간;
 	public static int 버서크시간;
 	public static int 버서크대기시간;
 	public static int 프라임대기시간;
@@ -188,20 +186,7 @@ public final class Config {
 	public static int 고독데미지인챈트;
 
 	public static int 수성시간;
-	public static int 일반갯수;
-	public static int 고급갯수;
-	public static int 희귀갯수;
-	public static int 영웅갯수;
-	public static int 전설갯수;
 	public static boolean 영자마크;
-	public static int 인형디케이;
-	public static int 인형pvp감소;
-	public static int 인형올스탯;
-	public static int 인형피;
-	public static int 인형엠피;
-	public static int 인형소울;
-	public static int 인형이뮨;
-	public static int 인형저지먼트;
 	public static boolean 클랜이름;
 	public static boolean ALT_FISHEVENT;
 	public static boolean 마일리지지급여부;
@@ -252,26 +237,6 @@ public final class Config {
 	public static int 그랑최대1;
 	public static int PER_DODGE;
 	public static boolean ItemDrops;
-	public static boolean 잠재력활성화 = true;
-	public static double 잠재력이뮨;
-	public static boolean 잠재력성공;
-	public static boolean 잠재력성공1;
-	public static boolean 영웅등급멘트;
-	public static boolean 전설등급멘트;
-	public static int 잠재력없음일반확률;
-	public static int 잠재력없음고급확률;
-	public static int 잠재력없음희귀확률;
-	public static int 잠재력없음영웅확률;
-	public static int 잠재력영웅될확률;
-	public static int 잠재력영웅영웅확률;
-	public static int 잠재력고급될확률;
-	public static int 잠재력희귀될확률;
-
-	public static int 잠재력희귀희귀확률;
-
-	public static int 잠재력영웅확률;
-
-	public static int 인형PVP감소수치;
 	public static int Start_Char_Boho;
 
 	public static int FISH_TIME1;
@@ -581,7 +546,6 @@ public final class Config {
 	public static final String ServerCodes_SETTINGS_CONFIG_FILE = "./config/ServerCodes.properties";
 	public static final String Magic_SETTINGS_CONFIG_FILE = "./config/Magic.properties";
 	public static final String MAGIC_ENCHANT_SETTINGS_CONFIG_FILE = "./config/magicenchant.properties";
-	public static final String DOLL_SETTINGS_CONFIG_FILE = "./config/Dollenchant.properties";
 
 	public static final int MANA_DRAIN_LIMIT_PER_NPC = 40;
 
@@ -1039,7 +1003,6 @@ public final class Config {
 		    버서크시간 = Integer.parseInt(Magic.getProperty("BSK", "15"));
 		    버서크대기시간 = Integer.parseInt(Magic.getProperty("BSK1", "15"));
 		    프라임대기시간 = Integer.parseInt(Magic.getProperty("Prime", "10"));
-		    포텐셜대기시간 = Integer.parseInt(Magic.getProperty("PTS", "10"));
 		    어드밴스대기 = Integer.parseInt(Magic.getProperty("ADV", "10"));
 		    쉐도우대기 = Integer.parseInt(Magic.getProperty("SDW", "10"));
 		    어드밴스레벨 = Integer.parseInt(Magic.getProperty("ADVlevel", "10"));
@@ -1145,7 +1108,6 @@ public final class Config {
 
 			매스이뮨엠피  = Integer.parseInt(Magic.getProperty("MSIM1", "2"));
 			매스이뮨마돌  = Integer.parseInt(Magic.getProperty("MSIM2", "2"));
-			메디테이션엠피   = Integer.parseInt(Magic.getProperty("MEDI", "2"));
 			메디테이션엠피1   = Integer.parseInt(Magic.getProperty("MEDI1", "2"));
 
 			비전대기시간  = Integer.parseInt(Magic.getProperty("VSw", "2"));
@@ -1249,48 +1211,6 @@ public final class Config {
 		} catch (Exception e) {
 			_log.log(Level.SEVERE, "Config.에서 에러가 발생했습니다.", e);
 			throw new Error("Failed to Load " + MAGIC_ENCHANT_SETTINGS_CONFIG_FILE + " File.");
-		}
-
-		try {
-			Properties DollSettings = loadProperties(DOLL_SETTINGS_CONFIG_FILE);
-
-			일반갯수 =  Integer.parseInt(DollSettings.getProperty("Dollcount1", "0"));
-			고급갯수 =  Integer.parseInt(DollSettings.getProperty("Dollcount2", "0"));
-			희귀갯수 =  Integer.parseInt(DollSettings.getProperty("Dollcount3", "0"));
-			영웅갯수 =  Integer.parseInt(DollSettings.getProperty("Dollcount4", "0"));
-			전설갯수 =  Integer.parseInt(DollSettings.getProperty("Dollcount5", "0"));
-	잠재력이뮨 =  Double.parseDouble(DollSettings.getProperty("testtest", "0.1"));
-			잠재력없음일반확률 =  Integer.parseInt(DollSettings.getProperty("DollK2", "0"));
-			잠재력없음고급확률 =  Integer.parseInt(DollSettings.getProperty("DollK3", "0"));
-			잠재력없음희귀확률 =  Integer.parseInt(DollSettings.getProperty("DollK4", "0"));
-			잠재력성공 = Boolean.parseBoolean(DollSettings.getProperty("Dollsuc", "false"));
-			잠재력성공1 = Boolean.parseBoolean(DollSettings.getProperty("Dollsuc1", "false"));
-			영웅등급멘트 = Boolean.parseBoolean(DollSettings.getProperty("Dollmm", "false"));
-			전설등급멘트 = Boolean.parseBoolean(DollSettings.getProperty("Dollnn", "false"));
-
-			잠재력고급될확률 =  Integer.parseInt(DollSettings.getProperty("DollK6", "0"));
-			잠재력희귀될확률 =  Integer.parseInt(DollSettings.getProperty("DollK7", "0"));
-
-			잠재력희귀희귀확률 =  Integer.parseInt(DollSettings.getProperty("DollK9", "0"));
-
-			잠재력영웅확률 =  Integer.parseInt(DollSettings.getProperty("DollK10", "0"));
-
-			잠재력영웅될확률 =  Integer.parseInt(DollSettings.getProperty("DollK11", "0"));
-			잠재력영웅영웅확률 =  Integer.parseInt(DollSettings.getProperty("DollK12", "0"));
-			잠재력없음영웅확률 =  Integer.parseInt(DollSettings.getProperty("DollK15", "0"));
-
-			인형PVP감소수치 =  Integer.parseInt(DollSettings.getProperty("DollK77", "0"));
-			인형디케이  =  Integer.parseInt(DollSettings.getProperty("Dolllegend1", "0"));
-			인형pvp감소 =  Integer.parseInt(DollSettings.getProperty("Dolllegend2", "0"));
-			인형올스탯 =  Integer.parseInt(DollSettings.getProperty("Dolllegend3", "0"));
-			인형피 =  Integer.parseInt(DollSettings.getProperty("Dolllegend4", "0"));
-			인형엠피 =  Integer.parseInt(DollSettings.getProperty("Dolllegend5", "0"));
-			인형소울 =  Integer.parseInt(DollSettings.getProperty("Dolllegend6", "0"));
-			인형이뮨 =  Integer.parseInt(DollSettings.getProperty("Dolllegend7", "0"));
-			인형저지먼트 =  Integer.parseInt(DollSettings.getProperty("Dolllegend8", "0"));
-		} catch (Exception e) {
-			_log.log(Level.SEVERE, "Config.에서 에러가 발생했습니다.", e);
-			throw new Error("Failed to Load " + DOLL_SETTINGS_CONFIG_FILE + " File.");
 		}
 
 		validate();

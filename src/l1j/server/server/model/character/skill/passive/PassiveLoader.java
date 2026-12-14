@@ -15,7 +15,6 @@ import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
-import l1j.server.server.model.network.core.sc.packet.SC_InventoryIcon;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
 import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillBrave;
@@ -23,6 +22,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_ADD_ACTIVE_SPELL_EX_NOTI;
 import l1j.server.server.storage.CacheD;
+import l1j.server.server.storage.RetiredItems;
 import l1j.server.server.storage.mysql.CSkillAcquireStorage;
 
 public class PassiveLoader{
@@ -61,6 +61,7 @@ public class PassiveLoader{
 			while(rs.next()){
 				try{
 					PassiveInfo pInfo = PassiveInfo.newInstance(rs);
+					if (RetiredItems.contains(pInfo.getSpellBookId())) continue;
 					passives.put(pInfo.getPassiveId(), pInfo);
 				}catch(Exception e){
 					e.printStackTrace();
@@ -149,7 +150,7 @@ public class PassiveLoader{
             case FINAL_BURN, ARMOR_GUARD -> 60;
             case TITAN_ROCK -> 75;
             case TITAN_BLITZ, DOUBLE_BREAK_DESTINY, THUNDER_GRAP_BRAVE, AURAKIA, DARK_HORSE -> 80;
-            case COUNTER_BARRIER_VETERAN, ARMOR_BREAK_DESTINY, DESPERADO_ABSOLUTE, FOU_SLAYER_BRAVE -> 85;
+            case COUNTER_BARRIER_VETERAN, ARMOR_BREAK_DESTINY, DESPERADO_ABSOLUTE -> 85;
             case null, default -> 0;
         };
         return floor == 0 ? 0 : Math.max(floor, passive.getUseMinLevel());
@@ -158,8 +159,6 @@ public class PassiveLoader{
     private static void applyLearned(User pc, PassiveInfo passive) {
         final int passiveId = passive.getPassiveId();
         pc.addPassive(passive);
-        if (passiveId == PassiveID.FOU_SLAYER_BRAVE.toInt())
-            SC_InventoryIcon.iconNewUnLimit(pc, CSkillId.포우브레이브, 3890, true);
         if (passiveId == PassiveID.DOUBLE_BREAK_DESTINY.toInt() && pc.hasSkillEffect(CSkillId.DOUBLE_BRAKE))
             pc.removeSkillEffect(CSkillId.DOUBLE_BRAKE);
         SC_ADD_ACTIVE_SPELL_EX_NOTI.send(pc, passiveId, passiveId == PassiveID.ARMOR_GUARD.toInt() ? 10 : 0);

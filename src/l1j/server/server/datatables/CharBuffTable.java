@@ -2,6 +2,7 @@
 package l1j.server.server.datatables;
 
 import static l1j.server.server.model.character.skill.CSkillId.ADDITIONAL_FIRE;
+import static l1j.server.server.model.character.skill.CSkillId.ADVANCE_SPIRIT;
 import static l1j.server.server.model.character.skill.CSkillId.ANTA_BUFF;
 import static l1j.server.server.model.character.skill.CSkillId.ANTA_MAAN;
 import static l1j.server.server.model.character.skill.CSkillId.BERSERKERS;
@@ -9,7 +10,6 @@ import static l1j.server.server.model.character.skill.CSkillId.BIRTH_MAAN;
 import static l1j.server.server.model.character.skill.CSkillId.BLOW_ATTACK;
 import static l1j.server.server.model.character.skill.CSkillId.BUFF_특별한공격축복;
 import static l1j.server.server.model.character.skill.CSkillId.BUFF_특별한방어축복;
-import static l1j.server.server.model.character.skill.CSkillId.BUFF_특별한성장축복;
 import static l1j.server.server.model.character.skill.CSkillId.BURNING_SPIRIT;
 import static l1j.server.server.model.character.skill.CSkillId.BUYER_COOLTIME;
 import static l1j.server.server.model.character.skill.CSkillId.CLEAR_MIND;
@@ -152,66 +152,25 @@ import static l1j.server.server.model.character.skill.CSkillId.VENOM_RESIST;
 import static l1j.server.server.model.character.skill.CSkillId.WEAKNESS;
 import static l1j.server.server.model.character.skill.CSkillId.WIND_SHACKLE;
 import static l1j.server.server.model.character.skill.CSkillId.WITCH_MANA_POTION;
-import static l1j.server.server.model.character.skill.CSkillId.ac5;
-import static l1j.server.server.model.character.skill.CSkillId.hp300;
-import static l1j.server.server.model.character.skill.CSkillId.mp300;
-import static l1j.server.server.model.character.skill.CSkillId.mr15;
-import static l1j.server.server.model.character.skill.CSkillId.pvp감소7;
-import static l1j.server.server.model.character.skill.CSkillId.pvp대미지7;
-import static l1j.server.server.model.character.skill.CSkillId.sp5;
-import static l1j.server.server.model.character.skill.CSkillId.가드피어;
-import static l1j.server.server.model.character.skill.CSkillId.가드피어호러;
-import static l1j.server.server.model.character.skill.CSkillId.게일샷;
-import static l1j.server.server.model.character.skill.CSkillId.경험치10;
-import static l1j.server.server.model.character.skill.CSkillId.경험치보너스20;
-import static l1j.server.server.model.character.skill.CSkillId.공포내성3;
-import static l1j.server.server.model.character.skill.CSkillId.공포적중5;
-import static l1j.server.server.model.character.skill.CSkillId.근거리대미지5;
-import static l1j.server.server.model.character.skill.CSkillId.기술내성8;
-import static l1j.server.server.model.character.skill.CSkillId.기술적중5;
 import static l1j.server.server.model.character.skill.CSkillId.나루토감사캔디;
-import static l1j.server.server.model.character.skill.CSkillId.네메시스;
-import static l1j.server.server.model.character.skill.CSkillId.대미지감소5;
-import static l1j.server.server.model.character.skill.CSkillId.덱3;
-import static l1j.server.server.model.character.skill.CSkillId.래스트;
-import static l1j.server.server.model.character.skill.CSkillId.램페이지;
 import static l1j.server.server.model.character.skill.CSkillId.레벨업보너스;
-import static l1j.server.server.model.character.skill.CSkillId.레이징포스;
 import static l1j.server.server.model.character.skill.CSkillId.리덕션베테랑;
-import static l1j.server.server.model.character.skill.CSkillId.마법적중5;
 import static l1j.server.server.model.character.skill.CSkillId.맥시멈;
 import static l1j.server.server.model.character.skill.CSkillId.메티스정성스프;
 import static l1j.server.server.model.character.skill.CSkillId.메티스정성요리;
 import static l1j.server.server.model.character.skill.CSkillId.메티스축복주문서;
-import static l1j.server.server.model.character.skill.CSkillId.모든내성3;
-import static l1j.server.server.model.character.skill.CSkillId.모든속성저항20;
-import static l1j.server.server.model.character.skill.CSkillId.모든적중3;
 import static l1j.server.server.model.character.skill.CSkillId.무인혈맹;
 import static l1j.server.server.model.character.skill.CSkillId.버서크대기;
-import static l1j.server.server.model.character.skill.CSkillId.비욘드;
-import static l1j.server.server.model.character.skill.CSkillId.세인트;
-import static l1j.server.server.model.character.skill.CSkillId.어드밴스;
 import static l1j.server.server.model.character.skill.CSkillId.에볼루션;
-import static l1j.server.server.model.character.skill.CSkillId.에테리얼;
 import static l1j.server.server.model.character.skill.CSkillId.엘리멘탈대기;
-import static l1j.server.server.model.character.skill.CSkillId.엠파이어오버로드;
-import static l1j.server.server.model.character.skill.CSkillId.용언내성3;
-import static l1j.server.server.model.character.skill.CSkillId.용언적중5;
-import static l1j.server.server.model.character.skill.CSkillId.원거리대미지5;
-import static l1j.server.server.model.character.skill.CSkillId.위즈3;
-import static l1j.server.server.model.character.skill.CSkillId.인트3;
-import static l1j.server.server.model.character.skill.CSkillId.정령내성8;
-import static l1j.server.server.model.character.skill.CSkillId.정령적중5;
 import static l1j.server.server.model.character.skill.CSkillId.정상의가호;
 import static l1j.server.server.model.character.skill.CSkillId.천하장사버프;
 import static l1j.server.server.model.character.skill.CSkillId.카배마스터;
-import static l1j.server.server.model.character.skill.CSkillId.콘3;
 import static l1j.server.server.model.character.skill.CSkillId.킬1;
 import static l1j.server.server.model.character.skill.CSkillId.킬2;
 import static l1j.server.server.model.character.skill.CSkillId.킬3;
 import static l1j.server.server.model.character.skill.CSkillId.킬4;
 import static l1j.server.server.model.character.skill.CSkillId.킬5;
-import static l1j.server.server.model.character.skill.CSkillId.포스스턴;
 import static l1j.server.server.model.character.skill.CSkillId.혈맹버프AC;
 import static l1j.server.server.model.character.skill.CSkillId.혈맹버프HP증가;
 import static l1j.server.server.model.character.skill.CSkillId.혈맹버프PVP감소;
@@ -221,7 +180,6 @@ import static l1j.server.server.model.character.skill.CSkillId.혈맹버프올�
 import static l1j.server.server.model.character.skill.CSkillId.혈맹버프올스텟;
 import static l1j.server.server.model.character.skill.CSkillId.혈맹버프올적중;
 import static l1j.server.server.model.character.skill.CSkillId.혈맹버프회복;
-import static l1j.server.server.model.character.skill.CSkillId.힘3;
 
 import gnu.trove.list.array.TIntArrayList;
 import gnu.trove.map.hash.TIntIntHashMap;
@@ -263,14 +221,14 @@ public class CharBuffTable {
 			SIDE_OF_ME_BLESSING, RE_START_BLESSING, NEW_START_BLESSING, LIFE_BLESSING, 혈맹버프AC, 혈맹버프마방, 혈맹버프PVP추가, 혈맹버프PVP감소, 혈맹버프HP증가, 혈맹버프올내성, 혈맹버프올적중, 혈맹버프올스텟, 혈맹버프회복,
 
 			DECREASE_WEIGHT, REDUCE_WEIGHT, DECAY_POTION, SILENCE, VENOM_RESIST, WEAKNESS, DISEASE,
-			IllUSION_LICH, IllUSION_DIAMONDGOLEM, BURNING_SPIRIT, DRESS_EVASION, 비욘드, 무인혈맹,
+			IllUSION_LICH, IllUSION_DIAMONDGOLEM, BURNING_SPIRIT, DRESS_EVASION, 무인혈맹,
 			BERSERKERS, NATURES_TOUCH, WIND_SHACKLE, CYCLONE,
 			ERASE_MAGIC, ADDITIONAL_FIRE, ELEMENTAL_FIRE, QUAKE, BLOW_ATTACK,
 			STRIKER_GALE, SOUL_OF_FLAME, POLLUTE_WATER,
 			CONCENTRATION, INSIGHT, PANIC, COUNTER_MIRROR,
-			MORTAL_BODY, HORROR_OF_DEATH, FEAR, 램페이지, 래스트, 맥시멈, 에볼루션, 버서크대기, 포스스턴, 레이징포스, 네메시스, 세인트, 가드피어, 가드피어호러, SOLID_CARRIAGE, PRIDE, 리덕션베테랑, 에테리얼, 어드밴스,
-			PATIENCE, GUARD_BREAK, DRAGON_SKIN, 엠파이어오버로드, SHINING_ARMOR, MAJESTY, GIGANTIC, 카배마스터, 게일샷, hp300, mp300, ac5, mr15, 경험치10, 모든속성저항20, 힘3, 덱3, 콘3,
-			위즈3, 인트3, pvp대미지7, pvp감소7, 근거리대미지5, 원거리대미지5, sp5, 마법적중5, 기술내성8, 정령내성8, 용언내성3, 공포내성3, 모든내성3, 정령적중5, 용언적중5, 공포적중5, 기술적중5, 모든적중3, 경험치보너스20, 대미지감소5, 킬1, 킬2, 킬3, 킬4, 킬5, 엘리멘탈대기,
+			MORTAL_BODY, HORROR_OF_DEATH, FEAR, 맥시멈, 에볼루션, 버서크대기, SOLID_CARRIAGE, PRIDE, 리덕션베테랑, ADVANCE_SPIRIT,
+			PATIENCE, GUARD_BREAK, DRAGON_SKIN, SHINING_ARMOR, MAJESTY, GIGANTIC, 카배마스터,
+			킬1, 킬2, 킬3, 킬4, 킬5, 엘리멘탈대기,
 			ANTA_BUFF, FAFU_BUFF, RIND_BUFF,
 
 			RESIST_MAGIC, CLEAR_MIND, ELEMENTAL_PROTECTION,
@@ -307,7 +265,7 @@ public class CharBuffTable {
 			WITCH_MANA_POTION, BUYER_COOLTIME,
 			FOCUS_WAVE, HURRICANE, SAND_STORM,
 			USER_WANTED, USER_WANTED1,
-			BUFF_특별한성장축복, BUFF_특별한방어축복, BUFF_특별한공격축복,
+			BUFF_특별한방어축복, BUFF_특별한공격축복,
 			FREEZEENG_ARMOR, ENCHANT_ACURUCY, TOGO_BUFF
 	};
 

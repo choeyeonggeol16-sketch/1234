@@ -88,6 +88,7 @@ public final class CSkillDB {
         try (var rows = CDefinitionScript.open(table)) {
             while (rows.next()) {
                 final int id = rows.getInt("skill_id");
+                if (CSkillId.isRemovedSkill(id)) continue;
                 final MagicSkillNumbers numeric = numbers.get(id);
                 if (numeric == null) throw new SQLException("Missing script values for skill " + id);
                 final CSkillData skill = new CSkillData(rows, numeric);

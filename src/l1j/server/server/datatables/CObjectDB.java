@@ -72,6 +72,7 @@ import l1j.server.server.model.npc.teleport.CTeleporter;
 import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.world.instance.raid.CRaidDoor;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Craft.CraftOutputItem;
+import l1j.server.server.storage.RetiredItems;
 import l1j.server.server.templates.CArmor;
 import l1j.server.server.templates.CArmorSet;
 import l1j.server.server.templates.CEtcItem;
@@ -192,6 +193,7 @@ public final class CObjectDB {
             try {
                 try (var rs = CDefinitionScript.open("droplist")) {
                     while (rs.next()) {
+                        if (RetiredItems.contains(rs.getInt("itemId"))) continue;
                         final int id = rs.getInt("mobId");
                         ArrayList<ItemDropStruct> rows = normal.get(id);
                         if (rows == null) {
@@ -573,8 +575,10 @@ public final class CObjectDB {
             try (var rs = CDefinitionScript.open("etcitem")) {
 
     			while (rs.next()) {
+                    final int itemId = rs.getInt("item_id");
+                    if (RetiredItems.contains(itemId)) continue;
                     CEtcItem item = new CEtcItem();
-    				item.setItemId(rs.getInt("item_id"));
+                    item.setItemId(itemId);
                     final EtcItemBaseOptions.Row options = definitions.requireRow(item.getItemId());
     				item.setName(rs.getString("name"));
     				item.setNameId(rs.getString("name_id"));

@@ -12,7 +12,6 @@ import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSki
 import l1j.server.server.model.character.skill.helper.SkillUseHelper;
 import l1j.server.server.model.character.transform.CTransform;
 import l1j.server.server.model.character.transform.CTransformDB;
-import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
@@ -158,12 +157,6 @@ public enum SkillUsabilityPolicy {
 
 	private boolean checkServerSpecificRestrictions(CSkillUse su, User pc) {
 		final int skillId = su.hdSkillId();
-
-		if (skillId == CSkillId.MEDITATION && pc.hasSkillEffect(CSkillId.비욘드) && !pc.getAutoHunt()) {
-			SC_SystemMessage.send(pc, "\\fY메디테이션:비욘드를 습득하였으므로 사용할 수 없습니다.");
-			SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, "\\f3메디테이션:비욘드를 습득하였으므로 사용할 수 없습니다.");
-			return false;
-		}
 
 		if (skillId != 0 && pc.hasSkillEffect(CSkillId.비전텔레포트)) {
 			int sec = pc.getSkillEffectTimeSec(CSkillId.비전텔레포트);

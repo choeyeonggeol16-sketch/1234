@@ -13,7 +13,6 @@ import l1j.server.server.model.ai.core.WorldCollisionHash;
 import l1j.server.server.model.character.animation.CSpriteTiming;
 import l1j.server.server.model.character.animation.loader.CSpriteTimingTable;
 import l1j.server.server.model.item.doll.CDoll;
-import l1j.server.server.model.item.doll.DollPotentialEffects;
 import l1j.server.server.model.item.function.ItemBonusHooks;
 import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
@@ -159,7 +158,7 @@ public final class CMagicDoll extends CWorldObject implements CIOThreadCallback.
     public int _dollHpTickDelta = 0;
     public int _dollMpTickDelta = 0;
 
-    CMagicDoll(CNPCClassConst template, User master, int itemlevel, CDoll def, int itemObjId, int bless) {
+    CMagicDoll(CNPCClassConst template, User master, CDoll def, int itemObjId, int bless) {
         npcTemplate = Objects.requireNonNull(template);
         this.master = Objects.requireNonNull(master);
         sessionStamp = master.getSessionStamp();
@@ -167,7 +166,7 @@ public final class CMagicDoll extends CWorldObject implements CIOThreadCallback.
         final int span = Math.max(0, template.get_randomlevel() - base);
         level = base + (span == 0 ? 0 : GameRandom.nextInt(span + 1));
         setId(IdFactory.getInstance().nextId());
-        activation = new CDollActivationInfo(def, itemObjId, itemlevel, DOLL_TIME);
+        activation = new CDollActivationInfo(def, itemObjId, DOLL_TIME);
         setDollBless(bless);
         setMap(master.getMap());
         int nx = master.getX() + GameRandom.nextInt(5) - 2;
@@ -357,24 +356,11 @@ public final class CMagicDoll extends CWorldObject implements CIOThreadCallback.
 		if (pc == null) return;
 
         if (f > 0) {
-            final int potential = Config.잠재력활성화 ? getDollLevel() : 0;
-            if (potential != 0) {
-                DollPotentialEffects.apply(pc, potential, f);
-                activation.appliedPotential = potential;
-            }
             activation.template.applyDirect(pc, f);
             activation.directOptionsApplied = true;
-        } else {
-            try {
-                final int potential = activation.appliedPotential;
-                activation.appliedPotential = 0;
-                if (potential != 0) DollPotentialEffects.apply(pc, potential, f);
-            } finally {
-                if (activation.directOptionsApplied) {
-                    activation.directOptionsApplied = false;
-                    activation.template.applyDirect(pc, f);
-                }
-            }
+        } else if (activation.directOptionsApplied) {
+            activation.directOptionsApplied = false;
+            activation.template.applyDirect(pc, f);
         }
 
 		updateClientPackets(pc);
@@ -457,10 +443,6 @@ public final class CMagicDoll extends CWorldObject implements CIOThreadCallback.
 
 	public int getItemObjId() {
 		return activation.itemObjectId;
-	}
-
-	public int getDollLevel() {
-		return activation.itemLevel;
 	}
 
 	private int _invGfx;
