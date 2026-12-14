@@ -1368,6 +1368,10 @@ public final class LocalWorldMap {
                 radius < 0 ? -1 : radius, true, null, null, UNLIMITED);
     }
 
+    boolean hasNearbyPlayer(CMap terrain, int x, int y, int radius) {
+        return queryRadius(terrain, x, y, null, radius, true, null, null, UNLIMITED);
+    }
+
     boolean hasOtherLivingPlayerAt(CWorld world, int mapId, int x, int y, int excludedId) {
         if (!isSanePosition(mapId, x, y)) return false;
         final long key = packedKey(mapId, toCell(x), toCell(y));

@@ -387,6 +387,9 @@ public final class Config {
 	public static int MAX_PT;
 	public static int MAX_CHAT_PT;
 	public static boolean SIM_WAR_PENALTY;
+	public static int ELEMENTAL_STONE_AMOUNT = 80;
+	public static int GUARDIAN_HARVEST_STOCK = 20;
+	public static int GUARDIAN_HARVEST_REFILL_SECONDS = 1800;
 	public static String ALT_ITEM_DELETION_TYPE;
 	public static int ALT_ITEM_DELETION_TIME;
 	public static int ALT_ITEM_DELETION_RANGE;
@@ -767,6 +770,9 @@ public final class Config {
 			MAX_PT = Integer.parseInt(altSettings.getProperty("MaxPT", "8"));
 			MAX_CHAT_PT = Integer.parseInt(altSettings.getProperty("MaxChatPT", "8"));
 			SIM_WAR_PENALTY = Boolean.parseBoolean(altSettings.getProperty("SimWarPenalty", "true"));
+			ELEMENTAL_STONE_AMOUNT = forestSetting(altSettings, "ElementalStoneAmount", 80, 0, 1000);
+			GUARDIAN_HARVEST_STOCK = forestSetting(altSettings, "GuardianHarvestStock", 20, 1, 10000);
+			GUARDIAN_HARVEST_REFILL_SECONDS = forestSetting(altSettings, "GuardianHarvestRefillSeconds", 1800, 1, 86400);
 			ALT_ITEM_DELETION_TYPE = altSettings.getProperty("ItemDeletionType", "auto");
 			ALT_ITEM_DELETION_TIME = Integer.parseInt(altSettings.getProperty("ItemDeletionTime", "10"));
 			ALT_ITEM_DELETION_RANGE = Integer.parseInt(altSettings.getProperty("ItemDeletionRange", "5"));
@@ -1288,6 +1294,18 @@ public final class Config {
 		}
 
 		validate();
+	}
+
+	private static int forestSetting(Properties settings, String key, int fallback, int min, int max) {
+		String raw = settings.getProperty(key);
+		if (raw == null) return fallback;
+		try {
+			int value = Integer.parseInt(raw.trim());
+			if (value >= min && value <= max) return value;
+		} catch (NumberFormatException ignored) {
+		}
+		_log.warning(key + " 설정을 확인하세요. 기본값 " + fallback + " 적용");
+		return fallback;
 	}
 
 	private static void validate() {

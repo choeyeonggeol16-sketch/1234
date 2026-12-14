@@ -56,15 +56,22 @@ public class CGroundInventory extends CInventory {
         if (terrain == null || !terrain.isInMap(x, y)) return null;
         final CWorld world = CWorld.getInstance();
         final CGroundInventory tile = world.getInventory(location);
-        if (tile == null) return null;
-        synchronized (tile) {
-            if (tile.getMap() != terrain || world.findGroundInventory(x, y, (short) terrain.getId()) != tile)
-                return null;
-            try {
-                return tile.addNewGroundItem(template, count, enchant, preserveProperties);
-            } finally {
-                tile.retireEmptyTileAfterTransfer();
-            }
+        return tile == null ? null : tile.spawnOnTile(terrain, template, count, enchant, preserveProperties);
+    }
+
+    public synchronized CItem dropOnEmptyTile(CItemConstInfo template) {
+        if (template == null || !_items.isEmpty()) return null;
+        return spawnOnTile(getMap(), template, 1, 0, false);
+    }
+
+    private synchronized CItem spawnOnTile(CMap terrain, CItemConstInfo template, int count, int enchant,
+            boolean preserveProperties) {
+        if (getMap() != terrain || CWorld.getInstance().findGroundInventory(getX(), getY(), getMapId()) != this)
+            return null;
+        try {
+            return addNewGroundItem(template, count, enchant, preserveProperties);
+        } finally {
+            retireEmptyTileAfterTransfer();
         }
     }
 

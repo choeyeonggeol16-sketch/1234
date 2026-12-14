@@ -15,20 +15,20 @@ import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_Karma;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.network.core.sc.packet.SC_NpcChatPacket;
-import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.npc.ai.NpcEventFactory;
 import l1j.server.server.model.npc.dialog.CNpcTalkData;
 import l1j.server.server.model.npc.dialog.NPCTalkDataTable;
-import l1j.server.server.shared.GameRandom;
 import l1j.server.server.templates.CNPCClassConst;
 
 public class CGuardian extends CNPC {
 	private static final long serialVersionUID = 1L;
 
 	private CGuardian _npc = this;
+	private final CGuardianHarvest harvest;
 
 	public CGuardian(CNPCClassConst template) {
 		super(template);
+		harvest = CGuardianHarvest.Create(template.get_npcId());
 	}
 
 	@Override
@@ -75,46 +75,31 @@ public class CGuardian extends CNPC {
 		startAI();
 	}
 
-	@Override
-	public void onAction(User player) {
-		if (player.getType() == 2 && player.getCurrentWeapon() == 0 && player.isElf()) {
-			CAttackAction.attackGuardianBarehanded(player, this);
-		} else if (getCurrentHp() > 0 && !isDead()) {
-			CAttackAction.attackPcNpc(player, this, true);
-		}
+	private static boolean isUnarmedElf(User player) {
+		return player.isElf() && player.getType() == 2
+				&& player.getCurrentWeapon() == 0 && player.getWeapon() == null;
 	}
 
-	public boolean onGuardianBarehandedHit(User player) {
-		if (getNpcTemplate().get_npcId() == 70848) {
-			int chance = GameRandom.nextInt(100) + 1;
-			if (chance <= 10) {
-				player.getInventory().CreateOrAddItem(40506, 1);
-				SC_ServerMessage.send(player, 143, "$755", "$794");
-			} else if (chance <= 20) {
-				player.getInventory().CreateOrAddItem(40507, 1);
-				SC_ServerMessage.send(player, 143, "$755", "$763");
-			} else if (chance <= 30) {
-				player.getInventory().CreateOrAddItem(40505, 1);
-				SC_ServerMessage.send(player, 143, "$755", "$770");
-			} else {
-				return false;
-			}
-		}
-		if (getNpcTemplate().get_npcId() == 70850) {
-			int chance = GameRandom.nextInt(100) + 1;
-			if (chance <= 30) {
-				player.getInventory().CreateOrAddItem(40519, 5);
-				SC_ServerMessage.send(player, 143, "$753", "$760" + " (" + 5 + ")");
-			}
-		}
-		if (getNpcTemplate().get_npcId() == 70846) {
-			int chance = GameRandom.nextInt(100) + 1;
-			if (chance <= 30) {
-				player.getInventory().CreateOrAddItem(40503, 1);
-				SC_ServerMessage.send(player, 143, "$752", "$769");
-			}
+	public boolean TryHarvest(User player) {
+		if (harvest == null || !isUnarmedElf(player)) return false;
+		if (!isDead() && getCurrentHp() > 0 && !player.isGhost()
+				&& CAttackAction.CheckHitAndSwing(player, this)
+				&& isUnarmedElf(player) && !isDestroyed() && !isDead() && getCurrentHp() > 0
+				&& player.getMap() == getMap()) {
+			harvest.OnHit(this, player);
 		}
 		return true;
+	}
+
+	@Override
+	public void onAction(User player) {
+		if (player == null || getCurrentHp() <= 0 || isDead()) return;
+		if (isUnarmedElf(player)) {
+			if (harvest != null) CAttackAction.hitAndSwing(player, this);
+			else CAttackAction.attackGuardianBarehanded(player, this);
+		} else {
+			CAttackAction.attackPcNpc(player, this, true);
+		}
 	}
 
 	@Override

@@ -17,6 +17,7 @@ import l1j.server.server.appcenter.AppCenterService;
 import l1j.server.server.datatables.CNpcMakerDB;
 import l1j.server.server.datatables.MapsTable;
 import l1j.server.server.model.Instance.CFurniture;
+import l1j.server.server.model.Instance.CGuardian;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.CMagicDoll;
 import l1j.server.server.model.Instance.CMerchant;
@@ -869,6 +870,7 @@ public final class CWorld {
         if (attacker == null || target == null) {
             return;
         }
+        if (target instanceof CGuardian guardian && guardian.TryHarvest(attacker)) return;
         target.onAction(attacker);
     }
 

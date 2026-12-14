@@ -43,6 +43,7 @@ import l1j.server.server.logd.CLogD;
 import l1j.server.server.model.Attendance.AttendanceLoadManager;
 import l1j.server.server.model.CCastleLocation;
 import l1j.server.server.model.CClanBlessing;
+import l1j.server.server.model.CElementalStoneMaker;
 import l1j.server.server.model.CSetting;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Dungeon;
@@ -319,6 +320,7 @@ public class GameServer {
         CWorldEvents.Load();
 		CEventManager.getInstance().Init();
 		CGameTime.start();
+        CElementalStoneMaker.start(Config.ELEMENTAL_STONE_AMOUNT);
 	}
 
     public void disconnectAllCharacters() {
@@ -530,6 +532,7 @@ public class GameServer {
 	        PlaySupportWindow.stopIndependent();
 	        DogFightLoader.getInstance().stopTimers();
 	        CBossNpcMaker.stop();
+            CElementalStoneMaker.stop();
 	        CClanBlessing.getInstance().stop();
 	        AppCenterService.stop();
 	        CPet.do_store_companions();

@@ -631,10 +631,15 @@ public final class CAttackAction extends CNewAction {
     }
 
     public static void hitAndSwing(User attacker, CNPC target) {
+        CheckHitAndSwing(attacker, target);
+    }
+
+    public static boolean CheckHitAndSwing(User attacker, CNPC target) {
         final AttackTargetDataType attack = BeginAttack(attacker, target);
         try {
             attack.calcHit();
             ActionBroadcastAttack(attack);
+            return attack.bIsHit;
         } finally {
             attack.EndAttack();
         }
@@ -645,9 +650,6 @@ public final class CAttackAction extends CNewAction {
         final AttackTargetDataType attack = BeginAttack(attacker, target);
         try {
             if (attack.calcHit()) {
-                if (!target.onGuardianBarehandedHit(attacker)) {
-                    return;
-                }
                 attack.calcDamage();
                 if (attack.bIsHit) attack.addPcPoisonAttack(attacker, target);
             }
