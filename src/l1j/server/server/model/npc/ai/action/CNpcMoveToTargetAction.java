@@ -27,6 +27,7 @@ public final class CNpcMoveToTargetAction {
     private static final byte RESULT_TARGET_TOO_FAR = 6;
     private static final long PATH_FAIL_DISPATCH_DELAY_MS = 1_000L;
     private static final long DYNAMIC_BLOCK_RETRY_MS = 300L;
+    private static final long MELEE_POSITION_RETRY_MS = 1_000L;
     private static final int RESERVED_SLOT_BLOCK_RETRY_LIMIT = 3;
     private static final long RESERVED_SLOT_CLAIM_MS = 6_000L;
     private static final long FAILED_MELEE_POSITION_COOLDOWN_MS = 2_000L;
@@ -389,6 +390,23 @@ public final class CNpcMoveToTargetAction {
         }
 
         if (move == SetMoving.AT_DISTANCE) {
+            if (creature instanceof CMonster monster && monster.getAttackRange() == 1) {
+                if (monster.isDead() || !CNpcController.ownsTargetAction(
+                        monster, target, actionGeneration, expectedAction)) {
+                    return CNpcController.RESULT_INVALID;
+                }
+                if (monster.isAttackPosition(target, 1)) return CNpcController.RESULT_DONE;
+                if (CMoveToTargetRelativeAction.GetMeleeAttackPosition(monster, target)) {
+                    final byte step = SetMoving(monster, target, actionGeneration);
+                    if (step >= 0) return step;
+                }
+                if (monster.isDead() || !CNpcController.ownsTargetAction(
+                        monster, target, actionGeneration, expectedAction)) {
+                    return CNpcController.RESULT_INVALID;
+                }
+                CNpcController.sleep(monster, MELEE_POSITION_RETRY_MS);
+                return CNpcController.RESULT_RUNNING;
+            }
             CNpcMoveToTargetWaitAction.set(
                     creature,
                     target,

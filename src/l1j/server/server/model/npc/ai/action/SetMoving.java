@@ -569,6 +569,15 @@ public final class SetMoving {
                         calcDistance);
 
         if (clipped == 0L) {
+            if (combatTarget && creature instanceof CMonster monster) {
+                final int first = PathNodeWorld.firstStraightHeading(map, sx, sy, destination.x, destination.y);
+                if (validHeading(first) && staticPassable(creature, first)) {
+                    storeSegment(creature, first, (int) walkInterval,
+                            sx + DX[first], sy + DY[first], DX[first], DY[first]);
+                    monster._moveLocalAstar = destination.localAstar;
+                    return SEGMENT_OK;
+                }
+            }
             invalidateStaticDestination(creature);
             clearSegment(creature);
             CNpcController.sleep(

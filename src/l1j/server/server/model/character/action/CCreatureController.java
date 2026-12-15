@@ -1036,6 +1036,41 @@ public final class CCreatureController {
     private String ps0;
     private int pflags;
 
+    private static final class PendingPssSteps {
+        static final int LIMIT = 4;
+        final int[] x = new int[LIMIT];
+        final int[] y = new int[LIMIT];
+        final int[] heading = new int[LIMIT];
+        final long[] received = new long[LIMIT];
+        int stamp, map, epoch, first, end;
+
+        void clear() {
+            first = end = 0;
+        }
+
+        boolean matches(User pc) {
+            return pc != null && pc.getSessionStamp() == stamp && pc.getMapId() == map
+                    && !pc.get_teleport() && pc.teleportTimerEpoch() == epoch;
+        }
+
+        boolean add(User pc, int sx, int sy, int direction, int mapId, int teleportEpoch, long nanos) {
+            if (first == end || !matches(pc)) {
+                stamp = pc.getSessionStamp();
+                map = mapId;
+                epoch = teleportEpoch;
+                clear();
+            }
+            if (end > first && x[end - 1] == sx && y[end - 1] == sy) --end;
+            if (end == LIMIT) return false;
+            x[end] = sx;
+            y[end] = sy;
+            heading[end] = direction;
+            received[end++] = nanos;
+            return true;
+        }
+    }
+
+    private PendingPssSteps pssSteps;
     private int timerGeneration;
     private boolean timerArmed;
 
@@ -1104,11 +1139,27 @@ public final class CCreatureController {
     }
 
     public byte pendingActionType() {
-        return pendingType;
+        return hasPssStep() ? ACTION_MOVE : pendingType;
     }
 
     public boolean HasPendingAction() {
-        return pendingType != ACTION_NONE;
+        return pendingType != ACTION_NONE || hasPssStep();
+    }
+
+    private boolean hasPssStep() {
+        return pssSteps != null && pssSteps.first < pssSteps.end;
+    }
+
+    private void cancelPssSteps() {
+        if (!hasPssStep()) return;
+        pssSteps.clear();
+        correctPssPosition();
+    }
+
+    private void correctPssPosition() {
+        final User pc = actor;
+        if (pssSteps.matches(pc) && !pc.isDead() && !pc.isGhost() && !pc.isLogoutStarted())
+            SC_PacketBox.send(pc, SC_PacketBox.유저빽스탭, pc);
     }
 
     private void SubmitEntry(byte type, int a0, int a1, int a2, int a3,
@@ -1269,6 +1320,12 @@ public final class CCreatureController {
         if (type != ACTION_SKILL && resumeAutoTargetId != 0) {
             ClearAutoResume();
         }
+        if (type == ACTION_MOVE && pc.isPlaySupportHuntingOnMap(flags)) {
+            clearPendingSlot();
+            if (pssSteps == null) pssSteps = new PendingPssSteps();
+            if (!pssSteps.add(pc, a0, a1, a2, flags, a3, l0)) cancelPssSteps();
+            return;
+        }
         SetPending(type, a0, a1, a2, a3, l0, d0, o0, s0, flags);
     }
 
@@ -1278,6 +1335,7 @@ public final class CCreatureController {
 
     private void stopActions() {
         ClearAutoResume();
+        cancelPssSteps();
         ClearPending();
         if (currentType != ACTION_NONE) EndCurrent(false, false);
     }
@@ -1354,7 +1412,11 @@ public final class CCreatureController {
             return;
         }
 
-        if (pendingType == ACTION_NONE) {
+        if (hasPssStep()) {
+            final User pc = actor;
+            if (!pssSteps.matches(pc) || !pc.isPlaySupportHuntingOnMap(pssSteps.map)) cancelPssSteps();
+        }
+        if (!HasPendingAction()) {
             final int targetId = resumeAutoTargetId;
             if (targetId > 0) {
                 final int x = resumeAutoX;
@@ -1380,6 +1442,7 @@ public final class CCreatureController {
             return;
         }
 
+        final boolean pssMove = hasPssStep();
         PromotePending();
 
         final byte type = currentType;
@@ -1397,6 +1460,7 @@ public final class CCreatureController {
             started = action.OnStart();
         } catch (Throwable t) {
             t.printStackTrace();
+            if (pssMove) correctPssPosition();
         }
 
         if (currentType != type) {
@@ -1404,6 +1468,7 @@ public final class CCreatureController {
         }
 
         if (!started) {
+            if (pssMove) pssSteps.clear();
             EndCurrent(false, false);
             DoPendingAction(nRecursiveCount + 1);
             return;
@@ -1508,6 +1573,7 @@ public final class CCreatureController {
 
     private void stopPssAutoDirect() {
         ClearAutoResume();
+        cancelPssSteps();
         if ((pendingType == ACTION_ATTACK && (pflags & FLAG_AUTO_ATTACK) != 0)
                 || ((pendingType == ACTION_MOVE_TO_TARGET
                         || pendingType == ACTION_MOVE_TO_TARGET_WAIT)
@@ -1673,6 +1739,12 @@ public final class CCreatureController {
     }
 
     private void PromotePending() {
+        if (hasPssStep()) {
+            final int i = pssSteps.first++;
+            SetCurrent(ACTION_MOVE, pssSteps.x[i], pssSteps.y[i], pssSteps.heading[i], pssSteps.epoch,
+                    pssSteps.received[i], 0D, null, null, pssSteps.map);
+            return;
+        }
         currentType = pendingType;
         c0 = p0;
         c1 = p1;
@@ -1697,6 +1769,11 @@ public final class CCreatureController {
     }
 
     private void ClearPending() {
+        if (pssSteps != null) pssSteps.clear();
+        clearPendingSlot();
+    }
+
+    private void clearPendingSlot() {
         pendingType = ACTION_NONE;
         p0 = p1 = p2 = p3 = 0;
         pl0 = 0L;
