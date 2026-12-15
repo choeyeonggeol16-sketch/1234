@@ -1,3 +1,13 @@
+## 2026-12-15 RKern 최신 누적 소스
+
+[**최신 SRC 다운로드**](https://github.com/choeyeonggeol16-sketch/1234/archive/cc2ada11029293d67bf00531999985e056b033c8.zip) · [소스 보기](https://github.com/choeyeonggeol16-sketch/1234/tree/cc2ada11029293d67bf00531999985e056b033c8/src) · [변경 안내](https://github.com/choeyeonggeol16-sketch/1234/blob/cc2ada11029293d67bf00531999985e056b033c8/README.md)
+
+최신 배포 브랜치: `download/rkern-test-20261215`. 12월 14일 `acb7f3b` 이후 텔렉 풀기 제한, 오만/지배의 탑 스폰 및 아시타지오·이프리트·킹 이프리트·레서 데몬·정예 드워프 궁수 마법, NPC AI 시작 지연 수정이 누적된 전체 SRC다. 최신 ZIP의 `src/` 1,854개 파일과 Git 트리 해시가 일치한다.
+
+기존 DB 이관본 및 부속 데이터 유지. 이번 변경에 추가 SQL 없음. 기존 외부 `script/` 사용 시 변경된 스크립트도 반영한다. 이번 업로드에서 추가 컴파일 및 인게임 검증은 미실시.
+
+---
+
 ## 2026-12-13 RKern 누적 소스
 
 [**src 다운로드**](https://github.com/choeyeonggeol16-sketch/1234/archive/34e2d5bfba5aa8ab5c46833258159f99df96d4e9.zip) · [소스 보기](https://github.com/choeyeonggeol16-sketch/1234/tree/34e2d5bfba5aa8ab5c46833258159f99df96d4e9/src) · [DB 이관 SQL 5종](https://github.com/choeyeonggeol16-sketch/1234/tree/34e2d5bfba5aa8ab5c46833258159f99df96d4e9/src/script/sql)
