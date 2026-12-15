@@ -144,6 +144,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_NewCreateItem;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus2;
+import l1j.server.server.model.network.core.sc.packet.SC_Ability;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
 import l1j.server.server.model.network.core.sc.packet.SC_PinkName;
@@ -2233,10 +2234,25 @@ public class User extends CCreature {
 		receiveDamage(attacker, damage);
 	}
 
+    // Only the position-recovery command reads this timestamp; ordinary teleport and combat are unchanged.
+    private static final long TELEPORT_RECOVERY_HIT_NS = 5_000_000_000L;
+    private volatile long lastTeleportRecoveryHitNs;
+
+    private void markTeleportRecoveryHit() {
+        lastTeleportRecoveryHitNs = System.nanoTime();
+    }
+
+    private boolean wasRecentlyHitForTeleportRecovery() {
+        final long last = lastTeleportRecoveryHitNs;
+        final long elapsed = System.nanoTime() - last;
+        return last != 0L && elapsed >= 0L && elapsed < TELEPORT_RECOVERY_HIT_NS;
+    }
+
     public int receiveManaDamage(CCreature attacker, int mpDamage) {
         if (isGm() || isLogoutStarted() || get_teleport()) return 0;
         final int drained = takeCurrentMp(mpDamage);
         if (drained == 0) return 0;
+        if (attacker != null && attacker != this) markTeleportRecoveryHit();
         delInvis();
         if (attacker instanceof User) OnVioletAction(this, attacker);
         publishManaDrain();
@@ -2293,8 +2309,10 @@ public class User extends CCreature {
                 if (hpChange < 0L) return;
                 final int oldHp = (int) (hpChange >>> 32);
                 final int newHp = (int) (hpChange & HP_DIVINE_HP_MASK);
-                if (showDamageMotion && damage > 0 && (newHp < oldHp || (hpChange & HP_DIVINE_RECOVERED) != 0L))
-                    showAcceptedDamageMotion();
+                if (damage > 0 && (newHp < oldHp || (hpChange & HP_DIVINE_RECOVERED) != 0L)) {
+                    markTeleportRecoveryHit();
+                    if (showDamageMotion) showAcceptedDamageMotion();
+                }
                 if (newHp > 0) {
                     if (newHp != oldHp) {
                         sendVitalUpdate(VITAL_HP);
@@ -2642,7 +2660,10 @@ public class User extends CCreature {
 			final int oldHp = (int) (hpChange >>> 32);
 			final int newHp = (int) (hpChange & HP_DIVINE_HP_MASK);
             final boolean divine = (hpChange & HP_DIVINE_RECOVERED) != 0L;
-            if (showDamageMotion && damage > 0 && (newHp < oldHp || divine)) showAcceptedDamageMotion();
+            if (damage > 0 && (newHp < oldHp || divine)) {
+                markTeleportRecoveryHit();
+                if (showDamageMotion) showAcceptedDamageMotion();
+            }
             final int hpLoss = divine || weaponProcDamage < 0 ? 0 : Math.max(0, oldHp - newHp);
             final int procHpLoss = weaponProcDamage > 0
                     ? Math.clamp(hpLoss - Math.max(0, baseWithoutProc), 0, weaponProcDamage) : 0;
@@ -5953,6 +5974,7 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
     private int teleportX, teleportY;
     private boolean teleportClientNotified, teleportAcknowledged;
     private boolean paidTeleport;
+    private boolean teleportRecovery;
     private boolean observerOutboundTeleport;
     private CNPC raidRecallBoss;
     private int raidRecallBossLife, raidRecallPlayerLife;
@@ -5982,6 +6004,59 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
         final CInstantZone<?> zone = CInstantZoneManager.destination(mapId);
         final CMap map = CWorldMap.getInstance().findMap(mapId);
         teleportToLocation(x, y, map, zone, effectId, effectCheck, skillCheck);
+    }
+
+    // .. and its aliases only. Preserve the normal teleport lifecycle, without its visual effect.
+    public synchronized void RecoverTeleportState() {
+        final CUserSocket client = getNetConnection();
+        if (client == null || !client.isCurrentCharacter(this) || !client.ownsReadyGameSession()
+                || isLogoutStarted()) return;
+        final long now = System.currentTimeMillis() / 1000L;
+        final long remaining = getQuizTime2() + 5L - now;
+        if (remaining > 0L) {
+            sendPackets(remaining + "초 후 사용할 수 있습니다.");
+            return;
+        }
+        final int mapId = getMapId();
+        final int x = getX(), y = getY();
+        if (mapId == 781 && x >= 32988 && x <= 32998 && y >= 32736 && y <= 32758) {
+            sendPackets("사용할 수 없는 장소입니다.");
+            return;
+        }
+        if (teleport || !canRecoverTeleportState()) {
+            sendPackets("현재 사용이 불가능한 상태입니다.");
+            return;
+        }
+        if (wasRecentlyHitForTeleportRecovery()) {
+            sendPackets("피격 후 5초 동안은 사용할 수 없습니다.");
+            return;
+        }
+        final CInstantZone<?> zone = CInstantZoneManager.destination(mapId);
+        final CMap map = CWorldMap.getInstance().findMap(mapId);
+        if (map != getMap() || !CCharacterTeleport.isDestination(this, x, y, map)) {
+            sendPackets("사용할 수 없는 장소입니다.");
+            return;
+        }
+        if (mapId == 132) SC_Ability.send(this, 3, false);
+        SC_PacketBox.send(this, SC_PacketBox.공격가능거리, this, getWeapon());
+        if (startTeleport(x, y, map, zone, 0, false, false)) {
+            teleportRecovery = true;
+            setQuizTime2(now);
+        }
+    }
+
+    private boolean canRecoverTeleportState() {
+        final int mapId = getMapId();
+        return !isDead() && getCurrentHp() > 0 && !isGhost() && !isLogoutStarted()
+                && !IsGuilty() && !is_non_action() && !isPrivateShop() && !isFishing()
+                && getTradeID() == 0 && !isTradeResolving() && !isItemTransferBusy()
+                && CCreatureSkillMod.CanAct(this) && CCreatureSkillMod.CanMove(this)
+                && CCreatureSkillMod.CanRecoverPosition(this) && CCreatureSkillMod.CanVisionTeleport(this)
+                && !CCreatureSkillMod.HasInnTeleportRestriction(this)
+                && !hasSkillEffect(CSkillId.CURSE_PARALYZE)
+                && !hasSkillEffect(CSkillId.ABSOLUTE_BARRIER)
+                && !AreaBasedRule.isMarketMap(mapId)
+                && mapId != 12150 && mapId != 12154 && mapId != 5302 && mapId != 5153 && mapId != 5490;
     }
 
     public synchronized boolean StartRaidRecall(CNPC boss) {
@@ -6092,7 +6167,8 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
                 try {
                     if (!isLogoutStarted() && client != null && client == getNetConnection()
                             && client.isCurrentCharacter(this)
-                            && (!isDead() || RaidSpace.getInstance().isInInstance(this))) {
+                            && (!isDead() || RaidSpace.getInstance().isInInstance(this))
+                            && (!teleportRecovery || (canRecoverTeleportState() && !wasRecentlyHitForTeleportRecovery()))) {
                         arrived = raidRecallBoss != null ? completeRaidRecall()
                                 : completeTeleport(teleportX, teleportY, teleportDestinationMap, teleportDestinationZone, false);
                         if (!arrived && paidTeleport) {
@@ -6146,6 +6222,7 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
         teleportAcknowledged = false;
         teleportClientNotified = false;
         paidTeleport = false;
+        teleportRecovery = false;
         observerOutboundTeleport = false;
         final var client = getNetConnection();
         try {
@@ -6238,6 +6315,7 @@ for (User pc : CWorld.getInstance().getGameMasters()) {
         teleportAcknowledged = false;
         teleportClientNotified = false;
         paidTeleport = false;
+        teleportRecovery = false;
         observerOutboundTeleport = false;
         teleport = false;
     }

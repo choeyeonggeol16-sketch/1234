@@ -1,8 +1,6 @@
 // 일반 사용자가 입력한 명령을 처리한다.
 package l1j.server.server;
 
-import static l1j.server.server.model.character.skill.CSkillId.CURSE_PARALYZE;
-
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
@@ -14,7 +12,6 @@ import java.util.logging.Logger;
 import l1j.server.Config;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.appcenter.AppCenterService;
-import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.CNeigeSaveChar;
 import l1j.server.server.model.CPartyRoomRegistry;
 import l1j.server.server.model.CPledge;
@@ -22,7 +19,6 @@ import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.combat.statistics.CUserKillDeathDB;
 import l1j.server.server.model.character.combat.statistics.chart.KdaChartScheduler;
-import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CUserSocket;
@@ -101,7 +97,10 @@ public class UserCommands {
                 case "emblem" -> setClanMark(pc, false);
                 case "차트" -> setChart(pc, param);
                 case "구슬조회" -> CNeigeSaveChar.commands(pc, param);
-                case "텔렉풀기", "텔렉", ".", "텔." -> recoverTeleportState(pc);
+                case "텔렉풀기", "텔렉", ".", "텔." -> {
+                    if (!pc.getCreatureController().RequestTeleportRecovery(pc))
+                        pc.sendPackets("현재 사용이 불가능한 상태입니다.");
+                }
                 case "자동물약자동버프", "자동종료" ->
                         pc.sendPackets("기존 서버 자동 기능은 종료되었습니다. 플레이서포터를 사용하세요.");
                 case "암호변경", "비번변경" -> changePassword(pc, param);
@@ -243,42 +242,6 @@ public class UserCommands {
                     : (enabled ? "Light: ON" : "Light: OFF"));
         }
     }
-
-    private void recoverTeleportState(User pc) {
-
-		long curtime = System.currentTimeMillis() / 1000;
-		if (pc.getQuizTime2() + 5 > curtime) {
-			long time = (pc.getQuizTime2() + 5) - curtime;
-			pc.sendPackets(time + "초 후 사용할 수 있습니다.");
-			return;
-		}
-		try {
-			if (pc.getMapId() == 781) {
-				if (pc.getX() <= 32998 && pc.getX() >= 32988
-						&& pc.getY() <= 32758 && pc.getY() >= 32736) {
-					pc.sendPackets("사용할 수 없는 장소입니다.");
-					return;
-				}
-			}
-			if (CCreatureSkillMod.HasInnTeleportRestriction(pc) || pc.hasSkillEffect(CURSE_PARALYZE)) {
-				pc.sendPackets("현재 사용이 불가능한 상태 입니다.");
-				return;
-			}
-			if (pc.getMapId() == 132) {
-				SC_Ability.send(pc, 3, false);
-			}
-			if (pc.IsGuilty() || pc.isDead() || CCreatureSkillMod.IsParalyzedOrAsleep(pc) || AreaBasedRule.isMarketMap(pc.getMapId())
-					|| pc.getMapId() == 12150 || pc.getMapId() == 12154 || pc.getMapId() == 5302
-					|| pc.getMapId() == 5153 || pc.getMapId() == 5490) {
-				pc.sendPackets("사용할 수 없는 상태입니다.");
-				return;
-			}
-			SC_PacketBox.send(pc, SC_PacketBox.공격가능거리, pc, pc.getWeapon());
-			pc.TeleportToLocation(pc.getX(), pc.getY(), pc.getMapId(), pc.getHeading(), 169, true, false);
-			pc.setQuizTime2(curtime);
-		} catch (Exception exception35) {
-		}
-	}
 
     private static void inviteClanParty(User pc, boolean korean) {
         if (pc == null) return;

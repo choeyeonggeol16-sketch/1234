@@ -69,7 +69,8 @@ public enum TargetSkillProcessor {
                     && SkillUseHelper.isMagicStackableAttack(skillId, skillType);
             if (CounterMagicService.INSTANCE.consumeIfPresent(su.exIsCounterMagicEnabled(), target,
                     stackingAttack ? user : null)) {
-                return skillId == CSkillId.FIREBALL ? Outcome.CONTINUE : Outcome.REMOVE_AND_CONTINUE;
+                return (skillId == CSkillId.FIREBALL || skillId == CSkillId.NPC_ASITAGIO_FIREBALL)
+                        ? Outcome.CONTINUE : Outcome.REMOVE_AND_CONTINUE;
             }
         }
 

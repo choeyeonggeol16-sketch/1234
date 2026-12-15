@@ -784,6 +784,9 @@ public class CSkillId {
 	public static final int NPC_DISEASE = 707199;
 	public static final int NPC_STRIKER_GALE = 707174;
 	public static final int NPC_MURYAN_HOLD = 598;
+	public static final int NPC_ASITAGIO_FIREBALL = 707200;
+	public static final int NPC_FEAR_IFRIT_SPEAR = 707201;
+	public static final int NPC_FEAR_KING_IFRIT_SPEAR = 707202;
 	public static final int ZENITH_Poison = 707075;
 	public static final int MOB_CURSEPARALYZ1 = 707095;
 	public static final int GROW_LEAF = 3919;

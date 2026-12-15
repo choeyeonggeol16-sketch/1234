@@ -140,8 +140,7 @@ public final class CNpcMoveToTargetAction {
             CDesirePQ.boostExecutedAttack((CMonster) creature, target);
         }
 
-        final boolean openingStep = creature instanceof CMonster monster && monster.isInitialChaseWindow();
-        if (tryCombatAbility && !openingStep
+        if (tryCombatAbility
                 && CNpcAttackAction.tryCombatAbility(
                         creature,
                         target)) {
@@ -166,7 +165,7 @@ public final class CNpcMoveToTargetAction {
             return CNpcController.RESULT_RUNNING;
         }
 
-        if (!openingStep && CNpcMoveToTargetAction.tryMoveToTargetTeleport(
+        if (CNpcMoveToTargetAction.tryMoveToTargetTeleport(
                 creature,
                 target)) {
             return CNpcController.RESULT_RUNNING;

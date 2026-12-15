@@ -368,6 +368,14 @@ public final class CSkillAction2 {
             return false;
         }
 
+        // The two Tower 3F spear spells retain their existing area damage, but
+        // must not cast through a wall or consume an action outside spell range.
+        if (skillid == CSkillId.NPC_FEAR_IFRIT_SPEAR || skillid == CSkillId.NPC_FEAR_KING_IFRIT_SPEAR) {
+            final CSkillData spear = definitions.getNpcTemplate(skillid);
+            if (spear == null || attacker.getTileLineDistance(target) > spear.getRanged()
+                    || !attacker.glanceCheck(target.getX(), target.getY())) return false;
+        }
+
         if ((skillid == CSkillId.DEATH_HEAL || skillid == CSkillId.DEATH_HEAL_Mob)
                 && (target.hasSkillEffect(CSkillId.DEATH_HEAL)
                         || target.hasSkillEffect(CSkillId.DEATH_HEAL_Mob))) {
@@ -438,7 +446,12 @@ public final class CSkillAction2 {
 
             final CSkillData skill = definitions.getNpcTemplate(skillid);
 
-            if (skill != null
+            if (skillid == CSkillId.NPC_STRIKER_GALE && npcId == 5057) {
+                // The elite dwarf archer uses its alternate attack animation, not spell_nodir.
+                attacker._mobSkillSleepTime = attacker.getCurrentSpriteInterval(30);
+            } else if (skillid == CSkillId.NPC_ASITAGIO_FIREBALL && skill != null) {
+                attacker._mobSkillSleepTime = attacker.getCurrentSpriteInterval(skill.getActionId());
+            } else if (skill != null
                     && "attack".equals(skill.getTarget())
                     && skillid != CSkillId.NPC_MURYAN_HOLD
                     && skillid != 18) {
@@ -465,6 +478,11 @@ public final class CSkillAction2 {
                 || pc.isLogoutStarted() || pc.hasSkillEffect(CSkillId.STRIKER_GALE)
                 || pc.hasSkillEffect(CSkillId.ABSOLUTE_BARRIER) || pc.hasSkillEffect(CSkillId.ICE_LANCE)) return false;
         final int map = attacker.getMap().getBaseMapId();
+        if (npcId == 5057) {
+            return map == 4 && attacker.getMapId() == pc.getMapId()
+                    && attacker.getTileLineDistance(pc) <= 5
+                    && attacker.glanceCheck(pc.getX(), pc.getY());
+        }
         return (npcId == 45291 && (map == 4 || map == 15440)) || (npcId == 8500016 && map == 107);
     }
 

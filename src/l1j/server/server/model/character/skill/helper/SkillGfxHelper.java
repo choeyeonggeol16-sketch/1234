@@ -19,6 +19,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_ChangeHeading;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_EffectLocation;
 import l1j.server.server.model.network.core.sc.packet.SC_OnlyEffect;
+import l1j.server.server.model.network.core.sc.packet.SC_NpcChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_RangeSkill;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
@@ -304,7 +305,18 @@ public final class SkillGfxHelper {
             final int targetId = (target != null ? target.getId() : 0);
 
             if (skillId == CSkillId.NPC_MURYAN_HOLD || skillId == CSkillId.NPC_STRIKER_GALE) {
-                SC_DoActionGFX.broadcast(user, actionId);
+                if (skillId == CSkillId.NPC_STRIKER_GALE && user instanceof CNPC npc
+                        && npc.getNpcId() == 5057 && target != null) {
+                    final int heading = npc.targetDirection(target.getX(), target.getY());
+                    if (npc.getHeading() != heading) {
+                        npc.setHeading(heading);
+                        SC_ChangeHeading.broadcast(npc);
+                    }
+                    SC_DoActionGFX.broadcast(npc, 30);
+                    SC_NpcChatPacket.broadcastNpc(npc, npc, "꺼져라", 0);
+                } else {
+                    SC_DoActionGFX.broadcast(user, actionId);
+                }
                 return;
             }
 
@@ -331,7 +343,8 @@ public final class SkillGfxHelper {
                 } else {
                     if (arrSize > 0) {
                         SC_RangeSkill.broadcastFast(user, targetsArr, arrSize, castgfx, actionId,
-                                SC_RangeSkill.TYPE_DIR, skillId == CSkillId.FIREBALL);
+                                SC_RangeSkill.TYPE_DIR, skillId == CSkillId.FIREBALL
+                                        || skillId == CSkillId.NPC_ASITAGIO_FIREBALL);
                     } else {
                         SC_UseAttackSkill.broadcast(user, 0, castgfx, fx, fy, actionId, MISS_FLAG);
                     }

@@ -151,6 +151,9 @@ public final class CNpcController {
             return true;
         }
 
+        if (creature instanceof CMonster monster && nowMs < monster.initialAiDeadlineMs()) {
+            return false;
+        }
         return executeAction(creature, creature.npcActionGeneration(), nowMs);
     }
 
@@ -164,6 +167,16 @@ public final class CNpcController {
                 || generation != creature.npcActionGeneration()
                 || !creature.aiEngineIsRunning()) {
             return;
+        }
+
+        // Even an explicitly submitted action must wait out the initial AI deadline.
+        if (creature instanceof CMonster monster) {
+            final long startAt = monster.initialAiDeadlineMs();
+            if (nowMs < startAt) {
+                CIOThreadCallback.getInstance().scheduleNpcActionTimer(
+                        creature, generation, startAt - nowMs);
+                return;
+            }
         }
 
         if (creature.waitingForOwnerTeleport()) {

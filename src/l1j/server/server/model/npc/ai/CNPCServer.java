@@ -963,7 +963,10 @@ public final class CNPCServer {
                     _log.log(Level.SEVERE, "[NPC-DEATH] settlement dispatch failed", failure);
                 }
                 if (npc.aiEngineIsRunning()) {
-                    schedule(npc, System.currentTimeMillis());
+                    final long now = System.currentTimeMillis();
+                    final long due = npc instanceof CMonster monster
+                            ? Math.max(now, monster.initialAiDeadlineMs()) : now;
+                    schedule(npc, due);
                 } else {
                     scheduleNext(npc);
                 }

@@ -73,6 +73,12 @@ public final class CNpcAI {
         }
 
         try {
+            // The event inbox remains intact until the monster's first AI deadline.
+            // Death settlement independently drains contributions if it dies meanwhile.
+            if (npc instanceof CMonster monster) {
+                final long startAt = monster.initialAiDeadlineMs();
+                if (nowMs < startAt) return startAt;
+            }
             final boolean targetChecked =
                     HandleEvent(npc, nowMs);
 
@@ -85,10 +91,7 @@ public final class CNpcAI {
                 return -1L;
             }
 
-            if (nowMs < npc._nextAllowedTickMs
-                    && !(npc instanceof CMonster monster && monster.canStartInitialChase()
-                        && CCreatureSkillMod.CanMoveNpc(npc)
-                        && CDesirePQ.topState(monster, nowMs) == CDesirePQ.PS_ATTACK)) {
+            if (nowMs < npc._nextAllowedTickMs) {
                 return npc._nextAllowedTickMs;
             }
 

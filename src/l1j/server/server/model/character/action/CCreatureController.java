@@ -85,6 +85,7 @@ public final class CCreatureController {
     private static final int EXEC_WEAPON_PROC_HIT = 23;
     private static final int EXEC_NPC_DEATH_EXPLOSION = 24;
     private static final int EXEC_TELEPORT_RESET = 25;
+    private static final int EXEC_TELEPORT_RECOVERY = 26;
     private static final int EXEC_CANCELLED = 0;
     private static final int DAMAGE_DIRECT = 1;
     private static final int DAMAGE_PERIODIC = 2;
@@ -528,6 +529,15 @@ public final class CCreatureController {
                 0L, 0L, 0, null, null, session, epoch);
     }
 
+    // Order this user command with accepted damage and skill-effect executables.
+    public boolean RequestTeleportRecovery(User pc) {
+        final int epoch = actorEpoch;
+        final int session = pc.getSessionStamp();
+        if (actor != pc || (epoch & 1) != 0 || actorEpoch != epoch || pc.isLogoutStarted()) return false;
+        return executeOrPublish(EXEC_TELEPORT_RECOVERY, 0, 0, 0, 0, 0,
+                User.focusWaveLifeOf(pc), 0L, 0, null, null, session, epoch);
+    }
+
     public boolean ChangeHeading(int heading) {
         if ((heading & ~7) != 0) return false;
         final int epoch = actorEpoch;
@@ -882,6 +892,11 @@ public final class CCreatureController {
         case EXEC_NPC_DEATH_EXPLOSION: {
             final User victim = actor;
             if (victim != null) ((CNpcDeathExplosion) o0).applyTo(victim, l0);
+            break;
+        }
+        case EXEC_TELEPORT_RECOVERY: {
+            final User pc = actor;
+            if (pc != null && User.focusWaveLifeOf(pc) == l0) pc.RecoverTeleportState();
             break;
         }
         case EXEC_BUILDER_PARAMETER: {

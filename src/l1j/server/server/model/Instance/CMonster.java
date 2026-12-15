@@ -87,7 +87,8 @@ public class CMonster extends CNPC {
 
     public final long _desireCreatedAtMs = System.currentTimeMillis();
 
-    private long _initialAiDeadlineMs;
+    // Independent of action cadence: sight/attack wakeups must not shorten startup.
+    private volatile long _initialAiDeadlineMs;
     private boolean _localAstarPauseUsed;
     public boolean _moveLocalAstar;
 
@@ -177,21 +178,11 @@ public class CMonster extends CNPC {
         _initialAiDeadlineMs = deadlineMs;
     }
 
-    public final boolean canStartInitialChase() {
-        if (_initialAiDeadlineMs <= 0L || _initialAiDeadlineMs != _nextAllowedTickMs
-                || !isMovable() || !isActionable()) return false;
-        final CCreature target = getTarget();
-        return target != null && !target.isDead() && target.getCurrentHp() > 0
-                && target.getMapId() == getMapId() && canSeeCombatTarget(target)
-                && !isAttackPosition(target, getAttackRange());
-    }
-
-    public final boolean isInitialChaseWindow() {
-        return _initialAiDeadlineMs > 0L && System.currentTimeMillis() < _initialAiDeadlineMs;
+    public final long initialAiDeadlineMs() {
+        return _initialAiDeadlineMs;
     }
 
     public final void onChaseStep(boolean localAstar) {
-        _initialAiDeadlineMs = -1L;
         if (!localAstar || _localAstarPauseUsed) return;
         _localAstarPauseUsed = true;
         setSleepTime(Math.max(1_000L, getSleepTime()));
