@@ -1,0 +1,84 @@
+﻿아이템 ID,품목,강화,equipment-base 행,equipment-options 시작 행,비교 방법,당시 비교 수치 또는 중간 산식,v167 옵션 합계,판정,근거,내성 후속 근거
+900019,실프의 티셔츠,0,1604,322,공지 대조,AC -3 · 피해 감소 1 · MR 12 · 기술 내성 11 · 모든 내성 1,AC -3 · 피해 감소 1 · MR 12 · 기술 내성 11 · 모든 내성 1,일치,https://www.inven.co.kr/board/lineage/3761/1476,
+900019,실프의 티셔츠,1,1604,322,공지 대조,AC -4 · 피해 감소 1 · MR 12 · 기술 내성 11 · 모든 내성 1,AC -4 · 피해 감소 1 · MR 12 · 기술 내성 11 · 모든 내성 1,일치,https://www.inven.co.kr/board/lineage/3761/1476,
+900019,실프의 티셔츠,2,1604,322,공지 대조,AC -5 · 피해 감소 1 · MR 12 · 기술 내성 11 · 모든 내성 1,AC -5 · 피해 감소 1 · MR 12 · 기술 내성 11 · 모든 내성 1,일치,https://www.inven.co.kr/board/lineage/3761/1476,
+900019,실프의 티셔츠,3,1604,322,공지 대조,AC -6 · 피해 감소 1 · MR 12 · 기술 내성 11 · 모든 내성 1,AC -6 · 피해 감소 1 · MR 12 · 기술 내성 11 · 모든 내성 1,일치,https://www.inven.co.kr/board/lineage/3761/1476,
+900019,실프의 티셔츠,4,1604,322,공지 대조,AC -7 · 피해 감소 1 · MR 12 · 기술 내성 11 · 모든 내성 1,AC -7 · 피해 감소 1 · MR 12 · 기술 내성 11 · 모든 내성 1,일치,https://www.inven.co.kr/board/lineage/3761/1476,
+900019,실프의 티셔츠,5,1604,322,공지 대조,AC -8 · 피해 감소 1 · MR 12 · 기술 내성 11 · 모든 내성 1,AC -8 · 피해 감소 1 · MR 12 · 기술 내성 11 · 모든 내성 1,일치,https://www.inven.co.kr/board/lineage/3761/1476,
+900019,실프의 티셔츠,6,1604,322,공지 대조,AC -9 · 피해 감소 2 · MR 13 · 기술 내성 11 · 모든 내성 2,AC -9 · 피해 감소 2 · MR 13 · 기술 내성 11 · 모든 내성 2,일치,https://www.inven.co.kr/board/lineage/3761/1476,
+900019,실프의 티셔츠,7,1604,322,공지 대조,AC -10 · 피해 감소 3 · MR 14 · 기술 내성 11 · 모든 내성 3,AC -10 · 피해 감소 3 · MR 14 · 기술 내성 11 · 모든 내성 3,일치,https://www.inven.co.kr/board/lineage/3761/1476,
+900019,실프의 티셔츠,8,1604,322,공지 대조,AC -11 · 피해 감소 4 · MR 15 · 기술 내성 11 · 모든 내성 4,AC -11 · 피해 감소 4 · MR 15 · 기술 내성 11 · 모든 내성 4,일치,https://www.inven.co.kr/board/lineage/3761/1476,
+900019,실프의 티셔츠,9,1604,322,공지 대조,AC -12 · 피해 감소 5 · MR 16 · 기술 내성 11 · 모든 내성 5,AC -12 · 피해 감소 5 · MR 16 · 기술 내성 11 · 모든 내성 5,일치,https://www.inven.co.kr/board/lineage/3761/1476,
+900019,실프의 티셔츠,10,1604,322,공지 대조,AC -13 · 피해 감소 6 · MR 17 · 기술 내성 11 · 모든 내성 6,AC -13 · 피해 감소 6 · MR 17 · 기술 내성 11 · 모든 내성 6,일치,https://www.inven.co.kr/board/lineage/3761/1476,
+900025,지룡의 티셔츠,8,1609,340,공지 대조,AC -10 · 피해 감소 1 · MR 8 · 경험치 % 2,AC -10 · 피해 감소 1 · MR 8 · 경험치 % 2,일치,https://www.inven.co.kr/board/lineage/3761/1476,
+900025,지룡의 티셔츠,9,1609,340,공지 대조,AC -11 · 피해 감소 2 · MR 11 · 경험치 % 4,AC -11 · 피해 감소 2 · MR 11 · 경험치 % 4,일치,https://www.inven.co.kr/board/lineage/3761/1476,
+900025,지룡의 티셔츠,10,1609,340,공지 대조,AC -12 · 피해 감소 2 · MR 14 · PvP 피해 1 · PvP 피해 감소 1 · 경험치 % 6,AC -12 · 피해 감소 2 · MR 14 · 최대 HP 100 · PvP 피해 1 · PvP 피해 감소 1 · 경험치 % 6,공통 수치 일치. 최대 HP 100은 공지 미기재,https://www.inven.co.kr/board/lineage/3761/1476,
+900026,화룡의 티셔츠,8,1610,346,공지 대조,AC -10 · 근거리 피해 1 · 근거리 명중 2 · 기술 내성 12,AC -10 · 근거리 피해 1 · 근거리 명중 2 · 기술 내성 12,일치,https://www.inven.co.kr/board/lineage/3761/1476,
+900026,화룡의 티셔츠,9,1610,346,공지 대조,AC -11 · 근거리 피해 2 · 근거리 명중 4 · 기술 내성 15,AC -11 · 근거리 피해 2 · 근거리 명중 4 · 기술 내성 15,일치,https://www.inven.co.kr/board/lineage/3761/1476,
+900026,화룡의 티셔츠,10,1610,346,공지 대조,AC -12 · 근거리 피해 2 · 근거리 명중 6 · 기술 내성 18 · 최대 HP 100 · PvP 피해 1 · PvP 피해 감소 1,AC -12 · 근거리 피해 2 · 근거리 명중 6 · 기술 내성 18 · 최대 HP 100 · PvP 피해 1 · PvP 피해 감소 1,일치,https://www.inven.co.kr/board/lineage/3761/1476,
+900027,풍룡의 티셔츠,8,1611,352,공지 대조,AC -10 · 원거리 피해 1 · 원거리 명중 2 · 기술 내성 12,AC -10 · 원거리 피해 1 · 원거리 명중 2 · 기술 내성 12,일치,https://www.inven.co.kr/board/lineage/3761/1476,
+900027,풍룡의 티셔츠,9,1611,352,공지 대조,AC -11 · 원거리 피해 2 · 원거리 명중 3 · 기술 내성 15,AC -11 · 원거리 피해 2 · 원거리 명중 3 · 기술 내성 15,일치,https://www.inven.co.kr/board/lineage/3761/1476,
+900027,풍룡의 티셔츠,10,1611,352,공지 대조,AC -12 · 원거리 피해 2 · 원거리 명중 6 · 기술 내성 18 · 최대 HP 100 · PvP 피해 1 · PvP 피해 감소 1,AC -12 · 원거리 피해 2 · 원거리 명중 6 · 기술 내성 18 · 최대 HP 100 · PvP 피해 1 · PvP 피해 감소 1,일치,https://www.inven.co.kr/board/lineage/3761/1476,
+900028,수룡의 티셔츠,8,1612,359,공지 대조,AC -10 · SP 2 · 마법 적중 1 · 기술 내성 12,AC -10 · SP 2 · 마법 적중 1 · 기술 내성 12,일치,https://www.inven.co.kr/board/lineage/3761/1476,
+900028,수룡의 티셔츠,9,1612,359,공지 대조,AC -11 · SP 2 · 마법 적중 3 · 기술 내성 15,AC -11 · SP 2 · 마법 적중 3 · 기술 내성 15,일치,https://www.inven.co.kr/board/lineage/3761/1476,
+900028,수룡의 티셔츠,10,1612,359,공지 대조,AC -12 · SP 3 · 마법 적중 4 · 기술 내성 18 · 최대 HP 100 · PvP 피해 1 · PvP 피해 감소 1,AC -12 · SP 3 · 마법 적중 4 · 기술 내성 18 · 최대 HP 100 · PvP 피해 1 · PvP 피해 감소 1,일치,https://www.inven.co.kr/board/lineage/3761/1476,
+900184,축복 지룡의 티셔츠,7,1760,526,공지 대조,AC -9 · 피해 감소 1 · MR 6 · 경험치 % 2,AC -9 · 피해 감소 1 · MR 6 · 경험치 % 2,일치,https://www.inven.co.kr/board/lineage/3761/1476,
+900184,축복 지룡의 티셔츠,8,1760,526,공지 대조,AC -10 · 피해 감소 1 · MR 8 · 경험치 % 4,AC -10 · 피해 감소 1 · MR 8 · 경험치 % 4,일치,https://www.inven.co.kr/board/lineage/3761/1476,
+900184,축복 지룡의 티셔츠,9,1760,526,공지 대조,AC -11 · 피해 감소 2 · MR 11 · 경험치 % 6,AC -11 · 피해 감소 2 · MR 11 · 경험치 % 6,일치,https://www.inven.co.kr/board/lineage/3761/1476,
+900184,축복 지룡의 티셔츠,10,1760,526,공지 대조,AC -12 · 피해 감소 2 · MR 14 · 최대 HP 100 · PvP 피해 1 · PvP 피해 감소 1 · 경험치 % 8,AC -12 · 피해 감소 2 · MR 14 · 최대 HP 100 · PvP 피해 1 · PvP 피해 감소 1 · 경험치 % 8,일치,https://www.inven.co.kr/board/lineage/3761/1476,
+900185,축복 화룡의 티셔츠,7,1761,532,공지 대조,AC -9 · 근거리 피해 1 · 근거리 명중 1 · 기술 내성 9 · 모든 내성 1,AC -9 · 근거리 피해 1 · 근거리 명중 1 · 기술 내성 9 · 모든 내성 1,일치,https://www.inven.co.kr/board/lineage/3761/1476,
+900185,축복 화룡의 티셔츠,8,1761,532,공지 대조,AC -10 · 근거리 피해 1 · 근거리 명중 3 · 기술 내성 10 · 모든 내성 2,AC -10 · 근거리 피해 1 · 근거리 명중 3 · 기술 내성 10 · 모든 내성 2,일치,https://www.inven.co.kr/board/lineage/3761/1476,
+900185,축복 화룡의 티셔츠,9,1761,532,공지 대조,AC -11 · 근거리 피해 2 · 근거리 명중 5 · 기술 내성 11 · 모든 내성 4,AC -11 · 근거리 피해 2 · 근거리 명중 5 · 기술 내성 11 · 모든 내성 4,일치,https://www.inven.co.kr/board/lineage/3761/1476,
+900185,축복 화룡의 티셔츠,10,1761,532,공지 대조,AC -12 · 근거리 피해 2 · 근거리 명중 7 · 기술 내성 12 · 모든 내성 6 · 최대 HP 100 · PvP 피해 1 · PvP 피해 감소 1,AC -12 · 근거리 피해 2 · 근거리 명중 7 · 기술 내성 12 · 모든 내성 6 · 최대 HP 100 · PvP 피해 1 · PvP 피해 감소 1,일치,https://www.inven.co.kr/board/lineage/3761/1476,
+900186,축복 풍룡의 티셔츠,7,1762,539,공지 대조,AC -9 · 원거리 피해 1 · 원거리 명중 1 · 기술 내성 9 · 모든 내성 1,AC -9 · 원거리 피해 1 · 원거리 명중 1 · 기술 내성 9 · 모든 내성 1,일치,https://www.inven.co.kr/board/lineage/3761/1476,
+900186,축복 풍룡의 티셔츠,8,1762,539,공지 대조,AC -10 · 원거리 피해 1 · 원거리 명중 3 · 기술 내성 10 · 모든 내성 2,AC -10 · 원거리 피해 1 · 원거리 명중 3 · 기술 내성 10 · 모든 내성 2,일치,https://www.inven.co.kr/board/lineage/3761/1476,
+900186,축복 풍룡의 티셔츠,9,1762,539,공지 대조,AC -11 · 원거리 피해 2 · 원거리 명중 5 · 기술 내성 11 · 모든 내성 4,AC -11 · 원거리 피해 2 · 원거리 명중 5 · 기술 내성 11 · 모든 내성 4,일치,https://www.inven.co.kr/board/lineage/3761/1476,
+900186,축복 풍룡의 티셔츠,10,1762,539,공지 대조,AC -12 · 원거리 피해 2 · 원거리 명중 7 · 기술 내성 12 · 모든 내성 6 · 최대 HP 100 · PvP 피해 1 · PvP 피해 감소 1,AC -12 · 원거리 피해 2 · 원거리 명중 7 · 기술 내성 12 · 모든 내성 6 · 최대 HP 100 · PvP 피해 1 · PvP 피해 감소 1,일치,https://www.inven.co.kr/board/lineage/3761/1476,
+900187,축복 수룡의 티셔츠,7,1763,547,공지 대조,AC -9 · SP 2 · 마법 적중 0 · 기술 내성 9 · 모든 내성 1,AC -9 · SP 2 · 마법 적중 0 · 기술 내성 9 · 모든 내성 1,일치,https://www.inven.co.kr/board/lineage/3761/1476,
+900187,축복 수룡의 티셔츠,8,1763,547,공지 대조,AC -10 · SP 2 · 마법 적중 2 · 기술 내성 10 · 모든 내성 2,AC -10 · SP 2 · 마법 적중 2 · 기술 내성 10 · 모든 내성 2,일치,https://www.inven.co.kr/board/lineage/3761/1476,
+900187,축복 수룡의 티셔츠,9,1763,547,공지 대조,AC -11 · SP 2 · 마법 적중 4 · 기술 내성 11 · 모든 내성 4,AC -11 · SP 2 · 마법 적중 4 · 기술 내성 11 · 모든 내성 4,일치,https://www.inven.co.kr/board/lineage/3761/1476,
+900187,축복 수룡의 티셔츠,10,1763,547,공지 대조,AC -12 · SP 3 · 마법 적중 5 · 기술 내성 12 · 모든 내성 6 · 최대 HP 100 · PvP 피해 1 · PvP 피해 감소 1,AC -12 · SP 3 · 마법 적중 5 · 기술 내성 12 · 모든 내성 6 · 최대 HP 100 · PvP 피해 1 · PvP 피해 감소 1,일치,https://www.inven.co.kr/board/lineage/3761/1476,
+900117,화령의 가더,0,1695,447,공지 대조,AC 2 · 근거리 피해 1 · 근거리 명중 0 · 모든 내성 0,AC 2 · 근거리 피해 1 · 근거리 명중 0 · 모든 내성 0,일치,https://www.inven.co.kr/board/lineage/3761/1400,https://www.inven.co.kr/board/lineage/3761/1455
+900117,화령의 가더,1,1695,447,중간 강화 단계 산식 확인,AC 1 · 근거리 피해 1 · 근거리 명중 0 · 모든 내성 0,AC 1 · 근거리 피해 1 · 근거리 명중 0 · 모든 내성 0,산식 일치,https://www.inven.co.kr/board/lineage/3761/1400,https://www.inven.co.kr/board/lineage/3761/1455
+900117,화령의 가더,2,1695,447,중간 강화 단계 산식 확인,AC 0 · 근거리 피해 1 · 근거리 명중 0 · 모든 내성 0,AC 0 · 근거리 피해 1 · 근거리 명중 0 · 모든 내성 0,산식 일치,https://www.inven.co.kr/board/lineage/3761/1400,https://www.inven.co.kr/board/lineage/3761/1455
+900117,화령의 가더,3,1695,447,중간 강화 단계 산식 확인,AC -1 · 근거리 피해 1 · 근거리 명중 0 · 모든 내성 0,AC -1 · 근거리 피해 1 · 근거리 명중 0 · 모든 내성 0,산식 일치,https://www.inven.co.kr/board/lineage/3761/1400,https://www.inven.co.kr/board/lineage/3761/1455
+900117,화령의 가더,4,1695,447,중간 강화 단계 산식 확인,AC -2 · 근거리 피해 1 · 근거리 명중 0 · 모든 내성 0,AC -2 · 근거리 피해 1 · 근거리 명중 0 · 모든 내성 0,산식 일치,https://www.inven.co.kr/board/lineage/3761/1400,https://www.inven.co.kr/board/lineage/3761/1455
+900117,화령의 가더,5,1695,447,공지 대조,AC -3 · 근거리 피해 1 · 근거리 명중 1 · 모든 내성 0,AC -3 · 근거리 피해 1 · 근거리 명중 1 · 모든 내성 0,일치,https://www.inven.co.kr/board/lineage/3761/1400,https://www.inven.co.kr/board/lineage/3761/1455
+900117,화령의 가더,6,1695,447,공지 대조,AC -4 · 근거리 피해 1 · 근거리 명중 2 · 모든 내성 1,AC -4 · 근거리 피해 1 · 근거리 명중 2 · 모든 내성 1,일치,https://www.inven.co.kr/board/lineage/3761/1400,https://www.inven.co.kr/board/lineage/3761/1455
+900117,화령의 가더,7,1695,447,공지 대조,AC -5 · 근거리 피해 2 · 근거리 명중 3 · 모든 내성 2,AC -5 · 근거리 피해 2 · 근거리 명중 3 · 모든 내성 2,일치,https://www.inven.co.kr/board/lineage/3761/1400,https://www.inven.co.kr/board/lineage/3761/1455
+900117,화령의 가더,8,1695,447,공지 대조,AC -6 · 근거리 피해 3 · 근거리 명중 4 · 모든 내성 3,AC -6 · 근거리 피해 3 · 근거리 명중 4 · 모든 내성 3,일치,https://www.inven.co.kr/board/lineage/3761/1400,https://www.inven.co.kr/board/lineage/3761/1455
+900117,화령의 가더,9,1695,447,공지 대조,AC -7 · 근거리 피해 4 · 근거리 명중 5 · 모든 내성 4,AC -7 · 근거리 피해 4 · 근거리 명중 5 · 모든 내성 4,일치,https://www.inven.co.kr/board/lineage/3761/1400,https://www.inven.co.kr/board/lineage/3761/1455
+900117,화령의 가더,10,1695,447,공지 대조,AC -8 · 근거리 피해 5 · 근거리 명중 6 · 모든 내성 5,AC -8 · 근거리 피해 5 · 근거리 명중 6 · 모든 내성 5,일치,https://www.inven.co.kr/board/lineage/3761/1400,https://www.inven.co.kr/board/lineage/3761/1455
+900118,풍령의 가더,0,1696,453,공지 대조,AC 2 · 원거리 피해 1 · 원거리 명중 0 · 모든 내성 0,AC 2 · 원거리 피해 1 · 원거리 명중 0 · 모든 내성 0,일치,https://www.inven.co.kr/board/lineage/3761/1400,https://www.inven.co.kr/board/lineage/3761/1455
+900118,풍령의 가더,1,1696,453,중간 강화 단계 산식 확인,AC 1 · 원거리 피해 1 · 원거리 명중 0 · 모든 내성 0,AC 1 · 원거리 피해 1 · 원거리 명중 0 · 모든 내성 0,산식 일치,https://www.inven.co.kr/board/lineage/3761/1400,https://www.inven.co.kr/board/lineage/3761/1455
+900118,풍령의 가더,2,1696,453,중간 강화 단계 산식 확인,AC 0 · 원거리 피해 1 · 원거리 명중 0 · 모든 내성 0,AC 0 · 원거리 피해 1 · 원거리 명중 0 · 모든 내성 0,산식 일치,https://www.inven.co.kr/board/lineage/3761/1400,https://www.inven.co.kr/board/lineage/3761/1455
+900118,풍령의 가더,3,1696,453,중간 강화 단계 산식 확인,AC -1 · 원거리 피해 1 · 원거리 명중 0 · 모든 내성 0,AC -1 · 원거리 피해 1 · 원거리 명중 0 · 모든 내성 0,산식 일치,https://www.inven.co.kr/board/lineage/3761/1400,https://www.inven.co.kr/board/lineage/3761/1455
+900118,풍령의 가더,4,1696,453,중간 강화 단계 산식 확인,AC -2 · 원거리 피해 1 · 원거리 명중 0 · 모든 내성 0,AC -2 · 원거리 피해 1 · 원거리 명중 0 · 모든 내성 0,산식 일치,https://www.inven.co.kr/board/lineage/3761/1400,https://www.inven.co.kr/board/lineage/3761/1455
+900118,풍령의 가더,5,1696,453,공지 대조,AC -3 · 원거리 피해 1 · 원거리 명중 1 · 모든 내성 0,AC -3 · 원거리 피해 1 · 원거리 명중 1 · 모든 내성 0,일치,https://www.inven.co.kr/board/lineage/3761/1400,https://www.inven.co.kr/board/lineage/3761/1455
+900118,풍령의 가더,6,1696,453,공지 대조,AC -4 · 원거리 피해 1 · 원거리 명중 2 · 모든 내성 1,AC -4 · 원거리 피해 1 · 원거리 명중 2 · 모든 내성 1,일치,https://www.inven.co.kr/board/lineage/3761/1400,https://www.inven.co.kr/board/lineage/3761/1455
+900118,풍령의 가더,7,1696,453,공지 대조,AC -5 · 원거리 피해 2 · 원거리 명중 3 · 모든 내성 2,AC -5 · 원거리 피해 2 · 원거리 명중 3 · 모든 내성 2,일치,https://www.inven.co.kr/board/lineage/3761/1400,https://www.inven.co.kr/board/lineage/3761/1455
+900118,풍령의 가더,8,1696,453,공지 대조,AC -6 · 원거리 피해 3 · 원거리 명중 4 · 모든 내성 3,AC -6 · 원거리 피해 3 · 원거리 명중 4 · 모든 내성 3,일치,https://www.inven.co.kr/board/lineage/3761/1400,https://www.inven.co.kr/board/lineage/3761/1455
+900118,풍령의 가더,9,1696,453,공지 대조,AC -7 · 원거리 피해 4 · 원거리 명중 5 · 모든 내성 4,AC -7 · 원거리 피해 4 · 원거리 명중 5 · 모든 내성 4,일치,https://www.inven.co.kr/board/lineage/3761/1400,https://www.inven.co.kr/board/lineage/3761/1455
+900118,풍령의 가더,10,1696,453,공지 대조,AC -8 · 원거리 피해 5 · 원거리 명중 6 · 모든 내성 5,AC -8 · 원거리 피해 5 · 원거리 명중 6 · 모든 내성 5,일치,https://www.inven.co.kr/board/lineage/3761/1400,https://www.inven.co.kr/board/lineage/3761/1455
+900119,수령의 가더,0,1697,459,공지 대조,AC 2 · SP 1 · 마법 적중 0 · 모든 내성 0,AC 2 · SP 1 · 마법 적중 0 · 모든 내성 0,일치,https://www.inven.co.kr/board/lineage/3761/1400,https://www.inven.co.kr/board/lineage/3761/1455
+900119,수령의 가더,1,1697,459,중간 강화 단계 산식 확인,AC 1 · SP 1 · 마법 적중 0 · 모든 내성 0,AC 1 · SP 1 · 마법 적중 0 · 모든 내성 0,산식 일치,https://www.inven.co.kr/board/lineage/3761/1400,https://www.inven.co.kr/board/lineage/3761/1455
+900119,수령의 가더,2,1697,459,중간 강화 단계 산식 확인,AC 0 · SP 1 · 마법 적중 0 · 모든 내성 0,AC 0 · SP 1 · 마법 적중 0 · 모든 내성 0,산식 일치,https://www.inven.co.kr/board/lineage/3761/1400,https://www.inven.co.kr/board/lineage/3761/1455
+900119,수령의 가더,3,1697,459,중간 강화 단계 산식 확인,AC -1 · SP 1 · 마법 적중 0 · 모든 내성 0,AC -1 · SP 1 · 마법 적중 0 · 모든 내성 0,산식 일치,https://www.inven.co.kr/board/lineage/3761/1400,https://www.inven.co.kr/board/lineage/3761/1455
+900119,수령의 가더,4,1697,459,중간 강화 단계 산식 확인,AC -2 · SP 1 · 마법 적중 0 · 모든 내성 0,AC -2 · SP 1 · 마법 적중 0 · 모든 내성 0,산식 일치,https://www.inven.co.kr/board/lineage/3761/1400,https://www.inven.co.kr/board/lineage/3761/1455
+900119,수령의 가더,5,1697,459,공지 대조,AC -3 · SP 1 · 마법 적중 1 · 모든 내성 0,AC -3 · SP 1 · 마법 적중 1 · 모든 내성 0,일치,https://www.inven.co.kr/board/lineage/3761/1400,https://www.inven.co.kr/board/lineage/3761/1455
+900119,수령의 가더,6,1697,459,공지 대조,AC -4 · SP 1 · 마법 적중 2 · 모든 내성 1,AC -4 · SP 1 · 마법 적중 2 · 모든 내성 1,일치,https://www.inven.co.kr/board/lineage/3761/1400,https://www.inven.co.kr/board/lineage/3761/1455
+900119,수령의 가더,7,1697,459,공지 대조,AC -5 · SP 2 · 마법 적중 3 · 모든 내성 2,AC -5 · SP 2 · 마법 적중 3 · 모든 내성 2,일치,https://www.inven.co.kr/board/lineage/3761/1400,https://www.inven.co.kr/board/lineage/3761/1455
+900119,수령의 가더,8,1697,459,공지 대조,AC -6 · SP 3 · 마법 적중 4 · 모든 내성 3,AC -6 · SP 3 · 마법 적중 4 · 모든 내성 3,일치,https://www.inven.co.kr/board/lineage/3761/1400,https://www.inven.co.kr/board/lineage/3761/1455
+900119,수령의 가더,9,1697,459,공지 대조,AC -7 · SP 4 · 마법 적중 5 · 모든 내성 4,AC -7 · SP 4 · 마법 적중 5 · 모든 내성 4,일치,https://www.inven.co.kr/board/lineage/3761/1400,https://www.inven.co.kr/board/lineage/3761/1455
+900119,수령의 가더,10,1697,459,공지 대조,AC -8 · SP 5 · 마법 적중 6 · 모든 내성 5,AC -8 · SP 5 · 마법 적중 6 · 모든 내성 5,일치,https://www.inven.co.kr/board/lineage/3761/1400,https://www.inven.co.kr/board/lineage/3761/1455
+900120,지령의 가더,0,1698,465,공지 대조,AC 2 · 피해 감소 1 · MR 0 · 모든 내성 0,AC 2 · 피해 감소 1 · MR 0 · 모든 내성 0,일치,https://www.inven.co.kr/board/lineage/3761/1400,
+900120,지령의 가더,1,1698,465,중간 강화 단계 산식 확인,AC 1 · 피해 감소 1 · MR 0 · 모든 내성 0,AC 1 · 피해 감소 1 · MR 0 · 모든 내성 0,산식 일치,https://www.inven.co.kr/board/lineage/3761/1400,
+900120,지령의 가더,2,1698,465,중간 강화 단계 산식 확인,AC 0 · 피해 감소 1 · MR 0 · 모든 내성 0,AC 0 · 피해 감소 1 · MR 0 · 모든 내성 0,산식 일치,https://www.inven.co.kr/board/lineage/3761/1400,
+900120,지령의 가더,3,1698,465,중간 강화 단계 산식 확인,AC -1 · 피해 감소 1 · MR 0 · 모든 내성 0,AC -1 · 피해 감소 1 · MR 0 · 모든 내성 0,산식 일치,https://www.inven.co.kr/board/lineage/3761/1400,
+900120,지령의 가더,4,1698,465,중간 강화 단계 산식 확인,AC -2 · 피해 감소 1 · MR 0 · 모든 내성 0,AC -2 · 피해 감소 1 · MR 0 · 모든 내성 0,산식 일치,https://www.inven.co.kr/board/lineage/3761/1400,
+900120,지령의 가더,5,1698,465,공지 대조,AC -3 · 피해 감소 1 · MR 2 · 모든 내성 0,AC -3 · 피해 감소 1 · MR 2 · 모든 내성 0,일치,https://www.inven.co.kr/board/lineage/3761/1400,
+900120,지령의 가더,6,1698,465,공지 대조,AC -4 · 피해 감소 1 · MR 3 · 모든 내성 0,AC -4 · 피해 감소 1 · MR 3 · 모든 내성 0,일치,https://www.inven.co.kr/board/lineage/3761/1400,
+900120,지령의 가더,7,1698,465,공지 대조,AC -5 · 피해 감소 2 · MR 4 · 모든 내성 0,AC -5 · 피해 감소 2 · MR 4 · 모든 내성 0,일치,https://www.inven.co.kr/board/lineage/3761/1400,
+900120,지령의 가더,8,1698,465,공지 대조,AC -6 · 피해 감소 3 · MR 5 · 모든 내성 0,AC -6 · 피해 감소 3 · MR 5 · 모든 내성 0,일치,https://www.inven.co.kr/board/lineage/3761/1400,
+900120,지령의 가더,9,1698,465,공지 대조,AC -7 · 피해 감소 4 · MR 6 · 모든 내성 0,AC -7 · 피해 감소 4 · MR 6 · 모든 내성 0,일치,https://www.inven.co.kr/board/lineage/3761/1400,
+900120,지령의 가더,10,1698,465,공지 대조,AC -8 · 피해 감소 5 · MR 7 · 모든 내성 0,AC -8 · 피해 감소 5 · MR 7 · 모든 내성 0,일치,https://www.inven.co.kr/board/lineage/3761/1400,
